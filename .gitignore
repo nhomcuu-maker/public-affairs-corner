@@ -7,12 +7,14 @@ dist/
 coverage/
 *.log
 *.bak
+*.before-*
 *.mdf
 *.ldf
 
 # Pending RSS metadata (local only)
 data/source_sync/
 
+.vs/
 sql/.vs/
 *.ssmssln
 *.suo
