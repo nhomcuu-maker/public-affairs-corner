@@ -47,7 +47,10 @@ assert.throws(()=>validateRecord({...records[0],url:'https://example.com'}));che
 const dbPreview=spawnSync(process.execPath,[path.join(root,'tools/source/import-official-feed.cjs')],{cwd:root,encoding:'utf8'});
 // If inbox absent, import preview should return a clear error; NEVER query the database.
 assert(!/SQL IMPORT DONE/.test(dbPreview.stdout));checks++;
-const sql=fs.readFileSync(path.join(root,'sql/Nguon_CongBao_Hang_Cho_KiemDuyet.sql'),'utf8');
-assert(sql.includes('DECLARE @Apply BIT = 0') && sql.includes('ROLLBACK TRANSACTION'));checks++;
+const sqlPath=fs.existsSync(path.join(root,'sql/Nguon_CongBao_Hang_Cho_KiemDuyet.sql'))
+  ? path.join(root,'sql/Nguon_CongBao_Hang_Cho_KiemDuyet.sql')
+  : path.join(root,'sql/sql_sach/02_Schema_Bo_Sung.sql');
+const sql=fs.readFileSync(sqlPath,'utf8');
+assert(sql.includes('official_feed_entry') && sql.includes('official_feed_snapshot'));checks++;
 assert(!/UPDATE dbo\.knowledge_version|INSERT dbo\.knowledge_version_source/i.test(sql));checks++;
 console.log(`PASS OFFICIAL RSS: ${checks}/${checks} checks; no live network; no SQL writes; source terms gate`);

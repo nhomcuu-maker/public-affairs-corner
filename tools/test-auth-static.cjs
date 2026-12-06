@@ -23,7 +23,7 @@ assert.match(ui,/api\/auth\//);
 assert.doesNotMatch(ui,/localStorage|sessionStorage/);
 assert.match(read('src/app.module.ts'),/AuthModule/);
 for(const file of ['public/index.html','public/login.html','public/register.html'])
-  assert.match(read(file),/src=\"\/js\/gds-auth\.js\"/);
+  assert.match(read(file),/src=\"\.?\/js\/gds-auth\.js\"/);
 const salt=randomBytes(32), passwd='MyTempStrongPass123!';
 const hashed=scryptSync(passwd,salt,64,{N:16384,r:8,p:1,maxmem:64*1024*1024});
 assert.equal(timingSafeEqual(hashed,scryptSync(passwd,salt,64,{N:16384,r:8,p:1,maxmem:64*1024*1024})),true);

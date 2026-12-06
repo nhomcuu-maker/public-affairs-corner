@@ -10,13 +10,14 @@ function load(file,deps={}){
   }).outputText;
   const m={exports:{}};
   new Function('require','module','exports',code)((name)=>{
-    if(Object.prototype.hasOwnProperty.call(deps,name))return deps[name];throw Error('Unknown '+name);
+    if(Object.prototype.hasOwnProperty.call(deps,name))return deps[name];if(name.startsWith('node:'))return require(name);throw Error('Unknown '+name);
   },m,m.exports);
   return m.exports;
 }
 const search=load('src/search/search.logic.ts');
-const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search});
-const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search});
+const catalog=load('src/assistant/assistant.catalog.ts');
+const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
+const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
 const svcMod=load('src/assistant/assistant.service.ts',{
   '@nestjs/common':{
     Injectable:()=>x=>x,
@@ -26,6 +27,7 @@ const svcMod=load('src/assistant/assistant.service.ts',{
   '../search/search.service':{},
   './assistant.logic':logic,
   './assistant.triage':triage,
+  './assistant.catalog':catalog,
   './assistant.catalog':{catalogEvidence:()=>[]}
 });
 const old={...process.env},orig=global.fetch;

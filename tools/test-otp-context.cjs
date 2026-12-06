@@ -5,14 +5,15 @@ const root=path.resolve(__dirname,'..');
 function load(file,deps={}){
  const code=ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true}}).outputText;
  const m={exports:{}};
- new Function('require','module','exports',code)((name)=>{if(Object.hasOwn(deps,name))return deps[name];throw Error('Unknown '+name)},m,m.exports);return m.exports;
+ new Function('require','module','exports',code)((name)=>{if(Object.hasOwn(deps,name))return deps[name];if(name.startsWith('node:'))return require(name);throw Error('Unknown '+name)},m,m.exports);return m.exports;
 }
 const search=load('src/search/search.logic.ts');
-const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search});
-const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search});
+const catalog=load('src/assistant/assistant.catalog.ts');
+const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
+const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
 const svcModule=load('src/assistant/assistant.service.ts',{
  '@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){}},ServiceUnavailableException:class extends Error{}},
- '../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage,
+ '../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage,'./assistant.catalog':catalog,
 });
 let searches=0;
 const svc=new svcModule.AssistantService({search:async()=>{searches++;throw Error('SQL intentionally offline')},excerptsForAssistant:async()=>new Map()});

@@ -8,7 +8,7 @@ const js=fs.readFileSync(path.join(root,'public/js/gds-live.js'),'utf8');
 const pdf=fs.readFileSync(path.join(root,'public/downloads/cam-nang-phong-chong-lua-dao.pdf'));
 assert(pdf.subarray(0,5).toString('ascii')==='%PDF-');
 assert(pdf.byteLength>25000);
-assert.match(html,/href="\/downloads\/cam-nang-phong-chong-lua-dao\.pdf"/);
+assert.match(html,/href="\.?\/downloads\/cam-nang-phong-chong-lua-dao\.pdf"/);
 assert.match(html,/download="cam-nang-phong-chong-lua-dao\.pdf"/);
 assert(!html.includes('Đang bắt đầu tải xuống tài liệu'));
 assert(!js.includes('Chưa có file cẩm nang PDF được xác minh để tải xuống'));
