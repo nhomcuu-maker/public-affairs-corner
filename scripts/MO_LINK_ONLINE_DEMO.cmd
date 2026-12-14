@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 set "CF_BIN=cloudflared"
 where cloudflared >nul 2>&1
@@ -23,7 +23,7 @@ if errorlevel 1 (
   if not exist "dist\main.js" (
     call npm run build
   )
-  start "GocDanSinh Backend" cmd /k "cd /d "%~dp0" && node dist\main.js"
+  start "GocDanSinh Backend" cmd /k "cd /d "%~dp0.." && node dist\main.js"
   echo Dang cho Backend ket noi SQL Server (5 giay)...
   timeout /t 5 /nobreak >nul
 ) else (

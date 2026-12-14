@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 where node >nul 2>nul || (echo Node.js is missing & exit /b 1)
 if not exist "node_modules\typescript" (echo Run npm ci first & exit /b 1)
 call npm run test:offline || exit /b 1

@@ -49,7 +49,7 @@ const dbPreview=spawnSync(process.execPath,[path.join(root,'tools/source/import-
 assert(!/SQL IMPORT DONE/.test(dbPreview.stdout));checks++;
 const sqlPath=fs.existsSync(path.join(root,'sql/Nguon_CongBao_Hang_Cho_KiemDuyet.sql'))
   ? path.join(root,'sql/Nguon_CongBao_Hang_Cho_KiemDuyet.sql')
-  : path.join(root,'sql/sql_sach/02_Schema_Bo_Sung.sql');
+  : path.join(root,'sql/11_Schema_Bo_Sung_RSS.sql');
 const sql=fs.readFileSync(sqlPath,'utf8');
 assert(sql.includes('official_feed_entry') && sql.includes('official_feed_snapshot'));checks++;
 assert(!/UPDATE dbo\.knowledge_version|INSERT dbo\.knowledge_version_source/i.test(sql));checks++;
