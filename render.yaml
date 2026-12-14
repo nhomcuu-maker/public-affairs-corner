@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: goc-dan-sinh
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3001"
+      - key: DB_AUTH_MODE
+        value: sql
+      - key: DB_DATABASE
+        value: GocDanSinh
+      - key: DB_PORT
+        value: "1433"
+      - key: DB_ENCRYPT
+        value: "true"
+      - key: DB_TRUST_CERT
+        value: "false"
+      - key: DB_SERVER
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DEV_PREVIEW_KEY
+        generateValue: true
