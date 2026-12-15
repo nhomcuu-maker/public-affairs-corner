@@ -11,10 +11,13 @@ coverage/
 *.mdf
 *.ldf
 
-# Pending RSS metadata (local only)
+# Pending RSS metadata and local vector index (local only)
 data/source_sync/
+data/law_rag/chroma/
 
 .vs/
+.vscode/
+.venv/
 sql/.vs/
 *.ssmssln
 *.suo
