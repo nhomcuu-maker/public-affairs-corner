@@ -38,7 +38,8 @@
     "test:ingestion": "python tools/law_rag/test_import_local.py",
     "official:preview": "node tools/source/official-public-library.cjs",
     "official:sync": "node tools/source/sync-official-feed.cjs --apply && node tools/source/official-public-library.cjs --apply --download-pdf",
-    "test:official-library": "node tools/test-official-public-library.cjs"
+    "test:official-library": "node tools/test-official-public-library.cjs",
+    "test:sql-feedback-status-live": "node tools/sql-test/q-db-02-harness.cjs"
   },
   "engines": {
     "node": ">=20"

@@ -15,6 +15,7 @@ Sử dụng `sql/03_Thiet_Lap_Dang_Nhap.sql` và `sql/04_Phan_Quyen_Quan_Tri.sql
    - `sql/07_Nap_Tri_Thuc_MVP_Va_Lien_Ket.sql` (tri thức mẫu 3 lĩnh vực và liên kết chéo).
    - `sql/10_Tao_Bang_Phan_Hoi_Tro_Ly.sql` (bảng phản hồi trợ lý).
    - `sql/11_Schema_Bo_Sung_RSS.sql` (hàng chờ nguồn Công báo).
+   - `sql/12_Mo_Rong_Trang_Thai_Phan_Hoi.sql` (chạy sau `sql/11` để nâng cấp database đã có, đồng bộ ràng buộc `CK_assistant_feedback_status` lên đủ 8 trạng thái).
 3. Các script kiểm tra **chỉ đọc (READ_ONLY)** có thể chạy nhiều lần bất cứ lúc nào:
    - `sql/02_GocDanSinh_Kiem_Tra_Toan_Bo.sql`
    - `sql/08_Kiem_Tra_Tri_Thuc_READ_ONLY.sql`
