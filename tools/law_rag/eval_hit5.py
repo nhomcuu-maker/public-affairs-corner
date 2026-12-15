@@ -67,6 +67,35 @@ def load_eval_csv(csv_path: Path | str) -> list[dict[str, Any]]:
     return rows
 
 
+def compute_hit_rank(top_ids: list[str], gold_ids: set[str], k: int = 5) -> int | None:
+    """Return 1-based rank of first gold chunk ID in top_ids[:k], or None."""
+    if not gold_ids or k <= 0:
+        return None
+    return next((rank for rank, cid in enumerate(top_ids[:k], start=1) if cid in gold_ids), None)
+
+
+def compute_hit_at_k(
+    ranked_lists: list[list[str]],
+    gold_sets: list[set[str]],
+    k: int = 5,
+) -> tuple[float, int, int, float]:
+    """Compute (hit_at_k, hits, total, mrr_at_k) over aligned ranked_lists and gold_sets."""
+    hits = 0
+    rr_sum = 0.0
+    total = 0
+    for top_ids, gold in zip(ranked_lists, gold_sets):
+        if not gold:
+            continue
+        total += 1
+        rank = compute_hit_rank(top_ids, gold, k=k)
+        if rank is not None:
+            hits += 1
+            rr_sum += 1.0 / rank
+    hit_rate = (hits / total) if total else 0.0
+    mrr = (rr_sum / total) if total else 0.0
+    return hit_rate, hits, total, mrr
+
+
 def evaluate(
     eval_rows: list[dict[str, Any]],
     methods: list[str],
@@ -75,9 +104,10 @@ def evaluate(
     candidate_k: int = 20,
     chunks_path: Path | str = CHUNKS_PATH,
     chroma_path: Path | str = CHROMA_PATH,
+    only_verified: bool = False,
     verbose: bool = False,
 ) -> dict[str, Any]:
-    chunks = load_chunks(chunks_path)
+    chunks = load_chunks(chunks_path, only_verified=only_verified)
     chunk_lookup = {c["id"]: c for c in chunks}
 
     need_ws = any(m in methods for m in ("bm25_whitespace", "hybrid_whitespace"))
@@ -108,23 +138,37 @@ def evaluate(
 
             if method == "bm25_whitespace":
                 assert ws_index is not None
-                results = ws_index.search(question, limit=k)
+                results = ws_index.search(question, limit=k, only_verified=only_verified)
             elif method == "bm25_underthesea":
                 assert uts_index is not None
-                results = uts_index.search(question, limit=k)
+                results = uts_index.search(question, limit=k, only_verified=only_verified)
             elif method == "dense":
                 assert dense is not None
-                results = dense.search(question, limit=k)
+                results = dense.search(question, limit=k, only_verified=only_verified)
             elif method == "hybrid_whitespace":
                 assert ws_index is not None and dense is not None
-                b_res = ws_index.search(question, limit=pool_k)
-                d_res = dense.search(question, limit=pool_k)
-                results = rrf_fuse(b_res, d_res, k=rrf_k, limit=k, chunk_lookup=chunk_lookup)
+                b_res = ws_index.search(question, limit=pool_k, only_verified=only_verified)
+                d_res = dense.search(question, limit=pool_k, only_verified=only_verified)
+                results = rrf_fuse(
+                    b_res,
+                    d_res,
+                    k=rrf_k,
+                    limit=k,
+                    chunk_lookup=chunk_lookup,
+                    only_verified=only_verified,
+                )
             elif method == "hybrid_underthesea":
                 assert uts_index is not None and dense is not None
-                b_res = uts_index.search(question, limit=pool_k)
-                d_res = dense.search(question, limit=pool_k)
-                results = rrf_fuse(b_res, d_res, k=rrf_k, limit=k, chunk_lookup=chunk_lookup)
+                b_res = uts_index.search(question, limit=pool_k, only_verified=only_verified)
+                d_res = dense.search(question, limit=pool_k, only_verified=only_verified)
+                results = rrf_fuse(
+                    b_res,
+                    d_res,
+                    k=rrf_k,
+                    limit=k,
+                    chunk_lookup=chunk_lookup,
+                    only_verified=only_verified,
+                )
             else:
                 raise ValueError(f"Unknown method: {method}")
 
@@ -132,7 +176,7 @@ def evaluate(
             total_ms += elapsed_ms
 
             top_ids = [r["id"] for r in results[:k]]
-            hit_rank = next((rank for rank, cid in enumerate(top_ids, start=1) if cid in gold), None)
+            hit_rank = compute_hit_rank(top_ids, gold, k=k)
             is_hit = hit_rank is not None
             if is_hit:
                 hits += 1
@@ -203,6 +247,12 @@ def main() -> None:
     parser.add_argument("--candidate-k", type=int, default=20)
     parser.add_argument("--chunks", default=str(CHUNKS_PATH))
     parser.add_argument("--chroma", default=str(CHROMA_PATH))
+    parser.add_argument(
+        "--only-verified",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Restrict evaluation corpus to verified=true chunks (default: disabled for offline benchmark corpus).",
+    )
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--out", help="Optional path to save JSON evaluation report")
     args = parser.parse_args()
@@ -217,6 +267,7 @@ def main() -> None:
         candidate_k=args.candidate_k,
         chunks_path=args.chunks,
         chroma_path=args.chroma,
+        only_verified=args.only_verified,
         verbose=args.verbose,
     )
     print_table(report)
