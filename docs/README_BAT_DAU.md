@@ -1,15 +1,24 @@
-# CẬP NHẬT BƯỚC 8.1
-Xem `README_BUOC_8_1.md` để thiết lập đăng nhập thật. KHÔNG chạy lại SQL File 01 trên database đang có dữ liệu.
+# CẬP NHẬT THIẾT LẬP CSDL VÀ ĐĂNG NHẬP
+Sử dụng `sql/03_Thiet_Lap_Dang_Nhap.sql` và `sql/04_Phan_Quyen_Quan_Tri.sql` theo đúng thứ tự bên dưới. **KHÔNG** chạy lại `sql/01_GocDanSinh_Tao_Bang_Va_Nap_Du_Lieu.sql` trên database đang có dữ liệu.
 
 # GÓC DÂN SINH — CÁCH CHẠY WEBSITE + SQL SERVER
 
 **Tên database duy nhất:** `GocDanSinh` (không có đuôi `v4`, `v4_1`).
 
-## A. Tạo database mới trong SSMS (MỘT LẦN)
+## A. Thứ tự chạy script SQL trong SSMS
 
 1. Mở SQL Server Management Studio, kết nối `localhost`, **Windows Authentication**.
-2. Mở `sql/01_GocDanSinh_Tao_Bang_Va_Nap_Du_Lieu.sql`; nhấn **F5** khi database `GocDanSinh` **chưa tồn tại**. Script này dựng 52 bảng, 116 FK, nạp 3 module / 9 danh mục, thủ tục hộ chiếu bản nháp với 10 hồ sơ, 3 bước, 6 trường hợp lệ phí, 7 căn cứ luật và 8 PDF snapshots. Đọc tab **Messages** kỹ, không mặc định coi F5 là thành công nếu có lỗi.
-3. Mở `sql/02_GocDanSinh_Kiem_Tra_Toan_Bo.sql`; nhấn **F5** để kiểm tra. File này chỉ đọc và có thể chạy nhiều lần.
+2. Khi database `GocDanSinh` **chưa tồn tại**, chạy lần lượt theo đúng thứ tự:
+   - `sql/01_GocDanSinh_Tao_Bang_Va_Nap_Du_Lieu.sql` (52 bảng, 116 FK, dữ liệu nền — chỉ chạy **1 lần**).
+   - `sql/03_Thiet_Lap_Dang_Nhap.sql` (tài khoản và phiên đăng nhập).
+   - `sql/04_Phan_Quyen_Quan_Tri.sql` (phân quyền quản trị).
+   - `sql/07_Nap_Tri_Thuc_MVP_Va_Lien_Ket.sql` (tri thức mẫu 3 lĩnh vực và liên kết chéo).
+   - `sql/10_Tao_Bang_Phan_Hoi_Tro_Ly.sql` (bảng phản hồi trợ lý).
+   - `sql/11_Schema_Bo_Sung_RSS.sql` (hàng chờ nguồn Công báo).
+3. Các script kiểm tra **chỉ đọc (READ_ONLY)** có thể chạy nhiều lần bất cứ lúc nào:
+   - `sql/02_GocDanSinh_Kiem_Tra_Toan_Bo.sql`
+   - `sql/08_Kiem_Tra_Tri_Thuc_READ_ONLY.sql`
+   - `sql/09_Kiem_Tra_Tim_Kiem_READ_ONLY.sql`
 4. **Không chạy lại File 01** khi database đã được tạo, không đổi tên database cũ, không sao chép dữ liệu thủ công từ database cũ.
 
 **Lưu ý:** Có 8 file PDF kèm theo trong thư mục `evidence/`. SHA-256 byte của chúng khớp metadata trong SQL. SQL Server không tự lưu toàn bộ byte PDF; bảng `file_asset` chỉ lưu đường dẫn logic, SHA-256, kích thước và MIME. **Không di chuyển PDF vào `public/`**, vì chúng chưa được xét duyệt để công khai.
@@ -28,7 +37,7 @@ npm run dev
 
 Lệnh `npm run setup` tạo file `.env` với `DB_DATABASE=GocDanSinh` và một khóa dev ngẫu nhiên. Nếu file `.env` đã tồn tại, lệnh **không ghi đè**, chỉ kiểm tra tên database. Nếu đang dùng `.env` từ backend cũ, bạn phải sửa `DB_DATABASE=GocDanSinh` trước. Mặc định dùng **ODBC Driver 17 for SQL Server** và Windows Authentication như máy bạn.
 
-Nếu muốn tiện hơn, sau khi đã tạo database trong SSMS, bạn có thể nhấp đúp `BAT_DAU_WINDOWS.cmd` để tự kiểm tra `.env`, cài npm nếu cần và chạy Backend.
+Nếu muốn tiện hơn, sau khi đã tạo database trong SSMS, bạn có thể nhấp đúp `scripts/BAT_DAU_WINDOWS.cmd` để tự kiểm tra `.env`, cài npm nếu cần và chạy Backend.
 
 3. Khi Terminal hiện `Connected to SQL Server database GocDanSinh` và `Nest application successfully started`, mở:
 
@@ -84,12 +93,17 @@ Mở `http://127.0.0.1:3001/kiem-tra-he-thong.html` → **Xem bản nháp thủ 
 
 > Đây là bộ mã nguồn dành cho phát triển tại máy cá nhân, **chưa đủ để triển khai công khai trên Internet**; nội dung lệ phí 0 đồng và phạm vi mã thủ tục tỉnh/trung ương cần thẩm định pháp lý.
 
-## F. Tự kiểm tra mã nguồn (tùy chọn)
+## F. Tự kiểm tra mã nguồn
+
+- **Kiểm thử ngoại tuyến (KHÔNG cần SQL Server):**
 
 ```powershell
+npm run test:offline
 npm run test:static
 npm run test:frontend
 npm run test:integration-static
 ```
+
+- **Kiểm thử trực tuyến (BẮT BUỘC có SQL Server và `npm run dev` đang chạy):** `npm run test:auth-http`, `npm run test:knowledge-http`, `npm run test:search-http`, `npm run test:assistant-http`, `npm run test:feedback-http`, `npm run test:source-http`.
 
 Không có lệnh nào của NestJS tự tạo, xóa hoặc chỉnh cấu trúc SQL. Hãy chạy SQL trong SSMS trước.

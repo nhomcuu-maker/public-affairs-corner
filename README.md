@@ -21,13 +21,28 @@ npm run test:offline
 npm run dev
 ```
 
-Mở `http://127.0.0.1:3001/` trên máy chạy backend. `BAT_DAU_WINDOWS.cmd` có thể thiết lập cấu hình và khởi chạy bằng cách nhấp đúp. Windows Authentication cần SQL Server, ODBC phù hợp và phiên bản `msnodesqlv8` khả dụng; nếu không có, cân nhắc SQL Authentication với thông số **chỉ trong `.env`**. Lệnh chạy chỉ thành công khi backend kết nối đúng CSDL `GocDanSinh`.
+Mở `http://127.0.0.1:3001/` trên máy chạy backend. `scripts/BAT_DAU_WINDOWS.cmd` có thể thiết lập cấu hình và khởi chạy bằng cách nhấp đúp. Windows Authentication cần SQL Server, ODBC phù hợp và phiên bản `msnodesqlv8` khả dụng; nếu không có, cân nhắc SQL Authentication với thông số **chỉ trong `.env`**. Lệnh chạy chỉ thành công khi backend kết nối đúng CSDL `GocDanSinh`.
 
 Các đường dẫn để kiểm thử: `/`, `/register.html`, `/login.html`, `/tim-kiem-tri-thuc.html`, `/tro-ly-ai.html`, `/admin.html`; API: `/api/health`, `/api/search`, `/api/assistant/ask`. Khu vực quản trị bắt buộc có tài khoản được cấp role trên server. Không phát hành các trang kiểm tra nội bộ lên môi trường công khai.
 
+## 2.1. Thứ tự chạy script SQL
+
+Khi dựng mới CSDL `GocDanSinh` trong SSMS, chạy theo đúng thứ tự migration sau:
+
+1. `sql/01_GocDanSinh_Tao_Bang_Va_Nap_Du_Lieu.sql` — tạo 52 bảng, 116 khóa ngoại và dữ liệu nền (chỉ chạy **một lần** khi DB chưa tồn tại).
+2. `sql/03_Thiet_Lap_Dang_Nhap.sql` — bảng xác thực và phiên (`auth_credential`, `auth_session`).
+3. `sql/04_Phan_Quyen_Quan_Tri.sql` — thiết lập phân quyền quản trị.
+4. `sql/07_Nap_Tri_Thuc_MVP_Va_Lien_Ket.sql` — nạp tri thức mẫu 3 lĩnh vực (ở trạng thái nháp/chờ duyệt) và liên kết chéo.
+5. `sql/10_Tao_Bang_Phan_Hoi_Tro_Ly.sql` — bảng lưu phản hồi trợ lý (không lưu PII).
+6. `sql/11_Schema_Bo_Sung_RSS.sql` — bảng hàng chờ đồng bộ nguồn Công báo (`official_feed_entry`, `official_feed_snapshot`).
+
+- **Các script chỉ đọc (READ_ONLY, chạy nhiều lần không sửa dữ liệu):** `sql/02_GocDanSinh_Kiem_Tra_Toan_Bo.sql`, `sql/08_Kiem_Tra_Tri_Thuc_READ_ONLY.sql`, `sql/09_Kiem_Tra_Tim_Kiem_READ_ONLY.sql`.
+- **Các script tùy chọn / thử nghiệm:** `sql/05_GocDanSinh_TuyChon_CapVaiTroNhanSu.sql`, `sql/06_Kiem_Thu_Xac_Thuc_ROLLBACK.sql` (tự rollback), `sql/Danh_Muc_Tinh_Thanh_2025.sql`, `sql/Cap_Nhat_Du_Lieu_Thu_Tuc_That_Nghiep_2026.sql`.
+
 ## 3. Kiểm thử
 
-`KIEM_TRA_DU_AN.cmd` hoặc `npm run test:offline` chạy bộ kiểm thử ngoại tuyến, sau đó `npm run build` xác nhận biên dịch. Lệnh **không** xác nhận đã truy cập được SQL Server hay nguồn dữ liệu trực tuyến. Khi backend đã khởi chạy với SQL thật, có thể kiểm tra từng phần:
+- **Nhóm kiểm thử ngoại tuyến (KHÔNG cần SQL Server hay mạng):** `scripts/KIEM_TRA_DU_AN.cmd` hoặc `npm run test:offline` (34 suites: `test:static`, `test:frontend`, `test:integration-static`, `test:auth`, `test:admin`, `test:workflow`, `test:integrity`, `test:knowledge`, `test:search`, `test:assistant`, `test:assistant-mock`, `test:feedback`, `test:nationwide`, `test:source-sync`, `test:official-library`, ...) cùng `npm run build` / `npx tsc --noEmit`.
+- **Nhóm kiểm thử trực tuyến (BẮT BUỘC có SQL Server và backend `npm run dev` đang chạy tại `127.0.0.1:3001`):**
 
 ```powershell
 npm run test:auth-http
@@ -55,11 +70,11 @@ Dùng SSMS chạy các truy vấn `READ_ONLY` sau khi kiểm tra đúng tên dat
 
 Để vận hành thực tế cần: kiểm thử DB và phân quyền bằng tài khoản thật tách vai trò; kiểm tra tính hợp lệ của 3 nguồn cụ thể và quy định hiện hành, đối chiếu từng địa phương; xác nhận lập lịch đồng bộ hợp pháp/có giới hạn theo API nguồn; kiểm thử backup–restore, HTTPS, CORS, secret, giám sát và bảo vệ dữ liệu cá nhân trong môi trường triển khai. Không coi tệp HTML/PDF lưu cục bộ hoặc bài kiểm tra ngoại tuyến là bằng chứng đã kết nối được cổng dữ liệu nhà nước.
 
-Xem [báo cáo chỉnh sửa](docs/BAO_CAO_CHUAN_HOA_DU_AN.md) và [hướng dẫn kiểm duyệt nguồn](docs/HUONG_DAN_KIEM_DUYET_NGUON.md).
+Xem [hướng dẫn cài đặt chi tiết](docs/README_BAT_DAU.md) và [hướng dẫn kiểm duyệt nguồn](docs/HUONG_DAN_KIEM_DUYET_NGUON.md).
 
 ## Cập nhật tiếp nhận tài liệu có kiểm soát (11/10/2026)
 
-Bản hiện tại có lệnh CLI `.\.venv\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn chi tiết](docs/CAP_NHAT_GIAI_DOAN_1_TIEP_NHAN_TAI_LIEU.md) và [kiểm thử](tools/law_rag/test_import_local.py).
+Bản hiện tại có lệnh CLI `.\.venv\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn cài đặt RAG](docs/CAI_DAT_RAG_GOC_DAN_SINH.md) và [kiểm thử](tools/law_rag/test_import_local.py).
 
 **Lưu ý Python trên Windows:** tạo `.venv` bằng `py -3 -m venv .venv`, cài thư viện bằng `.\.venv\Scripts\python.exe -m pip install -r tools/law_rag/requirements-rag.txt`, và sử dụng chính tệp `python.exe` đó khi chạy `test_import_local.py` hoặc các script RAG. Không xóa `.venv` để khắc phục lỗi kiểm thử tên tệp.
 
