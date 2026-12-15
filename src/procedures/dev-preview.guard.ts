@@ -2,6 +2,8 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 
+const TEMPLATE_KEY = 'GENERATED_BY_SETUP_SCRIPT';
+
 @Injectable()
 export class DevPreviewGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -11,9 +13,9 @@ export class DevPreviewGuard implements CanActivate {
     if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) {
       throw new ForbiddenException();
     }
-    const key = process.env.DEV_PREVIEW_KEY ?? '';
+    const key = (process.env.DEV_PREVIEW_KEY ?? '').trim();
     const provided = request.header('x-dev-api-key') ?? '';
-    if (key.length < 24 || provided.length !== key.length ||
+    if (key.length < 24 || key === TEMPLATE_KEY || provided.length !== key.length ||
         !timingSafeEqual(Buffer.from(provided), Buffer.from(key))) {
       throw new ForbiddenException('Invalid development preview key');
     }

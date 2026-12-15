@@ -12,6 +12,10 @@ if(fs.existsSync(name)){
     console.error('File .env da ton tai nhung DB_DATABASE='+db+'. Hay chinh thanh DB_DATABASE=GocDanSinh. Khong ghi de .env.');
     process.exitCode=1;
   } else console.log('File .env da co san va DB_DATABASE=GocDanSinh; giu nguyen khoa bi mat.');
+  const keyMatch=current.match(/^DEV_PREVIEW_KEY=(.*)$/m);
+  if((keyMatch?.[1]||'').trim()==='GENERATED_BY_SETUP_SCRIPT'){
+    console.warn('CANH BAO: DEV_PREVIEW_KEY trong .env van la chuoi mau GENERATED_BY_SETUP_SCRIPT va se bi DevPreviewGuard tu choi. Hay tu thay khoa ngau nhien >= 24 ky tu hoac xoa .env roi chay lai npm run setup.');
+  }
 }else{
   const template=fs.readFileSync(path.join(root,'.env.example'),'utf8');
   const secret=crypto.randomBytes(32).toString('hex');

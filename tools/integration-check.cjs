@@ -23,6 +23,33 @@ for(const [file,label] of [
 }
 assert.match(read('src/procedures/dev-preview.guard.ts'),/NODE_ENV !== 'development'/);
 assert.match(read('src/procedures/dev-preview.guard.ts'),/timingSafeEqual/);
+assert.match(read('src/procedures/dev-preview.guard.ts'),/GENERATED_BY_SETUP_SCRIPT/);
+{
+ const ts=require('typescript');
+ const code=ts.transpileModule(read('src/procedures/dev-preview.guard.ts'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,experimentalDecorators:true}}).outputText;
+ const mod={exports:{}};
+ class ForbiddenException extends Error {}
+ new Function('require','module','exports',code)((name)=>{
+   if(name==='@nestjs/common')return {Injectable:()=>x=>x,ForbiddenException};
+   if(name==='node:crypto')return crypto;
+   throw Error('Unexpected import '+name);
+ },mod,mod.exports);
+ const guard=new mod.exports.DevPreviewGuard();
+ const makeCtx=(hdr)=>({switchToHttp:()=>({getRequest:()=>({socket:{remoteAddress:'127.0.0.1'},header:(k)=>k==='x-dev-api-key'?hdr:''})})});
+ const prevEnv=process.env.NODE_ENV, prevKey=process.env.DEV_PREVIEW_KEY;
+ try{
+   process.env.NODE_ENV='development';
+   process.env.DEV_PREVIEW_KEY='GENERATED_BY_SETUP_SCRIPT';
+   assert.throws(()=>guard.canActivate(makeCtx('GENERATED_BY_SETUP_SCRIPT')),ForbiddenException,'Template DEV_PREVIEW_KEY must be rejected');
+   const validKey='a'.repeat(32);
+   process.env.DEV_PREVIEW_KEY=validKey;
+   assert.equal(guard.canActivate(makeCtx(validKey)),true);
+   assert.throws(()=>guard.canActivate(makeCtx('b'.repeat(32))),ForbiddenException);
+ }finally{
+   if(prevEnv===undefined)delete process.env.NODE_ENV; else process.env.NODE_ENV=prevEnv;
+   if(prevKey===undefined)delete process.env.DEV_PREVIEW_KEY; else process.env.DEV_PREVIEW_KEY=prevKey;
+ }
+}
 const relFiles=[...schema.matchAll(/N'(evidence\/[^']+\.pdf)'/g)].map(m=>m[1]);
 assert.equal(new Set(relFiles).size,8);
 for(const p of new Set(relFiles)){
