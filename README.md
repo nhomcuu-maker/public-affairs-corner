@@ -21,13 +21,29 @@ npm run test:offline
 npm run dev
 ```
 
-Mở `http://127.0.0.1:3001/` trên máy chạy backend. `BAT_DAU_WINDOWS.cmd` có thể thiết lập cấu hình và khởi chạy bằng cách nhấp đúp. Windows Authentication cần SQL Server, ODBC phù hợp và phiên bản `msnodesqlv8` khả dụng; nếu không có, cân nhắc SQL Authentication với thông số **chỉ trong `.env`**. Lệnh chạy chỉ thành công khi backend kết nối đúng CSDL `GocDanSinh`.
+Mở `http://127.0.0.1:3001/` trên máy chạy backend. `scripts/BAT_DAU_WINDOWS.cmd` có thể thiết lập cấu hình và khởi chạy bằng cách nhấp đúp. Windows Authentication cần SQL Server, ODBC phù hợp và phiên bản `msnodesqlv8` khả dụng; nếu không có, cân nhắc SQL Authentication với thông số **chỉ trong `.env`**. Lệnh chạy chỉ thành công khi backend kết nối đúng CSDL `GocDanSinh`.
 
 Các đường dẫn để kiểm thử: `/`, `/register.html`, `/login.html`, `/tim-kiem-tri-thuc.html`, `/tro-ly-ai.html`, `/admin.html`; API: `/api/health`, `/api/search`, `/api/assistant/ask`. Khu vực quản trị bắt buộc có tài khoản được cấp role trên server. Không phát hành các trang kiểm tra nội bộ lên môi trường công khai.
 
+## 2.1. Thứ tự chạy script SQL
+
+Khi dựng mới CSDL `GocDanSinh` trong SSMS, chạy theo đúng thứ tự migration sau:
+
+1. `sql/01_GocDanSinh_Tao_Bang_Va_Nap_Du_Lieu.sql` — tạo 52 bảng, 116 khóa ngoại và dữ liệu nền (chỉ chạy **một lần** khi DB chưa tồn tại).
+2. `sql/03_Thiet_Lap_Dang_Nhap.sql` — bảng xác thực và phiên (`auth_credential`, `auth_session`).
+3. `sql/04_Phan_Quyen_Quan_Tri.sql` — thiết lập phân quyền quản trị.
+4. `sql/07_Nap_Tri_Thuc_MVP_Va_Lien_Ket.sql` — nạp tri thức mẫu 3 lĩnh vực (ở trạng thái nháp/chờ duyệt) và liên kết chéo.
+5. `sql/10_Tao_Bang_Phan_Hoi_Tro_Ly.sql` — bảng lưu phản hồi trợ lý (không lưu PII).
+6. `sql/11_Schema_Bo_Sung_RSS.sql` — bảng hàng chờ đồng bộ nguồn Công báo (`official_feed_entry`, `official_feed_snapshot`).
+7. `sql/12_Mo_Rong_Trang_Thai_Phan_Hoi.sql` — chạy sau `sql/10` và `sql/11` để nâng cấp ràng buộc `CK_assistant_feedback_status` trên database đã có lên đủ 8 trạng thái đồng bộ với backend (an toàn chạy lại nhiều lần; tự `SKIP` nếu bảng chưa tồn tại).
+
+- **Các script chỉ đọc (READ_ONLY, chạy nhiều lần không sửa dữ liệu):** `sql/02_GocDanSinh_Kiem_Tra_Toan_Bo.sql`, `sql/08_Kiem_Tra_Tri_Thuc_READ_ONLY.sql`, `sql/09_Kiem_Tra_Tim_Kiem_READ_ONLY.sql`.
+- **Các script tùy chọn / thử nghiệm:** `sql/05_GocDanSinh_TuyChon_CapVaiTroNhanSu.sql`, `sql/06_Kiem_Thu_Xac_Thuc_ROLLBACK.sql` (tự rollback), `sql/Danh_Muc_Tinh_Thanh_2025.sql`, `sql/Cap_Nhat_Du_Lieu_Thu_Tuc_That_Nghiep_2026.sql`.
+
 ## 3. Kiểm thử
 
-`KIEM_TRA_DU_AN.cmd` hoặc `npm run test:offline` chạy bộ kiểm thử ngoại tuyến, sau đó `npm run build` xác nhận biên dịch. Lệnh **không** xác nhận đã truy cập được SQL Server hay nguồn dữ liệu trực tuyến. Khi backend đã khởi chạy với SQL thật, có thể kiểm tra từng phần:
+- **Nhóm kiểm thử ngoại tuyến (KHÔNG cần SQL Server hay mạng):** `scripts/KIEM_TRA_DU_AN.cmd` hoặc `npm run test:offline` (34 suites: `test:static`, `test:frontend`, `test:integration-static`, `test:auth`, `test:admin`, `test:workflow`, `test:integrity`, `test:knowledge`, `test:search`, `test:assistant`, `test:assistant-mock`, `test:feedback`, `test:nationwide`, `test:source-sync`, `test:official-library`, ...) cùng `npm run build` / `npx tsc --noEmit`.
+- **Nhóm kiểm thử trực tuyến (BẮT BUỘC có SQL Server và backend `npm run dev` đang chạy tại `127.0.0.1:3001`):**
 
 ```powershell
 npm run test:auth-http
@@ -55,10 +71,31 @@ Dùng SSMS chạy các truy vấn `READ_ONLY` sau khi kiểm tra đúng tên dat
 
 Để vận hành thực tế cần: kiểm thử DB và phân quyền bằng tài khoản thật tách vai trò; kiểm tra tính hợp lệ của 3 nguồn cụ thể và quy định hiện hành, đối chiếu từng địa phương; xác nhận lập lịch đồng bộ hợp pháp/có giới hạn theo API nguồn; kiểm thử backup–restore, HTTPS, CORS, secret, giám sát và bảo vệ dữ liệu cá nhân trong môi trường triển khai. Không coi tệp HTML/PDF lưu cục bộ hoặc bài kiểm tra ngoại tuyến là bằng chứng đã kết nối được cổng dữ liệu nhà nước.
 
-Xem [báo cáo chỉnh sửa](docs/BAO_CAO_CHUAN_HOA_DU_AN.md) và [hướng dẫn kiểm duyệt nguồn](docs/HUONG_DAN_KIEM_DUYET_NGUON.md).
+Xem [hướng dẫn cài đặt chi tiết](docs/README_BAT_DAU.md) và [hướng dẫn kiểm duyệt nguồn](docs/HUONG_DAN_KIEM_DUYET_NGUON.md).
 
 ## Cập nhật tiếp nhận tài liệu có kiểm soát (11/10/2026)
 
-Bản hiện tại có lệnh CLI `.\.venv-law\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn chi tiết](docs/CAP_NHAT_GIAI_DOAN_1_TIEP_NHAN_TAI_LIEU.md) và [kiểm thử](tools/law_rag/test_import_local.py).
+Bản hiện tại có lệnh CLI `.\.venv\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn cài đặt RAG](docs/CAI_DAT_RAG_GOC_DAN_SINH.md) và [kiểm thử](tools/law_rag/test_import_local.py).
 
-**Lưu ý Python trên Windows:** tạo `.venv-law` bằng `py -3 -m venv .venv-law`, cài thư viện bằng `.\.venv-law\Scripts\python.exe -m pip install -r tools/law_rag/requirements.txt`, và sử dụng chính tệp `python.exe` đó khi chạy `test_import_local.py`. Không xóa `.venv-law` để khắc phục lỗi kiểm thử tên tệp.
+**Lưu ý Python trên Windows:** tạo `.venv` bằng `py -3 -m venv .venv`, cài thư viện bằng `.\.venv\Scripts\python.exe -m pip install -r tools/law_rag/requirements-rag.txt`, và sử dụng chính tệp `python.exe` đó khi chạy `test_import_local.py` hoặc các script RAG. Không xóa `.venv` để khắc phục lỗi kiểm thử tên tệp.
+
+## Dựng chỉ mục tìm kiếm
+
+Trình tự dựng chỉ mục và kiểm tra truy hồi RAG cục bộ (`process` → `index` → `bm25_search` → `hybrid_search`):
+
+```powershell
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py process
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py index
+.\.venv\Scripts\python.exe tools/law_rag/bm25_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --limit 5
+.\.venv\Scripts\python.exe tools/law_rag/hybrid_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --rrf-k 60 --limit 5
+```
+
+**Lưu ý về bộ lọc kiểm duyệt và mã thoát (exit code):**
+- Ở chế độ trả lời mặc định, cả ba script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn có `verified=true`**.
+- Tại lần kiểm tra ngày **15/12/2026**, toàn bộ **389/389 đoạn** trong kho thử nghiệm đều đang ở trạng thái chưa duyệt (`verified=false`; đây là số liệu tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Việc trả về kết quả rỗng khi chưa có dữ liệu được duyệt qua quy trình 3 vai trò là **hành vi đúng theo thiết kế**, không phải lỗi hệ thống.
+- **`search.py` và `hybrid_search.py` khi kết quả rỗng hợp lệ:** trả về **exit code 0** kèm một dòng chẩn đoán ra stderr dạng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>`, trong đó:
+  - `N` là tổng số đoạn khớp bộ lọc `--domain`/`--topic` hiện hành trước khi áp bộ lọc `verified` (với `search.py` đếm trên collection Chroma; với `hybrid_search.py` đếm trên `chunks.jsonl`).
+  - `M` là **số đoạn chưa duyệt trong phạm vi bộ lọc `--domain`/`--topic`**, không phải số đoạn thực tế bị loại khỏi kết quả top-k của câu truy vấn cụ thể.
+  - Phân biệt rõ hai trường hợp với ChromaDB: nếu collection **có dữ liệu** nhưng bộ lọc `--domain`/`--topic` không khớp đoạn nào thì là kết quả rỗng hợp lệ (`corpus=0 đoạn, loại vì chưa duyệt=0`, **exit code 0**); nếu collection **rỗng (0 đoạn) hoặc không sẵn sàng** thì báo `RETRIEVAL_ERROR` (**exit code 2**).
+- **`bm25_search.py`:** đọc trực tiếp `chunks.jsonl` và **không sử dụng ChromaDB** nên không phát sinh `RETRIEVAL_ERROR` hay dòng `INFO`. Khi kết quả rỗng hợp lệ, lệnh thoát với **exit code 0**, `stdout` và `stderr` đều rỗng; khi thiếu tệp `chunks.jsonl` (trỏ `--chunks` tới tệp không tồn tại), lệnh thoát với **exit code 1** và báo lỗi `FileNotFoundError`.
+- **Lỗi truy xuất (`RETRIEVAL_ERROR` + exit code 2):** chỉ áp dụng cho `search.py`, `hybrid_search.py` và `eval_hit5.py` khi ChromaDB thiếu collection, collection rỗng/không sẵn sàng hoặc truy vấn lỗi (không che giấu lỗi thành kết quả rỗng hay `Hit@5 = 0%`).

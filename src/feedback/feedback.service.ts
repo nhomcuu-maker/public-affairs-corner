@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import * as sql from 'mssql';
 import { DatabaseService } from '../database/database.service';
-import { safeMetrics, validateFeedback } from './feedback.logic';
+import { ALLOWED_ANSWER_STATUSES, safeMetrics, validateFeedback } from './feedback.logic';
 import type { Identity } from '../auth/auth.service';
 
 const VALID_MS=45*60*1000;
@@ -28,7 +28,7 @@ export class FeedbackService {
     if(!data||!Number.isSafeInteger(data.issued)||data.issued>Date.now()+60000||Date.now()-data.issued>VALID_MS)
       throw new BadRequestException('Mã phản hồi hết hạn. Hãy hỏi lại để đánh giá.');
     if(!['public','staff'].includes(data.scope)||!['SAFETY','BENEFIT','PROCEDURE','GENERAL'].includes(data.intent)||
-       !['AI_GENERATED','RETRIEVAL_ONLY','PROVIDER_UNAVAILABLE','INSUFFICIENT_EVIDENCE'].includes(data.status)||
+       !(ALLOWED_ANSWER_STATUSES as readonly string[]).includes(data.status)||
        !Number.isInteger(data.count)||data.count<0||data.count>9||typeof data.nonce!=='string'||data.nonce.length<20)
       throw new BadRequestException('Mã phản hồi không hợp lệ.');
     return {scope:data.scope,intent:data.intent,status:data.status,count:data.count};

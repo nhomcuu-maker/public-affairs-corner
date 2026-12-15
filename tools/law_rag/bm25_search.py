@@ -2,6 +2,11 @@
 
 Supports comparing whitespace tokenization vs Vietnamese word segmentation
 via `underthesea`. Strictly read-only with respect to data/.
+
+Answer-mode safety: `--only-verified` is enabled by default (`--no-only-verified`
+to inspect unverified chunks). On the current repository dataset where 100% of
+chunks have `verified=false`, default answer mode returns an empty result set —
+this is intentional to prevent unverified text from being served as legal advice.
 """
 from __future__ import annotations
 
@@ -64,6 +69,7 @@ def load_chunks(
     chunks_path: Path | str = CHUNKS_PATH,
     domain: str | None = None,
     topic: str | None = None,
+    only_verified: bool = False,
 ) -> list[dict[str, Any]]:
     path = Path(chunks_path)
     if not path.is_file():
@@ -79,6 +85,8 @@ def load_chunks(
             if domain and str(obj.get("domain", "")).upper() != domain.upper():
                 continue
             if topic and str(obj.get("topic", "")) != topic:
+                continue
+            if only_verified and not bool(obj.get("verified", False)):
                 continue
             items.append(obj)
     return items
@@ -107,7 +115,12 @@ class BM25Index:
             return f"{chunk['title']}\n{text}"
         return text
 
-    def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+    def search(
+        self,
+        query: str,
+        limit: int = 5,
+        only_verified: bool = True,
+    ) -> list[dict[str, Any]]:
         if not self.chunks or self.bm25 is None:
             return []
         q_tokens = tokenize(query, method=self.tokenizer)
@@ -122,11 +135,16 @@ class BM25Index:
 
         results: list[dict[str, Any]] = []
         top_n = max(1, min(len(ranked_indices), limit))
-        for rank, idx in enumerate(ranked_indices[:top_n], start=1):
+        for idx in ranked_indices:
+            if len(results) >= top_n:
+                break
             score = float(scores[idx])
             if score <= 0.0:
                 break
             chunk = self.chunks[idx]
+            is_verified = bool(chunk.get("verified", False))
+            if only_verified and not is_verified:
+                continue
             results.append(
                 {
                     "id": chunk["id"],
@@ -136,9 +154,9 @@ class BM25Index:
                     "topic": chunk.get("topic", ""),
                     "source_url": chunk.get("url", ""),
                     "score": round(score, 6),
-                    "rank": rank,
+                    "rank": len(results) + 1,
                     "tokenizer": self.tokenizer,
-                    "verified": False,
+                    "verified": is_verified,
                     "excerpt": str(chunk.get("text", ""))[:700],
                 }
             )
@@ -151,8 +169,9 @@ def compare_tokenizers(
     domain: str | None = None,
     topic: str | None = None,
     limit: int = 5,
+    only_verified: bool = True,
 ) -> list[dict[str, Any]]:
-    chunks = load_chunks(chunks_path, domain=domain, topic=topic)
+    chunks = load_chunks(chunks_path, domain=domain, topic=topic, only_verified=only_verified)
     ws_index = BM25Index(chunks, tokenizer="whitespace")
     uts_index = BM25Index(chunks, tokenizer="underthesea")
 
@@ -160,14 +179,15 @@ def compare_tokenizers(
     for q in queries:
         ws_tokens = tokenize(q, method="whitespace")
         uts_tokens = tokenize(q, method="underthesea")
-        ws_res = ws_index.search(q, limit=limit)
-        uts_res = uts_index.search(q, limit=limit)
+        ws_res = ws_index.search(q, limit=limit, only_verified=only_verified)
+        uts_res = uts_index.search(q, limit=limit, only_verified=only_verified)
         ws_ids = [r["id"] for r in ws_res]
         uts_ids = [r["id"] for r in uts_res]
         overlap = len(set(ws_ids) & set(uts_ids))
         report.append(
             {
                 "question": q,
+                "only_verified": only_verified,
                 "whitespace_tokens": ws_tokens,
                 "underthesea_tokens": uts_tokens,
                 "whitespace_top_ids": ws_ids,
@@ -181,7 +201,13 @@ def compare_tokenizers(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="BM25 search over chunks.jsonl")
+    parser = argparse.ArgumentParser(
+        description=(
+            "BM25 search over chunks.jsonl. By default --only-verified is enabled "
+            "(returns empty on current dataset where all chunks have verified=false; "
+            "pass --no-only-verified to inspect unverified chunks)."
+        )
+    )
     parser.add_argument("question", help="Search query in Vietnamese")
     parser.add_argument(
         "--tokenizer",
@@ -193,6 +219,15 @@ def main() -> None:
         "--compare",
         action="store_true",
         help="Compare whitespace vs underthesea on the given query",
+    )
+    parser.add_argument(
+        "--only-verified",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Return only chunks with verified=true (default: enabled for answer mode; "
+            "with current 100%% verified=false data results will be empty unless --no-only-verified is passed)."
+        ),
     )
     parser.add_argument("--domain", choices=["LEGAL", "ADMIN", "SCAM"])
     parser.add_argument("--topic")
@@ -207,13 +242,19 @@ def main() -> None:
             domain=args.domain,
             topic=args.topic,
             limit=args.limit,
+            only_verified=args.only_verified,
         )[0]
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return
 
-    chunks = load_chunks(args.chunks, domain=args.domain, topic=args.topic)
+    chunks = load_chunks(
+        args.chunks,
+        domain=args.domain,
+        topic=args.topic,
+        only_verified=args.only_verified,
+    )
     index = BM25Index(chunks, tokenizer=args.tokenizer)
-    for item in index.search(args.question, limit=args.limit):
+    for item in index.search(args.question, limit=args.limit, only_verified=args.only_verified):
         print(json.dumps(item, ensure_ascii=False))
 
 

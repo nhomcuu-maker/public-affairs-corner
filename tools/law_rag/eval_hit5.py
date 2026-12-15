@@ -20,7 +20,7 @@ if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 from bm25_search import BM25Index, CHUNKS_PATH, load_chunks
-from hybrid_search import CHROMA_PATH, DenseChromaRetriever, rrf_fuse
+from hybrid_search import CHROMA_PATH, DenseChromaRetriever, RetrievalError, rrf_fuse
 
 ALL_METHODS = [
     "bm25_whitespace",
@@ -67,6 +67,35 @@ def load_eval_csv(csv_path: Path | str) -> list[dict[str, Any]]:
     return rows
 
 
+def compute_hit_rank(top_ids: list[str], gold_ids: set[str], k: int = 5) -> int | None:
+    """Return 1-based rank of first gold chunk ID in top_ids[:k], or None."""
+    if not gold_ids or k <= 0:
+        return None
+    return next((rank for rank, cid in enumerate(top_ids[:k], start=1) if cid in gold_ids), None)
+
+
+def compute_hit_at_k(
+    ranked_lists: list[list[str]],
+    gold_sets: list[set[str]],
+    k: int = 5,
+) -> tuple[float, int, int, float]:
+    """Compute (hit_at_k, hits, total, mrr_at_k) over aligned ranked_lists and gold_sets."""
+    hits = 0
+    rr_sum = 0.0
+    total = 0
+    for top_ids, gold in zip(ranked_lists, gold_sets):
+        if not gold:
+            continue
+        total += 1
+        rank = compute_hit_rank(top_ids, gold, k=k)
+        if rank is not None:
+            hits += 1
+            rr_sum += 1.0 / rank
+    hit_rate = (hits / total) if total else 0.0
+    mrr = (rr_sum / total) if total else 0.0
+    return hit_rate, hits, total, mrr
+
+
 def evaluate(
     eval_rows: list[dict[str, Any]],
     methods: list[str],
@@ -75,9 +104,11 @@ def evaluate(
     candidate_k: int = 20,
     chunks_path: Path | str = CHUNKS_PATH,
     chroma_path: Path | str = CHROMA_PATH,
+    only_verified: bool = False,
     verbose: bool = False,
+    dense_retriever: Any = None,
 ) -> dict[str, Any]:
-    chunks = load_chunks(chunks_path)
+    chunks = load_chunks(chunks_path, only_verified=only_verified)
     chunk_lookup = {c["id"]: c for c in chunks}
 
     need_ws = any(m in methods for m in ("bm25_whitespace", "hybrid_whitespace"))
@@ -86,17 +117,28 @@ def evaluate(
 
     ws_index = BM25Index(chunks, tokenizer="whitespace") if need_ws else None
     uts_index = BM25Index(chunks, tokenizer="underthesea") if need_uts else None
-    dense = DenseChromaRetriever(chroma_path=chroma_path) if need_dense else None
+    dense = dense_retriever if dense_retriever is not None else (
+        DenseChromaRetriever(chroma_path=chroma_path) if need_dense else None
+    )
 
     pool_k = max(k, candidate_k)
     metrics: dict[str, dict[str, Any]] = {}
+    errors: dict[str, str] = {}
     per_question: dict[str, list[dict[str, Any]]] = {m: [] for m in methods}
 
     for method in methods:
+        if method in ("dense", "hybrid_whitespace", "hybrid_underthesea"):
+            if dense is None or not getattr(dense, "available", True):
+                reason = getattr(dense, "status_note", "Dense retriever unavailable")
+                errors[method] = f"Dense retriever unavailable: {reason}"
+                metrics[method] = {"error": errors[method]}
+                continue
+
         hits = 0
         rr_sum = 0.0
         total_ms = 0.0
         evaluated = 0
+        method_failed = False
 
         for item in eval_rows:
             question = item["question"]
@@ -106,33 +148,53 @@ def evaluate(
             evaluated += 1
             t0 = time.perf_counter()
 
-            if method == "bm25_whitespace":
-                assert ws_index is not None
-                results = ws_index.search(question, limit=k)
-            elif method == "bm25_underthesea":
-                assert uts_index is not None
-                results = uts_index.search(question, limit=k)
-            elif method == "dense":
-                assert dense is not None
-                results = dense.search(question, limit=k)
-            elif method == "hybrid_whitespace":
-                assert ws_index is not None and dense is not None
-                b_res = ws_index.search(question, limit=pool_k)
-                d_res = dense.search(question, limit=pool_k)
-                results = rrf_fuse(b_res, d_res, k=rrf_k, limit=k, chunk_lookup=chunk_lookup)
-            elif method == "hybrid_underthesea":
-                assert uts_index is not None and dense is not None
-                b_res = uts_index.search(question, limit=pool_k)
-                d_res = dense.search(question, limit=pool_k)
-                results = rrf_fuse(b_res, d_res, k=rrf_k, limit=k, chunk_lookup=chunk_lookup)
-            else:
-                raise ValueError(f"Unknown method: {method}")
+            try:
+                if method == "bm25_whitespace":
+                    assert ws_index is not None
+                    results = ws_index.search(question, limit=k, only_verified=only_verified)
+                elif method == "bm25_underthesea":
+                    assert uts_index is not None
+                    results = uts_index.search(question, limit=k, only_verified=only_verified)
+                elif method == "dense":
+                    assert dense is not None
+                    results = dense.search(question, limit=k, only_verified=only_verified)
+                elif method == "hybrid_whitespace":
+                    assert ws_index is not None and dense is not None
+                    b_res = ws_index.search(question, limit=pool_k, only_verified=only_verified)
+                    d_res = dense.search(question, limit=pool_k, only_verified=only_verified)
+                    results = rrf_fuse(
+                        b_res,
+                        d_res,
+                        k=rrf_k,
+                        limit=k,
+                        chunk_lookup=chunk_lookup,
+                        only_verified=only_verified,
+                    )
+                elif method == "hybrid_underthesea":
+                    assert uts_index is not None and dense is not None
+                    b_res = uts_index.search(question, limit=pool_k, only_verified=only_verified)
+                    d_res = dense.search(question, limit=pool_k, only_verified=only_verified)
+                    results = rrf_fuse(
+                        b_res,
+                        d_res,
+                        k=rrf_k,
+                        limit=k,
+                        chunk_lookup=chunk_lookup,
+                        only_verified=only_verified,
+                    )
+                else:
+                    raise ValueError(f"Unknown method: {method}")
+            except RetrievalError as exc:
+                errors[method] = f"{type(exc).__name__}: {exc}"
+                metrics[method] = {"error": errors[method]}
+                method_failed = True
+                break
 
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             total_ms += elapsed_ms
 
             top_ids = [r["id"] for r in results[:k]]
-            hit_rank = next((rank for rank, cid in enumerate(top_ids, start=1) if cid in gold), None)
+            hit_rank = compute_hit_rank(top_ids, gold, k=k)
             is_hit = hit_rank is not None
             if is_hit:
                 hits += 1
@@ -151,6 +213,9 @@ def evaluate(
                     }
                 )
 
+        if method_failed:
+            continue
+
         hit_rate = (hits / evaluated) if evaluated else 0.0
         mrr = (rr_sum / evaluated) if evaluated else 0.0
         avg_ms = (total_ms / evaluated) if evaluated else 0.0
@@ -167,9 +232,10 @@ def evaluate(
         "rrf_k": rrf_k,
         "candidate_k": pool_k,
         "chunks_count": len(chunks),
-        "chroma_available": bool(dense and dense.available),
-        "chroma_count": dense.count if dense else 0,
-        "chroma_status": dense.status_note if dense else "not_loaded",
+        "chroma_available": bool(dense and getattr(dense, "available", False)),
+        "chroma_count": int(getattr(dense, "count", 0)) if dense else 0,
+        "chroma_status": getattr(dense, "status_note", "not_loaded") if dense else "not_loaded",
+        "errors": errors,
         "metrics": metrics,
         "details": per_question if verbose else {m: [x for x in v if not x["hit"]] for m, v in per_question.items()},
     }
@@ -181,6 +247,9 @@ def print_table(report: dict[str, Any]) -> None:
     print(f"{'Method':<22} {'Hit@' + str(k):>8} {'Hits/N':>10} {'MRR@' + str(k):>8} {'Avg ms':>10}")
     print("-" * 62)
     for method, m in report["metrics"].items():
+        if "error" in m:
+            print(f"{method:<22} {'ERROR':>8}  {m['error']}")
+            continue
         print(
             f"{method:<22} {m[f'hit@{k}']:>8.4f} "
             f"{str(m['hits']) + '/' + str(m['total']):>10} "
@@ -203,6 +272,12 @@ def main() -> None:
     parser.add_argument("--candidate-k", type=int, default=20)
     parser.add_argument("--chunks", default=str(CHUNKS_PATH))
     parser.add_argument("--chroma", default=str(CHROMA_PATH))
+    parser.add_argument(
+        "--only-verified",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Restrict evaluation corpus to verified=true chunks (default: disabled for offline benchmark corpus).",
+    )
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--out", help="Optional path to save JSON evaluation report")
     args = parser.parse_args()
@@ -217,6 +292,7 @@ def main() -> None:
         candidate_k=args.candidate_k,
         chunks_path=args.chunks,
         chroma_path=args.chroma,
+        only_verified=args.only_verified,
         verbose=args.verbose,
     )
     print_table(report)
@@ -224,6 +300,10 @@ def main() -> None:
         out_path = Path(args.out)
         out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print("Saved report to:", out_path)
+    if report.get("errors"):
+        for m_name, err_msg in report["errors"].items():
+            print(f"RETRIEVAL_ERROR: method={m_name}: {err_msg}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
