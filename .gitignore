@@ -18,6 +18,8 @@ data/law_rag/chroma/
 .vs/
 .vscode/
 .venv/
+__pycache__/
+*.pyc
 sql/.vs/
 *.ssmssln
 *.suo

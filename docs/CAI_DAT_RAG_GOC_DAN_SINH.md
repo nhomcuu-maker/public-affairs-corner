@@ -4,29 +4,39 @@ Bản này tích hợp với dự án NestJS sẵn có; **không tạo website t
 
 ## Cài đặt Windows PowerShell
 
-Tại thư mục `D:\\trường\\Đồ án\\GocDanSinh`:
+Tại thư mục gốc dự án (`GocDanSinh`):
 
 ```powershell
-py -3 -m venv .venv-law
-.\\.venv-law\\Scripts\\python.exe -m pip install -r tools/law_rag/requirements.txt
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tools/law_rag/requirements.txt
 ```
 
 Điền file `data/law_rag/seeds.csv` với cột `url,domain,topic,title,doc_number,effective_from`. Ví dụ không chứa URL đoán trước; lấy đường dẫn thực tế tại vbpl.vn/vanban.chinhphu.vn hoặc cổng dịch vụ công. Mỗi văn bản có tiêu đề tiếng Việt dễ hiểu, `domain` là `LEGAL` hoặc `ADMIN`, `topic` phải nằm trong danh mục web.
 
 ```powershell
-.\\.venv-law\\Scripts\\python.exe tools/law_rag/pipeline.py collect
-.\\.venv-law\\Scripts\\python.exe tools/law_rag/pipeline.py process
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py collect
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py process
 node tools/catalog/sync-official.cjs
 ```
 
 Bước cuối nhập metadata tài liệu vào `public/category-index.json`, hiện ngay trong `kho-van-ban.html` theo đúng `domain/topic`. Nó **không** tạo phiên bản `published` giả trong SQL, không làm thay đổi `knowledge_version`.
 
-Nếu muốn bật tìm kiếm ngữ nghĩa trong terminal:
+## Dựng chỉ mục tìm kiếm
+
+Cài đầy đủ thư viện RAG/BM25 và dựng chỉ mục theo trình tự `process` → `index` → `bm25_search` → `hybrid_search`:
 
 ```powershell
-.\\.venv-law\\Scripts\\python.exe -m pip install -r tools/law_rag/requirements-rag.txt
-.\\.venv-law\\Scripts\\python.exe tools/law_rag/pipeline.py index
-.\\.venv-law\\Scripts\\python.exe tools/law_rag/search.py "Điều kiện hưởng trợ cấp thất nghiệp?" --domain LEGAL
+.\.venv\Scripts\python.exe -m pip install -r tools/law_rag/requirements-rag.txt
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py process
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py index
+.\.venv\Scripts\python.exe tools/law_rag/bm25_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --limit 5
+.\.venv\Scripts\python.exe tools/law_rag/hybrid_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --rrf-k 60 --limit 5
+```
+
+Hoặc truy vấn ngữ nghĩa thuần qua ChromaDB:
+
+```powershell
+.\.venv\Scripts\python.exe tools/law_rag/search.py "Điều kiện hưởng trợ cấp thất nghiệp?" --domain LEGAL
 ```
 
 Trích xuất PDF scan cần OCR tiếng Việt và kiểm định chất lượng riêng. Mục `verified:false` có chủ đích. Đừng hiển thị tài liệu chưa duyệt như thông tin luật chính thức có hiệu lực.

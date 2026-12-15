@@ -59,6 +59,17 @@ Xem [báo cáo chỉnh sửa](docs/BAO_CAO_CHUAN_HOA_DU_AN.md) và [hướng d�
 
 ## Cập nhật tiếp nhận tài liệu có kiểm soát (11/10/2026)
 
-Bản hiện tại có lệnh CLI `.\.venv-law\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn chi tiết](docs/CAP_NHAT_GIAI_DOAN_1_TIEP_NHAN_TAI_LIEU.md) và [kiểm thử](tools/law_rag/test_import_local.py).
+Bản hiện tại có lệnh CLI `.\.venv\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn chi tiết](docs/CAP_NHAT_GIAI_DOAN_1_TIEP_NHAN_TAI_LIEU.md) và [kiểm thử](tools/law_rag/test_import_local.py).
 
-**Lưu ý Python trên Windows:** tạo `.venv-law` bằng `py -3 -m venv .venv-law`, cài thư viện bằng `.\.venv-law\Scripts\python.exe -m pip install -r tools/law_rag/requirements.txt`, và sử dụng chính tệp `python.exe` đó khi chạy `test_import_local.py`. Không xóa `.venv-law` để khắc phục lỗi kiểm thử tên tệp.
+**Lưu ý Python trên Windows:** tạo `.venv` bằng `py -3 -m venv .venv`, cài thư viện bằng `.\.venv\Scripts\python.exe -m pip install -r tools/law_rag/requirements-rag.txt`, và sử dụng chính tệp `python.exe` đó khi chạy `test_import_local.py` hoặc các script RAG. Không xóa `.venv` để khắc phục lỗi kiểm thử tên tệp.
+
+## Dựng chỉ mục tìm kiếm
+
+Trình tự dựng chỉ mục và kiểm tra truy hồi RAG cục bộ (`process` → `index` → `bm25_search` → `hybrid_search`):
+
+```powershell
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py process
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py index
+.\.venv\Scripts\python.exe tools/law_rag/bm25_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --limit 5
+.\.venv\Scripts\python.exe tools/law_rag/hybrid_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --rrf-k 60 --limit 5
+```
