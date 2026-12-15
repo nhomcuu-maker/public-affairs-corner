@@ -18,6 +18,7 @@ if str(_THIS_DIR) not in sys.path:
 from bm25_search import BM25Index, load_chunks, tokenize
 from eval_hit5 import compute_hit_at_k, compute_hit_rank, evaluate, parse_gold_ids
 from hybrid_search import DenseChromaRetriever, RetrievalError, rrf_fuse
+from search import count_filtered_corpus, format_empty_info, run_semantic_search
 
 
 SAMPLE_CHUNKS = [
@@ -380,6 +381,132 @@ class TestG1RetrievalErrors(unittest.TestCase):
             )
             self.assertEqual(cp_search.returncode, 2, cp_search.stderr)
             self.assertIn("RETRIEVAL_ERROR", cp_search.stderr)
+
+
+class _FakeGetCollection:
+    """Fake Chroma collection supporting get(where=..., include=...) with domain/topic/$and."""
+
+    def __init__(self, items=None, exc=None):
+        self._items = items or []  # list of (id, metadata_dict)
+        self._exc = exc
+        self.get_calls = 0
+        self.last_where = None
+
+    @staticmethod
+    def _matches(meta: dict, where: dict | None) -> bool:
+        if not where:
+            return True
+        if "$and" in where:
+            return all(_FakeGetCollection._matches(meta, clause) for clause in where["$and"])
+        return all(meta.get(k) == v for k, v in where.items())
+
+    def get(self, where=None, include=None):
+        self.get_calls += 1
+        self.last_where = where
+        if self._exc is not None:
+            raise self._exc
+        ids, metas = [], []
+        for cid, meta in self._items:
+            if self._matches(meta, where):
+                ids.append(cid)
+                metas.append(meta)
+        return {"ids": ids, "metadatas": metas}
+
+    def query(self, **kwargs):
+        return {"ids": [[]], "metadatas": [[]], "documents": [[]], "distances": [[]]}
+
+
+class TestF2CountFilteredCorpus(unittest.TestCase):
+    def test_F2a_all_five_unverified(self) -> None:
+        col = _FakeGetCollection([(f"c{i}", {"domain": "LEGAL", "topic": "T1", "verified": False}) for i in range(5)])
+        self.assertEqual(count_filtered_corpus(col), (5, 5))
+
+    def test_F2b_mixed_verified_and_missing_key(self) -> None:
+        col = _FakeGetCollection(
+            [
+                ("c1", {"domain": "LEGAL", "verified": True}),
+                ("c2", {"domain": "LEGAL", "verified": True}),
+                ("c3", {"domain": "LEGAL", "verified": False}),
+                ("c4", {"domain": "LEGAL", "verified": False}),
+                ("c5", {"domain": "LEGAL"}),  # missing verified key
+            ]
+        )
+        self.assertEqual(count_filtered_corpus(col), (5, 3))
+
+    def test_F2c_filter_by_domain_legal(self) -> None:
+        col = _FakeGetCollection(
+            [
+                ("l1", {"domain": "LEGAL", "topic": "A", "verified": True}),
+                ("l2", {"domain": "LEGAL", "topic": "B", "verified": False}),
+                ("a1", {"domain": "ADMIN", "topic": "A", "verified": False}),
+                ("s1", {"domain": "SCAM", "topic": "C", "verified": False}),
+            ]
+        )
+        self.assertEqual(count_filtered_corpus(col, domain="LEGAL"), (2, 1))
+        self.assertEqual(col.last_where, {"domain": "LEGAL"})
+
+    def test_F2d_filter_by_topic(self) -> None:
+        col = _FakeGetCollection(
+            [
+                ("c1", {"domain": "LEGAL", "topic": "Việc làm", "verified": False}),
+                ("c2", {"domain": "ADMIN", "topic": "Việc làm", "verified": True}),
+                ("c3", {"domain": "LEGAL", "topic": "Thuế", "verified": False}),
+            ]
+        )
+        self.assertEqual(count_filtered_corpus(col, topic="Việc làm"), (2, 1))
+        self.assertEqual(col.last_where, {"topic": "Việc làm"})
+
+    def test_F2e_filter_by_domain_and_topic_uses_and(self) -> None:
+        col = _FakeGetCollection(
+            [
+                ("c1", {"domain": "LEGAL", "topic": "Việc làm", "verified": False}),
+                ("c2", {"domain": "LEGAL", "topic": "Việc làm", "verified": True}),
+                ("c3", {"domain": "ADMIN", "topic": "Việc làm", "verified": False}),
+                ("c4", {"domain": "LEGAL", "topic": "Thuế", "verified": False}),
+            ]
+        )
+        self.assertEqual(count_filtered_corpus(col, domain="LEGAL", topic="Việc làm"), (2, 1))
+        self.assertEqual(col.last_where, {"$and": [{"domain": "LEGAL"}, {"topic": "Việc làm"}]})
+
+    def test_F2f_nonempty_collection_zero_matches_on_filter(self) -> None:
+        col = _FakeGetCollection([("c1", {"domain": "LEGAL", "topic": "Thuế", "verified": False})])
+        n, m = count_filtered_corpus(col, domain="ADMIN", topic="Hộ chiếu")
+        self.assertEqual((n, m), (0, 0))
+        info = format_empty_info(n, m, only_verified=True)
+        self.assertEqual(info, "INFO: 0 kết quả; corpus=0 đoạn, loại vì chưa duyệt=0")
+
+    def test_F2g_format_empty_info_only_verified_false(self) -> None:
+        info = format_empty_info(10, 7, only_verified=False)
+        self.assertEqual(info, "INFO: 0 kết quả; corpus=10 đoạn, loại vì chưa duyệt=0")
+
+    def test_F2h_duplicate_ids_deduplicated(self) -> None:
+        col = _FakeGetCollection(
+            [
+                ("dup1", {"domain": "LEGAL", "verified": False}),
+                ("dup1", {"domain": "LEGAL", "verified": False}),
+                ("u2", {"domain": "LEGAL", "verified": True}),
+            ]
+        )
+        self.assertEqual(count_filtered_corpus(col), (2, 1))
+
+    def test_F2i_get_runtime_error_raises_retrieval_error_with_cause(self) -> None:
+        root_exc = RuntimeError("sqlite read error")
+        col = _FakeGetCollection(exc=root_exc)
+        with self.assertRaises(RetrievalError) as cm:
+            count_filtered_corpus(col, domain="LEGAL")
+        self.assertIs(cm.exception.__cause__, root_exc)
+
+    def test_F2k_unavailable_empty_collection_raises_without_calling_get(self) -> None:
+        col = _FakeGetCollection(items=[])
+        empty_dense = _make_fake_dense(
+            collection=col,
+            available=False,
+            count=0,
+            status_note="Collection 'gds_legal_v1' is empty (0 chunks)",
+        )
+        with self.assertRaises(RetrievalError):
+            run_semantic_search("trợ cấp", retriever=empty_dense, only_verified=True)
+        self.assertEqual(col.get_calls, 0)
 
 
 if __name__ == "__main__":

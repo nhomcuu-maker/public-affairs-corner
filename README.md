@@ -91,7 +91,11 @@ Trình tự dựng chỉ mục và kiểm tra truy hồi RAG cục bộ (`proces
 ```
 
 **Lưu ý về bộ lọc kiểm duyệt và mã thoát (exit code):**
-- Ở chế độ trả lời mặc định, các script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn có `verified=true`**.
-- Tại lần kiểm tra ngày **15/12/2026**, toàn bộ **389/389 đoạn** trong kho thử nghiệm đều đang ở trạng thái chưa duyệt (`verified=false`; đây là số liệu tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Do đó, việc trả về kết quả rỗng khi chưa có dữ liệu được duyệt qua quy trình 3 vai trò là **hành vi đúng theo thiết kế**, không phải lỗi hệ thống.
-- **Kết quả rỗng hợp lệ:** trả về **exit code 0** kèm một dòng chẩn đoán ra stderr dạng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>`.
-- **Lỗi truy xuất (ChromaDB thiếu collection, chỉ mục hỏng hoặc truy vấn lỗi):** trả về **exit code 2** kèm dòng `RETRIEVAL_ERROR: ...` ra stderr, không che giấu lỗi thành kết quả rỗng.
+- Ở chế độ trả lời mặc định, cả ba script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn có `verified=true`**.
+- Tại lần kiểm tra ngày **15/12/2026**, toàn bộ **389/389 đoạn** trong kho thử nghiệm đều đang ở trạng thái chưa duyệt (`verified=false`; đây là số liệu tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Việc trả về kết quả rỗng khi chưa có dữ liệu được duyệt qua quy trình 3 vai trò là **hành vi đúng theo thiết kế**, không phải lỗi hệ thống.
+- **`search.py` và `hybrid_search.py` khi kết quả rỗng hợp lệ:** trả về **exit code 0** kèm một dòng chẩn đoán ra stderr dạng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>`, trong đó:
+  - `N` là tổng số đoạn khớp bộ lọc `--domain`/`--topic` hiện hành trước khi áp bộ lọc `verified` (với `search.py` đếm trên collection Chroma; với `hybrid_search.py` đếm trên `chunks.jsonl`).
+  - `M` là **số đoạn chưa duyệt trong phạm vi bộ lọc `--domain`/`--topic`**, không phải số đoạn thực tế bị loại khỏi kết quả top-k của câu truy vấn cụ thể.
+  - Phân biệt rõ hai trường hợp với ChromaDB: nếu collection **có dữ liệu** nhưng bộ lọc `--domain`/`--topic` không khớp đoạn nào thì là kết quả rỗng hợp lệ (`corpus=0 đoạn, loại vì chưa duyệt=0`, **exit code 0**); nếu collection **rỗng (0 đoạn) hoặc không sẵn sàng** thì báo `RETRIEVAL_ERROR` (**exit code 2**).
+- **`bm25_search.py`:** đọc trực tiếp `chunks.jsonl` và **không sử dụng ChromaDB** nên không phát sinh `RETRIEVAL_ERROR` hay dòng `INFO`. Khi kết quả rỗng hợp lệ, lệnh thoát với **exit code 0**, `stdout` và `stderr` đều rỗng; khi thiếu tệp `chunks.jsonl` (trỏ `--chunks` tới tệp không tồn tại), lệnh thoát với **exit code 1** và báo lỗi `FileNotFoundError`.
+- **Lỗi truy xuất (`RETRIEVAL_ERROR` + exit code 2):** chỉ áp dụng cho `search.py`, `hybrid_search.py` và `eval_hit5.py` khi ChromaDB thiếu collection, collection rỗng/không sẵn sàng hoặc truy vấn lỗi (không che giấu lỗi thành kết quả rỗng hay `Hit@5 = 0%`).

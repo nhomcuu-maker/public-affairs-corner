@@ -40,10 +40,11 @@ Hoặc truy vấn ngữ nghĩa thuần qua ChromaDB:
 ```
 
 **Lưu ý về bộ lọc kiểm duyệt và mã thoát (exit code):**
-- Mặc định ở chế độ trả lời, các script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn `verified=true`**.
+- Mặc định ở chế độ trả lời, cả ba script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn `verified=true`**.
 - Tại lần kiểm tra ngày **15/12/2026**, kho dữ liệu mẫu có **389/389 đoạn** chưa duyệt (`verified=false`; số liệu ghi nhận tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Kết quả rỗng khi chưa có đoạn nào được duyệt là **hành vi đúng theo thiết kế** cho tới khi tài liệu đi qua quy trình kiểm duyệt 3 vai trò.
-- **Kết quả rỗng hợp lệ:** trả về **exit code 0** kèm dòng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>` trên stderr.
-- **Lỗi truy xuất:** trả về **exit code 2** kèm dòng `RETRIEVAL_ERROR: ...` trên stderr (không biến lỗi ChromaDB thành kết quả rỗng).
+- **`search.py` và `hybrid_search.py` khi kết quả rỗng hợp lệ:** trả về **exit code 0** kèm dòng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>` trên stderr (`N` đếm theo bộ lọc `--domain`/`--topic` trên collection Chroma với `search.py`, hoặc trên `chunks.jsonl` với `hybrid_search.py`; `M` là **số đoạn chưa duyệt trong phạm vi bộ lọc**, không phải số đoạn bị loại khỏi kết quả của câu truy vấn). Nếu collection Chroma **có dữ liệu** nhưng bộ lọc không khớp đoạn nào thì trả `corpus=0`, **exit code 0**; nếu collection Chroma **rỗng (0 đoạn) hoặc không sẵn sàng** thì báo `RETRIEVAL_ERROR`, **exit code 2**.
+- **`bm25_search.py`:** không sử dụng ChromaDB, nên không in dòng `INFO` hay `RETRIEVAL_ERROR`. Khi kết quả rỗng hợp lệ: **exit code 0**, `stdout` và `stderr` rỗng; khi thiếu tệp `chunks.jsonl`: **exit code 1** (`FileNotFoundError`).
+- **`RETRIEVAL_ERROR` + exit code 2:** chỉ áp dụng cho `search.py`, `hybrid_search.py` và `eval_hit5.py` khi lỗi truy xuất hoặc ChromaDB không sẵn sàng (không biến lỗi thành kết quả rỗng).
 
 Trích xuất PDF scan cần OCR tiếng Việt và kiểm định chất lượng riêng. Mục `verified:false` có chủ đích. Đừng hiển thị tài liệu chưa duyệt như thông tin luật chính thức có hiệu lực.
 
