@@ -5,6 +5,7 @@ Uses synthetic in-memory/temp fixtures only; requires no ML model or network.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ if str(_THIS_DIR) not in sys.path:
 
 from bm25_search import BM25Index, load_chunks, tokenize
 from eval_hit5 import compute_hit_at_k, compute_hit_rank, evaluate, parse_gold_ids
-from hybrid_search import rrf_fuse
+from hybrid_search import DenseChromaRetriever, RetrievalError, rrf_fuse
 
 
 SAMPLE_CHUNKS = [
@@ -204,6 +205,181 @@ class TestParseGoldIdsAndHitAt5(unittest.TestCase):
             # doc3-0 has verified=False, so only 2/3 hit when only_verified=True
             self.assertEqual(rep_ver["metrics"]["bm25_whitespace"]["hits"], 2)
             self.assertEqual(rep_ver["chunks_count"], 3)
+
+
+class _FakeModel:
+    def encode(self, query, normalize_embeddings=True):
+        class _Vec:
+            def tolist(self_inner):
+                return [0.1, 0.2, 0.3]
+
+        return _Vec()
+
+
+class _FakeCollection:
+    def __init__(self, response=None, exc=None):
+        self._response = response or {"ids": [[]], "metadatas": [[]], "documents": [[]], "distances": [[]]}
+        self._exc = exc
+
+    def query(self, **kwargs):
+        if self._exc is not None:
+            raise self._exc
+        return self._response
+
+
+def _make_fake_dense(collection=None, available=True, count=2, status_note="Fake ready"):
+    r = DenseChromaRetriever.__new__(DenseChromaRetriever)
+    r.chroma_path = Path("fake-chroma")
+    r.collection_name = "gds_legal_v1"
+    r.model_name = "fake-model"
+    r._collection = collection
+    r._model = _FakeModel()
+    r.available = available
+    r.count = count
+    r.status_note = status_note
+    return r
+
+
+class TestG1RetrievalErrors(unittest.TestCase):
+    def test_G1a_fake_collection_returns_two_verified_results(self) -> None:
+        col = _FakeCollection(
+            response={
+                "ids": [["doc1-0", "doc2-0"]],
+                "metadatas": [
+                    [
+                        {"title": "Doc 1", "domain": "LEGAL", "topic": "T1", "url": "", "verified": True},
+                        {"title": "Doc 2", "domain": "ADMIN", "topic": "T2", "url": "", "verified": True},
+                    ]
+                ],
+                "documents": [["Noi dung 1", "Noi dung 2"]],
+                "distances": [[0.11, 0.22]],
+            }
+        )
+        dense = _make_fake_dense(collection=col, available=True, count=2)
+        res = dense.search("trợ cấp", limit=5, only_verified=True)
+        self.assertEqual(len(res), 2)
+        self.assertEqual([x["id"] for x in res], ["doc1-0", "doc2-0"])
+        self.assertTrue(all(x["verified"] for x in res))
+
+    def test_G1b_fake_collection_returns_empty_list_no_error(self) -> None:
+        col = _FakeCollection(response={"ids": [[]], "metadatas": [[]], "documents": [[]], "distances": [[]]})
+        dense = _make_fake_dense(collection=col, available=True, count=2)
+        res = dense.search("khong khop", limit=5, only_verified=True)
+        self.assertEqual(res, [])
+
+    def test_G1c_unverified_only_returns_empty_when_only_verified(self) -> None:
+        col = _FakeCollection(
+            response={
+                "ids": [["doc1-1"]],
+                "metadatas": [[{"title": "Draft", "domain": "LEGAL", "topic": "T1", "url": "", "verified": False}]],
+                "documents": [["Ban nhap"]],
+                "distances": [[0.1]],
+            }
+        )
+        dense = _make_fake_dense(collection=col, available=True, count=1)
+        res = dense.search("nhap", limit=5, only_verified=True)
+        self.assertEqual(res, [])
+
+    def test_G1d_collection_query_runtime_error_raises_retrieval_error_with_cause(self) -> None:
+        root_exc = RuntimeError("corrupt HNSW index")
+        col = _FakeCollection(exc=root_exc)
+        dense = _make_fake_dense(collection=col, available=True, count=2)
+        with self.assertRaises(RetrievalError) as cm:
+            dense.search("trợ cấp", limit=5, only_verified=True)
+        self.assertIs(cm.exception.__cause__, root_exc)
+
+    def test_G1e_unavailable_retriever_raises_retrieval_error(self) -> None:
+        dense = _make_fake_dense(collection=None, available=False, count=0, status_note="Collection missing")
+        with self.assertRaises(RetrievalError) as cm:
+            dense.search("trợ cấp", limit=5, only_verified=True)
+        self.assertIn("Collection missing", str(cm.exception))
+
+    def test_G1f_evaluate_with_failing_dense_does_not_report_zero_hit5(self) -> None:
+        col = _FakeCollection(exc=RuntimeError("chroma crashed"))
+        failing_dense = _make_fake_dense(collection=col, available=True, count=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            chunks_file = Path(tmp) / "chunks.jsonl"
+            chunks_file.write_text(
+                "\n".join(json.dumps(c, ensure_ascii=False) for c in SAMPLE_CHUNKS) + "\n",
+                encoding="utf-8",
+            )
+            eval_rows = [{"row": 1, "question": "Thông tư 117/2026/TT-BTC", "gold_chunk_ids": {"doc1-0"}}]
+            rep = evaluate(
+                eval_rows=eval_rows,
+                methods=["dense", "hybrid_whitespace"],
+                k=5,
+                chunks_path=chunks_file,
+                dense_retriever=failing_dense,
+                only_verified=False,
+            )
+            self.assertIn("dense", rep["errors"])
+            self.assertIn("hybrid_whitespace", rep["errors"])
+            self.assertNotIn("hit@5", rep["metrics"]["dense"])
+            self.assertNotIn("hit@5", rep["metrics"]["hybrid_whitespace"])
+            self.assertIn("error", rep["metrics"]["dense"])
+
+    def test_G1g_evaluate_bm25_whitespace_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            chunks_file = Path(tmp) / "chunks.jsonl"
+            chunks_file.write_text(
+                "\n".join(json.dumps(c, ensure_ascii=False) for c in SAMPLE_CHUNKS) + "\n",
+                encoding="utf-8",
+            )
+            eval_rows = [
+                {"row": 1, "question": "Thông tư 117/2026/TT-BTC miễn giảm phí", "gold_chunk_ids": {"doc1-0"}},
+                {"row": 2, "question": "cấp hộ chiếu phổ thông trực tuyến", "gold_chunk_ids": {"doc4-0"}},
+            ]
+            rep = evaluate(
+                eval_rows=eval_rows,
+                methods=["bm25_whitespace"],
+                k=5,
+                chunks_path=chunks_file,
+                only_verified=True,
+            )
+            self.assertEqual(rep["errors"], {})
+            self.assertEqual(rep["metrics"]["bm25_whitespace"]["hit@5"], 1.0)
+
+    def test_G1h_cli_search_and_hybrid_exit_2_on_retrieval_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_chroma = Path(tmp) / "nonexistent_chroma_dir"
+            chunks_file = Path(tmp) / "chunks.jsonl"
+            chunks_file.write_text(
+                "\n".join(json.dumps(c, ensure_ascii=False) for c in SAMPLE_CHUNKS) + "\n",
+                encoding="utf-8",
+            )
+            cp_hybrid = subprocess.run(
+                [
+                    sys.executable,
+                    str(_THIS_DIR / "hybrid_search.py"),
+                    "trợ cấp",
+                    "--tokenizer",
+                    "whitespace",
+                    "--chunks",
+                    str(chunks_file),
+                    "--chroma",
+                    str(missing_chroma),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(cp_hybrid.returncode, 2, cp_hybrid.stderr)
+            self.assertIn("RETRIEVAL_ERROR", cp_hybrid.stderr)
+
+            cp_search = subprocess.run(
+                [
+                    sys.executable,
+                    str(_THIS_DIR / "search.py"),
+                    "trợ cấp",
+                    "--chroma",
+                    str(missing_chroma),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(cp_search.returncode, 2, cp_search.stderr)
+            self.assertIn("RETRIEVAL_ERROR", cp_search.stderr)
 
 
 if __name__ == "__main__":

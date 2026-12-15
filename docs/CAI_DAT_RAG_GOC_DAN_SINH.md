@@ -39,6 +39,12 @@ Hoặc truy vấn ngữ nghĩa thuần qua ChromaDB:
 .\.venv\Scripts\python.exe tools/law_rag/search.py "Điều kiện hưởng trợ cấp thất nghiệp?" --domain LEGAL
 ```
 
+**Lưu ý về bộ lọc kiểm duyệt và mã thoát (exit code):**
+- Mặc định ở chế độ trả lời, các script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn `verified=true`**.
+- Tại lần kiểm tra ngày **15/12/2026**, kho dữ liệu mẫu có **389/389 đoạn** chưa duyệt (`verified=false`; số liệu ghi nhận tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Kết quả rỗng khi chưa có đoạn nào được duyệt là **hành vi đúng theo thiết kế** cho tới khi tài liệu đi qua quy trình kiểm duyệt 3 vai trò.
+- **Kết quả rỗng hợp lệ:** trả về **exit code 0** kèm dòng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>` trên stderr.
+- **Lỗi truy xuất:** trả về **exit code 2** kèm dòng `RETRIEVAL_ERROR: ...` trên stderr (không biến lỗi ChromaDB thành kết quả rỗng).
+
 Trích xuất PDF scan cần OCR tiếng Việt và kiểm định chất lượng riêng. Mục `verified:false` có chủ đích. Đừng hiển thị tài liệu chưa duyệt như thông tin luật chính thức có hiệu lực.
 
 ## Phạm vi chưa hoàn thành

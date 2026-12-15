@@ -89,3 +89,9 @@ Trình tự dựng chỉ mục và kiểm tra truy hồi RAG cục bộ (`proces
 .\.venv\Scripts\python.exe tools/law_rag/bm25_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --limit 5
 .\.venv\Scripts\python.exe tools/law_rag/hybrid_search.py "thủ tục hưởng trợ cấp thất nghiệp" --tokenizer underthesea --rrf-k 60 --limit 5
 ```
+
+**Lưu ý về bộ lọc kiểm duyệt và mã thoát (exit code):**
+- Ở chế độ trả lời mặc định, các script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn có `verified=true`**.
+- Tại lần kiểm tra ngày **15/12/2026**, toàn bộ **389/389 đoạn** trong kho thử nghiệm đều đang ở trạng thái chưa duyệt (`verified=false`; đây là số liệu tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Do đó, việc trả về kết quả rỗng khi chưa có dữ liệu được duyệt qua quy trình 3 vai trò là **hành vi đúng theo thiết kế**, không phải lỗi hệ thống.
+- **Kết quả rỗng hợp lệ:** trả về **exit code 0** kèm một dòng chẩn đoán ra stderr dạng `INFO: 0 kết quả; corpus=<N> đoạn, loại vì chưa duyệt=<M>`.
+- **Lỗi truy xuất (ChromaDB thiếu collection, chỉ mục hỏng hoặc truy vấn lỗi):** trả về **exit code 2** kèm dòng `RETRIEVAL_ERROR: ...` ra stderr, không che giấu lỗi thành kết quả rỗng.

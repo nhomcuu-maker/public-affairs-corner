@@ -30,6 +30,10 @@ COLLECTION_NAME = "gds_legal_v1"
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
+class RetrievalError(RuntimeError):
+    """Raised when a retrieval backend (e.g. ChromaDB) is unavailable or fails."""
+
+
 class DenseChromaRetriever:
     """Read-only wrapper over the existing ChromaDB collection."""
 
@@ -111,7 +115,9 @@ class DenseChromaRetriever:
         only_verified: bool = True,
     ) -> list[dict[str, Any]]:
         if not self.available or self._collection is None or self.count == 0:
-            return []
+            raise RetrievalError(
+                f"Dense Chroma retriever unavailable: {self.status_note or 'collection not ready'}"
+            )
 
         model = self._ensure_model()
         where: dict[str, Any] = {}
@@ -135,8 +141,10 @@ class DenseChromaRetriever:
 
         try:
             res = self._collection.query(**query_kwargs)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RetrievalError(
+                f"ChromaDB query failed: {type(exc).__name__}: {exc}"
+            ) from exc
         ids = (res.get("ids") or [[]])[0]
         metadatas = (res.get("metadatas") or [[]])[0]
         documents = (res.get("documents") or [[]])[0]
@@ -339,14 +347,35 @@ def main() -> None:
         topic=args.topic,
         only_verified=args.only_verified,
     )
-    if not retriever.dense.available:
+    try:
+        results = retriever.search(
+            args.question,
+            limit=args.limit,
+            candidate_k=args.candidate_k,
+        )
+    except RetrievalError as exc:
+        print(f"RETRIEVAL_ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
+        sys.exit(2)
+
+    if not results:
+        all_chunks = load_chunks(
+            args.chunks,
+            domain=args.domain,
+            topic=args.topic,
+            only_verified=False,
+        )
+        unverified_count = (
+            sum(1 for c in all_chunks if not bool(c.get("verified", False)))
+            if args.only_verified
+            else 0
+        )
         print(
-            f"[WARN] Dense Chroma retriever unavailable ({retriever.dense.status_note}); "
-            "falling back to BM25 component in RRF.",
+            f"INFO: 0 kết quả; corpus={len(all_chunks)} đoạn, loại vì chưa duyệt={unverified_count}",
             file=sys.stderr,
         )
+        return
 
-    for item in retriever.search(args.question, limit=args.limit, candidate_k=args.candidate_k):
+    for item in results:
         print(json.dumps(item, ensure_ascii=False))
 
 
