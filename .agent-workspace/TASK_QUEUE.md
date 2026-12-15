@@ -1,6 +1,6 @@
 # TASK_QUEUE — Việc chuẩn bị giao cho Antigravity
 
-Trạng thái: **Đợt 1 ĐÃ GIAO** (Project Owner duyệt 15/12/2026; gói bàn giao: `HANDOFF_DOT1.md`). Đợt 2–3: chờ D1–D8.
+Trạng thái: **Đợt 1 và 1b ĐÃ GIAO; Q-FIX-01b chờ duyệt; chưa merge** — (Project Owner duyệt 15/12/2026; gói bàn giao: `HANDOFF_DOT1.md`). Đợt 2–3: chờ D1–D8.
 
 | TASK | Trạng thái | Người thực hiện | Kết quả review |
 |---|---|---|---|
@@ -9,9 +9,10 @@ Trạng thái: **Đợt 1 ĐÃ GIAO** (Project Owner duyệt 15/12/2026; gói b�
 | Q-SEC-02 | Xong (`14278b6`) | Antigravity | ĐẠT |
 | Q-DOC-02 | Xong (`7d3e38a`) | Antigravity | ĐẠT (góp ý G3 để sau) |
 | Q-EVAL-01 | Xong (`eda6981`) | Antigravity | ĐẠT (G4, G5 ghi nhận) |
-| Q-RAG-03 | Xong (`85b3f24`) | Antigravity | ĐẠT, cần sửa G1 |
-| Q-DB-02 | P2–P5, A–D đã duyệt; chờ PO commit P4 và gửi `P1: DUYỆT THỰC THI ĐỢT 1B` (`HANDOFF_DOT1B.md`) | Antigravity | — |
-| Q-FIX-01 | P2–P5, A–D đã duyệt; chờ PO commit P4 và gửi `P1: DUYỆT THỰC THI ĐỢT 1B` (`HANDOFF_DOT1B.md`) | Antigravity | — |
+| Q-RAG-03 | Xong (`85b3f24`) | Antigravity | ĐẠT; G1 đã sửa ở Q-FIX-01 |
+| Q-DB-02 | Xong (`b71c55f`) | Antigravity | ĐẠT (REVIEW_DOT1B); B1 đã khắc phục. F1 (quy trình harness) chờ giải trình |
+| Q-FIX-01 | Xong (`02122af`) | Antigravity | G1 ĐẠT; F2, F3 cần sửa (REVIEW_DOT1B) |
+| Q-FIX-01b | Q1 duyệt có điều kiện (đã cập nhật), Q2–Q4 đồng ý; chờ PO commit Q3 và xác nhận cuối (`HANDOFF_Q-FIX-01B.md`) | Antigravity | — |
 Quy tắc chung cho mọi TASK:
 - Đọc `PROJECT_MASTER_CONTEXT.md` trước; chỉ mở các tệp liệt kê.
 - Chỉ sửa tệp trong mục "Được sửa". Không cài gói npm/pip mới, không đổi schema, không sửa `bao-cao/`, trừ khi TASK ghi rõ.
