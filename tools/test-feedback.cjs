@@ -26,6 +26,20 @@ test('Receipt has HMAC signature',()=>assert.equal(token.split('.').length,2));
 test('Receipt does not expose original question',()=>assert(!Buffer.from(token.split('.')[0],'base64url').toString().includes('Do not save me')));
 test('Tampered receipt rejected',()=>assert.throws(()=>service.verify(token+'x')));
 test('Forged answer metadata not taken from client',()=>{const x=service.verify(token);assert.equal(x.scope,'public');assert.equal(x.count,0);});
+test('Receipt preserves SAFETY_GUIDANCE on verify',()=>{
+  const safetyToken=service.issue({mode:'PUBLISHED_ONLY',status:'SAFETY_GUIDANCE',intent:'SAFETY',evidence:[]});
+  const verified=service.verify(safetyToken);
+  assert.equal(verified.status,'SAFETY_GUIDANCE');
+  assert.equal(verified.intent,'SAFETY');
+});
+test('Preserves NEEDS_CLARIFICATION and OUT_OF_SCOPE and maps unknown to UNKNOWN',()=>{
+  for(const st of ['NEEDS_CLARIFICATION','OUT_OF_SCOPE','RETRIEVAL_ONLY','AI_GENERATED','PROVIDER_UNAVAILABLE']){
+    const t=service.issue({mode:'PUBLISHED_ONLY',status:st,intent:'GENERAL',evidence:[]});
+    assert.equal(service.verify(t).status,st);
+  }
+  const unknownToken=service.issue({mode:'PUBLISHED_ONLY',status:'SOMETHING_UNEXPECTED',intent:'GENERAL',evidence:[]});
+  assert.equal(service.verify(unknownToken).status,'UNKNOWN');
+});
 (async()=>{
   let i=0;async function asyncTest(name,fn){await fn();console.log('PASS A'+(++i)+': '+name);}
   await asyncTest('Submit feedback writes parameterized SQL',async()=>{const v=await service.submit({receipt:token,vote:'not_helpful',reason:'missing_source'});assert(v.ok);assert(captures[0].q.includes('INSERT dbo.assistant_feedback'));assert(!captures[0].q.includes(token));});
