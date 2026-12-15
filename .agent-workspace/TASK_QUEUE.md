@@ -4,12 +4,14 @@ Trạng thái: **Đợt 1 ĐÃ GIAO** (Project Owner duyệt 15/12/2026; gói b�
 
 | TASK | Trạng thái | Người thực hiện | Kết quả review |
 |---|---|---|---|
-| Q-RAG-02 | Đã giao | Antigravity | — |
-| Q-BE-03 | Đã giao | Antigravity | — |
-| Q-SEC-02 | Đã giao | Antigravity | — |
-| Q-DOC-02 | Đã giao | Antigravity | — |
-| Q-EVAL-01 | Đã giao | Antigravity | — |
-| Q-RAG-03 | Đã giao | Antigravity | — |
+| Q-RAG-02 | Xong (`cdaee06`) | Antigravity | ĐẠT |
+| Q-BE-03 | Xong (`2c31cb8`) | Antigravity | ĐẠT mã; chặn merge đến khi Q-DB-02 đạt (REVIEW_DOT1 B1) |
+| Q-SEC-02 | Xong (`14278b6`) | Antigravity | ĐẠT |
+| Q-DOC-02 | Xong (`7d3e38a`) | Antigravity | ĐẠT (góp ý G3 để sau) |
+| Q-EVAL-01 | Xong (`eda6981`) | Antigravity | ĐẠT (G4, G5 ghi nhận) |
+| Q-RAG-03 | Xong (`85b3f24`) | Antigravity | ĐẠT, cần sửa G1 |
+| Q-DB-02 | P2–P5, A–D đã duyệt; chờ PO commit P4 và gửi `P1: DUYỆT THỰC THI ĐỢT 1B` (`HANDOFF_DOT1B.md`) | Antigravity | — |
+| Q-FIX-01 | P2–P5, A–D đã duyệt; chờ PO commit P4 và gửi `P1: DUYỆT THỰC THI ĐỢT 1B` (`HANDOFF_DOT1B.md`) | Antigravity | — |
 Quy tắc chung cho mọi TASK:
 - Đọc `PROJECT_MASTER_CONTEXT.md` trước; chỉ mở các tệp liệt kê.
 - Chỉ sửa tệp trong mục "Được sửa". Không cài gói npm/pip mới, không đổi schema, không sửa `bao-cao/`, trừ khi TASK ghi rõ.
