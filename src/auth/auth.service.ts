@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, scrypt as rawScrypt, timingSafeEqual } from 'node:crypto';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 
 const LIMIT_WINDOW = 15 * 60 * 1000;
@@ -57,34 +57,31 @@ export class AuthService {
     const salt = randomBytes(32);
     const hashed = await kdf(password, salt);
     try {
-      // Single SQL batch + transaction: either both user and credential exist, or neither.
-      const result = await this.db.request()
-        .input('email', sql.NVarChar(254), email)
-        .input('name', sql.NVarChar(180), name)
-        .input('salt', sql.VarBinary(32), salt)
-        .input('hash', sql.VarBinary(64), hashed)
-        .query(`
-          SET XACT_ABORT ON;
-          BEGIN TRY
-            BEGIN TRAN;
-            INSERT dbo.app_user(display_name,email,account_status,created_at)
-              VALUES (@name,@email,N'active',SYSUTCDATETIME());
-            DECLARE @newId BIGINT = CONVERT(BIGINT,SCOPE_IDENTITY());
-            INSERT dbo.auth_credential(user_id,password_salt,password_hash)
-              VALUES (@newId,@salt,@hash);
-            COMMIT TRAN;
-            SELECT @newId AS id;
-          END TRY
-          BEGIN CATCH
-            IF @@TRANCOUNT > 0 ROLLBACK TRAN;
-            THROW;
-          END CATCH;
-        `);
-      return { ok: true, id: result.recordset[0].id, message: 'Đăng ký thành công. Hãy đăng nhập.' };
+      const newId = await this.db.transaction(async (req) => {
+        const uRes = await req()
+          .input('email', sql.NVarChar(254), email)
+          .input('name', sql.NVarChar(180), name)
+          .query(`
+            INSERT INTO app_user (display_name, email, account_status, created_at)
+            VALUES (@name, @email, 'active', NOW())
+            RETURNING id;
+          `);
+        const createdId = Number(uRes.recordset[0].id);
+        await req()
+          .input('newId', sql.BigInt, createdId)
+          .input('salt', sql.VarBinary(32), salt)
+          .input('hash', sql.VarBinary(64), hashed)
+          .query(`
+            INSERT INTO auth_credential (user_id, password_salt, password_hash)
+            VALUES (@newId, @salt, @hash);
+          `);
+        return createdId;
+      });
+      return { ok: true, id: newId, message: 'Đăng ký thành công. Hãy đăng nhập.' };
     } catch (err) {
-      // SQL Server duplicate unique email code 2601/2627; driver may nest originalError.
-      const message = String((err as Error).message ?? '');
-      if (/2601|2627|duplicate|unique index|UX_app_user_email/i.test(message))
+      const e = err as { message?: string; code?: string };
+      const message = String(e.message ?? '');
+      if (e.code === '23505' || /2601|2627|23505|duplicate|unique/i.test(message))
         throw new ConflictException('Email đã được đăng ký');
       throw err;
     }
@@ -96,15 +93,17 @@ export class AuthService {
     rate('login-ip:' + ip, MAX_ATTEMPTS);
     rate('login-email:' + email, MAX_ATTEMPTS);
     const result = await this.db.request().input('email', sql.NVarChar(254), email).query(`
-      SELECT TOP (1) u.id, u.email, u.display_name AS displayName, u.account_status AS accountStatus,
-                     c.password_salt AS salt, c.password_hash AS [hash]
-      FROM dbo.app_user u
-      LEFT JOIN dbo.auth_credential c ON c.user_id=u.id
-      WHERE u.email=@email;
+      SELECT u.id, u.email, u.display_name AS "displayName", u.account_status AS "accountStatus",
+             c.password_salt AS salt, c.password_hash AS hash
+      FROM app_user u
+      LEFT JOIN auth_credential c ON c.user_id = u.id
+      WHERE u.email = @email
+      LIMIT 1;
     `);
-    const found = result.recordset[0];
+    const found = result.recordset[0] as { id: number; email: string; displayName: string; accountStatus: string; salt: Buffer | null; hash: Buffer | string | null } | undefined;
     const computed = await kdf(password, found?.salt ?? fakeSalt);
-    const expected: Buffer = found?.hash ?? fakeHash;
+    const rawHash = found?.hash;
+    const expected: Buffer = rawHash ? (Buffer.isBuffer(rawHash) ? rawHash : Buffer.from(rawHash)) : fakeHash;
     if (!found || found.accountStatus !== 'active' || !found.salt ||
         expected.length !== computed.length || !timingSafeEqual(expected, computed)) {
       throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
@@ -112,42 +111,44 @@ export class AuthService {
     const token = randomBytes(32).toString('hex');
     await this.db.request().input('token', sql.VarBinary(32), sha(token))
       .input('uid', sql.BigInt, found.id)
-      .query(`INSERT dbo.auth_session(token_hash,user_id,expires_at)
-              VALUES (@token,@uid,DATEADD(day,${SESSION_DAYS},SYSUTCDATETIME()));`);
+      .query(`INSERT INTO auth_session (token_hash, user_id, expires_at)
+              VALUES (@token, @uid, NOW() + INTERVAL '${SESSION_DAYS} days');`);
     return { token, user: await this.userProfile(found.id) };
   }
 
   async profile(token: string): Promise<Identity> {
     if (!/^[a-f0-9]{64}$/.test(token)) throw new UnauthorizedException('Bạn chưa đăng nhập');
     const r = await this.db.request().input('token', sql.VarBinary(32), sha(token)).query(`
-      SELECT TOP (1) s.user_id AS id
-      FROM dbo.auth_session s
-      INNER JOIN dbo.app_user u ON u.id=s.user_id
-      WHERE s.token_hash=@token AND s.revoked_at IS NULL AND s.expires_at > SYSUTCDATETIME()
-        AND u.account_status=N'active';
+      SELECT s.user_id AS id
+      FROM auth_session s
+      INNER JOIN app_user u ON u.id = s.user_id
+      WHERE s.token_hash = @token AND s.revoked_at IS NULL AND s.expires_at > NOW()
+        AND u.account_status = 'active'
+      LIMIT 1;
     `);
     if (!r.recordset.length) throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
-    return this.userProfile(r.recordset[0].id);
+    return this.userProfile(Number(r.recordset[0].id));
   }
 
   private async userProfile(id: number): Promise<Identity> {
     const info = await this.db.request().input('id',sql.BigInt,id).query(`
-      SELECT id, display_name AS displayName, email FROM dbo.app_user
-      WHERE id=@id AND account_status=N'active';
+      SELECT id, display_name AS "displayName", email FROM app_user
+      WHERE id = @id AND account_status = 'active';
     `);
     if (!info.recordset.length) throw new UnauthorizedException();
     const roles = await this.db.request().input('id',sql.BigInt,id).query(`
-      SELECT r.role_code AS roleCode FROM dbo.user_role ur
-      JOIN dbo.[role] r ON r.id=ur.role_id WHERE ur.user_id=@id ORDER BY r.role_code;
+      SELECT r.role_code AS "roleCode" FROM user_role ur
+      JOIN role r ON r.id = ur.role_id WHERE ur.user_id = @id ORDER BY r.role_code;
     `);
-    return { ...info.recordset[0], roles: roles.recordset.map((x: {roleCode: string})=>x.roleCode) };
+    const u = info.recordset[0] as { id: number; displayName: string; email: string };
+    return { ...u, roles: roles.recordset.map((x: Record<string, unknown>) => String(x.roleCode)) };
   }
 
   async logout(token: string): Promise<void> {
     if (!/^[a-f0-9]{64}$/.test(token)) return;
     await this.db.request().input('token',sql.VarBinary(32),sha(token)).query(`
-      UPDATE dbo.auth_session SET revoked_at=SYSUTCDATETIME()
-      WHERE token_hash=@token AND revoked_at IS NULL;
+      UPDATE auth_session SET revoked_at = NOW()
+      WHERE token_hash = @token AND revoked_at IS NULL;
     `);
   }
 }

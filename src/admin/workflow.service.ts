@@ -2,7 +2,7 @@ import {
   BadRequestException, ConflictException, ForbiddenException,
   Injectable, NotFoundException,
 } from '@nestjs/common';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
 
@@ -46,15 +46,16 @@ export class WorkflowService {
 
   private async meta(id: number) {
     const r = await this.db.request().input('id', sql.BigInt, id).query(`
-      SELECT TOP (1) v.id, v.created_by AS createdBy,
-        v.editorial_status AS status, v.approved_by AS approvedBy,
-        i.business_code AS businessCode,
-        (SELECT TOP (1) m.actor_id FROM dbo.moderation_event m
-          WHERE m.version_id=v.id AND m.action=N'submit'
-          ORDER BY m.occurred_at DESC, m.id DESC) AS submittedBy
-      FROM dbo.knowledge_version v
-      JOIN dbo.knowledge_item i ON i.id=v.item_id AND i.deleted_at IS NULL
-      WHERE v.id=@id;
+      SELECT v.id, v.created_by AS "createdBy",
+        v.editorial_status AS status, v.approved_by AS "approvedBy",
+        i.business_code AS "businessCode",
+        (SELECT m.actor_id FROM moderation_event m
+          WHERE m.version_id=v.id AND m.action='submit'
+          ORDER BY m.occurred_at DESC, m.id DESC LIMIT 1) AS "submittedBy"
+      FROM knowledge_version v
+      JOIN knowledge_item i ON i.id=v.item_id AND i.deleted_at IS NULL
+      WHERE v.id=@id
+      LIMIT 1;
     `);
     if (!r.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     return r.recordset[0] as {
@@ -79,38 +80,39 @@ export class WorkflowService {
     if (!hasRole(actor, new Set(['editor','admin'])) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Chỉ tác giả hoặc biên tập viên có quyền sửa');
     }
-    const r = await this.db.request()
-      .input('id', sql.BigInt, id)
-      .input('actor', sql.BigInt, actor.id)
-      .input('title', sql.NVarChar(300), title)
-      .input('summary', sql.NVarChar(1600), summary)
-      .input('body', sql.NVarChar(sql.MAX), markdown)
-      .input('effectiveFrom', sql.Date, effectiveFrom)
-      .query(`
-        SET XACT_ABORT ON;
-        BEGIN TRY
-          BEGIN TRAN;
-          DECLARE @old NVARCHAR(24);
-          SELECT @old=editorial_status FROM dbo.knowledge_version WITH (UPDLOCK,HOLDLOCK) WHERE id=@id;
-          IF @old NOT IN (N'draft',N'rejected') OR @old IS NULL
-            THROW 58501,N'Phiên bản đã thay đổi trạng thái; vui lòng tải lại',1;
-          UPDATE dbo.knowledge_version
-          SET title=@title,summary=@summary,body_markdown=@body,
-              effective_from=@effectiveFrom,
-              content_sha256=HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),@body)),
-              editorial_status=N'draft'
-          WHERE id=@id;
-          INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
-          VALUES (@id,@actor,CASE WHEN @old=N'rejected' THEN N'revise' ELSE N'edit' END,
-                  @old,N'draft',N'Chỉnh sửa nội dung bản nháp',SYSUTCDATETIME());
-          COMMIT TRAN;
-          SELECT 1 AS ok;
-        END TRY BEGIN CATCH
-          IF @@TRANCOUNT>0 ROLLBACK TRAN;
-          THROW;
-        END CATCH;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status FROM knowledge_version WHERE id=@id FOR UPDATE;
       `);
-    return { ok: !!r.recordset[0]?.ok, status: 'draft', versionId: id };
+      const old = cur.recordset[0]?.editorial_status as string | undefined;
+      if (!old || !['draft', 'rejected'].includes(old)) {
+        throw new ConflictException('Phiên bản đã thay đổi trạng thái; vui lòng tải lại');
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('title', sql.NVarChar(300), title)
+        .input('summary', sql.NVarChar(1600), summary)
+        .input('body', sql.NVarChar(sql.MAX), markdown)
+        .input('effectiveFrom', sql.Date, effectiveFrom)
+        .query(`
+          UPDATE knowledge_version
+          SET title=@title, summary=@summary, body_markdown=@body,
+              effective_from=@effectiveFrom,
+              content_sha256=digest(convert_to(@body, 'UTF8'), 'sha256'),
+              editorial_status='draft'
+          WHERE id=@id;
+        `);
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('action', sql.NVarChar(30), old === 'rejected' ? 'revise' : 'edit')
+        .input('old', sql.NVarChar(24), old)
+        .query(`
+          INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, @action, @old, 'draft', 'Chỉnh sửa nội dung bản nháp', NOW());
+        `);
+    });
+    return { ok: true, status: 'draft', versionId: id };
   }
 
   async submit(raw: string, actor: Identity, body: Record<string,unknown>) {
@@ -122,27 +124,26 @@ export class WorkflowService {
       throw new ForbiddenException('Bạn không được gửi duyệt phiên bản của tác giả khác');
     }
     if (original.status !== 'draft') throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
-    await this.db.request().input('id',sql.BigInt,id).input('actor',sql.BigInt,actor.id)
-      .input('note',sql.NVarChar(1000),note).query(`
-        SET XACT_ABORT ON;
-        BEGIN TRY
-          BEGIN TRAN;
-          DECLARE @status NVARCHAR(24),@title NVARCHAR(300),@body NVARCHAR(MAX);
-          SELECT @status=editorial_status,@title=title,@body=body_markdown
-          FROM dbo.knowledge_version WITH (UPDLOCK,HOLDLOCK) WHERE id=@id;
-          IF @status IS NULL OR @status<>N'draft' THROW 58502,N'Chỉ bản nháp mới được gửi duyệt',1;
-          IF LEN(LTRIM(RTRIM(@title)))<3 OR LEN(LTRIM(RTRIM(@body)))<10
-            THROW 58503,N'Nội dung thiếu tiêu đề hoặc phần trình bày',1;
-          UPDATE dbo.knowledge_version SET editorial_status=N'review' WHERE id=@id AND editorial_status=N'draft';
-          IF @@ROWCOUNT<>1 THROW 58504,N'Trạng thái bị thay đổi đồng thời',1;
-          INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
-          VALUES(@id,@actor,N'submit',N'draft',N'review',@note,SYSUTCDATETIME());
-          COMMIT TRAN;
-        END TRY BEGIN CATCH
-          IF @@TRANCOUNT>0 ROLLBACK TRAN;
-          THROW;
-        END CATCH;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status, title, body_markdown FROM knowledge_version WHERE id=@id FOR UPDATE;
       `);
+      const row = cur.recordset[0] as { editorial_status?: string; title?: string; body_markdown?: string } | undefined;
+      if (!row || row.editorial_status !== 'draft') {
+        throw new ConflictException('Chỉ bản nháp mới được gửi duyệt');
+      }
+      if ((row.title ?? '').trim().length < 3 || (row.body_markdown ?? '').trim().length < 10) {
+        throw new BadRequestException('Nội dung thiếu tiêu đề hoặc phần trình bày');
+      }
+      const upd = await req().input('id', sql.BigInt, id).query(`
+        UPDATE knowledge_version SET editorial_status='review' WHERE id=@id AND editorial_status='draft';
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái bị thay đổi đồng thời');
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), note).query(`
+        INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'submit', 'draft', 'review', @note, NOW());
+      `);
+    });
     return { ok:true, status:'review', versionId:id };
   }
 
@@ -153,27 +154,28 @@ export class WorkflowService {
     const m = await this.meta(id);
     if (m.status !== 'review' || m.submittedBy === null) throw new ConflictException('Phải có lịch sử gửi duyệt hợp lệ');
     samePeople(actor, m.createdBy, m.submittedBy);
-    await this.db.request().input('id',sql.BigInt,id).input('actor',sql.BigInt,actor.id)
-      .input('note',sql.NVarChar(1000),reason).query(`
-        SET XACT_ABORT ON;
-        BEGIN TRY
-          BEGIN TRAN;
-          DECLARE @creator BIGINT,@submitter BIGINT,@status NVARCHAR(24);
-          SELECT @creator=created_by,@status=editorial_status FROM dbo.knowledge_version WITH (UPDLOCK,HOLDLOCK) WHERE id=@id;
-          SELECT TOP(1) @submitter=actor_id FROM dbo.moderation_event
-            WHERE version_id=@id AND action=N'submit' ORDER BY occurred_at DESC,id DESC;
-          IF @status IS NULL OR @status<>N'review' THROW 58505,N'Phiên bản không còn ở trạng thái review',1;
-          IF @creator=@actor OR @submitter=@actor THROW 58506,N'Không được tự kiểm duyệt',1;
-          UPDATE dbo.knowledge_version SET editorial_status=N'rejected' WHERE id=@id AND editorial_status=N'review';
-          IF @@ROWCOUNT<>1 THROW 58507,N'Xung đột trạng thái',1;
-          INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
-          VALUES(@id,@actor,N'reject',N'review',N'rejected',@note,SYSUTCDATETIME());
-          COMMIT TRAN;
-        END TRY BEGIN CATCH
-          IF @@TRANCOUNT>0 ROLLBACK TRAN;
-          THROW;
-        END CATCH;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('id', sql.BigInt, id).query(`
+        SELECT created_by, editorial_status FROM knowledge_version WHERE id=@id FOR UPDATE;
       `);
+      const row = cur.recordset[0] as { created_by?: number; editorial_status?: string } | undefined;
+      const subRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT actor_id FROM moderation_event WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
+      `);
+      const submitter = subRes.recordset[0]?.actor_id as number | undefined;
+      if (!row || row.editorial_status !== 'review') throw new ConflictException('Phải ở trạng thái review');
+      if (Number(row.created_by) === actor.id || Number(submitter) === actor.id) {
+        throw new ForbiddenException('Không được tự kiểm duyệt');
+      }
+      const upd = await req().input('id', sql.BigInt, id).query(`
+        UPDATE knowledge_version SET editorial_status='rejected' WHERE id=@id AND editorial_status='review';
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái');
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), reason).query(`
+        INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'reject', 'review', 'rejected', @note, NOW());
+      `);
+    });
     return { ok:true,status:'rejected',versionId:id };
   }
 
@@ -189,24 +191,19 @@ export class WorkflowService {
     samePeople(actor, m.createdBy, m.submittedBy);
     // Core SQL stored procedure performs snapshot/trust checks, scope, author separation
     // and the immutable moderation event; never replace it with a direct UPDATE.
-    await this.db.request().input('id',sql.BigInt,id).input('actor',sql.BigInt,actor.id)
-      .input('note',sql.NVarChar(1000),note).query(`
-        SET XACT_ABORT ON;
-        BEGIN TRY
-          BEGIN TRAN;
-          DECLARE @submitter BIGINT;
-          SELECT TOP(1) @submitter=actor_id FROM dbo.moderation_event WITH (HOLDLOCK)
-            WHERE version_id=@id AND action=N'submit' ORDER BY occurred_at DESC,id DESC;
-          IF @submitter IS NULL THROW 58512,N'Khong co lich su gui duyet',1;
-          IF @submitter=@actor THROW 58508,N'Người gửi duyệt không được tự phê duyệt',1;
-          EXEC dbo.usp_approve_knowledge_version
-            @version_id=@id,@reviewer_user_id=@actor,@reason_note=@note;
-          COMMIT TRAN;
-        END TRY BEGIN CATCH
-          IF @@TRANCOUNT>0 ROLLBACK TRAN;
-          THROW;
-        END CATCH;
+    await this.db.transaction(async (req) => {
+      const subRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT actor_id FROM moderation_event WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
       `);
+      const submitter = subRes.recordset[0]?.actor_id as number | undefined;
+      if (!submitter) throw new ConflictException('Không có lịch sử gửi duyệt');
+      if (Number(submitter) === actor.id) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), note)
+        .query(`SELECT usp_approve_knowledge_version(@id, @actor, @note);`);
+    });
     return {ok:true,status:'approved',versionId:id};
   }
 
@@ -224,29 +221,28 @@ export class WorkflowService {
     }
     // The *existing* SQL stored proc revalidates eligible evidence, scope,
     // effective date, overlap, publisher permissions and publication chronology.
-    await this.db.request().input('id',sql.BigInt,id).input('actor',sql.BigInt,actor.id)
-      .input('note',sql.NVarChar(1000),reason).query(`
-        SET XACT_ABORT ON;
-        BEGIN TRY
-          BEGIN TRAN;
-          DECLARE @creator BIGINT,@approver BIGINT,@submitter BIGINT,@status NVARCHAR(24);
-          SELECT @creator=created_by,@approver=approved_by,@status=editorial_status
-          FROM dbo.knowledge_version WITH (UPDLOCK,HOLDLOCK) WHERE id=@id;
-          SELECT TOP(1) @submitter=actor_id FROM dbo.moderation_event WITH (HOLDLOCK)
-            WHERE version_id=@id AND action=N'submit' ORDER BY occurred_at DESC,id DESC;
-          IF @status IS NULL OR @status<>N'approved' THROW 58509,N'Phiên bản chưa approved',1;
-          IF @submitter IS NULL THROW 58513,N'Khong co lich su gui duyet',1;
-          IF @creator=@actor OR @approver=@actor OR @submitter=@actor
-            THROW 58510,N'Người công bố phải độc lập với người tạo/gửi/phê duyệt',1;
-          EXEC dbo.usp_publish_knowledge_version @version_id=@id,@publisher_user_id=@actor;
-          INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
-          VALUES (@id,@actor,N'publish_note',N'published',N'published',@note,SYSUTCDATETIME());
-          COMMIT TRAN;
-        END TRY BEGIN CATCH
-          IF @@TRANCOUNT>0 ROLLBACK TRAN;
-          THROW;
-        END CATCH;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('id', sql.BigInt, id).query(`
+        SELECT created_by, approved_by, editorial_status FROM knowledge_version WHERE id=@id FOR UPDATE;
       `);
+      const row = cur.recordset[0] as { created_by?: number; approved_by?: number; editorial_status?: string } | undefined;
+      const subRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT actor_id FROM moderation_event WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
+      `);
+      const submitter = subRes.recordset[0]?.actor_id as number | undefined;
+      if (!row || row.editorial_status !== 'approved') throw new ConflictException('Phiên bản chưa approved');
+      if (!submitter) throw new ConflictException('Không có lịch sử gửi duyệt');
+      if (Number(row.created_by) === actor.id || Number(row.approved_by) === actor.id || Number(submitter) === actor.id) {
+        throw new ForbiddenException('Người công bố phải độc lập với người tạo/gửi/phê duyệt');
+      }
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(`
+        SELECT usp_publish_knowledge_version(@id, @actor);
+      `);
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), reason).query(`
+        INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'publish_note', 'published', 'published', @note, NOW());
+      `);
+    });
     return {ok:true,status:'published',versionId:id};
   }
 }

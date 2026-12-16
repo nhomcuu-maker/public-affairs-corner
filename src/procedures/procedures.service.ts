@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { detailSql, PUBLIC_LIST_SQL } from './procedures.queries';
 import { parseProvinceCode } from './provinces.catalog';
@@ -36,29 +36,29 @@ export class ProceduresService {
     const versionId = main.versionId as number;
     const [steps, requirements, fees] = await Promise.all([
       this.database.request().input('versionId', sql.BigInt, versionId).query(`
-        SELECT step_no AS stepNo, step_title AS title, instruction
-        FROM dbo.procedure_step WHERE version_id = @versionId ORDER BY step_no;
+        SELECT step_no AS "stepNo", step_title AS title, instruction
+        FROM procedure_step WHERE version_id = @versionId ORDER BY step_no;
       `),
       this.database.request().input('versionId', sql.BigInt, versionId).query(`
-        SELECT pr.requirement_no AS requirementNo, dt.name AS documentName,
-          pr.quantity, pr.is_required AS isRequired, pr.condition_note AS conditionNote
-        FROM dbo.procedure_requirement AS pr
-        INNER JOIN dbo.document_type AS dt ON dt.id = pr.document_type_id
+        SELECT pr.requirement_no AS "requirementNo", dt.name AS "documentName",
+          pr.quantity, pr.is_required AS "isRequired", pr.condition_note AS "conditionNote"
+        FROM procedure_requirement AS pr
+        INNER JOIN document_type AS dt ON dt.id = pr.document_type_id
         WHERE pr.version_id = @versionId ORDER BY pr.requirement_no;
       `),
       this.database.request().input('versionId', sql.BigInt, versionId).query(`
-        SELECT fee_kind AS feeKind, amount, currency_code AS currency,
-               pricing_rule AS pricingRule
-        FROM dbo.procedure_fee WHERE version_id = @versionId ORDER BY fee_kind;
+        SELECT fee_kind AS "feeKind", amount, currency_code AS currency,
+               pricing_rule AS "pricingRule"
+        FROM procedure_fee WHERE version_id = @versionId ORDER BY fee_kind;
       `),
     ]);
 
     const offices = publishedOnly ? { recordset: [] } : await this.database.request()
       .input('versionId', sql.BigInt, versionId).query(`
-        SELECT o.name AS organizationName, po.office_role AS officeRole,
-               po.submission_channel AS submissionChannel, po.instructions
-        FROM dbo.procedure_office AS po
-        JOIN dbo.organization AS o ON o.id = po.organization_id
+        SELECT o.name AS "organizationName", po.office_role AS "officeRole",
+               po.submission_channel AS "submissionChannel", po.instructions
+        FROM procedure_office AS po
+        JOIN organization AS o ON o.id = po.organization_id
         WHERE po.version_id = @versionId
         ORDER BY po.id;
       `);
@@ -69,20 +69,20 @@ export class ProceduresService {
     if (!publishedOnly) {
       const [legalRows, evidenceRows] = await Promise.all([
         this.database.request().input('versionId', sql.BigInt, versionId).query(`
-          SELECT ld.document_number AS documentNumber, ld.title,
-                 kb.basis_role AS basisRole, ld.official_status_note AS statusNote
-          FROM dbo.knowledge_basis_document AS kb
-          JOIN dbo.legal_document AS ld ON ld.id = kb.legal_document_id
+          SELECT ld.document_number AS "documentNumber", ld.title,
+                 kb.basis_role AS "basisRole", ld.official_status_note AS "statusNote"
+          FROM knowledge_basis_document AS kb
+          JOIN legal_document AS ld ON ld.id = kb.legal_document_id
           WHERE kb.knowledge_version_id = @versionId ORDER BY ld.issued_on, ld.id;
         `),
         this.database.request().input('versionId', sql.BigInt, versionId).query(`
-          SELECT s.title AS sourceTitle, s.canonical_url AS sourceUrl,
-                 k.evidence_role AS evidenceRole, k.locator,
-                 fa.storage_key AS storageKey
-          FROM dbo.knowledge_version_source AS k
-          JOIN dbo.source_snapshot AS ss ON ss.id = k.snapshot_id
-          JOIN dbo.[source] AS s ON s.id = ss.source_id
-          LEFT JOIN dbo.file_asset AS fa ON fa.id = ss.file_asset_id
+          SELECT s.title AS "sourceTitle", s.canonical_url AS "sourceUrl",
+                 k.evidence_role AS "evidenceRole", k.locator,
+                 fa.storage_key AS "storageKey"
+          FROM knowledge_version_source AS k
+          JOIN source_snapshot AS ss ON ss.id = k.snapshot_id
+          JOIN source AS s ON s.id = ss.source_id
+          LEFT JOIN file_asset AS fa ON fa.id = ss.file_asset_id
           WHERE k.version_id = @versionId ORDER BY k.snapshot_id;
         `),
       ]);

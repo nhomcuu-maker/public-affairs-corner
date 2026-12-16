@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
 
@@ -67,11 +67,12 @@ export class EvidenceIntakeService {
 
   private async context(version: number) {
     const r=await this.db.request().input('v',sql.BigInt,version).query(`
-      SELECT TOP(1) v.id,v.item_id AS itemId,v.editorial_status AS status,v.created_by AS createdBy,
-        (SELECT TOP(1) m.actor_id FROM dbo.moderation_event m
-         WHERE m.version_id=v.id AND m.action=N'submit' ORDER BY m.occurred_at DESC,m.id DESC) AS submittedBy
-      FROM dbo.knowledge_version v
-      JOIN dbo.knowledge_item i ON i.id=v.item_id AND i.deleted_at IS NULL WHERE v.id=@v;
+      SELECT v.id,v.item_id AS "itemId",v.editorial_status AS status,v.created_by AS "createdBy",
+        (SELECT m.actor_id FROM moderation_event m
+         WHERE m.version_id=v.id AND m.action='submit' ORDER BY m.occurred_at DESC,m.id DESC LIMIT 1) AS "submittedBy"
+      FROM knowledge_version v
+      JOIN knowledge_item i ON i.id=v.item_id AND i.deleted_at IS NULL WHERE v.id=@v
+      LIMIT 1;
     `);
     if (!r.recordset.length) throw new NotFoundException('Không tìm thấy bài viết');
     return r.recordset[0] as {itemId:number;status:string;createdBy:number;submittedBy:number|null};
@@ -81,9 +82,9 @@ export class EvidenceIntakeService {
     const version=versionId(raw);
     const c=await this.context(version);
     const r=await this.db.request().input('item',sql.BigInt,c.itemId).query(`
-      SELECT src.id AS sourceId,src.title,src.canonical_url AS url,
-             k.review_status AS reviewStatus,k.review_note AS reviewNote
-      FROM dbo.knowledge_source_candidate k JOIN dbo.[source] src ON src.id=k.source_id
+      SELECT src.id AS "sourceId",src.title,src.canonical_url AS url,
+             k.review_status AS "reviewStatus",k.review_note AS "reviewNote"
+      FROM knowledge_source_candidate k JOIN source src ON src.id=k.source_id
       WHERE k.item_id=@item AND src.archived_at IS NULL ORDER BY src.id;
     `);
     return {versionId:version,status:c.status,items:r.recordset,
@@ -101,62 +102,80 @@ export class EvidenceIntakeService {
     if (!actor.roles.some(r=>['editor','admin'].includes(r)) && actor.id!==ctx.createdBy)
       throw new ForbiddenException('Không có quyền biên tập bài viết này');
     const source=await this.db.request().input('item',sql.BigInt,ctx.itemId).input('source',sql.BigInt,sourceId).query(`
-      SELECT TOP(1) src.canonical_url AS url
-      FROM dbo.knowledge_source_candidate k JOIN dbo.[source] src ON src.id=k.source_id
-      WHERE k.item_id=@item AND k.source_id=@source AND src.archived_at IS NULL;
+      SELECT src.canonical_url AS url
+      FROM knowledge_source_candidate k JOIN source src ON src.id=k.source_id
+      WHERE k.item_id=@item AND k.source_id=@source AND src.archived_at IS NULL
+      LIMIT 1;
     `);
     if (!source.recordset.length) throw new BadRequestException('Nguồn chưa được đề xuất cho bài viết này');
     const officialUrl=String(source.recordset[0].url ?? '');
     checkOriginSource(officialUrl);
     const checked=await checkedLocalFile(name);
     const key='evidence/review/'+name;
-    // Every write is guarded, transactional and parameterized. Verification is deliberately absent.
-    const r=await this.db.request()
-      .input('v',sql.BigInt,version).input('item',sql.BigInt,ctx.itemId)
-      .input('source',sql.BigInt,sourceId).input('actor',sql.BigInt,actor.id)
-      .input('key',sql.NVarChar(500),key).input('hash',sql.VarBinary(32),checked.sha)
-      .input('mime',sql.NVarChar(120),checked.mime).input('bytes',sql.BigInt,checked.size)
-      .input('locator',sql.NVarChar(400),locator)
-      .input('note',sql.NVarChar(1000),reason).query(`
-        SET XACT_ABORT ON;
-        BEGIN TRY
-          BEGIN TRAN;
-          DECLARE @status NVARCHAR(24),@actualItem BIGINT,@asset BIGINT,@snapshot BIGINT,@oldHash BINARY(32),@oldBytes BIGINT;
-          SELECT @status=v.editorial_status,@actualItem=v.item_id
-          FROM dbo.knowledge_version v WITH(UPDLOCK,HOLDLOCK) WHERE v.id=@v;
-          IF @status NOT IN (N'draft',N'rejected') OR @actualItem<>@item THROW 59101,N'Phiên bản đã thay đổi; tải lại',1;
-          IF NOT EXISTS(SELECT 1 FROM dbo.knowledge_source_candidate WHERE item_id=@item AND source_id=@source)
-            THROW 59102,N'Nguồn không còn thuộc bài viết',1;
-          SELECT TOP(1) @asset=id,@oldHash=sha256,@oldBytes=size_bytes
-          FROM dbo.file_asset WITH(UPDLOCK,HOLDLOCK) WHERE storage_key=@key;
-          IF @asset IS NOT NULL AND (@oldHash<>@hash OR @oldBytes<>@bytes)
-            THROW 59103,N'Tệp trùng tên nhưng nội dung khác; đặt tên mới, giữ chứng cứ cũ',1;
-          IF @asset IS NULL BEGIN
-            INSERT dbo.file_asset(storage_key,sha256,mime_type,size_bytes,uploaded_at)
-            VALUES(@key,@hash,@mime,@bytes,SYSUTCDATETIME());
-            SET @asset=CONVERT(BIGINT,SCOPE_IDENTITY());
-          END;
-          SELECT TOP(1) @snapshot=id FROM dbo.source_snapshot WITH(UPDLOCK,HOLDLOCK)
-          WHERE source_id=@source AND file_asset_id=@asset AND content_sha256=@hash ORDER BY id;
-          IF @snapshot IS NULL BEGIN
-            INSERT dbo.source_snapshot(source_id,captured_at,content_sha256,file_asset_id,captured_url,capture_method)
-            VALUES(@source,SYSUTCDATETIME(),@hash,@asset,NULL,N'manual');
-            SET @snapshot=CONVERT(BIGINT,SCOPE_IDENTITY());
-          END;
-          IF NOT EXISTS(SELECT 1 FROM dbo.knowledge_version_source WHERE version_id=@v AND snapshot_id=@snapshot)
-            INSERT dbo.knowledge_version_source(version_id,snapshot_id,evidence_role,locator)
-            VALUES(@v,@snapshot,N'supporting',@locator);
-          INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
-          VALUES(@v,@actor,N'evidence_attach',@status,@status,
-            CONCAT(N'Chờ kiểm chứng; SHA256=',CONVERT(VARCHAR(64),@hash,2),N'; ',@note),SYSUTCDATETIME());
-          COMMIT;
-          SELECT @snapshot AS snapshotId;
-        END TRY BEGIN CATCH
-          IF @@TRANCOUNT>0 ROLLBACK;
-          THROW;
-        END CATCH;
+    const snapshotId = await this.db.transaction(async (req) => {
+      const vRes = await req().input('v', sql.BigInt, version).query(`
+        SELECT editorial_status, item_id FROM knowledge_version WHERE id=@v FOR UPDATE;
       `);
-    return {ok:true,snapshotId:r.recordset[0]?.snapshotId,
+      const vRow = vRes.recordset[0] as { editorial_status?: string; item_id?: number } | undefined;
+      if (!vRow || !['draft', 'rejected'].includes(vRow.editorial_status ?? '') || Number(vRow.item_id) !== ctx.itemId) {
+        throw new ConflictException('Phiên bản đã thay đổi; tải lại');
+      }
+      const candRes = await req().input('item', sql.BigInt, ctx.itemId).input('source', sql.BigInt, sourceId).query(`
+        SELECT 1 FROM knowledge_source_candidate WHERE item_id=@item AND source_id=@source;
+      `);
+      if (!candRes.recordset.length) throw new ConflictException('Nguồn không còn thuộc bài viết');
+
+      const faRes = await req().input('key', sql.NVarChar(500), key).query(`
+        SELECT id, sha256, size_bytes FROM file_asset WHERE storage_key=@key FOR UPDATE LIMIT 1;
+      `);
+      let assetId: number;
+      if (faRes.recordset.length) {
+        const fa = faRes.recordset[0] as { id: number; sha256: Buffer; size_bytes: number };
+        if (!Buffer.from(fa.sha256).equals(checked.sha) || Number(fa.size_bytes) !== checked.size) {
+          throw new ConflictException('Tệp trùng tên nhưng nội dung khác; đặt tên mới, giữ chứng cứ cũ');
+        }
+        assetId = Number(fa.id);
+      } else {
+        const insFa = await req()
+          .input('key', sql.NVarChar(500), key).input('hash', sql.VarBinary(32), checked.sha)
+          .input('mime', sql.NVarChar(120), checked.mime).input('bytes', sql.BigInt, checked.size)
+          .query(`INSERT INTO file_asset(storage_key,sha256,mime_type,size_bytes,uploaded_at) VALUES(@key,@hash,@mime,@bytes,NOW()) RETURNING id;`);
+        assetId = Number(insFa.recordset[0].id);
+      }
+
+      const snapRes = await req()
+        .input('source', sql.BigInt, sourceId).input('asset', sql.BigInt, assetId).input('hash', sql.VarBinary(32), checked.sha)
+        .query(`SELECT id FROM source_snapshot WHERE source_id=@source AND file_asset_id=@asset AND content_sha256=@hash ORDER BY id LIMIT 1;`);
+      let snapId: number;
+      if (snapRes.recordset.length) {
+        snapId = Number(snapRes.recordset[0].id);
+      } else {
+        const insSnap = await req()
+          .input('source', sql.BigInt, sourceId).input('hash', sql.VarBinary(32), checked.sha).input('asset', sql.BigInt, assetId)
+          .query(`INSERT INTO source_snapshot(source_id,captured_at,content_sha256,file_asset_id,captured_url,capture_method) VALUES(@source,NOW(),@hash,@asset,NULL,'manual') RETURNING id;`);
+        snapId = Number(insSnap.recordset[0].id);
+      }
+
+      const kvsRes = await req().input('v', sql.BigInt, version).input('snapshot', sql.BigInt, snapId).query(`
+        SELECT 1 FROM knowledge_version_source WHERE version_id=@v AND snapshot_id=@snapshot;
+      `);
+      if (!kvsRes.recordset.length) {
+        await req().input('v', sql.BigInt, version).input('snapshot', sql.BigInt, snapId).input('locator', sql.NVarChar(400), locator).query(`
+          INSERT INTO knowledge_version_source(version_id,snapshot_id,evidence_role,locator) VALUES(@v,@snapshot,'supporting',@locator);
+        `);
+      }
+      const hex = checked.sha.toString('hex').toUpperCase();
+      await req()
+        .input('v', sql.BigInt, version).input('actor', sql.BigInt, actor.id)
+        .input('status', sql.NVarChar(24), vRow.editorial_status)
+        .input('note', sql.NVarChar(1000), `Chờ kiểm chứng; SHA256=${hex}; ${reason}`)
+        .query(`
+          INSERT INTO moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
+          VALUES(@v,@actor,'evidence_attach',@status,@status,@note,NOW());
+        `);
+      return snapId;
+    });
+    return {ok:true,snapshotId,
       sha256:checked.sha.toString('hex').toUpperCase(),sizeBytes:checked.size,
       verification:'PENDING_REVIEW',published:false};
   }
@@ -175,16 +194,17 @@ export class EvidenceIntakeService {
     if(ctx.createdBy===actor.id || ctx.submittedBy===actor.id)
       throw new ForbiddenException('Người biên tập/gửi duyệt không được tự xác minh');
     const result=await this.db.request().input('v',sql.BigInt,version).input('snapshot',sql.BigInt,snapshot).query(`
-      SELECT TOP(1) fa.storage_key AS storageKey, fa.sha256 AS originalHash, fa.size_bytes AS sizeBytes,
-        s.canonical_url AS officialUrl, ss.content_sha256 AS snapshotHash
-      FROM dbo.knowledge_version_source ks
-      JOIN dbo.source_snapshot ss ON ss.id=ks.snapshot_id
-      JOIN dbo.[source] s ON s.id=ss.source_id
-      JOIN dbo.file_asset fa ON fa.id=ss.file_asset_id
-      WHERE ks.version_id=@v AND ks.snapshot_id=@snapshot;
+      SELECT fa.storage_key AS "storageKey", fa.sha256 AS "originalHash", fa.size_bytes AS "sizeBytes",
+        s.canonical_url AS "officialUrl", ss.content_sha256 AS "snapshotHash"
+      FROM knowledge_version_source ks
+      JOIN source_snapshot ss ON ss.id=ks.snapshot_id
+      JOIN source s ON s.id=ss.source_id
+      JOIN file_asset fa ON fa.id=ss.file_asset_id
+      WHERE ks.version_id=@v AND ks.snapshot_id=@snapshot
+      LIMIT 1;
     `);
     if (!result.recordset.length) throw new NotFoundException('Snapshot chưa liên kết bài viết');
-    const f=result.recordset[0];
+    const f=result.recordset[0] as { storageKey: string; originalHash: Buffer; sizeBytes: number; officialUrl: string | null; snapshotHash: Buffer };
     checkOriginSource(f.officialUrl);
     if (typeof f.storageKey!=='string' || !/^evidence\/review\//.test(f.storageKey))
       throw new BadRequestException('Chỉ xác minh bản lưu đã tiếp nhận qua công cụ mới');
@@ -200,43 +220,57 @@ export class EvidenceIntakeService {
     const max=Date.now()+366*86400000;
     if(!Number.isFinite(day)||day<=Date.now()+86400000||day>max)
       throw new BadRequestException('Hạn đối chiếu phải từ ngày mai đến tối đa 366 ngày');
-    await this.db.request().input('v',sql.BigInt,version).input('snapshot',sql.BigInt,snapshot)
-      .input('actor',sql.BigInt,actor.id).input('decision',sql.NVarChar(20),decision)
-      .input('note',sql.NVarChar(1000),note).input('until',sql.Date,validUntil)
-      .input('hash',sql.VarBinary(32),checked.sha).query(`
-      SET XACT_ABORT ON;
-      BEGIN TRY
-        BEGIN TRAN;
-        DECLARE @author BIGINT,@submitter BIGINT,@status NVARCHAR(24);
-        SELECT @author=created_by,@status=editorial_status
-          FROM dbo.knowledge_version WITH(UPDLOCK,HOLDLOCK) WHERE id=@v;
-        SELECT TOP(1) @submitter=actor_id FROM dbo.moderation_event
-          WHERE version_id=@v AND action=N'submit' ORDER BY occurred_at DESC,id DESC;
-        IF @status<>N'review' OR @author=@actor OR @submitter=@actor
-          THROW 59111,N'Không đủ điều kiện xác minh độc lập',1;
-        IF EXISTS(SELECT 1 FROM dbo.moderation_event
-          WHERE version_id=@v AND action=N'evidence_attach' AND actor_id=@actor)
-          THROW 59112,N'Người đã tiếp nhận chứng cứ không được tự xác minh',1;
-        IF NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id
-          JOIN dbo.app_user u ON u.id=ur.user_id
-          WHERE ur.user_id=@actor AND r.role_code IN(N'reviewer',N'admin') AND u.account_status=N'active')
-          THROW 59113,N'Thiếu quyền kiểm duyệt',1;
-        IF NOT EXISTS(SELECT 1 FROM dbo.knowledge_version_source kvs
-          JOIN dbo.source_snapshot ss ON ss.id=kvs.snapshot_id
-          WHERE kvs.version_id=@v AND kvs.snapshot_id=@snapshot AND ss.content_sha256=@hash)
-          THROW 59114,N'Bản lưu không còn khớp',1;
-        IF EXISTS (SELECT 1 FROM dbo.source_verification WITH(UPDLOCK,HOLDLOCK)
-          WHERE source_snapshot_id=@snapshot AND reviewer_id=@actor AND decision=@decision
-            AND verified_at>DATEADD(MINUTE,-1,SYSUTCDATETIME()))
-          THROW 59115,N'Người kiểm duyệt đã ghi quyết định cùng loại cho snapshot này',1;
-        INSERT dbo.source_verification(source_snapshot_id,reviewer_id,decision,evidence_note,verified_at,valid_until)
-        VALUES(@snapshot,@actor,@decision,@note,SYSUTCDATETIME(),CONVERT(DATETIME2(3),@until));
-        INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
-        VALUES(@v,@actor,N'evidence_check',N'review',N'review',
-          CONCAT(@decision,N': ',@note),SYSUTCDATETIME());
-        COMMIT;
-      END TRY BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK; THROW; END CATCH;
-    `);
+    await this.db.transaction(async (req) => {
+      const vRes = await req().input('v', sql.BigInt, version).query(`
+        SELECT created_by, editorial_status FROM knowledge_version WHERE id=@v FOR UPDATE;
+      `);
+      const vRow = vRes.recordset[0] as { created_by?: number; editorial_status?: string } | undefined;
+      const subRes = await req().input('v', sql.BigInt, version).query(`
+        SELECT actor_id FROM moderation_event WHERE version_id=@v AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
+      `);
+      const submitter = subRes.recordset[0]?.actor_id as number | undefined;
+      if (!vRow || vRow.editorial_status !== 'review' || Number(vRow.created_by) === actor.id || Number(submitter) === actor.id) {
+        throw new ForbiddenException('Không đủ điều kiện xác minh độc lập');
+      }
+      const attRes = await req().input('v', sql.BigInt, version).input('actor', sql.BigInt, actor.id).query(`
+        SELECT 1 FROM moderation_event WHERE version_id=@v AND action='evidence_attach' AND actor_id=@actor;
+      `);
+      if (attRes.recordset.length) throw new ForbiddenException('Người đã tiếp nhận chứng cứ không được tự xác minh');
+
+      const roleRes = await req().input('actor', sql.BigInt, actor.id).query(`
+        SELECT 1 FROM user_role ur JOIN role r ON r.id=ur.role_id JOIN app_user u ON u.id=ur.user_id
+        WHERE ur.user_id=@actor AND r.role_code IN ('reviewer','admin') AND u.account_status='active';
+      `);
+      if (!roleRes.recordset.length) throw new ForbiddenException('Thiếu quyền kiểm duyệt');
+
+      const matchRes = await req().input('v', sql.BigInt, version).input('snapshot', sql.BigInt, snapshot).input('hash', sql.VarBinary(32), checked.sha).query(`
+        SELECT 1 FROM knowledge_version_source kvs JOIN source_snapshot ss ON ss.id=kvs.snapshot_id
+        WHERE kvs.version_id=@v AND kvs.snapshot_id=@snapshot AND ss.content_sha256=@hash;
+      `);
+      if (!matchRes.recordset.length) throw new ConflictException('Bản lưu không còn khớp');
+
+      const dupRes = await req().input('snapshot', sql.BigInt, snapshot).input('actor', sql.BigInt, actor.id).input('decision', sql.NVarChar(20), decision).query(`
+        SELECT 1 FROM source_verification WHERE source_snapshot_id=@snapshot AND reviewer_id=@actor AND decision=@decision
+          AND verified_at > NOW() - INTERVAL '1 minute' FOR UPDATE;
+      `);
+      if (dupRes.recordset.length) throw new ConflictException('Người kiểm duyệt đã ghi quyết định cùng loại cho snapshot này');
+
+      await req()
+        .input('snapshot', sql.BigInt, snapshot).input('actor', sql.BigInt, actor.id)
+        .input('decision', sql.NVarChar(20), decision).input('note', sql.NVarChar(1000), note)
+        .input('until', sql.Date, validUntil)
+        .query(`
+          INSERT INTO source_verification(source_snapshot_id,reviewer_id,decision,evidence_note,verified_at,valid_until)
+          VALUES(@snapshot,@actor,@decision,@note,NOW(),@until::TIMESTAMPTZ);
+        `);
+      await req()
+        .input('v', sql.BigInt, version).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), `${decision}: ${note}`)
+        .query(`
+          INSERT INTO moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
+          VALUES(@v,@actor,'evidence_check','review','review',@note,NOW());
+        `);
+    });
     return {ok:true,snapshotId:snapshot,decision,notice:'Kết quả xác minh được ghi lịch sử; không tự phê duyệt hoặc công bố'};
   }
 }

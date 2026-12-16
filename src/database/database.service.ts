@@ -1,82 +1,161 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import * as sql from 'mssql';
+import { Pool, PoolClient, QueryResult } from 'pg';
+
+export interface DbQueryResult<T = Record<string, unknown>> {
+  recordset: T[];
+  rowsAffected: number[];
+}
+
+type QueryExecutor = {
+  query: (text: string, values?: unknown[]) => Promise<QueryResult<Record<string, unknown>>>;
+};
+
+/**
+ * Converts T-SQL style `@paramName` placeholders (outside `'...'` literals)
+ * into PostgreSQL positional parameters `$1, $2, ...`.
+ */
+function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text: string; values: unknown[] } {
+  const values: unknown[] = [];
+  const indexByName = new Map<string, number>();
+  let out = '';
+  let i = 0;
+  const n = sqlText.length;
+
+  while (i < n) {
+    const ch = sqlText[i];
+    // Skip single-quoted string literals (handling '' escapes)
+    if (ch === "'") {
+      out += ch;
+      i += 1;
+      while (i < n) {
+        out += sqlText[i];
+        if (sqlText[i] === "'") {
+          if (i + 1 < n && sqlText[i + 1] === "'") {
+            i += 1;
+            out += sqlText[i];
+          } else {
+            i += 1;
+            break;
+          }
+        }
+        i += 1;
+      }
+      continue;
+    }
+    // Skip -- line comments
+    if (ch === '-' && i + 1 < n && sqlText[i + 1] === '-') {
+      while (i < n && sqlText[i] !== '\n') {
+        out += sqlText[i];
+        i += 1;
+      }
+      continue;
+    }
+    // Replace @identifier (avoiding @@system variables)
+    if (ch === '@' && (i + 1 < n && /[A-Za-z_]/.test(sqlText[i + 1]))) {
+      let j = i + 1;
+      while (j < n && /[A-Za-z0-9_]/.test(sqlText[j])) j += 1;
+      const name = sqlText.slice(i + 1, j);
+      if (params.has(name)) {
+        let idx = indexByName.get(name);
+        if (idx === undefined) {
+          values.push(params.get(name));
+          idx = values.length;
+          indexByName.set(name, idx);
+        }
+        out += `$${idx}`;
+        i = j;
+        continue;
+      }
+    }
+    out += ch;
+    i += 1;
+  }
+  return { text: out, values };
+}
+
+export class PgRequest {
+  private readonly params = new Map<string, unknown>();
+
+  constructor(private readonly executor: QueryExecutor) {}
+
+  input(name: string, _typeOrValue: unknown, maybeValue?: unknown): this {
+    const val = arguments.length >= 3 ? maybeValue : _typeOrValue;
+    this.params.set(name, val === undefined ? null : val);
+    return this;
+  }
+
+  async query<T = Record<string, unknown>>(sqlText: string): Promise<DbQueryResult<T>> {
+    const { text, values } = bindNamedParams(sqlText, this.params);
+    const res = await this.executor.query(text, values);
+    return {
+      recordset: (res.rows ?? []) as T[],
+      rowsAffected: [res.rowCount ?? 0],
+    };
+  }
+}
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
-  private pool!: sql.ConnectionPool;
+  private pool!: Pool;
 
   async onModuleInit(): Promise<void> {
-    const mode = process.env.DB_AUTH_MODE ?? 'windows';
-    const server = process.env.DB_SERVER ?? 'localhost';
-    const database = process.env.DB_DATABASE ?? 'GocDanSinh';
-    if (database !== 'GocDanSinh') {
-      throw new Error(`This package expects DB_DATABASE=GocDanSinh, received ${database}. Check .env.`);
-    }
-    const encrypt = process.env.DB_ENCRYPT !== 'false';
-    const trustCertificate = process.env.DB_TRUST_CERT === 'true';
+    const connectionString = process.env.DATABASE_URL?.trim();
+    const useSsl = process.env.PGSSL !== 'false';
 
-    if (mode === 'windows') {
-      // Native Windows trusted auth via msnodesqlv8 and installed ODBC driver.
-      // msnodesqlv8 is optional and may need Windows build tools.
-      let native: typeof sql;
-      try {
-        native = require('mssql/msnodesqlv8') as typeof sql;
-      } catch {
-        throw new Error('Windows auth requires msnodesqlv8. See README.md.');
-      }
-      // For DB_SERVER include the named instance from SSMS, e.g. localhost\\SQLEXPRESS.
-      // Values are local environment configuration, not request input.
-      const odbcDriver = process.env.DB_ODBC_DRIVER ?? 'ODBC Driver 17 for SQL Server';
-      if (!/^ODBC Driver (17|18) for SQL Server$/.test(odbcDriver)) {
-        throw new Error('DB_ODBC_DRIVER must name ODBC Driver 17 or 18 for SQL Server');
-      }
-      const connectionString = [
-        `Driver={${odbcDriver}}`,
-        `Server=${server}`,
-        `Database=${database}`,
-        'Trusted_Connection=Yes',
-        `Encrypt=${encrypt ? 'Yes' : 'No'}`,
-        `TrustServerCertificate=${trustCertificate ? 'Yes' : 'No'}`,
-      ].join(';') + ';';
-      this.pool = await new native.ConnectionPool({
-        server, database, connectionString,
-        options: { trustedConnection: true },
-        pool: { max: 5, min: 0, idleTimeoutMillis: 30000 },
-        connectionTimeout: 15000,
-        requestTimeout: 15000,
-      } as sql.config).connect();
-    } else if (mode === 'sql') {
-      if (!process.env.DB_USER || !process.env.DB_PASSWORD) {
-        throw new Error('DB_USER and DB_PASSWORD are required in SQL auth mode');
-      }
-      const port = Number(process.env.DB_PORT ?? 1433);
-      if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error('DB_PORT is invalid');
-      }
-      this.pool = await new sql.ConnectionPool({
-        server,
-        database,
-        port,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        options: { encrypt, trustServerCertificate: trustCertificate },
-        pool: { max: 5, min: 0, idleTimeoutMillis: 30000 },
-        connectionTimeout: 15000,
-        requestTimeout: 15000,
-      }).connect();
+    if (connectionString) {
+      this.pool = new Pool({
+        connectionString,
+        ssl: useSsl ? { rejectUnauthorized: false } : false,
+        max: 5,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 15000,
+      });
     } else {
-      throw new Error('DB_AUTH_MODE must be windows or sql');
+      const host = process.env.PGHOST ?? process.env.DB_SERVER ?? 'localhost';
+      const port = Number(process.env.PGPORT ?? process.env.DB_PORT ?? 5432);
+      const database = process.env.PGDATABASE ?? process.env.DB_DATABASE ?? 'postgres';
+      const user = process.env.PGUSER ?? process.env.DB_USER ?? 'postgres';
+      const password = process.env.PGPASSWORD ?? process.env.DB_PASSWORD ?? '';
+      this.pool = new Pool({
+        host,
+        port,
+        database,
+        user,
+        password,
+        ssl: useSsl && host !== 'localhost' && host !== '127.0.0.1' ? { rejectUnauthorized: false } : false,
+        max: 5,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 15000,
+      });
     }
-    this.logger.log(`Connected to SQL Server database ${database}`);
+
+    await this.pool.query('SELECT 1');
+    this.logger.log('Connected to PostgreSQL database');
   }
 
-  request(): sql.Request {
-    if (!this.pool?.connected) throw new Error('Database is not connected');
-    return this.pool.request();
+  request(): PgRequest {
+    if (!this.pool) throw new Error('Database is not connected');
+    return new PgRequest(this.pool);
+  }
+
+  async transaction<T>(fn: (req: (executor?: PoolClient) => PgRequest, client: PoolClient) => Promise<T>): Promise<T> {
+    if (!this.pool) throw new Error('Database is not connected');
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await fn((c = client) => new PgRequest(c), client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.pool) await this.pool.close();
+    if (this.pool) await this.pool.end();
   }
 }

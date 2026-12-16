@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { PUBLIC_VISIBILITY } from '../procedures/procedures.queries';
 import { SearchLink, SearchParams, SearchRow, searchGraph } from './search.logic';
@@ -32,29 +32,30 @@ export class SearchService {
   async search(query: Record<string, unknown>, staff: boolean) {
     const params = parseQuery(query);
     // Public mode uses exactly the same security predicate as the existing public content API.
-    const visibility = staff ? "AND kv.editorial_status <> N'archived'" : PUBLIC_VISIBILITY;
+    const visibility = staff ? "AND kv.editorial_status <> 'archived'" : PUBLIC_VISIBILITY;
     const candidatesResult = await this.db.request().query(`
       WITH eligible AS (
-        SELECT i.id AS itemId, kv.id AS versionId, i.business_code AS businessCode,
+        SELECT i.id AS "itemId", kv.id AS "versionId", i.business_code AS "businessCode",
                d.code AS domain, kv.title, kv.summary,
-               CONVERT(NVARCHAR(4000), SUBSTRING(kv.body_markdown,1,4000)) AS sample,
-               (SELECT TOP(1) c.name FROM dbo.item_category ic
-                  JOIN dbo.category c ON c.id=ic.category_id
-                  WHERE ic.item_id=i.id ORDER BY ic.is_primary DESC, c.id) AS category,
-               kv.editorial_status AS editorialStatus,
-               kv.effective_from AS effectiveFrom, kv.effective_to AS effectiveTo,
-               kv.published_at AS publishedAt,
+               LEFT(kv.body_markdown, 4000) AS sample,
+               (SELECT c.name FROM item_category ic
+                  JOIN category c ON c.id=ic.category_id
+                  WHERE ic.item_id=i.id ORDER BY ic.is_primary DESC, c.id LIMIT 1) AS category,
+               kv.editorial_status AS "editorialStatus",
+               kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
+               kv.published_at AS "publishedAt",
                ROW_NUMBER() OVER(PARTITION BY i.id ORDER BY kv.version_no DESC, kv.id DESC) AS rn,
-               kv.created_at AS createdAt
-        FROM dbo.knowledge_item i
-        JOIN dbo.[domain] d ON d.id=i.domain_id AND d.is_active=1
-        JOIN dbo.knowledge_version kv ON kv.item_id=i.id
-        WHERE i.deleted_at IS NULL AND d.code IN (N'LEGAL',N'ADMIN',N'SCAM')
+               kv.created_at AS "createdAt"
+        FROM knowledge_item i
+        JOIN domain d ON d.id=i.domain_id AND d.is_active=TRUE
+        JOIN knowledge_version kv ON kv.item_id=i.id
+        WHERE i.deleted_at IS NULL AND d.code IN ('LEGAL','ADMIN','SCAM')
           ${visibility}
       )
-      SELECT TOP (${MAX_CANDIDATES}) itemId,versionId,businessCode,domain,category,title,
-             summary,sample,editorialStatus,effectiveFrom,effectiveTo,publishedAt
-      FROM eligible WHERE rn=1 ORDER BY createdAt DESC,versionId DESC;
+      SELECT "itemId","versionId","businessCode",domain,category,title,
+             summary,sample,"editorialStatus","effectiveFrom","effectiveTo","publishedAt"
+      FROM eligible WHERE rn=1 ORDER BY "createdAt" DESC,"versionId" DESC
+      LIMIT ${MAX_CANDIDATES};
     `);
     const rows = candidatesResult.recordset as SearchRow[];
 
@@ -64,29 +65,32 @@ export class SearchService {
 
 try {
   const linkResult = await this.db.request().query(`
-    SELECT TOP(5000)
-      l.from_item_id AS fromId,
-      l.to_item_id AS toId,
-      a.business_code AS fromCode,
-      b.business_code AS toCode,
-      l.relation_type AS relationType,
+    SELECT
+      l.from_item_id AS "fromId",
+      l.to_item_id AS "toId",
+      a.business_code AS "fromCode",
+      b.business_code AS "toCode",
+      l.relation_type AS "relationType",
       l.relation_note AS note
-    FROM dbo.knowledge_item_link l
-    JOIN dbo.knowledge_item a ON a.id = l.from_item_id
-    JOIN dbo.knowledge_item b ON b.id = l.to_item_id
+    FROM knowledge_item_link l
+    JOIN knowledge_item a ON a.id = l.from_item_id
+    JOIN knowledge_item b ON b.id = l.to_item_id
     WHERE a.deleted_at IS NULL
       AND b.deleted_at IS NULL
-    ORDER BY l.id;
+    ORDER BY l.id
+    LIMIT 5000;
   `);
 
   links = linkResult.recordset as SearchLink[];
 } catch (error: unknown) {
   const sqlError = error as {
+    code?: string;
     number?: number;
     originalError?: { code?: number };
   };
 
   const missingTable =
+    sqlError.code === '42P01' ||
     sqlError.number === 208 ||
     sqlError.originalError?.code === 208;
 
@@ -94,8 +98,7 @@ try {
     throw error;
   }
 
-  // SQL Server error 208: missing relationship table.
-  // Continue with content search but without related-item links.
+  // Missing relationship table: continue with content search without related-item links.
   links = [];
 }
 
@@ -140,11 +143,11 @@ const displayed = [...graph.primary, ...graph.related];
       req.input('aid'+i,sql.BigInt,item.versionId);
       return '@aid'+i;
     });
-    const visibility=staff ? "AND kv.editorial_status <> N'archived'" : PUBLIC_VISIBILITY;
+    const visibility=staff ? "AND kv.editorial_status <> 'archived'" : PUBLIC_VISIBILITY;
     const query=await req.query(`
-      SELECT kv.id AS versionId,CONVERT(NVARCHAR(4000),SUBSTRING(kv.body_markdown,1,2400)) AS excerpt
-      FROM dbo.knowledge_version kv
-      JOIN dbo.knowledge_item ki ON ki.id=kv.item_id
+      SELECT kv.id AS "versionId", LEFT(kv.body_markdown, 2400) AS excerpt
+      FROM knowledge_version kv
+      JOIN knowledge_item ki ON ki.id=kv.item_id
       WHERE kv.id IN (${ids.join(',')}) AND ki.deleted_at IS NULL
       ${visibility};
     `);
@@ -164,46 +167,48 @@ const displayed = [...graph.primary, ...graph.related];
     const query = staff ? `
       -- STAFF-ONLY: read snapshots linked to exact version, including pending review.
       -- Do not misrepresent these rows as accepted/verified public evidence.
-      SELECT e.version_id AS versionId, s.title,
+      SELECT e.version_id AS "versionId", s.title,
         COALESCE(ss.captured_url,s.canonical_url) AS url,
-        COALESCE(latest.decision,N'pending_review') AS reviewStatus,
-        latest.verified_at AS verifiedAt, latest.valid_until AS validUntil
-      FROM dbo.knowledge_version_source e
-      JOIN dbo.source_snapshot ss ON ss.id=e.snapshot_id
-      JOIN dbo.[source] s ON s.id=ss.source_id AND s.archived_at IS NULL
-      OUTER APPLY (
-        SELECT TOP(1) v.decision,v.verified_at,v.valid_until
-        FROM dbo.source_verification v WHERE v.source_snapshot_id=ss.id
+        COALESCE(latest.decision,'pending_review') AS "reviewStatus",
+        latest.verified_at AS "verifiedAt", latest.valid_until AS "validUntil"
+      FROM knowledge_version_source e
+      JOIN source_snapshot ss ON ss.id=e.snapshot_id
+      JOIN source s ON s.id=ss.source_id AND s.archived_at IS NULL
+      LEFT JOIN LATERAL (
+        SELECT v.decision,v.verified_at,v.valid_until
+        FROM source_verification v WHERE v.source_snapshot_id=ss.id
         ORDER BY v.verified_at DESC,v.id DESC
-      ) latest
+        LIMIT 1
+      ) latest ON TRUE
       WHERE e.version_id IN (${items.map((x,i)=>{request.input('v'+i,sql.BigInt,x.versionId);return '@v'+i;}).join(',')})
       UNION ALL
       -- Older draft items may have candidate sources but no captured snapshot yet.
-      SELECT kv.id AS versionId,s.title,s.canonical_url AS url,
-        N'pending_review' AS reviewStatus,NULL AS verifiedAt,NULL AS validUntil
-      FROM dbo.knowledge_source_candidate c
-      JOIN dbo.knowledge_version kv ON kv.item_id=c.item_id
-      JOIN dbo.[source] s ON s.id=c.source_id AND s.archived_at IS NULL
+      SELECT kv.id AS "versionId",s.title,s.canonical_url AS url,
+        'pending_review' AS "reviewStatus",NULL::timestamptz AS "verifiedAt",NULL::timestamptz AS "validUntil"
+      FROM knowledge_source_candidate c
+      JOIN knowledge_version kv ON kv.item_id=c.item_id
+      JOIN source s ON s.id=c.source_id AND s.archived_at IS NULL
       WHERE kv.id IN (${items.map((x,i)=>'@v'+i).join(',')})
         AND NOT EXISTS (
-          SELECT 1 FROM dbo.knowledge_version_source kvs
-          JOIN dbo.source_snapshot snap ON snap.id=kvs.snapshot_id
+          SELECT 1 FROM knowledge_version_source kvs
+          JOIN source_snapshot snap ON snap.id=kvs.snapshot_id
           WHERE kvs.version_id=kv.id AND snap.source_id=c.source_id
         )
 ` : `
-      SELECT e.version_id AS versionId,s.title,
+      SELECT e.version_id AS "versionId",s.title,
              COALESCE(ss.captured_url,s.canonical_url) AS url,
-             latest.decision AS reviewStatus,latest.verified_at AS verifiedAt,latest.valid_until AS validUntil
-      FROM dbo.knowledge_version_source e
-      JOIN dbo.source_snapshot ss ON ss.id=e.snapshot_id
-      JOIN dbo.[source] s ON s.id=ss.source_id
-      CROSS APPLY (
-        SELECT TOP(1) sv.decision,sv.verified_at,sv.valid_until FROM dbo.source_verification sv
+             latest.decision AS "reviewStatus",latest.verified_at AS "verifiedAt",latest.valid_until AS "validUntil"
+      FROM knowledge_version_source e
+      JOIN source_snapshot ss ON ss.id=e.snapshot_id
+      JOIN source s ON s.id=ss.source_id
+      JOIN LATERAL (
+        SELECT sv.decision,sv.verified_at,sv.valid_until FROM source_verification sv
         WHERE sv.source_snapshot_id=ss.id ORDER BY sv.verified_at DESC,sv.id DESC
-      ) latest
+        LIMIT 1
+      ) latest ON TRUE
       WHERE e.version_id IN (${values.join(',')})
-        AND latest.decision=N'accepted'
-        AND (latest.valid_until IS NULL OR latest.valid_until>SYSUTCDATETIME())
+        AND latest.decision='accepted'
+        AND (latest.valid_until IS NULL OR latest.valid_until>NOW())
         AND s.archived_at IS NULL
       ORDER BY s.id;
     `;

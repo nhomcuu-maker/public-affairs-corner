@@ -10,21 +10,9 @@ services:
         value: production
       - key: PORT
         value: "3001"
-      - key: DB_AUTH_MODE
-        value: sql
-      - key: DB_DATABASE
-        value: GocDanSinh
-      - key: DB_PORT
-        value: "1433"
-      - key: DB_ENCRYPT
+      - key: DATABASE_URL
+        sync: false
+      - key: PGSSL
         value: "true"
-      - key: DB_TRUST_CERT
-        value: "false"
-      - key: DB_SERVER
-        sync: false
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
       - key: DEV_PREVIEW_KEY
         generateValue: true

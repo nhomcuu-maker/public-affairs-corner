@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { ALLOWED_ANSWER_STATUSES, safeMetrics, validateFeedback } from './feedback.logic';
 import type { Identity } from '../auth/auth.service';
@@ -46,28 +46,28 @@ export class FeedbackService {
         .input('intent',sql.NVarChar(16),metadata.intent)
         .input('status',sql.NVarChar(32),metadata.status)
         .input('count',sql.SmallInt,metadata.count)
-        .query(`INSERT dbo.assistant_feedback (receipt_sha256,vote,reason_kind,answer_scope,answer_status,intent,source_count,created_at,review_status)
-          VALUES(@digest,@vote,@reason,@scope,@status,@intent,@count,SYSUTCDATETIME(),N'pending');`);
+        .query(`INSERT INTO assistant_feedback (receipt_sha256,vote,reason_kind,answer_scope,answer_status,intent,source_count,created_at,review_status)
+          VALUES(@digest,@vote,@reason,@scope,@status,@intent,@count,NOW(),'pending');`);
     }catch(err){
-      if(/2601|2627|duplicate|unique/i.test(String((err as Error).message)))throw new ConflictException('Phản hồi này đã được gửi.');
+      if(/2601|2627|23505|duplicate|unique/i.test(String((err as Error).message)))throw new ConflictException('Phản hồi này đã được gửi.');
       throw err;
     }
     return {ok:true,message:'Đã tiếp nhận đánh giá. Cảm ơn bạn đã giúp cải thiện hệ thống.'};
   }
   async overview(){
-    const stats=await this.db.request().query(`SELECT vote,reason_kind AS reason,COUNT(*) AS total FROM dbo.assistant_feedback GROUP BY vote,reason_kind ORDER BY total DESC;`);
-    const items=await this.db.request().query(`SELECT TOP(60) id,vote,reason_kind AS reason,answer_scope AS scope,answer_status AS answerStatus,
-       intent,source_count AS sourceCount,created_at AS createdAt,review_status AS reviewStatus,reviewed_at AS reviewedAt
-       FROM dbo.assistant_feedback ORDER BY id DESC;`);
+    const stats=await this.db.request().query(`SELECT vote,reason_kind AS reason,COUNT(*) AS total FROM assistant_feedback GROUP BY vote,reason_kind ORDER BY total DESC;`);
+    const items=await this.db.request().query(`SELECT id,vote,reason_kind AS reason,answer_scope AS scope,answer_status AS "answerStatus",
+       intent,source_count AS "sourceCount",created_at AS "createdAt",review_status AS "reviewStatus",reviewed_at AS "reviewedAt"
+       FROM assistant_feedback ORDER BY id DESC LIMIT 60;`);
     return {stats:stats.recordset,items:items.recordset,privacy:'Không lưu nội dung câu hỏi, câu trả lời, IP, email hoặc mã OTP.'};
   }
   async markReviewed(id:string,actor:Identity){
     if(!/^[1-9]\d{0,14}$/.test(id))throw new BadRequestException('Mã phản hồi không hợp lệ.');
     if(!actor.roles.some(x=>x==='admin'||x==='reviewer'))throw new ForbiddenException('Chỉ Admin/Reviewer được đánh dấu đã xem xét.');
     const response=await this.db.request().input('id',sql.BigInt,id).input('reviewer',sql.BigInt,actor.id)
-      .query(`UPDATE dbo.assistant_feedback SET review_status=N'reviewed',reviewed_by=@reviewer,reviewed_at=SYSUTCDATETIME()
-        WHERE id=@id AND review_status=N'pending'; SELECT @@ROWCOUNT AS changed;`);
-    if(Number(response.recordset[0]?.changed)!==1)throw new NotFoundException('Không tìm thấy phản hồi đang chờ xử lý.');
+      .query(`UPDATE assistant_feedback SET review_status='reviewed',reviewed_by=@reviewer,reviewed_at=NOW()
+        WHERE id=@id AND review_status='pending';`);
+    if(Number(response.rowsAffected[0])!==1)throw new NotFoundException('Không tìm thấy phản hồi đang chờ xử lý.');
     return {ok:true,message:'Đã đánh dấu phản hồi được xem xét.'};
   }
 }

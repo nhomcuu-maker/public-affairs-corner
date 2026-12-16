@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { PUBLIC_VISIBILITY } from '../procedures/procedures.queries';
 
@@ -25,9 +25,9 @@ export class ContentService {
     const code = checkDomain(domain);
     const result = await this.db.request().input('domain', sql.NVarChar(24), code).query(`
       SELECT c.id, c.code, c.name
-      FROM dbo.category AS c
-      INNER JOIN dbo.[domain] AS d ON d.id = c.domain_id
-      WHERE d.code = @domain AND d.is_active = 1 AND c.is_active = 1
+      FROM category AS c
+      INNER JOIN domain AS d ON d.id = c.domain_id
+      WHERE d.code = @domain AND d.is_active = TRUE AND c.is_active = TRUE
       ORDER BY c.name;
     `);
     return result.recordset;
@@ -44,32 +44,33 @@ export class ContentService {
       .input('pattern', sql.NVarChar(250), pattern)
       .query(`
         WITH visible AS (
-          SELECT ki.business_code AS businessCode, ki.kind,
-                 kv.id AS versionId, kv.title, kv.summary,
-                 kv.effective_from AS effectiveFrom,
-                 primaryCategory.code AS primaryCategoryCode,
-                 primaryCategory.name AS primaryCategoryName,
+          SELECT ki.business_code AS "businessCode", ki.kind,
+                 kv.id AS "versionId", kv.title, kv.summary,
+                 kv.effective_from AS "effectiveFrom",
+                 primaryCategory.code AS "primaryCategoryCode",
+                 primaryCategory.name AS "primaryCategoryName",
                  ROW_NUMBER() OVER (
                    PARTITION BY ki.id ORDER BY kv.effective_from DESC, kv.version_no DESC, kv.id DESC
                  ) AS rn
-          FROM dbo.knowledge_item AS ki
-          INNER JOIN dbo.[domain] AS d ON d.id = ki.domain_id
-          INNER JOIN dbo.knowledge_version AS kv ON kv.item_id = ki.id
-          OUTER APPLY (
-            SELECT TOP (1) c.code, c.name
-            FROM dbo.item_category AS ic
-            INNER JOIN dbo.category AS c ON c.id = ic.category_id AND c.domain_id = ki.domain_id
-            WHERE ic.item_id = ki.id AND ic.is_primary = 1 AND c.is_active = 1
+          FROM knowledge_item AS ki
+          INNER JOIN domain AS d ON d.id = ki.domain_id
+          INNER JOIN knowledge_version AS kv ON kv.item_id = ki.id
+          LEFT JOIN LATERAL (
+            SELECT c.code, c.name
+            FROM item_category AS ic
+            INNER JOIN category AS c ON c.id = ic.category_id AND c.domain_id = ki.domain_id
+            WHERE ic.item_id = ki.id AND ic.is_primary = TRUE AND c.is_active = TRUE
             ORDER BY c.id
-          ) AS primaryCategory
+            LIMIT 1
+          ) AS primaryCategory ON TRUE
           WHERE d.code = @domain AND ki.deleted_at IS NULL
-            AND (@keyword = N'' OR kv.title LIKE @pattern ESCAPE N'\'
-                 OR kv.summary LIKE @pattern ESCAPE N'\')
+            AND (@keyword = '' OR kv.title ILIKE @pattern ESCAPE '\\'
+                 OR kv.summary ILIKE @pattern ESCAPE '\\')
             ${PUBLIC_VISIBILITY}
         )
-        SELECT TOP (50) businessCode, kind, versionId, title, summary,
-               effectiveFrom, primaryCategoryCode, primaryCategoryName
-        FROM visible WHERE rn = 1 ORDER BY title;
+        SELECT "businessCode", kind, "versionId", title, summary,
+               "effectiveFrom", "primaryCategoryCode", "primaryCategoryName"
+        FROM visible WHERE rn = 1 ORDER BY title LIMIT 50;
       `);
     return result.recordset;
   }
@@ -81,25 +82,27 @@ export class ContentService {
     const result = await this.db.request()
       .input('code', sql.NVarChar(100), businessCode)
       .query(`
-        SELECT TOP (1) ki.business_code AS businessCode, d.code AS domain,
-               ki.kind, kv.id AS versionId, kv.title, kv.summary,
-               kv.body_markdown AS bodyMarkdown,
-               kv.effective_from AS effectiveFrom, kv.effective_to AS effectiveTo,
-               primaryCategory.code AS primaryCategoryCode,
-               primaryCategory.name AS primaryCategoryName
-        FROM dbo.knowledge_item AS ki
-        INNER JOIN dbo.[domain] AS d ON d.id = ki.domain_id
-        INNER JOIN dbo.knowledge_version AS kv ON kv.item_id = ki.id
-        OUTER APPLY (
-          SELECT TOP (1) c.code, c.name
-          FROM dbo.item_category AS ic
-          INNER JOIN dbo.category AS c ON c.id = ic.category_id AND c.domain_id = ki.domain_id
-          WHERE ic.item_id = ki.id AND ic.is_primary = 1 AND c.is_active = 1
+        SELECT ki.business_code AS "businessCode", d.code AS domain,
+               ki.kind, kv.id AS "versionId", kv.title, kv.summary,
+               kv.body_markdown AS "bodyMarkdown",
+               kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
+               primaryCategory.code AS "primaryCategoryCode",
+               primaryCategory.name AS "primaryCategoryName"
+        FROM knowledge_item AS ki
+        INNER JOIN domain AS d ON d.id = ki.domain_id
+        INNER JOIN knowledge_version AS kv ON kv.item_id = ki.id
+        LEFT JOIN LATERAL (
+          SELECT c.code, c.name
+          FROM item_category AS ic
+          INNER JOIN category AS c ON c.id = ic.category_id AND c.domain_id = ki.domain_id
+          WHERE ic.item_id = ki.id AND ic.is_primary = TRUE AND c.is_active = TRUE
           ORDER BY c.id
-        ) AS primaryCategory
+          LIMIT 1
+        ) AS primaryCategory ON TRUE
         WHERE ki.business_code = @code AND ki.deleted_at IS NULL
           ${PUBLIC_VISIBILITY}
-        ORDER BY kv.effective_from DESC, kv.version_no DESC, kv.id DESC;
+        ORDER BY kv.effective_from DESC, kv.version_no DESC, kv.id DESC
+        LIMIT 1;
       `);
     if (!result.recordset.length) throw new NotFoundException('Published content not found');
     const record = result.recordset[0];
@@ -109,20 +112,21 @@ export class ContentService {
       .input('versionId', sql.BigInt, record.versionId)
       .query(`
         SELECT DISTINCT s.title, s.canonical_url AS url
-        FROM dbo.knowledge_version_source AS kvs
-        JOIN dbo.source_snapshot AS ss ON ss.id = kvs.snapshot_id
-        JOIN dbo.source AS s ON s.id = ss.source_id
-        OUTER APPLY (
-          SELECT TOP (1) sv.decision, sv.valid_until
-          FROM dbo.source_verification AS sv
+        FROM knowledge_version_source AS kvs
+        JOIN source_snapshot AS ss ON ss.id = kvs.snapshot_id
+        JOIN source AS s ON s.id = ss.source_id
+        LEFT JOIN LATERAL (
+          SELECT sv.decision, sv.valid_until
+          FROM source_verification AS sv
           WHERE sv.source_snapshot_id = ss.id
           ORDER BY sv.verified_at DESC, sv.id DESC
-        ) AS verification
+          LIMIT 1
+        ) AS verification ON TRUE
         WHERE kvs.version_id = @versionId
-          AND verification.decision = N'accepted'
+          AND verification.decision = 'accepted'
           AND (verification.valid_until IS NULL
-               OR verification.valid_until > SYSUTCDATETIME())
-          AND s.canonical_url LIKE N'https://%'
+               OR verification.valid_until > NOW())
+          AND s.canonical_url LIKE 'https://%'
         ORDER BY s.title;
       `);
     return { ...record, sources: sources.recordset };

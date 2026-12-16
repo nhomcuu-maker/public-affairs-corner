@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import * as sql from 'mssql';
+import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 
 const SOURCE_KEY = 'congbao-van-ban-moi';
@@ -34,14 +34,14 @@ export class OfficialFeedService {
       .input('sourceKey', sql.NVarChar(80), SOURCE_KEY)
       .query(`
         SELECT
-          (SELECT COUNT_BIG(*) FROM dbo.official_feed_entry WHERE source_key=@sourceKey) AS totalEntries,
-          (SELECT COUNT_BIG(*) FROM dbo.official_feed_snapshot s
-             JOIN dbo.official_feed_entry e ON e.id=s.entry_id
-             WHERE e.source_key=@sourceKey) AS totalSnapshots,
-          (SELECT COUNT_BIG(*) FROM dbo.official_feed_snapshot s
-             JOIN dbo.official_feed_entry e ON e.id=s.entry_id
-             WHERE e.source_key=@sourceKey AND s.review_status=N'pending_review') AS pendingSnapshots,
-          (SELECT MAX(last_seen_at) FROM dbo.official_feed_entry WHERE source_key=@sourceKey) AS lastSeenAt;
+          (SELECT COUNT(*) FROM official_feed_entry WHERE source_key=@sourceKey) AS "totalEntries",
+          (SELECT COUNT(*) FROM official_feed_snapshot s
+             JOIN official_feed_entry e ON e.id=s.entry_id
+             WHERE e.source_key=@sourceKey) AS "totalSnapshots",
+          (SELECT COUNT(*) FROM official_feed_snapshot s
+             JOIN official_feed_entry e ON e.id=s.entry_id
+             WHERE e.source_key=@sourceKey AND s.review_status='pending_review') AS "pendingSnapshots",
+          (SELECT MAX(last_seen_at) FROM official_feed_entry WHERE source_key=@sourceKey) AS "lastSeenAt";
       `);
     return { sourceKey: SOURCE_KEY, ...(result.recordset[0] ?? {}),
       notice: 'RSS metadata inbox only; NOT legal verification or publication' };
@@ -55,25 +55,26 @@ export class OfficialFeedService {
       .input('offset', sql.Int, p.offset)
       .input('size', sql.Int, p.size)
       .query(`
-        SELECT e.id AS entryId, e.canonical_url AS canonicalUrl,
-               e.first_seen_at AS firstSeenAt, e.last_seen_at AS lastSeenAt,
-               s.id AS snapshotId, s.title, s.description, s.published_at AS publishedAt,
-               s.captured_at AS capturedAt, s.review_status AS reviewStatus,
-               (SELECT COUNT_BIG(*) FROM dbo.official_feed_snapshot history
-                 WHERE history.entry_id=e.id) AS snapshotCount,
-               COUNT_BIG(*) OVER () AS totalCount
-        FROM dbo.official_feed_entry e
-        CROSS APPLY (
-          SELECT TOP (1) lastSnap.id, lastSnap.title, lastSnap.description,
+        SELECT e.id AS "entryId", e.canonical_url AS "canonicalUrl",
+               e.first_seen_at AS "firstSeenAt", e.last_seen_at AS "lastSeenAt",
+               s.id AS "snapshotId", s.title, s.description, s.published_at AS "publishedAt",
+               s.captured_at AS "capturedAt", s.review_status AS "reviewStatus",
+               (SELECT COUNT(*) FROM official_feed_snapshot history
+                 WHERE history.entry_id=e.id) AS "snapshotCount",
+               COUNT(*) OVER () AS "totalCount"
+        FROM official_feed_entry e
+        JOIN LATERAL (
+          SELECT lastSnap.id, lastSnap.title, lastSnap.description,
                  lastSnap.published_at, lastSnap.captured_at, lastSnap.review_status
-          FROM dbo.official_feed_snapshot lastSnap WHERE lastSnap.entry_id=e.id
+          FROM official_feed_snapshot lastSnap WHERE lastSnap.entry_id=e.id
           ORDER BY lastSnap.captured_at DESC, lastSnap.id DESC
-        ) s
+          LIMIT 1
+        ) s ON TRUE
         WHERE e.source_key=@sourceKey AND
-              (s.title LIKE @needle ESCAPE N'~'
-               OR e.canonical_url LIKE @needle ESCAPE N'~')
+              (s.title ILIKE @needle ESCAPE '~'
+               OR e.canonical_url ILIKE @needle ESCAPE '~')
         ORDER BY e.last_seen_at DESC, e.id DESC
-        OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
+        LIMIT @size OFFSET @offset;
       `);
     return {
       page: p.page, pageSize: p.size,
@@ -87,18 +88,18 @@ export class OfficialFeedService {
     const entry = await this.db.request()
       .input('id', sql.BigInt, id)
       .input('sourceKey', sql.NVarChar(80), SOURCE_KEY)
-      .query(`SELECT id AS entryId, source_key AS sourceKey,
-                      canonical_url AS canonicalUrl, first_seen_at AS firstSeenAt,
-                      last_seen_at AS lastSeenAt
-              FROM dbo.official_feed_entry WHERE id=@id AND source_key=@sourceKey;`);
+      .query(`SELECT id AS "entryId", source_key AS "sourceKey",
+                      canonical_url AS "canonicalUrl", first_seen_at AS "firstSeenAt",
+                      last_seen_at AS "lastSeenAt"
+              FROM official_feed_entry WHERE id=@id AND source_key=@sourceKey;`);
     if (!entry.recordset.length) throw new NotFoundException('Entry not found');
     const snapshots = await this.db.request()
       .input('id', sql.BigInt, id)
-      .query(`SELECT TOP (100) id AS snapshotId, title, description,
-                     published_at AS publishedAt, captured_at AS capturedAt,
-                     review_status AS reviewStatus
-              FROM dbo.official_feed_snapshot
-              WHERE entry_id=@id ORDER BY captured_at DESC, id DESC;`);
+      .query(`SELECT id AS "snapshotId", title, description,
+                     published_at AS "publishedAt", captured_at AS "capturedAt",
+                     review_status AS "reviewStatus"
+              FROM official_feed_snapshot
+              WHERE entry_id=@id ORDER BY captured_at DESC, id DESC LIMIT 100;`);
     return { entry: entry.recordset[0], snapshots: snapshots.recordset,
       notice: 'Most recent 100 metadata snapshots, not verified legal documents' };
   }
