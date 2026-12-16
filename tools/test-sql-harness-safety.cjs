@@ -210,6 +210,7 @@ async function runAll() {
       const commands = [];
       const res = await harness.runHarness(['--mode', 'fresh-db', '--approval', approvalPath], {
         logDir: tmpDir,
+        approvalsDir: tmpDir,
         sqlRunner: (db, args) => {
           commands.push({ dbName: db, extraArgs: args });
           if (args.join(' ').includes('@@SERVERNAME')) return { status: 0, stdout: 'SYNTH-SQL|SYNTH-HOST|NULL', stderr: '' };
@@ -231,6 +232,7 @@ async function runAll() {
       let afterCaptured = false;
       const res = await harness.runHarness(['--mode', 'fresh-db', '--approval', approvalPath], {
         logDir: tmpDir,
+        approvalsDir: tmpDir,
         sqlRunner: (db, args) => {
           commands.push({ dbName: db, extraArgs: args });
           const q = args.join(' ');
@@ -254,6 +256,11 @@ async function runAll() {
         },
       });
       assert.equal(res.state, 'FAIL');
+      const drvInfo = core.formatDriverError({ originalError: { info: { number: 547, state: 0, class: 16, lineNumber: 12 } } });
+      assert.equal(drvInfo.number, 547);
+      assert.equal(drvInfo.state, 0);
+      assert.equal(drvInfo.class, 16);
+      assert.equal(drvInfo.lineNumber, 12);
       assert.ok(afterCaptured, 'N9: AFTER fingerprint must still run in finally');
       assertNoDropCommands(commands, 'N9');
       const logTxt = fs.readFileSync(res.logPath, 'utf8');
@@ -269,6 +276,7 @@ async function runAll() {
         () =>
           harness.runHarness(['--mode', 'fresh-db', '--approval', approvalPath], {
             logDir: tmpDir,
+            approvalsDir: tmpDir,
             appendFn: () => {
               throw new Error('EACCES: read-only log directory');
             },
@@ -341,24 +349,29 @@ async function runAll() {
     // N13: Unauthorized runs (missing, expired, missing op, wrong mode, consumed, existing log)
     {
       assert.throws(
-        () => core.validateAndLoadApproval({ approvalPath: path.join(tmpDir, 'nope.json'), mode: 'fresh-db', logDir: tmpDir }),
+        () => core.validateAndLoadApproval({ approvalPath: path.join(tmpDir, 'nope.json'), mode: 'fresh-db', logDir: tmpDir, approvalsDir: tmpDir }),
         /not found/
       );
       const { approvalPath: expPath } = makeApproval(tmpDir, {
         issued_at: '2020-01-01T00:00:00Z',
         expires_at: '2020-01-01T02:00:00Z',
       });
-      assert.throws(() => core.validateAndLoadApproval({ approvalPath: expPath, mode: 'fresh-db', logDir: tmpDir }), /expired/);
+      assert.throws(() => core.validateAndLoadApproval({ approvalPath: expPath, mode: 'fresh-db', logDir: tmpDir, approvalsDir: tmpDir }), /expired/);
       const { approvalPath: noOpPath } = makeApproval(tmpDir, { allowed_operations: ['CREATE_TEST_DB'] });
-      assert.throws(() => core.validateAndLoadApproval({ approvalPath: noOpPath, mode: 'fresh-db', logDir: tmpDir }), /RUN_SCRIPTS/);
+      assert.throws(() => core.validateAndLoadApproval({ approvalPath: noOpPath, mode: 'fresh-db', logDir: tmpDir, approvalsDir: tmpDir }), /RUN_SCRIPTS/);
       const { approvalPath: modePath } = makeApproval(tmpDir, { mode: 'fresh-db' });
-      assert.throws(() => core.validateAndLoadApproval({ approvalPath: modePath, mode: 'restore-rehearsal', logDir: tmpDir }), /does not match/);
+      assert.throws(() => core.validateAndLoadApproval({ approvalPath: modePath, mode: 'restore-rehearsal', logDir: tmpDir, approvalsDir: tmpDir }), /does not match/);
       const { approval: consApp, approvalPath: consPath } = makeApproval(tmpDir);
       core.consumeApprovalMarker(path.join(tmpDir, `${consApp.run_id}.consumed`), consApp);
-      assert.throws(() => core.validateAndLoadApproval({ approvalPath: consPath, mode: 'fresh-db', logDir: tmpDir }), /already consumed/);
+      assert.throws(() => core.validateAndLoadApproval({ approvalPath: consPath, mode: 'fresh-db', logDir: tmpDir, approvalsDir: tmpDir }), /already consumed/);
       const { approval: logApp, approvalPath: logAppPath } = makeApproval(tmpDir);
       fs.writeFileSync(path.join(tmpDir, `sql-harness_${logApp.run_id}.log`), 'old\n', 'utf8');
-      assert.throws(() => core.validateAndLoadApproval({ approvalPath: logAppPath, mode: 'fresh-db', logDir: tmpDir }), /Log already exists/);
+      assert.throws(() => core.validateAndLoadApproval({ approvalPath: logAppPath, mode: 'fresh-db', logDir: tmpDir, approvalsDir: tmpDir }), /Log already exists/);
+      // E6: Non-dry-run approval outside tools/sql-test/approvals/<run_id>.json must be rejected
+      assert.throws(
+        () => core.validateAndLoadApproval({ approvalPath: modePath, mode: 'fresh-db', logDir: tmpDir }),
+        (e) => e instanceof core.HarnessAbortError && e.reason === 'APPROVAL_OUTSIDE_DIR'
+      );
       pass('N13', 'Rejected missing/expired/missing-op/wrong-mode/consumed/existing-log approvals');
     }
 
@@ -409,6 +422,7 @@ async function runAll() {
             isCleanup: true,
             cleanupDb: approval.test_db_name,
             logDir: tmpDir,
+            approvalsDir: tmpDir,
           }),
         /DROP_LEFTOVER_AFTER_REVIEW/
       );
@@ -422,6 +436,7 @@ async function runAll() {
       let fpCalls = 0;
       const res = await harness.runHarness(['--mode', 'fresh-db', '--approval', approvalPath], {
         logDir: tmpDir,
+        approvalsDir: tmpDir,
         sqlRunner: (db, args) => {
           commands.push({ dbName: db, extraArgs: args });
           const q = args.join(' ');
@@ -438,7 +453,36 @@ async function runAll() {
       assert.notEqual(res.state, 'PASS');
       assertNoDropCommands(commands, 'N16');
       assert.match(fs.readFileSync(res.logPath, 'utf8'), /AFTER_CAPTURE_FAILED/);
-      pass('N16', 'AFTER capture failure yielded state=INCOMPLETE (never PASS), 0 DROP');
+      // E8: Also verify INCOMPLETE after TIMEOUT, CONNECTION loss, and SIGINT when AFTER fails
+      for (const failMode of ['TIMEOUT', 'CONNECTION', 'SIGINT']) {
+        const { approval: app2, approvalPath: appPath2 } = makeApproval(tmpDir);
+        let fp2 = 0;
+        const cmds2 = [];
+        const res2 = await harness.runHarness(['--mode', 'fresh-db', '--approval', appPath2], {
+          logDir: tmpDir,
+          approvalsDir: tmpDir,
+          sqlRunner: (db, args) => {
+            cmds2.push({ dbName: db, extraArgs: args });
+            const q = args.join(' ');
+            if (q.includes('MAX(modify_date)')) {
+              fp2 += 1;
+              if (fp2 >= 2) throw new core.HarnessAbortError('AFTER unreachable', { reason: failMode });
+            }
+            if (q.includes('-i ')) {
+              if (failMode === 'TIMEOUT') throw new core.HarnessAbortError('sqlcmd timeout', { reason: 'TIMEOUT' });
+              if (failMode === 'CONNECTION') throw new core.HarnessAbortError('connection lost', { reason: 'CONNECTION' });
+              if (failMode === 'SIGINT') {
+                process.emit('SIGINT');
+                throw new core.HarnessAbortError('interrupted', { reason: 'SIGINT' });
+              }
+            }
+            return defaultReadOnlyMock(db, args);
+          },
+        });
+        assert.equal(res2.state, 'INCOMPLETE', `E8: ${failMode} + failed AFTER must yield INCOMPLETE`);
+        assertNoDropCommands(cmds2, `N16-${failMode}`);
+      }
+      pass('N16', 'AFTER capture failure (normal/TIMEOUT/CONNECTION/SIGINT) yielded state=INCOMPLETE (never PASS), 0 DROP');
     }
 
     // N17: sqlcmd timeout -> kill child PID, FAIL
@@ -476,7 +520,7 @@ async function runAll() {
       for (const badDb of ['DanSinhAI_v4_1', 'ktx5s_db', 'GocDanSinh', 'GocDanSinh_HarnessTest_zzzzzzzz']) {
         const { approvalPath } = makeApproval(tmpDir, { test_db_name: badDb });
         assert.throws(
-          () => core.validateAndLoadApproval({ approvalPath, mode: 'fresh-db', logDir: tmpDir }),
+          () => core.validateAndLoadApproval({ approvalPath, mode: 'fresh-db', logDir: tmpDir, approvalsDir: tmpDir }),
           core.HarnessAbortError
         );
       }

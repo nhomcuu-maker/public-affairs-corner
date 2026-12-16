@@ -582,6 +582,7 @@ async function runRestoreRehearsalScenarios(ctx, beforeFp) {
 async function runHarness(argv = process.argv.slice(2), overrides = {}) {
   const opts = core.parseCliArgs(argv);
   const logDir = overrides.logDir || core.DEFAULT_LOG_DIR;
+  const approvalsDir = overrides.approvalsDir || core.DEFAULT_APPROVALS_DIR;
   const { approval, consumedMarker } = core.validateAndLoadApproval({
     approvalPath: opts.approvalPath,
     mode: opts.mode,
@@ -589,6 +590,7 @@ async function runHarness(argv = process.argv.slice(2), overrides = {}) {
     cleanupDb: opts.cleanupDb,
     dryRun: opts.dryRun,
     logDir,
+    approvalsDir,
   });
 
   if (opts.dryRun) {
@@ -670,22 +672,7 @@ async function runHarness(argv = process.argv.slice(2), overrides = {}) {
   } finally {
     removeSignals();
     core.killLiveChildren(ctx);
-    if (beforeFp && !logger.isFailed()) {
-      try {
-        const afterFp = core.captureRealDb(ctx, 'AFTER');
-        afterCompare = core.compareAndLog(ctx, beforeFp, afterFp);
-        if (!afterCompare.matched) {
-          ctx.state = 'FAIL';
-        }
-      } catch (afterErr) {
-        ctx.state = 'INCOMPLETE';
-        try {
-          logger.error(`AFTER_CAPTURE_FAILED: ${afterErr.message}`);
-        } catch {
-          // ignore
-        }
-      }
-    }
+    afterCompare = core.finalizeAfterCapture(ctx, beforeFp);
     if (ctx.state === 'PASS') {
       try {
         fs.rmSync(ctx.tempDir, { recursive: true, force: true });

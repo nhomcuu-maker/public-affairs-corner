@@ -18,6 +18,7 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEFAULT_LOG_DIR = path.join(ROOT, '.agent-workspace', 'logs');
+const DEFAULT_APPROVALS_DIR = path.join(__dirname, 'approvals');
 const TEST_DB_PREFIXES = ['GocDanSinh_HarnessTest_', 'GocDanSinh_RestoreTest_'];
 const TEST_DB_NAME_RE = /^GocDanSinh_(HarnessTest|RestoreTest)_[0-9a-f]{8}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -184,6 +185,7 @@ function validateAndLoadApproval({
   cleanupDb = null,
   dryRun = false,
   logDir = DEFAULT_LOG_DIR,
+  approvalsDir = DEFAULT_APPROVALS_DIR,
   now = new Date(),
   skipConsumedWrite = false,
 }) {
@@ -201,6 +203,16 @@ function validateAndLoadApproval({
   }
   if (!UUID_RE.test(String(approval.run_id || ''))) {
     throw new HarnessAbortError('Approval run_id must be a valid UUID', { reason: 'BAD_APPROVAL' });
+  }
+  if (!dryRun) {
+    const resolvedApproval = path.resolve(approvalPath);
+    const expectedApproval = path.resolve(approvalsDir, `${approval.run_id}.json`);
+    if (resolvedApproval !== expectedApproval) {
+      throw new HarnessAbortError(
+        `Approval path '${approvalPath}' must reside at '${expectedApproval}' (<approvalsDir>/<run_id>.json)`,
+        { reason: 'APPROVAL_OUTSIDE_DIR' }
+      );
+    }
   }
   const issuedMs = Date.parse(approval.issued_at);
   const expiresMs = Date.parse(approval.expires_at);
@@ -887,6 +899,32 @@ function prepareRestoreRehearsal(ctx, { fileExistsFn = fs.existsSync, statFn = f
   return { testDb, moves };
 }
 
+function finalizeAfterCapture(ctx, beforeFp) {
+  let afterCompare = { matched: false };
+  if (!beforeFp) {
+    return afterCompare;
+  }
+  if (ctx.logger.isFailed()) {
+    ctx.state = 'INCOMPLETE';
+    return afterCompare;
+  }
+  try {
+    const afterFp = captureRealDb(ctx, 'AFTER');
+    afterCompare = compareAndLog(ctx, beforeFp, afterFp);
+    if (!afterCompare.matched) {
+      ctx.state = 'FAIL';
+    }
+  } catch (afterErr) {
+    ctx.state = 'INCOMPLETE';
+    try {
+      ctx.logger.error(`AFTER_CAPTURE_FAILED: ${afterErr.message}`);
+    } catch {
+      // ignore if logger itself failed
+    }
+  }
+  return afterCompare;
+}
+
 function killLiveChildren(ctx) {
   for (const pid of [...ctx.childPids]) {
     try {
@@ -925,6 +963,7 @@ function installSignalHandlers(ctx, onInterrupt) {
 module.exports = {
   ROOT,
   DEFAULT_LOG_DIR,
+  DEFAULT_APPROVALS_DIR,
   TEST_DB_PREFIXES,
   TEST_DB_NAME_RE,
   SUPPORTED_DATA_TYPES,
@@ -952,4 +991,5 @@ module.exports = {
   prepareRestoreRehearsal,
   killLiveChildren,
   installSignalHandlers,
+  finalizeAfterCapture,
 };
