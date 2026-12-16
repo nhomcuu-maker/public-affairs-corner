@@ -545,9 +545,18 @@
                     <div class="upload-zone" onclick="document.getElementById('fileUpload').click()">
                         <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
                         <div class="upload-text" id="fileNameText">Nhấp để chọn ảnh hoặc kéo thả vào đây</div>
-                        <div class="upload-subtext">Hỗ trợ JPG, PNG, WEBP (Tối đa 5MB)</div>
+                        <div class="upload-subtext">Hỗ trợ JPG, PNG, WEBP (Tối đa 5MB) — chỉ băm SHA-256 trên máy bạn, không tải ảnh gốc</div>
                     </div>
-                    <input type="file" id="fileUpload" class="file-input-hidden" accept="image/*" onchange="handleFileSelect(this)">
+                    <input type="file" id="fileUpload" class="file-input-hidden" accept="image/png,image/jpeg,image/webp,image/gif" onchange="handleFileSelect(this)">
+                    <input type="hidden" id="evidenceSha256" name="evidenceSha256" value="">
+                    <div id="imageHashBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:#f0f7f4; border:1px solid #b7decb; font-size:13px; color:#184a36;">
+                        <div style="font-weight:600; margin-bottom:4px;"><i class="fa-solid fa-shield-halved"></i> Mã băm SHA-256 (bảo vệ quyền riêng tư):</div>
+                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                            <code id="imageHashValue" style="word-break:break-all; background:#ffffff; padding:4px 8px; border-radius:4px; border:1px solid #d0e5da; font-size:12px;"></code>
+                            <button type="button" onclick="copyImageHash()" style="padding:4px 10px; border-radius:4px; border:1px solid #1f7a53; background:#1f7a53; color:#fff; cursor:pointer; font-size:12px;">Sao chép</button>
+                        </div>
+                        <div style="margin-top:6px; font-size:12px; color:#355e4c;">Ảnh gốc không được gửi hay lưu trên máy chủ; chỉ dùng mã băm này để đối chiếu khi xác minh sự cố.</div>
+                    </div>
                 </div>
 
                 <!-- 2. THÔNG TIN KẺ LỪA ĐẢO (SĐT/STK/TÊN KHÁC) -->
@@ -627,18 +636,56 @@
 
     <!-- JAVASCRIPT XỬ LÝ SỰ KIỆN -->
     <script>
-        // Xử lý upload chọn file
-        function handleFileSelect(input) {
+        // Băm SHA-256 hình ảnh ngay trên trình duyệt để không tải ảnh gốc lên máy chủ
+        async function computeFileSha256(file) {
+            if (!window.crypto || !window.crypto.subtle) {
+                throw new Error('Trình duyệt không hỗ trợ Web Crypto SHA-256 (cần HTTPS hoặc localhost).');
+            }
+            const buffer = await file.arrayBuffer();
+            const hashBuffer = await window.crypto.subtle.digest('SHA-256', buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        }
+
+        // Xử lý chọn file và tạo mã băm SHA-256 cục bộ
+        async function handleFileSelect(input) {
             const fileText = document.getElementById('fileNameText');
+            const hashInput = document.getElementById('evidenceSha256');
+            const hashBox = document.getElementById('imageHashBox');
+            const hashValue = document.getElementById('imageHashValue');
             if (input.files && input.files[0]) {
                 const file = input.files[0];
                 if (file.size > 5 * 1024 * 1024) {
                     alert('Dung lượng file vượt quá 5MB. Vui lòng chọn ảnh dung lượng nhỏ hơn!');
                     input.value = '';
+                    hashInput.value = '';
+                    hashBox.style.display = 'none';
                     fileText.textContent = 'Nhấp để chọn ảnh hoặc kéo thả vào đây';
                     return;
                 }
-                fileText.textContent = `Đã chọn ảnh: ${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
+                fileText.textContent = `Đang tạo mã băm SHA-256 cho: ${file.name}...`;
+                try {
+                    const sha256 = await computeFileSha256(file);
+                    hashInput.value = sha256;
+                    hashValue.textContent = sha256;
+                    hashBox.style.display = 'block';
+                    fileText.textContent = `Đã băm ảnh cục bộ: ${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
+                    // Xóa tệp khỏi input để đảm bảo không gửi ảnh thô lên máy chủ
+                    input.value = '';
+                } catch (err) {
+                    hashInput.value = '';
+                    hashBox.style.display = 'none';
+                    fileText.textContent = 'Nhấp để chọn ảnh hoặc kéo thả vào đây';
+                    alert(err && err.message ? err.message : 'Không thể tạo mã băm ảnh.');
+                }
+            }
+        }
+
+        function copyImageHash() {
+            const sha = document.getElementById('evidenceSha256').value;
+            if (!sha) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(sha).then(() => alert('Đã sao chép mã băm SHA-256.'));
             }
         }
 
@@ -651,10 +698,15 @@
             }
         }
 
-        // Gửi báo cáo
+        // Gửi báo cáo (chỉ gửi mã băm SHA-256, không gửi ảnh thô)
         function submitForm(event) {
             event.preventDefault();
-            alert('Gửi báo cáo thành công! Hệ thống Góc Dân Sinh đã tiếp nhận thông tin và sẽ xác minh trong thời gian sớm nhất.');
+            const sha = document.getElementById('evidenceSha256').value;
+            if (!sha) {
+                alert('Vui lòng chọn ảnh bằng chứng để tạo mã băm SHA-256 trước khi gửi.');
+                return;
+            }
+            alert(`Gửi báo cáo thành công! Hệ thống chỉ ghi nhận mã băm SHA-256 để bảo vệ quyền riêng tư:\n${sha}`);
             window.location.href = 'canh-bao-lua-dao.html';
         }
 
