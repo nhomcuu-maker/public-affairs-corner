@@ -300,6 +300,7 @@ Mục mới nhất ở trên.
 
 | Ngày | Mã | Quyết định của PO | Ghi chú |
 |---|---|---|---|
+| 17/12/2026 | Quy trình quản lý tài liệu 5 bước (góp ý GVHD) | ✅ GVHD + PO | ① Tiếp nhận và đối chiếu (Biên tập viên gộp nhập liệu + kiểm tra nội dung) → ② Kiểm tra tự động → ③ Phân loại và kiểm duyệt (rủi ro thấp: phê duyệt nhanh; rủi ro cao: xác minh) → ④ Phê duyệt công bố → ⑤ Quản lý hiệu lực và hậu kiểm (thay thế, sửa đổi, hết hiệu lực, lưu trữ phiên bản). **Thay cho** quyết định 16/12 tự động công bố nguồn nhà nước không qua người duyệt và cho 3 vai trò cũ. Chi tiết: `CHECKLIST_HOAN_THIEN_DO_AN.md` |
 | 16/12/2026 | Ngừng giao việc cho Antigravity | ✅ PO quyết | Bỏ hoàn toàn; `PROMPT_CHO_ANTIGRAVITY.md` và `HOP_THU_ANTIGRAVITY.md` chỉ còn tham khảo. Việc hiện hành: `CHECKLIST_HOAN_THIEN_DO_AN.md` (98 việc, nhóm A–K). Commit/push Git do PO thực hiện; Claude chỉ chạy Git chỉ đọc |
 | 16/12/2026 | Lưu hội thoại theo luật | ✅ PO: "cứ theo luật mà làm" | Căn cứ đúng: Luật 91/2025/QH15 + Nghị định 356/2025/NĐ-CP (hiệu lực 01/01/2026, thay Nghị định 13/2023). Việc 12 thêm bước lập bảng đối chiếu tuân thủ `docs/TUAN_THU_DU_LIEU_CA_NHAN.md` |
 | 16/12/2026 | Đưa lên Internet | ✅ PO: "có" | Việc 22: Cloudflare Tunnel từ máy của nhóm, miễn phí, DB demo; máy phải bật khi hội đồng truy cập; đường dẫn cố định cần tài khoản Cloudflare + tên miền của PO |
