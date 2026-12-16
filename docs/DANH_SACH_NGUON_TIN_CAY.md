@@ -22,6 +22,37 @@ Bảng tổng hợp các nguồn tin cậy đang được cấu hình và sử d
 |---|---|---|---|---|---|---|---|
 | Văn phòng Chính phủ (Cổng DVC - nhánh thủ tục) | `thutuc.dichvucong.gov.vn` | Thủ tục hành chính | https://thutuc.dichvucong.gov.vn/ | HTTP 503 | nhà nước | 17/12/2026 | Trả về 503 ở đường dẫn gốc; cần kiểm lại URL chi tiết hoặc dùng `vpcp.dichvucong.gov.vn` |
 
-## 3. Nguồn mức "khác" (chỉ tham khảo, rủi ro cao nếu nhập)
-- Hiện trong danh sách allowlist kỹ thuật của hệ thống (`evidence-intake.service.ts`, `collect-sources.cjs`, `pipeline.py`) **chưa bổ sung nguồn mức `"khác"`** (báo chí chính thống hoặc nguồn ngoài nhà nước).
-- Theo quy trình kiểm duyệt mới: mọi tài liệu từ nguồn mức `"khác"` đều tự động xếp vào **rủi ro cao** và bắt buộc qua Kiểm duyệt viên (TV-B) xác minh độc lập trước khi công bố.
+## 3. Đề xuất mở rộng danh mục theo 8 nhóm nội dung (chưa đưa vào allowlist kỹ thuật)
+
+> **Lưu ý:** Đây là đề xuất mở rộng danh mục phục vụ phạm vi thông tin dân sinh của Góc Dân Sinh; không phải xác nhận toàn bộ các nguồn dưới đây đã được kiểm tra và đưa vào allowlist kỹ thuật của hệ thống. Mỗi nguồn khi đưa vào vận hành đều phải có: cơ quan chủ quản, nhóm thông tin, loại tài liệu được phép tiếp nhận, mức độ tin cậy, URL kiểm tra và ngày xác minh.
+
+| STT | Nhóm thông tin | Nguồn đề xuất bổ sung | Nội dung khai thác |
+|---|---|---|---|
+| 1 | Pháp luật, chính sách | Quốc hội, Bộ Tư pháp, Công báo | Luật, nghị định, thông tư, chính sách mới |
+| 2 | Thủ tục hành chính | Cổng dịch vụ công, cổng thông tin các địa phương | Hồ sơ, thành phần, lệ phí, thời hạn giải quyết |
+| 3 | Lao động, việc làm | Bộ Nội vụ, cơ quan quản lý lao động địa phương | Việc làm, tiền lương, hợp đồng, trợ cấp |
+| 4 | Y tế | Bộ Y tế, cơ quan y tế địa phương | Khám chữa bệnh, BHYT, chính sách y tế |
+| 5 | Giáo dục | Bộ Giáo dục và Đào tạo, Sở Giáo dục và Đào tạo | Tuyển sinh, học phí, chính sách hỗ trợ học tập |
+| 6 | An sinh xã hội | BHXH Việt Nam, cơ quan quản lý trợ giúp xã hội | BHXH, BHYT, BHTN, trợ cấp xã hội |
+| 7 | Phòng chống lừa đảo | Bộ Công an, cơ quan chuyên trách an toàn thông tin, BHXH Việt Nam | Cảnh báo giả mạo, lừa đảo, chiếm đoạt tài sản |
+| 8 | Bảo vệ quyền lợi người dân | Bộ Công Thương, cơ quan bảo vệ người tiêu dùng | Khiếu nại, hàng giả, gian lận thương mại, quyền lợi người tiêu dùng |
+
+## 4. Nguồn cảnh báo lừa đảo đề xuất bổ sung (kiểm tra HTTP ngày 17/12/2026)
+
+| Tên cơ quan | Tên miền | Loại nguồn | URL kiểm tra | Kết quả HTTP | Mức | Ngày kiểm tra | Trạng thái tích hợp |
+|---|---|---|---|---|---|---|---|
+| Bộ Công an | `www.mps.gov.vn` | Cảnh báo từ cơ quan công an | https://www.mps.gov.vn/ | HTTP 200 (Mở được) | Mức 1 (nhà nước) | 17/12/2026 | Đề xuất — chưa vào allowlist |
+| Bảo hiểm xã hội Việt Nam | `baohiemxahoi.gov.vn` | Cảnh báo giả mạo liên quan BHXH | https://baohiemxahoi.gov.vn/ | HTTP 200 (Mở được) | Mức 1 (nhà nước) | 17/12/2026 | Đã có tên miền; bổ sung bài cảnh báo |
+| Cổng cảnh báo an toàn thông tin Việt Nam | `canhbao.ncsc.gov.vn` | Cảnh báo nguy cơ an toàn thông tin | https://canhbao.ncsc.gov.vn/ | HTTP 000 (Không kết nối / timeout) | Mức 1 (nhà nước) | 17/12/2026 | Cần kiểm tra lại kết nối trước khi đưa vào allowlist |
+
+## 5. Phân loại nguồn theo 3 mức & khuyến nghị quy mô
+
+| Mức | Loại nguồn | Cách xử lý |
+|---|---|---|
+| **Mức 1** | Cơ quan nhà nước, cổng thông tin chính thức, cơ sở dữ liệu chính thức | Ưu tiên tiếp nhận, nhưng vẫn qua Kiểm duyệt viên (TV-B) và Người phê duyệt (TV-C) |
+| **Mức 2** | Báo chí chính thống, cơ quan báo chí có nguồn dẫn rõ ràng | TV-B kiểm tra nguồn dẫn và đối chiếu thông tin |
+| **Mức 3** | Tổ chức xã hội, đơn vị chuyên môn, nguồn ngoài nhà nước khác | Xếp rủi ro cao, cần xác minh độc lập; quản lý tách nhóm riêng, không xếp ngang nguồn nhà nước |
+
+- **Giai đoạn đầu:** khoảng **20–30 tên miền chính thức**, tập trung vào các lĩnh vực Góc Dân Sinh thực sự hỗ trợ.
+- **Giai đoạn tiếp theo:** bổ sung cổng thông tin của tỉnh, thành phố và cơ quan chuyên môn địa phương.
+
