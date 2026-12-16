@@ -1,6 +1,6 @@
 -- ============================================================================
 -- GocDanSinh - PostgreSQL / Supabase Schema (converted from SQL Server T-SQL)
--- Run in Supabase SQL Editor (in order: 01 -> 02 -> 03)
+-- Run in Supabase SQL Editor (in order: 01 -> 02 -> 03 -> 04 -> 05)
 -- ============================================================================
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -611,7 +611,7 @@ CREATE TABLE generated_answer (
     CONSTRAINT PK_generated_answer PRIMARY KEY (id),
     CONSTRAINT CK_answer_assistant_role CHECK (assistant_role='assistant'),
     CONSTRAINT CK_answer_attempt CHECK (attempt_no>=1),
-    CONSTRAINT CK_answer_final CHECK (is_final=0 OR (generation_status='succeeded' AND answer_text IS NOT NULL)),
+    CONSTRAINT CK_answer_final CHECK (NOT is_final OR (generation_status='succeeded' AND answer_text IS NOT NULL)),
     CONSTRAINT CK_answer_status CHECK (generation_status IN ('pending','running','succeeded','failed','rejected'))
 );
 
@@ -796,33 +796,28 @@ ALTER TABLE answer_citation ADD CONSTRAINT FK_answer_citation_verification_id_sn
 -- Filtered unique indexes and status safeguards
 CREATE UNIQUE INDEX UX_item_scope_nationwide ON item_scope(version_id) WHERE scope_kind='nationwide';
 CREATE UNIQUE INDEX UX_item_scope_unit ON item_scope(version_id,admin_unit_id) WHERE scope_kind='unit';
-CREATE UNIQUE INDEX UX_item_category_primary ON item_category(item_id) WHERE is_primary=1;
-CREATE UNIQUE INDEX UX_generated_answer_final ON generated_answer(query_id) WHERE is_final=1;
+CREATE UNIQUE INDEX UX_item_category_primary ON item_category(item_id) WHERE is_primary;
+CREATE UNIQUE INDEX UX_generated_answer_final ON generated_answer(query_id) WHERE is_final;
 
 
 -- ==================================================================
 -- MUC 02 Data Guards: Rang buoc va triggers bao ve du lieu
 -- ==================================================================
-SET ANSI_PADDING ON;
-SET ANSI_WARNINGS ON;
-SET ARITHABORT ON;
-SET CONCAT_NULL_YIELDS_NULL ON;
-SET NUMERIC_ROUNDABORT OFF;
--- Additional SQL Server 2022 checks, guarded histories, and supporting indexes.
+-- Additional checks, guarded histories, and supporting indexes (ported from SQL Server).
 -- This script DOES NOT alter the 52-table ERD or change existing FK definitions.
-ALTER TABLE knowledge_version WITH CHECK ADD CONSTRAINT CK_gds_version_no_positive CHECK (version_no>=1);
-ALTER TABLE knowledge_version WITH CHECK ADD CONSTRAINT CK_gds_publication_chronology
+ALTER TABLE knowledge_version ADD CONSTRAINT CK_gds_version_no_positive CHECK (version_no>=1);
+ALTER TABLE knowledge_version ADD CONSTRAINT CK_gds_publication_chronology
 CHECK ((published_at IS NULL OR (approved_at IS NOT NULL AND published_at>=approved_at))
    AND (withdrawn_at IS NULL OR (published_at IS NOT NULL AND withdrawn_at>=published_at)));
-ALTER TABLE legal_provision_version WITH CHECK ADD CONSTRAINT CK_gds_provision_revision CHECK (revision_no>=1);
-ALTER TABLE content_chunk WITH CHECK ADD CONSTRAINT CK_gds_chunk_page_pair
+ALTER TABLE legal_provision_version ADD CONSTRAINT CK_gds_provision_revision CHECK (revision_no>=1);
+ALTER TABLE content_chunk ADD CONSTRAINT CK_gds_chunk_page_pair
 CHECK ((page_start IS NULL AND page_end IS NULL) OR (page_start IS NOT NULL AND page_end IS NOT NULL AND page_start>=1 AND page_end>=page_start));
-ALTER TABLE answer_citation WITH CHECK ADD CONSTRAINT CK_gds_citation_sequence CHECK (citation_no>=1);
-ALTER TABLE retrieval_run WITH CHECK ADD CONSTRAINT CK_gds_retrieval_filter_json CHECK (ISJSON(filter_json)=1);
-ALTER TABLE audit_log WITH CHECK ADD CONSTRAINT CK_gds_audit_json CHECK (ISJSON(change_json)=1);
-ALTER TABLE generated_answer WITH CHECK ADD CONSTRAINT CK_gds_generation_chronology
+ALTER TABLE answer_citation ADD CONSTRAINT CK_gds_citation_sequence CHECK (citation_no>=1);
+ALTER TABLE retrieval_run ADD CONSTRAINT CK_gds_retrieval_filter_json CHECK ((filter_json::jsonb IS NOT NULL));
+ALTER TABLE audit_log ADD CONSTRAINT CK_gds_audit_json CHECK ((change_json::jsonb IS NOT NULL));
+ALTER TABLE generated_answer ADD CONSTRAINT CK_gds_generation_chronology
 CHECK (completed_at IS NULL OR started_at<=completed_at);
-ALTER TABLE source_snapshot WITH CHECK ADD CONSTRAINT CK_gds_snapshot_capture_method
+ALTER TABLE source_snapshot ADD CONSTRAINT CK_gds_snapshot_capture_method
 CHECK (capture_method IN ('web','upload','api','manual','archive','other'));
 CREATE INDEX IX_gds_version_current_lookup ON knowledge_version(item_id,editorial_status,effective_from,effective_to)
 INCLUDE (published_at,withdrawn_at);
@@ -835,100 +830,145 @@ CREATE INDEX IX_gds_retrieval_eligibility ON retrieval_result(query_id,eligible,
 CREATE INDEX IX_gds_citation_by_chunk ON answer_citation(chunk_id,verification_id);
 -- A historical snapshot is immutable. For changed web content, create a new snapshot.
 
+ALTER TABLE domain ADD CONSTRAINT CK_gds_only_3_business_modules CHECK (code IN ('LEGAL','ADMIN','SCAM'));
+
 -- ============================================================================
--- Extra Tables from sql/03, sql/10, sql/11, sql/12
+-- Bang bo sung (dich 1-1 tu sql/03, sql/10, sql/11, sql/12 cua SQL Server).
+-- Ten cot, kieu, rang buoc GIONG HET SQL Server de ung dung chay duoc tren ca hai.
 -- ============================================================================
 
+-- Xac thuc (sql/03, sql/11). password_hash la BYTEA vi ung dung ghi/doc Buffer.
 CREATE TABLE IF NOT EXISTS auth_credential (
-    user_id BIGINT NOT NULL PRIMARY KEY REFERENCES app_user(id),
-    password_hash TEXT NOT NULL,
+    user_id BIGINT NOT NULL,
     password_salt BYTEA NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    password_hash BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT PK_auth_credential PRIMARY KEY (user_id),
+    CONSTRAINT FK_auth_credential_user FOREIGN KEY (user_id) REFERENCES app_user(id),
+    CONSTRAINT CK_auth_credential_salt_len CHECK (octet_length(password_salt) <= 32),
+    CONSTRAINT CK_auth_credential_hash_len CHECK (octet_length(password_hash) <= 64)
 );
 
 CREATE TABLE IF NOT EXISTS auth_session (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES app_user(id),
-    token_hash BYTEA NOT NULL UNIQUE,
+    token_hash BYTEA NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     expires_at TIMESTAMPTZ NOT NULL,
     revoked_at TIMESTAMPTZ NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT PK_auth_session PRIMARY KEY (token_hash),
+    CONSTRAINT FK_auth_session_user FOREIGN KEY (user_id) REFERENCES app_user(id),
+    CONSTRAINT CK_auth_session_expiration CHECK (expires_at > created_at),
+    CONSTRAINT CK_auth_session_token_len CHECK (octet_length(token_hash) = 32)
 );
-CREATE INDEX IF NOT EXISTS IX_auth_session_user_id ON auth_session(user_id);
+CREATE INDEX IF NOT EXISTS IX_auth_session_user_expiry ON auth_session(user_id, expires_at) INCLUDE (revoked_at);
 
+-- Lien ket noi dung va nguon ung vien (sql/11)
 CREATE TABLE IF NOT EXISTS knowledge_item_link (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    from_item_id BIGINT NOT NULL REFERENCES knowledge_item(id),
-    to_item_id BIGINT NOT NULL REFERENCES knowledge_item(id),
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    from_item_id BIGINT NOT NULL,
+    to_item_id BIGINT NOT NULL,
     relation_type TEXT NOT NULL,
-    relation_note TEXT NULL,
+    relation_note TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT CK_knowledge_item_link_diff CHECK (from_item_id <> to_item_id)
+    CONSTRAINT PK_gds_item_link PRIMARY KEY (id),
+    CONSTRAINT FK_gds_link_from FOREIGN KEY (from_item_id) REFERENCES knowledge_item(id),
+    CONSTRAINT FK_gds_link_to FOREIGN KEY (to_item_id) REFERENCES knowledge_item(id),
+    CONSTRAINT CK_gds_link_notself CHECK (from_item_id <> to_item_id),
+    CONSTRAINT CK_gds_link_type CHECK (relation_type IN ('guides_procedure','warns_related','risk_context')),
+    CONSTRAINT UQ_gds_link UNIQUE (from_item_id, to_item_id, relation_type)
 );
 
 CREATE TABLE IF NOT EXISTS knowledge_source_candidate (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    item_id BIGINT NOT NULL REFERENCES knowledge_item(id),
-    source_id BIGINT NOT NULL REFERENCES source(id),
-    review_status TEXT NOT NULL DEFAULT 'pending',
-    review_note TEXT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (item_id, source_id)
+    item_id BIGINT NOT NULL,
+    source_id BIGINT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'pending_review',
+    review_note TEXT NOT NULL,
+    CONSTRAINT PK_gds_source_candidate PRIMARY KEY (item_id, source_id),
+    CONSTRAINT FK_gds_candidate_item FOREIGN KEY (item_id) REFERENCES knowledge_item(id),
+    CONSTRAINT FK_gds_candidate_source FOREIGN KEY (source_id) REFERENCES source(id),
+    CONSTRAINT CK_gds_candidate_status CHECK (review_status = 'pending_review')
 );
 
+-- Hop thu nguon Cong bao RSS - chi cho duyet (sql/11)
 CREATE TABLE IF NOT EXISTS official_feed_entry (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
     source_key TEXT NOT NULL,
+    entry_uid BYTEA NOT NULL,
     canonical_url TEXT NOT NULL,
-    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (source_key, canonical_url)
+    first_seen_at TIMESTAMPTZ NOT NULL,
+    last_seen_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT PK_official_feed_entry PRIMARY KEY (id),
+    CONSTRAINT UX_gds_official_feed_entry UNIQUE (source_key, entry_uid)
 );
 
 CREATE TABLE IF NOT EXISTS official_feed_snapshot (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    entry_id BIGINT NOT NULL REFERENCES official_feed_entry(id),
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    entry_id BIGINT NOT NULL,
+    metadata_sha256 BYTEA NOT NULL,
     title TEXT NOT NULL,
     description TEXT NULL,
     published_at TIMESTAMPTZ NULL,
-    captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    review_status TEXT NOT NULL DEFAULT 'pending_review'
+    captured_at TIMESTAMPTZ NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'pending_review',
+    CONSTRAINT PK_official_feed_snapshot PRIMARY KEY (id),
+    CONSTRAINT FK_gds_feed_snapshot_entry FOREIGN KEY (entry_id) REFERENCES official_feed_entry(id),
+    CONSTRAINT CK_gds_feed_review_pending CHECK (review_status = 'pending_review'),
+    CONSTRAINT UX_gds_feed_snapshot_unique UNIQUE (entry_id, metadata_sha256)
 );
 
+-- Danh gia cau tra loi cua tro ly AI (sql/10 + sql/12). Khong luu noi dung chat.
 CREATE TABLE IF NOT EXISTS assistant_feedback (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    receipt_sha256 BYTEA NOT NULL UNIQUE,
-    vote TEXT NOT NULL CHECK (vote IN ('helpful', 'not_helpful')),
-    reason_kind TEXT NOT NULL CHECK (reason_kind IN ('accurate', 'missing_detail', 'outdated', 'wrong_citation', 'unclear', 'other')),
-    answer_scope TEXT NOT NULL CHECK (answer_scope IN ('public', 'staff', 'PUBLISHED_ONLY', 'STAFF_DRAFT_PREVIEW')),
-    answer_status TEXT NOT NULL CHECK (answer_status IN (
-        'SAFETY_GUIDANCE',
-        'NEEDS_CLARIFICATION',
-        'OUT_OF_SCOPE',
-        'RETRIEVAL_ONLY',
-        'AI_GENERATED',
-        'PROVIDER_UNAVAILABLE',
-        'INSUFFICIENT_EVIDENCE',
-        'UNKNOWN'
-    )),
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    receipt_sha256 BYTEA NOT NULL,
+    vote TEXT NOT NULL,
+    reason_kind TEXT NOT NULL,
+    answer_scope TEXT NOT NULL,
+    answer_status TEXT NOT NULL,
     intent TEXT NOT NULL,
-    source_count INTEGER NOT NULL CHECK (source_count >= 0 AND source_count <= 50),
+    source_count SMALLINT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'pending',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    review_status TEXT NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending', 'new', 'reviewed', 'resolved')),
-    reviewed_by BIGINT NULL REFERENCES app_user(id),
-    reviewed_at TIMESTAMPTZ NULL
+    reviewed_by BIGINT NULL,
+    reviewed_at TIMESTAMPTZ NULL,
+    CONSTRAINT PK_assistant_feedback PRIMARY KEY (id),
+    CONSTRAINT UQ_assistant_feedback_receipt UNIQUE (receipt_sha256),
+    CONSTRAINT CK_assistant_feedback_vote CHECK (vote IN ('helpful','not_helpful')),
+    CONSTRAINT CK_assistant_feedback_reason CHECK (reason_kind IN ('none','incorrect','outdated','missing_source','unclear','unsafe','other')),
+    CONSTRAINT CK_assistant_feedback_vote_reason CHECK ((vote='helpful' AND reason_kind='none') OR (vote='not_helpful' AND reason_kind<>'none')),
+    CONSTRAINT CK_assistant_feedback_scope CHECK (answer_scope IN ('public','staff')),
+    CONSTRAINT CK_assistant_feedback_status CHECK (answer_status IN ('SAFETY_GUIDANCE','NEEDS_CLARIFICATION','OUT_OF_SCOPE','RETRIEVAL_ONLY','AI_GENERATED','PROVIDER_UNAVAILABLE','INSUFFICIENT_EVIDENCE','UNKNOWN')),
+    CONSTRAINT CK_assistant_feedback_intent CHECK (intent IN ('SAFETY','BENEFIT','PROCEDURE','GENERAL')),
+    CONSTRAINT CK_assistant_feedback_count CHECK (source_count BETWEEN 0 AND 9),
+    CONSTRAINT CK_assistant_feedback_review CHECK (review_status IN ('pending','reviewed')),
+    CONSTRAINT FK_assistant_feedback_reviewer FOREIGN KEY (reviewed_by) REFERENCES app_user(id)
 );
+CREATE INDEX IF NOT EXISTS IX_assistant_feedback_queue ON assistant_feedback(review_status, created_at DESC) INCLUDE (vote, reason_kind, answer_status);
 
+-- Gop y / phan hoi chung cua nguoi dan (sql/11). Ma theo doi chi luu ban bam.
 CREATE TABLE IF NOT EXISTS site_feedback (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    tracking_code TEXT NOT NULL UNIQUE,
-    category TEXT NOT NULL,
-    page_path TEXT NULL,
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    tracking_hash BYTEA NOT NULL,
+    feedback_kind TEXT NOT NULL,
+    related_item_id BIGINT NULL,
+    subject TEXT NOT NULL,
     message TEXT NOT NULL,
-    contact_note TEXT NULL,
-    status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'in_review', 'resolved', 'closed')),
-    resolution_note TEXT NULL,
-    resolved_by BIGINT NULL REFERENCES app_user(id),
-    resolved_at TIMESTAMPTZ NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    contact_email TEXT NULL,
+    status TEXT NOT NULL DEFAULT 'received',
+    public_reply TEXT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    handled_by BIGINT NULL,
+    handled_at TIMESTAMPTZ NULL,
+    CONSTRAINT PK_site_feedback PRIMARY KEY (id),
+    CONSTRAINT UQ_site_feedback_tracking UNIQUE (tracking_hash),
+    CONSTRAINT FK_site_feedback_item FOREIGN KEY (related_item_id) REFERENCES knowledge_item(id),
+    CONSTRAINT FK_site_feedback_handler FOREIGN KEY (handled_by) REFERENCES app_user(id),
+    CONSTRAINT CK_site_feedback_kind CHECK (feedback_kind IN ('suggestion','content_error','question','scam_tip','other')),
+    CONSTRAINT CK_site_feedback_status CHECK (status IN ('received','in_review','resolved','rejected')),
+    CONSTRAINT CK_site_feedback_subject CHECK (length(btrim(subject)) >= 3 AND length(subject) <= 150),
+    CONSTRAINT CK_site_feedback_message CHECK (length(btrim(message)) >= 10 AND length(message) <= 2000),
+    CONSTRAINT CK_site_feedback_email CHECK (contact_email IS NULL OR (contact_email LIKE '_%@_%._%' AND contact_email NOT LIKE '% %')),
+    CONSTRAINT CK_site_feedback_handled CHECK (status NOT IN ('resolved','rejected') OR handled_by IS NOT NULL)
 );
+CREATE INDEX IF NOT EXISTS IX_site_feedback_queue ON site_feedback(status, created_at DESC) INCLUDE (feedback_kind, related_item_id);

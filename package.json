@@ -39,7 +39,8 @@
     "official:preview": "node tools/source/official-public-library.cjs",
     "official:sync": "node tools/source/sync-official-feed.cjs --apply && node tools/source/official-public-library.cjs --apply --download-pdf",
     "test:official-library": "node tools/test-official-public-library.cjs",
-    "test:sql-feedback-status-live": "node tools/sql-test/q-db-02-harness.cjs"
+    "test:sql-feedback-status-live": "node tools/sql-test/q-db-02-harness.cjs",
+    "test:db-postgres": "node tools/db/kiem-thu-postgres.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -57,6 +58,7 @@
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@nestjs/cli": "^11.0.0",
     "@types/express": "^5.0.0",
     "@types/mssql": "^9.1.7",
