@@ -1,7 +1,7 @@
 # Checklist nghiệm thu TC01–TC36 — Góc Dân Sinh
 
 - **Nguồn tiêu chí:** `bao-cao/định hướng phát triển đồ án.docx`, mục 4.5. Nội dung và ngưỡng được trích nguyên ý.
-- **Công việc liên quan:** mã CSV gốc (x.y), việc bổ sung (N-xx) và TASK (Q-…), theo `.agent-workspace/PROJECT_IMPLEMENTATION_MASTER_PLAN.md` v2.
+- **Công việc liên quan:** mã CSV gốc (x.y), việc bổ sung (N-xx) và TASK (Q-…), theo `.agent-workspace/KE_HOACH_TONG_THE.md › PROJECT_IMPLEMENTATION_MASTER_PLAN` v2.
 - **Cập nhật:** 16/12/2026 v2.1 (Q-DOC-01). Claude cập nhật sau mỗi TASK được nghiệm thu; nhóm cập nhật các cột "Người kiểm", "Ngày kiểm", "Kết quả" cho việc của nhóm.
 - **Phương pháp tính chỉ số:** Master Plan v2.1 G.4 (đối chiếu TC, bài báo, README eval100). Kết quả TC15–TC22 chỉ lấy từ lượt chính thức sau đóng băng.
 
