@@ -87,6 +87,8 @@ Bốn luồng: **AG1** (Antigravity phiên 1: DB, dữ liệu, backend) · **AG2
 
 ---
 
+> **Bổ sung 16/12/2026 — Đợt 2 AG-COMPLETE (gói P1–P8):** PO yêu cầu hoàn thiện hệ thống theo đủ TC01–TC36. Đặc tả và phân làn ở `HOP_THU_ANTIGRAVITY.md` › Đợt 2; Claude xen kẽ các gói với TASK sẵn có khi giao lượt. Hạn cứng 28/12 (trước đóng băng 29/12); trễ thì cắt theo thứ tự ưu tiên ngược (P8 → P1).
+
 ## Phần 1. PROJECT_EXECUTION_MASTER_PLAN — Kế hoạch triển khai tổng thể GocDanSinh
 
 > Trước đây là tệp `PROJECT_EXECUTION_MASTER_PLAN.md`.

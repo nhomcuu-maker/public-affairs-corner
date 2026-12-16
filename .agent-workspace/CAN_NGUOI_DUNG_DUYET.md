@@ -135,47 +135,51 @@ BƯỚC 3 — AG-OCR (F-02, PO duyệt cài Tesseract)
 
 ---
 
-## 4. Trang gửi GVHD (PO-10, GV-04)
+## 4. Trang gửi GVHD (PO-10, GV-04) — bản gộp 16/12/2026, gửi một lần
 
 🟥 Anh/chị sao chép phần trong khung gửi GVHD (email hoặc tin nhắn). Khi GVHD trả lời, anh/chị chuyển lại; Claude ghi vào `DIEU_PHOI.md` › TECHNICAL_DECISIONS và đánh dấu GV-01…GV-04.
 
 ```text
 Kính gửi Thầy/Cô,
 
-Nhóm đồ án "Góc Dân Sinh" (phát triển hệ thống hỗ trợ tra cứu thông tin dân sinh và hành chính dựa trên kiến trúc quản lý tri thức tích hợp RAG) xin Thầy/Cô xác nhận một số lựa chọn về phương pháp thực nghiệm trước khi nhóm chạy thực nghiệm chính thức. Với mỗi câu, nhóm đã ghi phương án đề xuất; Thầy/Cô chỉ cần trả lời "đồng ý" hoặc chọn phương án khác.
+Nhóm đồ án "Góc Dân Sinh" xin Thầy/Cô xác nhận một số điểm trước khi nhóm hoàn thiện hệ thống và chạy thực nghiệm (hạn nộp 05/01/2027). Mỗi mục nhóm đã ghi phương án đề xuất; Thầy/Cô chỉ cần trả lời "đồng ý" hoặc ghi ý kiến khác theo số mục.
 
-1. Kho tài liệu dùng cho thực nghiệm (Q-R1)
-   - Đề xuất: dùng một kho thực nghiệm riêng, đóng băng tại một thời điểm (có mã băm SHA-256), gồm toàn bộ văn bản đã công bố và thêm các văn bản đã duyệt nhưng không đủ điều kiện (hết hiệu lực, khác địa phương, đã thu hồi), có nhãn lý do. Nhờ vậy cấu hình C3/C4 (có lọc hiệu lực, địa phương) thể hiện được khác biệt so với C1/C2.
-   - Phương án khác: dùng chung kho đang vận hành (chỉ văn bản còn hiệu lực); khi đó C3 gần như trùng C2 và nhóm sẽ ghi rõ hạn chế này.
+A. THAY ĐỔI SO VỚI ĐỊNH HƯỚNG ĐÃ DUYỆT
 
-2. Lớp an toàn ở các cấu hình (Q-R2)
-   - Đề xuất: bật lớp phân loại an toàn (hướng dẫn an toàn cho câu hỏi rủi ro) và che dữ liệu cá nhân ở cả 5 cấu hình C0–C4, để so sánh công bằng; chỉ khác nhau ở cách truy xuất, lọc và kiểm tra căn cứ.
-   - Phương án khác: chỉ bật ở C4.
+1. Tự động công bố tài liệu từ nguồn nhà nước
+   Định hướng ghi tài liệu mới "chưa được công bố tự động" và TC04 "100% tài liệu phục vụ hỏi đáp được phê duyệt". Nhóm đề xuất: tài liệu và tin cảnh báo lừa đảo lấy từ nguồn nhà nước chính thống (tên miền .gov.vn, cổng của cơ quan nhà nước) được công bố tự động nếu qua đủ kiểm tra tự động (đúng tên miền, HTTPS, mã SHA-256, đủ siêu dữ liệu, còn hiệu lực, không trùng), có nhãn "tự động từ nguồn nhà nước", có nút gỡ và công tắc tắt. Nguồn khác vẫn qua kiểm duyệt 3 vai trò. TC04 sửa thành "100% tài liệu phục vụ hỏi đáp được phê duyệt hoặc qua kiểm tra tự động nguồn nhà nước".
 
-3. Chỉ số chính
-   - Độ chính xác (Accuracy): chỉ số chính là tỷ lệ câu đạt điểm 2/2 (nghiêm ngặt); báo cáo thêm tỷ lệ đạt ≥ 1 và điểm trung bình.
-   - Độ chính xác trích dẫn (Citation Accuracy): tính ở mức câu — câu đạt khi mọi trích dẫn đều hỗ trợ đúng khẳng định; báo cáo thêm tỷ lệ vi mô (số trích dẫn đúng / tổng).
-   - Truy xuất: Hit@5, Recall@3/5, Precision@3/5, MRR@5. Từ chối đúng, từ chối thừa, kết luận vượt căn cứ, xử lý rủi ro, độ trễ (trung vị, p95) giữ như đề cương.
-   - Khoảng tin cậy 95%: Wilson cho tỷ lệ, bootstrap cho trung bình.
+2. Lưu hội thoại trên máy chủ
+   Nhóm đề xuất lưu hội thoại để hệ thống nhớ ngữ cảnh nhiều lượt và cải thiện dần: chỉ lưu khi người dùng đồng ý, ẩn danh (không lưu IP, tên, email, số điện thoại), che thông tin nhạy cảm trước khi lưu, tự xóa sau 180 ngày, người dùng tự xóa được; tuân theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP. Phản hồi hữu ích/chưa hữu ích vẫn không gắn với nội dung câu hỏi như định hướng.
 
-4. Độ đồng thuận giữa hai người chấm
-   - Đề xuất: Cohen's kappa có trọng số bậc hai (quadratic weighted) cho các tiêu chí thang 0–2, chốt trước khi chấm; báo cáo kèm số câu chấm đôi.
-   - Phương án khác: kappa không trọng số.
+3. Bổ sung chức năng trong phạm vi định hướng
+   Nhận diện câu gõ sai chính tả, thiếu dấu, viết tắt, teencode; từ chối câu hỏi ngoài phạm vi; tự cập nhật tin cảnh báo lừa đảo từ cơ quan chức năng; vòng cải thiện từ hội thoại (thống kê câu chưa trả lời được, mở rộng từ điển viết tắt, đề xuất câu hỏi thường gặp; không huấn luyện lại mô hình); chuẩn bị cấu hình vận hành thực tế (HTTPS, sao lưu, theo dõi). Nhóm xin xác nhận các phần này không vượt giới hạn đề tài ở mục 2.5.
 
-5. Cách báo cáo ngưỡng đạt
-   - Đề xuất: so ngưỡng bằng giá trị điểm và luôn kèm khoảng tin cậy 95%; ghi rõ ngưỡng nào chỉ đạt về điểm nhưng cận dưới khoảng tin cậy thấp hơn ngưỡng.
+B. PHƯƠNG PHÁP THỰC NGHIỆM
 
-6. Xác minh hồ sơ
-   - Phụ lục 4 (phiếu đăng ký đề tài): nhóm hiện chỉ có bản .docx chưa ký; xin Thầy/Cô xác nhận nhóm cần nộp bản PDF có chữ ký hay bản hiện tại là đủ.
-   - Kiểu trích dẫn tài liệu tham khảo: nhóm dùng theo quy định trích dẫn của Trường (Quyết định về trích dẫn và chống đạo văn của Trường ĐH KHXH&NV); xin Thầy/Cô xác nhận kiểu trích dẫn cụ thể.
-   - Thử nghiệm người dùng: xin Thầy/Cô xác nhận có bắt buộc thử nghiệm với người dùng thật không, và nếu có thì quy mô tối thiểu.
+4. Cấu hình so sánh: C0 (chỉ mô hình), C1 (RAG ngữ nghĩa), C2 (lai BM25 + ngữ nghĩa), C4 (C2 + kiểm tra căn cứ và từ chối có điều kiện). Tạm bỏ C3 (lọc hiệu lực/siêu dữ liệu) vì cần thêm kho văn bản hết hiệu lực mới thể hiện khác biệt; ghi vào phần hạn chế.
 
-7. Thu gọn phạm vi để kịp hạn nộp 05/01/2027
-   Do thời gian còn khoảng 19 ngày, nhóm xin Thầy/Cô đồng ý các điều chỉnh sau (sẽ ghi rõ trong phần hạn chế và hướng phát triển của báo cáo):
-   a) Dữ liệu: chỉ dùng các tài liệu nhóm đã có và bổ sung đủ để phủ bộ câu hỏi thực nghiệm; chưa thu thập mở rộng và chưa tự động nhập RSS Công báo.
-   b) Thực nghiệm: so sánh 4 cấu hình C0 (chỉ mô hình), C1 (RAG ngữ nghĩa), C2 (lai BM25 + ngữ nghĩa), C4 (C2 + kiểm tra căn cứ và từ chối có điều kiện); tạm bỏ C3 (lọc hiệu lực/metadata) vì cần thêm kho văn bản hết hiệu lực để thể hiện khác biệt. Chỉ số truy hồi tính tự động trên mọi câu có căn cứ chuẩn đã xác minh (tối thiểu 40 câu). Chấm thủ công độ chính xác, bám căn cứ và trích dẫn trên 40 câu (8 câu mỗi nhóm A–E) cho 2 cấu hình C2 và C4, mỗi câu 2 người chấm độc lập. Tập 10 câu riêng dùng để chỉnh tham số, không trùng tập đánh giá.
-   c) Thử nghiệm người dùng: nếu Thầy/Cô không bắt buộc, nhóm xin chuyển sang hướng phát triển; nếu bắt buộc, nhóm khảo sát nhanh 5 người dùng.
-   d) Hệ thống trình diễn chạy trên máy cục bộ, có video dự phòng.
+5. Kho dùng cho thực nghiệm: bản chụp đóng băng của kho đã công bố tại ngày 29/12/2026 (có mã băm). Trong lúc chạy thực nghiệm, vòng cải thiện tự động bị tắt để kết quả không thay đổi.
+
+6. Lớp an toàn (hướng dẫn khi lộ OTP, che dữ liệu cá nhân) bật ở mọi cấu hình để so sánh công bằng.
+
+7. Chấm bởi người: 40 câu (8 câu mỗi nhóm A–E) × 2 cấu hình C2 và C4 × 2 người chấm độc lập; 10 câu riêng làm tập phát triển, không dùng để báo cáo kết quả. Chỉ số truy xuất (Hit@5…) và tỷ lệ từ chối đúng tính tự động trên toàn bộ câu có căn cứ chuẩn.
+
+8. Chỉ số: Accuracy chính là tỷ lệ câu đạt 2/2, báo cáo thêm tỷ lệ đạt ≥ 1 và điểm trung bình; Citation Accuracy tính ở mức câu, kèm tỷ lệ theo từng trích dẫn; độ trễ báo cáo trung vị và p95.
+
+9. Độ đồng thuận hai người chấm: Cohen's kappa có trọng số bậc hai cho thang 0–2.
+
+10. Khoảng tin cậy 95% (Wilson cho tỷ lệ, bootstrap cho trung bình); so ngưỡng TC15–TC20 bằng giá trị điểm và luôn kèm khoảng tin cậy, ghi rõ trường hợp cận dưới thấp hơn ngưỡng.
+
+C. THỬ NGHIỆM NGƯỜI DÙNG VÀ HỒ SƠ
+
+11. Khảo sát người dùng: (a) khảo sát nhu cầu tra cứu của người dân bằng phiếu trực tuyến ẩn danh, 18–22/12, mục tiêu ≥ 50 phiếu, dùng cho Chương 1–2 và để ưu tiên chủ đề; (b) đánh giá mức độ hài lòng với 5 người dùng theo 6 nhiệm vụ và 10 câu thang 1–5, 30/12–02/01. Nhóm xin Thầy/Cô góp ý bộ câu hỏi (nhóm gửi kèm).
+
+12. Phụ lục 4 (phiếu đăng ký đề tài): cần bản PDF có chữ ký hay bản .docx hiện có là đủ?
+
+13. Kiểu trích dẫn tài liệu tham khảo: theo quy định trích dẫn và chống đạo văn của Trường ĐH KHXH&NV — Thầy/Cô xác nhận kiểu cụ thể (APA hay IEEE)?
+
+14. Trình diễn: nhóm sẽ công khai hệ thống lên Internet (đường dẫn HTTPS qua Cloudflare Tunnel, chạy trên máy của nhóm, dữ liệu demo) để Thầy/Cô và hội đồng truy cập, kèm video dự phòng. Nhóm sẽ gửi đường dẫn trước buổi bảo vệ.
 
 Nhóm cảm ơn Thầy/Cô.
 ```
@@ -296,6 +300,14 @@ Mục mới nhất ở trên.
 
 | Ngày | Mã | Quyết định của PO | Ghi chú |
 |---|---|---|---|
+| 16/12/2026 | Ngừng giao việc cho Antigravity | ✅ PO quyết | Bỏ hoàn toàn; `PROMPT_CHO_ANTIGRAVITY.md` và `HOP_THU_ANTIGRAVITY.md` chỉ còn tham khảo. Việc hiện hành: `CHECKLIST_HOAN_THIEN_DO_AN.md` (98 việc, nhóm A–K). Commit/push Git do PO thực hiện; Claude chỉ chạy Git chỉ đọc |
+| 16/12/2026 | Lưu hội thoại theo luật | ✅ PO: "cứ theo luật mà làm" | Căn cứ đúng: Luật 91/2025/QH15 + Nghị định 356/2025/NĐ-CP (hiệu lực 01/01/2026, thay Nghị định 13/2023). Việc 12 thêm bước lập bảng đối chiếu tuân thủ `docs/TUAN_THU_DU_LIEU_CA_NHAN.md` |
+| 16/12/2026 | Đưa lên Internet | ✅ PO: "có" | Việc 22: Cloudflare Tunnel từ máy của nhóm, miễn phí, DB demo; máy phải bật khi hội đồng truy cập; đường dẫn cố định cần tài khoản Cloudflare + tên miền của PO |
+| 16/12/2026 | Khảo sát nhu cầu + hài lòng | ✅ Kịp, làm song song | `KHAO_SAT_NGUOI_DUNG.md`: Phiếu 1 (18–22/12, ≥ 50 phiếu), Phiếu 2 (5 người, 30/12–02/01) |
+| 16/12/2026 | Cách giao việc cho Antigravity | ✅ PO quyết | PO tự dán từng prompt từ `.agent-workspace/PROMPT_CHO_ANTIGRAVITY.md` (Việc 0–21, Việc M); hộp thư tự động ngừng (STOP). Báo cáo của Antigravity dán lại cho Claude nghiệm thu |
+| 16/12/2026 | Tự động công bố nguồn nhà nước | ✅ PO quyết | Tài liệu và tin lừa đảo từ nguồn nhà nước (.gov.vn, cổng cơ quan nhà nước) qua kiểm tra tự động thì công bố ngay, gắn nhãn; nguồn khác vẫn duyệt 3 vai trò; có công tắc tắt và nút gỡ. **Lưu ý báo cáo:** mục 1.1.4 và TC04 của tệp định hướng ("chưa được công bố tự động", "100% được phê duyệt") cần sửa lời cho khớp |
+| 16/12/2026 | Lưu hội thoại trên server | ✅ PO quyết | Lưu ẩn danh có đồng ý, che thông tin nhạy cảm, tự xóa sau 180 ngày, người dùng tự xóa được; dùng cho vòng cải thiện (Việc 14), không huấn luyện lại mô hình. Tin báo chí vẫn chỉ lưu tiêu đề, link, trích đoạn ≤ 300 ký tự |
+| 16/12/2026 | AG-COMPLETE (Đợt 2: P1–P8) | ✅ PO yêu cầu; Claude soạn | Hoàn thiện theo "định hướng phát triển đồ án": chuẩn hóa teencode/sai chính tả, giữ phạm vi, ngữ cảnh hội thoại (chỉ ở trình duyệt, không lưu), tin cảnh báo lừa đảo từ nguồn chính thống (vào hàng chờ duyệt), tải tài liệu → DB → RAG, liên kết chéo, bảo mật. Hạn 28/12; trễ thì bỏ gói ưu tiên thấp. Đặc tả: `HOP_THU_ANTIGRAVITY.md` › Đợt 2 |
 | 16/12/2026 | P0 — repo Public | ✅ PO: "kệ đi" | Giữ Public, chấp nhận rủi ro dữ liệu cá nhân trong lịch sử; Antigravity vẫn gỡ email khỏi mã hiện tại (B4) |
 | 16/12/2026 | GVHD duyệt hết | ✅ PO báo | CUT-03, CUT-05, CUT-06, GV-01…GV-04 coi như đã duyệt theo phương án ở §4 |
 | 16/12/2026 | Tài khoản, mật khẩu | ✅ PO giao Antigravity | Tạo bằng script, mật khẩu ngẫu nhiên, lưu ngoài repo; không commit, không ghi vào hộp thư |
