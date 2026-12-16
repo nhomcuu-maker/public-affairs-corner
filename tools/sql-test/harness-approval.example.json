@@ -1,0 +1,36 @@
+{
+  "task": "Q-TEST-04B",
+  "run_id": "11111111-2222-4333-8444-555555555555",
+  "issued_by": "Claude Code (Technical Lead)",
+  "authority": "Goi SQL-TEST do PO cap 16/12/2026 (EXAMPLE ONLY - DO NOT USE FOR LIVE RUN)",
+  "issued_at": "2026-12-16T09:00:00+07:00",
+  "expires_at": "2026-12-17T08:00:00+07:00",
+  "server": {
+    "servername": "DEMO-SQL-SERVER",
+    "machine": "DEMO-MACHINE",
+    "instance": null
+  },
+  "mode": "fresh-db",
+  "test_db_name": "GocDanSinh_HarnessTest_11111111",
+  "read_only_dbs": ["GocDanSinh"],
+  "scripts": [
+    "sql/01@58a372d",
+    "sql/03@58a372d",
+    "sql/10@58a372d",
+    "sql/01",
+    "sql/03",
+    "sql/10",
+    "sql/11",
+    "sql/12",
+    "sql/07"
+  ],
+  "allowed_operations": [
+    "CREATE_TEST_DB",
+    "RUN_SCRIPTS",
+    "SYNTHETIC_DATA",
+    "DROP_TEST_DB_ON_PASS"
+  ],
+  "stop_conditions": "Moi FAIL; AFTER UNKNOWN; lech server; ghi log loi",
+  "cleanup": "Chi guardedDrop khi state=PASS; sau FAIL can ho so cleanup rieng",
+  "restore": null
+}

@@ -21,6 +21,7 @@ data/law_rag/chroma/
 __pycache__/
 *.pyc
 sql/.vs/
+tools/sql-test/approvals/
 *.ssmssln
 *.suo
 sql/Tao_Tai_Khoan_*.sql
