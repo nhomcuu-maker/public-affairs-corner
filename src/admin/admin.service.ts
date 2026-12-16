@@ -17,11 +17,12 @@ export class AdminService {
   constructor(private readonly db: DatabaseService) {}
 
   async overview() {
+    const d = this.db.dialect;
     const result = await this.db.request().query(`
       SELECT d.code AS "domainCode", kv.editorial_status AS "editorialStatus", COUNT(*) AS "itemCount"
-      FROM knowledge_version kv
-      JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
-      JOIN domain d ON d.id=ki.domain_id
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
       GROUP BY d.code, kv.editorial_status
       ORDER BY d.code, kv.editorial_status;
     `);
@@ -41,6 +42,7 @@ export class AdminService {
     const offset = (page - 1) * size;
     // Search is fully parameterized; SQL wildcard characters are escaped.
     const pattern = '%' + query.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
+    const d = this.db.dialect;
     const request = this.db.request()
       .input('domain', sql.NVarChar(24), domain)
       .input('status', sql.NVarChar(24), status)
@@ -53,15 +55,15 @@ export class AdminService {
              kv.version_no AS "versionNo", kv.editorial_status AS "editorialStatus",
              kv.created_at AS "createdAt",
              COUNT(*) OVER () AS "totalCount"
-      FROM knowledge_version kv
-      JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
-      JOIN domain d ON d.id=ki.domain_id
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
       WHERE (@domain='' OR d.code=@domain)
         AND (@status='' OR kv.editorial_status=@status)
-        AND (@needle='%%' OR ki.business_code ILIKE @needle ESCAPE '~'
-             OR kv.title ILIKE @needle ESCAPE '~')
+        AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
+             OR kv.title ${d.like} @needle ESCAPE '~')
       ORDER BY kv.created_at DESC, kv.id DESC
-      LIMIT @size OFFSET @offset;
+      ${d.paginate('@offset', '@size')};
     `);
     return {
       page, pageSize: size,
@@ -71,24 +73,25 @@ export class AdminService {
   }
 
   async detail(id: string) {
+    const d = this.db.dialect;
     const versionId = ensureVersionId(id);
     const mainResult = await this.db.request().input('id', sql.BigInt, versionId).query(`
-      SELECT kv.id AS "versionId", kv.version_no AS "versionNo",
+      SELECT ${d.top1Head} kv.id AS "versionId", kv.version_no AS "versionNo",
           kv.editorial_status AS "editorialStatus", kv.title, kv.summary,
           kv.body_markdown AS "bodyMarkdown", kv.effective_from AS "effectiveFrom",
           kv.effective_to AS "effectiveTo", kv.created_at AS "createdAt",
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
-          (SELECT me.actor_id FROM moderation_event me
+          (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
-            ORDER BY me.occurred_at DESC, me.id DESC LIMIT 1) AS "submittedBy",
+            ORDER BY me.occurred_at DESC, me.id DESC ${d.limit1Tail}) AS "submittedBy",
           au.display_name AS "createdByName"
-      FROM knowledge_version kv
-      JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
-      JOIN domain d ON d.id=ki.domain_id
-      LEFT JOIN app_user au ON au.id=kv.created_by
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+      LEFT JOIN ${d.tbl('app_user')} au ON au.id=kv.created_by
       WHERE kv.id=@id
-      LIMIT 1;
+      ${d.limit1Tail};
     `);
     const main = mainResult.recordset[0];
     if (!main) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
@@ -103,7 +106,7 @@ export class AdminService {
       `),
       this.db.request().input('id', sql.BigInt, versionId).query(`
         SELECT kvs.snapshot_id AS "snapshotId",
-               UPPER(ENCODE(ss.content_sha256, 'hex')) AS "snapshotSha256",
+               ${d.hex64('ss.content_sha256')} AS "snapshotSha256",
                s.title AS "sourceTitle", s.canonical_url AS "sourceUrl",
                kvs.evidence_role AS "evidenceRole", kvs.locator,
                fa.storage_key AS "storageKey",
@@ -111,19 +114,20 @@ export class AdminService {
                latest.decision AS "verificationDecision",
                latest.verified_at AS "verifiedAt",
                latest.valid_until AS "validUntil",
-               (latest.decision='accepted' AND
-                (latest.valid_until IS NULL OR latest.valid_until>NOW())) AS "isVerified"
-        FROM knowledge_version_source kvs
-        JOIN source_snapshot ss ON ss.id=kvs.snapshot_id
-        JOIN source s ON s.id=ss.source_id
-        LEFT JOIN file_asset fa ON fa.id=ss.file_asset_id
-        LEFT JOIN LATERAL (
-          SELECT sv.decision,sv.verified_at,sv.valid_until
-          FROM source_verification sv
-          WHERE sv.source_snapshot_id=ss.id AND sv.verified_at<=NOW()
-          ORDER BY sv.verified_at DESC,sv.id DESC
-          LIMIT 1
-        ) latest ON TRUE
+               CASE WHEN latest.decision='accepted' AND
+                         (latest.valid_until IS NULL OR latest.valid_until>${d.now})
+                    THEN ${d.boolTrue} ELSE ${d.boolFalse} END AS "isVerified"
+        FROM ${d.tbl('knowledge_version_source')} kvs
+        JOIN ${d.tbl('source_snapshot')} ss ON ss.id=kvs.snapshot_id
+        JOIN ${d.tbl('source')} s ON s.id=ss.source_id
+        LEFT JOIN ${d.tbl('file_asset')} fa ON fa.id=ss.file_asset_id
+        ${d.lateralOne(
+          'latest',
+          `SELECT sv.decision,sv.verified_at,sv.valid_until
+           FROM ${d.tbl('source_verification')} sv
+           WHERE sv.source_snapshot_id=ss.id AND sv.verified_at<=${d.now}
+           ORDER BY sv.verified_at DESC,sv.id DESC`
+        )}
         WHERE kvs.version_id=@id ORDER BY kvs.snapshot_id;
       `),
       this.db.request().input('id', sql.BigInt, versionId).query(`

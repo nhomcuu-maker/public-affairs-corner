@@ -46,15 +46,16 @@ export class MvpService {
     if (!CODES.includes(code as typeof CODES[number])) {
       throw new BadRequestException('MVP business code is not recognized');
     }
+    const d = this.db.dialect;
     const r = await this.db.request().input('code',sql.NVarChar(100),code).query(`
-      SELECT i.id AS "itemId", i.business_code AS "businessCode", d.code AS domain,
+      SELECT ${d.top1Head} i.id AS "itemId", i.business_code AS "businessCode", d.code AS domain,
         v.id AS "versionId", i.kind, v.title, v.summary, v.body_markdown AS "bodyMarkdown",
         v.editorial_status AS "editorialStatus"
-      FROM knowledge_item i
-      JOIN domain d ON d.id=i.domain_id
-      JOIN knowledge_version v ON v.item_id=i.id AND v.version_no=1
+      FROM ${d.tbl('knowledge_item')} i
+      JOIN ${d.tbl('domain')} d ON d.id=i.domain_id
+      JOIN ${d.tbl('knowledge_version')} v ON v.item_id=i.id AND v.version_no=1
       WHERE i.business_code=@code AND i.deleted_at IS NULL
-      LIMIT 1;
+      ${d.limit1Tail};
     `);
     if (!r.recordset.length) throw new NotFoundException('MVP draft has not been seeded');
     const item = r.recordset[0];

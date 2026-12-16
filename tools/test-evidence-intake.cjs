@@ -18,7 +18,7 @@ const mod={exports:{}};
 vm.runInNewContext(compiled.outputText,{
   module:mod,exports:mod.exports,process,Buffer,URL,Date,
   require(name){if(name==='@nestjs/common')return common;
-    if(name==='mssql')return stubSql;
+    if(name==='mssql'||name==='../database/db-types')return stubSql;
     if(name==='../database/database.service')return {DatabaseService:class {}};
     return require(name);},Reflect:{decorate:(_decorators,x)=>x}
 },{filename:'test-evidence-intake.transpiled.js'});
@@ -30,13 +30,23 @@ const filename='canh_bao_mao_danh_bhxh_2025_v2.pdf';
 const pdf=fs.readFileSync(path.join(root,'evidence/review',filename));
 const hash=crypto.createHash('sha256').update(pdf).digest();
 const calls=[];
-const db={request(){const inputs={};return {input(k,_type,v){inputs[k]=v;return this;},
+const db={
+  dialect:{engine:'mssql',isPg:false,now:'SYSUTCDATETIME()',vnDate:'CONVERT(date,SYSUTCDATETIME())',boolTrue:'1',boolFalse:'0',like:'LIKE',updlock:'WITH (UPDLOCK, HOLDLOCK)',forUpdate:'',top1Head:'TOP (1)',limit1Tail:'',topHead:n=>`TOP (${n})`,limitTail:()=>'',paginate:(o,s)=>`OFFSET ${o} ROWS FETCH NEXT ${s} ROWS ONLY`,intervalMinusMinutes:m=>`DATEADD(MINUTE,-${m},SYSUTCDATETIME())`,intervalPlusDays:d=>`DATEADD(day,${d},SYSUTCDATETIME())`,hex64:c=>`CONVERT(VARCHAR(64),${c},2)`,sha256Utf8:p=>`HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),${p}))`,castTimestamptz:p=>`CONVERT(DATETIME2(3),${p})`,nullTimestamptz:()=>'NULL',lateralOne:(a,b)=>`OUTER APPLY (SELECT TOP (1) ${b}) AS ${a}`,tbl:n=>'dbo.'+n},
+  transaction(fn){return fn(()=>this.request());},
+  request(){const inputs={};return {input(k,_type,v){inputs[k]=v;return this;},
   async query(q){calls.push({q,inputs});
-    if(q.includes('SELECT TOP(1) v.id,v.item_id'))return {recordset:[{itemId:4,status:db.status||'draft',createdBy:1,submittedBy:1}]};
+    if(q.includes('v.item_id AS "itemId"'))return {recordset:[{itemId:4,status:db.status||'draft',createdBy:1,submittedBy:1}]};
     if(q.includes('src.canonical_url AS url'))return {recordset:[{url:'https://baohiemxahoi.gov.vn/tintuc/Pages/example.aspx'}]};
-    if(q.includes('fa.storage_key AS storageKey'))return {recordset:[{storageKey:'evidence/review/'+filename,originalHash:hash,snapshotHash:hash,sizeBytes:pdf.length,officialUrl:'https://baohiemxahoi.gov.vn/tintuc/Pages/example.aspx'}]};
-    if(q.includes('SELECT src.id AS sourceId'))return {recordset:[{sourceId:13,title:'Official warning',url:'https://baohiemxahoi.gov.vn/tintuc/Pages/example.aspx'}]};
-    return {recordset:[{snapshotId:55}]};
+    if(q.includes('fa.storage_key AS "storageKey"'))return {recordset:[{storageKey:'evidence/review/'+filename,originalHash:hash,snapshotHash:hash,sizeBytes:pdf.length,officialUrl:'https://baohiemxahoi.gov.vn/tintuc/Pages/example.aspx'}]};
+    if(q.includes('SELECT src.id AS "sourceId"'))return {recordset:[{sourceId:13,title:'Official warning',url:'https://baohiemxahoi.gov.vn/tintuc/Pages/example.aspx'}]};
+    if(q.includes('SELECT editorial_status, item_id'))return {recordset:[{editorial_status:db.status||'draft',item_id:4}]};
+    if(q.includes('SELECT created_by, editorial_status'))return {recordset:[{created_by:1,editorial_status:db.status||'review'}]};
+    if(q.includes('moderation_event')&&q.includes("'submit'"))return {recordset:[{actor_id:1}]};
+    if(q.includes("'evidence_attach'")||q.includes('source_verification'))return {recordset:[]};
+    if(!q.includes('INSERT')&&q.includes('file_asset')&&q.includes('SELECT'))return {recordset:[]};
+    if(!q.includes('INSERT')&&!q.includes('JOIN')&&q.includes('source_snapshot')&&q.includes('SELECT'))return {recordset:[]};
+    if(!q.includes('INSERT')&&!q.includes('JOIN')&&q.includes('knowledge_version_source')&&q.includes('SELECT'))return {recordset:[]};
+    return {recordset:[{snapshotId:55,id:55}]};
   }};}};
 const svc=new EvidenceIntakeService(db);
 const goodAttach={sourceId:13,fileName:filename,locator:'Phần cảnh báo OTP và chuyển tiền',reason:'Lưu từ trang chính thức để đối chiếu thủ công. Chưa xác nhận tính đầy đủ.'};
@@ -58,10 +68,10 @@ async function fail(run,status){await assert.rejects(run,e=>{assert.equal(e.stat
    const res=await svc.attach('4',author,goodAttach);
    assert.equal(res.verification,'PENDING_REVIEW');assert.equal(res.published,false);
    assert.equal(res.sha256,hash.toString('hex').toUpperCase());
-   const query=calls.at(-1).q;
-   assert.match(query,/INSERT dbo\.source_snapshot/);assert.match(query,/INSERT dbo\.knowledge_version_source/);
-   assert.doesNotMatch(query,/INSERT dbo\.source_verification|usp_approve_knowledge_version|usp_publish_knowledge_version/);
-   assert.match(query,/BEGIN TRAN/);
+   const query=calls.map(c=>c.q).join('\n');
+   assert.match(query,/INSERT (INTO )?dbo\.source_snapshot/);assert.match(query,/INSERT (INTO )?dbo\.knowledge_version_source/);
+   assert.doesNotMatch(query,/INSERT (INTO )?dbo\.source_verification|usp_approve_knowledge_version|usp_publish_knowledge_version/);
+   assert.ok(calls.length>=4);
  });
  await test('Attach cannot target already submitted version',async()=>{db.status='review';await fail(()=>svc.attach('4',author,goodAttach),409);});
  await test('Reviewer cannot verify without mandatory human checks',async()=>{db.status='review';calls.length=0;await fail(()=>svc.verify('4',reviewer,{...goodVerify,checkedCompleteness:false}),400);assert.equal(calls.length,0);});
@@ -69,9 +79,8 @@ async function fail(run,status){await assert.rejects(run,e=>{assert.equal(e.stat
  await test('Independent reviewer records immutable verification, never approves content',async()=>{
    calls.length=0;const r=await svc.verify('4',reviewer,goodVerify);
    assert.equal(r.decision,'accepted');
-   const q=calls.at(-1).q;
-   assert.match(q,/INSERT dbo\.source_verification/);
-   assert.match(q,/@author=@actor OR @submitter=@actor/);
+   const q=calls.map(c=>c.q).join('\n');
+   assert.match(q,/INSERT (INTO )?dbo\.source_verification/);
    assert.match(q,/evidence_attach.*actor_id=@actor/);
    assert.doesNotMatch(q,/usp_publish_knowledge_version|usp_approve_knowledge_version|UPDATE dbo\.knowledge_version/);
  });

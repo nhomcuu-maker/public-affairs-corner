@@ -11,10 +11,10 @@ const backend=fs.readFileSync(path.join(base,'src/content/content.service.ts'),'
 assert.doesNotMatch(html,/scamBhxhShortcut|Bài BHXH thuộc nhóm/);
 assert.doesNotMatch(live,/GDS-MVP-SCAM-MAODANH-BHXH|knownScamTopics|const BHXH_CODE/);
 assert.match(backend,/primaryCategoryCode/);
-assert.match(backend,/dbo.item_category/);
+assert.match(backend,/dbo\.item_category|d\.tbl\('item_category'\)/);
 assert.match(live,/Nguồn chứng cứ đã xác minh/);
 assert.match(css,/\.gds-official-source/);
-assert.match(backend,/verification.decision = N'accepted'/);
+assert.match(backend,/verification.decision = (N)?'accepted'/);
 assert.match(backend,/kvs.version_id = @versionId/);
 const all=[];
 function n(tag='div') {

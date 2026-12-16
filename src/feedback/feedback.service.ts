@@ -39,6 +39,7 @@ export class FeedbackService {
     const metadata=this.verify(form.receipt);
     const digest=createHash('sha256').update(form.receipt).digest();
     try{
+      const d = this.db.dialect;
       await this.db.request().input('digest',sql.VarBinary(32),digest)
         .input('vote',sql.NVarChar(16),form.vote)
         .input('reason',sql.NVarChar(30),form.reason)
@@ -46,8 +47,8 @@ export class FeedbackService {
         .input('intent',sql.NVarChar(16),metadata.intent)
         .input('status',sql.NVarChar(32),metadata.status)
         .input('count',sql.SmallInt,metadata.count)
-        .query(`INSERT INTO assistant_feedback (receipt_sha256,vote,reason_kind,answer_scope,answer_status,intent,source_count,created_at,review_status)
-          VALUES(@digest,@vote,@reason,@scope,@status,@intent,@count,NOW(),'pending');`);
+        .query(`INSERT INTO ${d.tbl('assistant_feedback')} (receipt_sha256,vote,reason_kind,answer_scope,answer_status,intent,source_count,created_at,review_status)
+          VALUES(@digest,@vote,@reason,@scope,@status,@intent,@count,${d.now},'pending');`);
     }catch(err){
       if(/2601|2627|23505|duplicate|unique/i.test(String((err as Error).message)))throw new ConflictException('Phản hồi này đã được gửi.');
       throw err;
@@ -55,17 +56,19 @@ export class FeedbackService {
     return {ok:true,message:'Đã tiếp nhận đánh giá. Cảm ơn bạn đã giúp cải thiện hệ thống.'};
   }
   async overview(){
-    const stats=await this.db.request().query(`SELECT vote,reason_kind AS reason,COUNT(*) AS total FROM assistant_feedback GROUP BY vote,reason_kind ORDER BY total DESC;`);
-    const items=await this.db.request().query(`SELECT id,vote,reason_kind AS reason,answer_scope AS scope,answer_status AS "answerStatus",
+    const d = this.db.dialect;
+    const stats=await this.db.request().query(`SELECT vote,reason_kind AS reason,COUNT(*) AS total FROM ${d.tbl('assistant_feedback')} GROUP BY vote,reason_kind ORDER BY total DESC;`);
+    const items=await this.db.request().query(`SELECT ${d.topHead(60)} id,vote,reason_kind AS reason,answer_scope AS scope,answer_status AS "answerStatus",
        intent,source_count AS "sourceCount",created_at AS "createdAt",review_status AS "reviewStatus",reviewed_at AS "reviewedAt"
-       FROM assistant_feedback ORDER BY id DESC LIMIT 60;`);
+       FROM ${d.tbl('assistant_feedback')} ORDER BY id DESC ${d.limitTail(60)};`);
     return {stats:stats.recordset,items:items.recordset,privacy:'Không lưu nội dung câu hỏi, câu trả lời, IP, email hoặc mã OTP.'};
   }
   async markReviewed(id:string,actor:Identity){
     if(!/^[1-9]\d{0,14}$/.test(id))throw new BadRequestException('Mã phản hồi không hợp lệ.');
     if(!actor.roles.some(x=>x==='admin'||x==='reviewer'))throw new ForbiddenException('Chỉ Admin/Reviewer được đánh dấu đã xem xét.');
+    const d = this.db.dialect;
     const response=await this.db.request().input('id',sql.BigInt,id).input('reviewer',sql.BigInt,actor.id)
-      .query(`UPDATE assistant_feedback SET review_status='reviewed',reviewed_by=@reviewer,reviewed_at=NOW()
+      .query(`UPDATE ${d.tbl('assistant_feedback')} SET review_status='reviewed',reviewed_by=@reviewer,reviewed_at=${d.now}
         WHERE id=@id AND review_status='pending';`);
     if(Number(response.rowsAffected[0])!==1)throw new NotFoundException('Không tìm thấy phản hồi đang chờ xử lý.');
     return {ok:true,message:'Đã đánh dấu phản hồi được xem xét.'};

@@ -31,7 +31,7 @@ vm.runInNewContext(compiled.outputText,{
   exports:moduleObj.exports,module:moduleObj,
   require(name){
     if(name==='@nestjs/common')return common;
-    if(name==='mssql')return stubSql;
+    if(name==='mssql'||name==='../database/db-types')return stubSql;
     if(name==='../database/database.service')return {DatabaseService:class {}};
     throw new Error('Unexpected imported module: '+name);
   },
@@ -47,9 +47,19 @@ const admin={id:3,displayName:'Admin',email:'admin@example.invalid',roles:['admi
 const sample={id:17,createdBy:1,submittedBy:1,status:'draft',approvedBy:null,businessCode:'GDS-TEST-ROLLBACK'};
 function fixture(patch={}){
   const log=[];
-  const db={request(){return {
-    input(...args){log.push(['input',args[0]]);return this},
-    async query(q){log.push(['query',q]);return {recordset:[{ok:1}]}}};}};
+  const db={
+    dialect:{engine:'mssql',isPg:false,now:'SYSUTCDATETIME()',vnDate:'CONVERT(date,SYSUTCDATETIME())',boolTrue:'1',boolFalse:'0',like:'LIKE',updlock:'WITH (UPDLOCK, HOLDLOCK)',forUpdate:'',top1Head:'TOP (1)',limit1Tail:'',topHead:n=>`TOP (${n})`,limitTail:()=>'',paginate:(o,s)=>`OFFSET ${o} ROWS FETCH NEXT ${s} ROWS ONLY`,intervalMinusMinutes:m=>`DATEADD(MINUTE,-${m},SYSUTCDATETIME())`,intervalPlusDays:d=>`DATEADD(day,${d},SYSUTCDATETIME())`,hex64:c=>`CONVERT(VARCHAR(64),${c},2)`,sha256Utf8:p=>`HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),${p}))`,castTimestamptz:p=>`CONVERT(DATETIME2(3),${p})`,nullTimestamptz:()=>'NULL',lateralOne:(a,b)=>`OUTER APPLY (SELECT TOP (1) ${b}) AS ${a}`,tbl:n=>'dbo.'+n},
+    transaction(fn){return fn(()=>this.request());},
+    request(){return {
+      input(...args){log.push(['input',args[0]]);return this},
+      async query(q){
+        log.push(['query',q]);
+        if(q.includes('FROM dbo.knowledge_version')&&q.includes('editorial_status'))return {recordset:[{editorial_status:patch.status??sample.status,title:'Tieu de hop le',body_markdown:'Noi dung hop le du 10 ky tu',created_by:patch.createdBy??sample.createdBy,approved_by:patch.approvedBy??sample.approvedBy}],rowsAffected:[1]};
+        if(q.includes('SELECT TOP (1) actor_id')||q.includes('actor_id FROM'))return {recordset:[{actor_id:patch.submittedBy??sample.submittedBy}],rowsAffected:[1]};
+        return {recordset:[{ok:1}],rowsAffected:[1]};
+      }
+    };}
+  };
   const service=new WorkflowService(db);
   service.meta=async()=>({...sample,...patch});
   return {service,log};
@@ -94,7 +104,7 @@ async function run(){
   await t('Independent reviewer can reject with reason and audit event',async()=>{
     const {service,log}=fixture({status:'review'});
     const result=await service.reject('17',reviewer,{reason:'Synthetic rejection: further work is necessary'});
-    assert.equal(result.status,'rejected');assert.ok(hasQuery(log,"N'reject'"));
+    assert.equal(result.status,'rejected');assert.ok(hasQuery(log,"'reject'"));
   });
   await t('Publication requires exact typed confirmation',async()=>{
     await fails(()=>fixture({status:'approved',approvedBy:2}).service.publish('17',publisher,

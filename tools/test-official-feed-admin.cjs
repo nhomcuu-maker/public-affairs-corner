@@ -23,8 +23,8 @@ assert(controller.includes('@UseGuards(AdminGuard)'), 'Routes must require serve
 assert(controller.includes("@Controller('api/admin/official-feed')"));
 assert(controller.includes("'Cache-Control', 'no-store'"));
 assert(adminModule.includes('OfficialFeedController') && adminModule.includes('OfficialFeedService'));
-assert(service.includes('dbo.official_feed_entry') && service.includes('dbo.official_feed_snapshot'));
-assert(service.includes('.input(\'needle\'') && service.includes('LIKE @needle'));
+assert(service.includes('official_feed_entry') && service.includes('official_feed_snapshot'));
+assert(service.includes(".input('needle'") && /I?LIKE @needle|\$\{d\.like\} @needle/.test(service));
 assert(service.includes('.input(\'id\'') && service.includes('WHERE id=@id'));
 assert(/review_status/.test(service));
 assert(!/\b(INSERT|UPDATE|DELETE|MERGE|EXEC)\s+/i.test(service.replace(/\bexecption\b/gi,'')), 'Admin RSS is read only');

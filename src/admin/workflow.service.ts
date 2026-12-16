@@ -45,17 +45,18 @@ export class WorkflowService {
   constructor(private readonly db: DatabaseService) {}
 
   private async meta(id: number) {
+    const d = this.db.dialect;
     const r = await this.db.request().input('id', sql.BigInt, id).query(`
-      SELECT v.id, v.created_by AS "createdBy",
+      SELECT ${d.top1Head} v.id, v.created_by AS "createdBy",
         v.editorial_status AS status, v.approved_by AS "approvedBy",
         i.business_code AS "businessCode",
-        (SELECT m.actor_id FROM moderation_event m
+        (SELECT ${d.top1Head} m.actor_id FROM ${d.tbl('moderation_event')} m
           WHERE m.version_id=v.id AND m.action='submit'
-          ORDER BY m.occurred_at DESC, m.id DESC LIMIT 1) AS "submittedBy"
-      FROM knowledge_version v
-      JOIN knowledge_item i ON i.id=v.item_id AND i.deleted_at IS NULL
+          ORDER BY m.occurred_at DESC, m.id DESC ${d.limit1Tail}) AS "submittedBy"
+      FROM ${d.tbl('knowledge_version')} v
+      JOIN ${d.tbl('knowledge_item')} i ON i.id=v.item_id AND i.deleted_at IS NULL
       WHERE v.id=@id
-      LIMIT 1;
+      ${d.limit1Tail};
     `);
     if (!r.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     return r.recordset[0] as {
@@ -80,9 +81,10 @@ export class WorkflowService {
     if (!hasRole(actor, new Set(['editor','admin'])) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Chỉ tác giả hoặc biên tập viên có quyền sửa');
     }
+    const d = this.db.dialect;
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT editorial_status FROM knowledge_version WHERE id=@id FOR UPDATE;
+        SELECT editorial_status FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const old = cur.recordset[0]?.editorial_status as string | undefined;
       if (!old || !['draft', 'rejected'].includes(old)) {
@@ -95,10 +97,10 @@ export class WorkflowService {
         .input('body', sql.NVarChar(sql.MAX), markdown)
         .input('effectiveFrom', sql.Date, effectiveFrom)
         .query(`
-          UPDATE knowledge_version
+          UPDATE ${d.tbl('knowledge_version')}
           SET title=@title, summary=@summary, body_markdown=@body,
               effective_from=@effectiveFrom,
-              content_sha256=digest(convert_to(@body, 'UTF8'), 'sha256'),
+              content_sha256=${d.sha256Utf8('@body')},
               editorial_status='draft'
           WHERE id=@id;
         `);
@@ -108,8 +110,8 @@ export class WorkflowService {
         .input('action', sql.NVarChar(30), old === 'rejected' ? 'revise' : 'edit')
         .input('old', sql.NVarChar(24), old)
         .query(`
-          INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@id, @actor, @action, @old, 'draft', 'Chỉnh sửa nội dung bản nháp', NOW());
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, @action, @old, 'draft', 'Chỉnh sửa nội dung bản nháp', ${d.now});
         `);
     });
     return { ok: true, status: 'draft', versionId: id };
@@ -124,9 +126,10 @@ export class WorkflowService {
       throw new ForbiddenException('Bạn không được gửi duyệt phiên bản của tác giả khác');
     }
     if (original.status !== 'draft') throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
+    const d = this.db.dialect;
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT editorial_status, title, body_markdown FROM knowledge_version WHERE id=@id FOR UPDATE;
+        SELECT editorial_status, title, body_markdown FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as { editorial_status?: string; title?: string; body_markdown?: string } | undefined;
       if (!row || row.editorial_status !== 'draft') {
@@ -136,12 +139,12 @@ export class WorkflowService {
         throw new BadRequestException('Nội dung thiếu tiêu đề hoặc phần trình bày');
       }
       const upd = await req().input('id', sql.BigInt, id).query(`
-        UPDATE knowledge_version SET editorial_status='review' WHERE id=@id AND editorial_status='draft';
+        UPDATE ${d.tbl('knowledge_version')} SET editorial_status='review' WHERE id=@id AND editorial_status='draft';
       `);
       if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái bị thay đổi đồng thời');
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), note).query(`
-        INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-        VALUES (@id, @actor, 'submit', 'draft', 'review', @note, NOW());
+        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'submit', 'draft', 'review', @note, ${d.now});
       `);
     });
     return { ok:true, status:'review', versionId:id };
@@ -154,13 +157,14 @@ export class WorkflowService {
     const m = await this.meta(id);
     if (m.status !== 'review' || m.submittedBy === null) throw new ConflictException('Phải có lịch sử gửi duyệt hợp lệ');
     samePeople(actor, m.createdBy, m.submittedBy);
+    const d = this.db.dialect;
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT created_by, editorial_status FROM knowledge_version WHERE id=@id FOR UPDATE;
+        SELECT created_by, editorial_status FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as { created_by?: number; editorial_status?: string } | undefined;
       const subRes = await req().input('id', sql.BigInt, id).query(`
-        SELECT actor_id FROM moderation_event WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
+        SELECT ${d.top1Head} actor_id FROM ${d.tbl('moderation_event')} WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC ${d.limit1Tail};
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!row || row.editorial_status !== 'review') throw new ConflictException('Phải ở trạng thái review');
@@ -168,12 +172,12 @@ export class WorkflowService {
         throw new ForbiddenException('Không được tự kiểm duyệt');
       }
       const upd = await req().input('id', sql.BigInt, id).query(`
-        UPDATE knowledge_version SET editorial_status='rejected' WHERE id=@id AND editorial_status='review';
+        UPDATE ${d.tbl('knowledge_version')} SET editorial_status='rejected' WHERE id=@id AND editorial_status='review';
       `);
       if (upd.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái');
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), reason).query(`
-        INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-        VALUES (@id, @actor, 'reject', 'review', 'rejected', @note, NOW());
+        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'reject', 'review', 'rejected', @note, ${d.now});
       `);
     });
     return { ok:true,status:'rejected',versionId:id };
@@ -191,9 +195,10 @@ export class WorkflowService {
     samePeople(actor, m.createdBy, m.submittedBy);
     // Core SQL stored procedure performs snapshot/trust checks, scope, author separation
     // and the immutable moderation event; never replace it with a direct UPDATE.
+    const d = this.db.dialect;
     await this.db.transaction(async (req) => {
       const subRes = await req().input('id', sql.BigInt, id).query(`
-        SELECT actor_id FROM moderation_event WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
+        SELECT ${d.top1Head} actor_id FROM ${d.tbl('moderation_event')} WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC ${d.limit1Tail};
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!submitter) throw new ConflictException('Không có lịch sử gửi duyệt');
@@ -202,7 +207,11 @@ export class WorkflowService {
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
         .input('note', sql.NVarChar(1000), note)
-        .query(`SELECT usp_approve_knowledge_version(@id, @actor, @note);`);
+        .query(
+          d.isPg
+            ? `SELECT usp_approve_knowledge_version(@id, @actor, @note);`
+            : `EXEC dbo.usp_approve_knowledge_version @version_id=@id, @reviewer_user_id=@actor, @reason_note=@note;`
+        );
     });
     return {ok:true,status:'approved',versionId:id};
   }
@@ -221,13 +230,14 @@ export class WorkflowService {
     }
     // The *existing* SQL stored proc revalidates eligible evidence, scope,
     // effective date, overlap, publisher permissions and publication chronology.
+    const d = this.db.dialect;
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT created_by, approved_by, editorial_status FROM knowledge_version WHERE id=@id FOR UPDATE;
+        SELECT created_by, approved_by, editorial_status FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as { created_by?: number; approved_by?: number; editorial_status?: string } | undefined;
       const subRes = await req().input('id', sql.BigInt, id).query(`
-        SELECT actor_id FROM moderation_event WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC LIMIT 1;
+        SELECT ${d.top1Head} actor_id FROM ${d.tbl('moderation_event')} WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC ${d.limit1Tail};
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!row || row.editorial_status !== 'approved') throw new ConflictException('Phiên bản chưa approved');
@@ -235,12 +245,14 @@ export class WorkflowService {
       if (Number(row.created_by) === actor.id || Number(row.approved_by) === actor.id || Number(submitter) === actor.id) {
         throw new ForbiddenException('Người công bố phải độc lập với người tạo/gửi/phê duyệt');
       }
-      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(`
-        SELECT usp_publish_knowledge_version(@id, @actor);
-      `);
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(
+        d.isPg
+          ? `SELECT usp_publish_knowledge_version(@id, @actor);`
+          : `EXEC dbo.usp_publish_knowledge_version @version_id=@id, @publisher_user_id=@actor;`
+      );
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), reason).query(`
-        INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-        VALUES (@id, @actor, 'publish_note', 'published', 'published', @note, NOW());
+        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'publish_note', 'published', 'published', @note, ${d.now});
       `);
     });
     return {ok:true,status:'published',versionId:id};

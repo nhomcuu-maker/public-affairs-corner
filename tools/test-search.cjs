@@ -29,7 +29,7 @@ const tests=[
   ['No matches for absent public published dataset',()=>assert.equal(searchGraph([],links,{question:'trợ cấp thất nghiệp',domain:'ALL',limit:8}).primary.length,0)],
   ['MVP candidate ranking requires term matching',()=>assert.equal(rank(rows[0],['kinh doanh casino'],'GENERAL').score,0)],
   ['Separate public/staff route and guard',()=>{const c=read('src/search/search.controller.ts');assert.match(c,/@Controller\('api\/search'\)/);assert.match(c,/@Controller\('api\/admin\/search'\)/);assert.match(c,/@UseGuards\(AdminGuard\)/);}],
-  ['Public SQL uses existing verified publication predicate',()=>{const s=read('src/search/search.service.ts');assert.match(s,/PUBLIC_VISIBILITY/);assert.match(s,/staff \? .* : PUBLIC_VISIBILITY/);assert.match(s,/latest\.decision=N'accepted'/);}],
+  ['Public SQL uses existing verified publication predicate',()=>{const s=read('src/search/search.service.ts');assert.match(s,/publicVisibility|PUBLIC_VISIBILITY/);assert.match(s,/staff \? .* : (publicVisibility\(d\)|PUBLIC_VISIBILITY)/);assert.match(s,/latest\.decision=(N)?'accepted'/);}],
   ['No SQL injection by direct query text',()=>{const s=read('src/search/search.service.ts');assert.doesNotMatch(s,/\$\{params\.question\}/);assert.match(s,/MAX_CANDIDATES = 1500/);}],
   ['UI fetches API, not inline content',()=>{const html=read('public/tim-kiem-tri-thuc.html'),js=read('public/js/gds-search.js');assert.match(js,/fetch\(url/);assert.match(js,/textContent/);assert.doesNotMatch(js,/innerHTML/);assert.match(html,/id="search-form"/);}],
   ['Search verification is SQL READ_ONLY',()=>assert.match(read('sql/09_Kiem_Tra_Tim_Kiem_READ_ONLY.sql'),/READ_ONLY/)],

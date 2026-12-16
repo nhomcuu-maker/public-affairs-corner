@@ -30,24 +30,26 @@ export class OfficialFeedService {
   constructor(private readonly db: DatabaseService) {}
 
   async overview() {
+    const d = this.db.dialect;
     const result = await this.db.request()
       .input('sourceKey', sql.NVarChar(80), SOURCE_KEY)
       .query(`
         SELECT
-          (SELECT COUNT(*) FROM official_feed_entry WHERE source_key=@sourceKey) AS "totalEntries",
-          (SELECT COUNT(*) FROM official_feed_snapshot s
-             JOIN official_feed_entry e ON e.id=s.entry_id
+          (SELECT COUNT(*) FROM ${d.tbl('official_feed_entry')} WHERE source_key=@sourceKey) AS "totalEntries",
+          (SELECT COUNT(*) FROM ${d.tbl('official_feed_snapshot')} s
+             JOIN ${d.tbl('official_feed_entry')} e ON e.id=s.entry_id
              WHERE e.source_key=@sourceKey) AS "totalSnapshots",
-          (SELECT COUNT(*) FROM official_feed_snapshot s
-             JOIN official_feed_entry e ON e.id=s.entry_id
+          (SELECT COUNT(*) FROM ${d.tbl('official_feed_snapshot')} s
+             JOIN ${d.tbl('official_feed_entry')} e ON e.id=s.entry_id
              WHERE e.source_key=@sourceKey AND s.review_status='pending_review') AS "pendingSnapshots",
-          (SELECT MAX(last_seen_at) FROM official_feed_entry WHERE source_key=@sourceKey) AS "lastSeenAt";
+          (SELECT MAX(last_seen_at) FROM ${d.tbl('official_feed_entry')} WHERE source_key=@sourceKey) AS "lastSeenAt";
       `);
     return { sourceKey: SOURCE_KEY, ...(result.recordset[0] ?? {}),
       notice: 'RSS metadata inbox only; NOT legal verification or publication' };
   }
 
   async list(params: { page?: string; size?: string; q?: string }) {
+    const d = this.db.dialect;
     const p = queryParams(params);
     const result = await this.db.request()
       .input('sourceKey', sql.NVarChar(80), SOURCE_KEY)
@@ -59,22 +61,23 @@ export class OfficialFeedService {
                e.first_seen_at AS "firstSeenAt", e.last_seen_at AS "lastSeenAt",
                s.id AS "snapshotId", s.title, s.description, s.published_at AS "publishedAt",
                s.captured_at AS "capturedAt", s.review_status AS "reviewStatus",
-               (SELECT COUNT(*) FROM official_feed_snapshot history
+               (SELECT COUNT(*) FROM ${d.tbl('official_feed_snapshot')} history
                  WHERE history.entry_id=e.id) AS "snapshotCount",
                COUNT(*) OVER () AS "totalCount"
-        FROM official_feed_entry e
-        JOIN LATERAL (
-          SELECT lastSnap.id, lastSnap.title, lastSnap.description,
-                 lastSnap.published_at, lastSnap.captured_at, lastSnap.review_status
-          FROM official_feed_snapshot lastSnap WHERE lastSnap.entry_id=e.id
-          ORDER BY lastSnap.captured_at DESC, lastSnap.id DESC
-          LIMIT 1
-        ) s ON TRUE
+        FROM ${d.tbl('official_feed_entry')} e
+        ${d.lateralOne(
+          's',
+          `SELECT lastSnap.id, lastSnap.title, lastSnap.description,
+                  lastSnap.published_at, lastSnap.captured_at, lastSnap.review_status
+           FROM ${d.tbl('official_feed_snapshot')} lastSnap WHERE lastSnap.entry_id=e.id
+           ORDER BY lastSnap.captured_at DESC, lastSnap.id DESC`,
+          false
+        )}
         WHERE e.source_key=@sourceKey AND
-              (s.title ILIKE @needle ESCAPE '~'
-               OR e.canonical_url ILIKE @needle ESCAPE '~')
+              (s.title ${d.like} @needle ESCAPE '~'
+               OR e.canonical_url ${d.like} @needle ESCAPE '~')
         ORDER BY e.last_seen_at DESC, e.id DESC
-        LIMIT @size OFFSET @offset;
+        ${d.paginate('@offset', '@size')};
       `);
     return {
       page: p.page, pageSize: p.size,
@@ -84,6 +87,7 @@ export class OfficialFeedService {
   }
 
   async history(rawId: string) {
+    const d = this.db.dialect;
     const id = entryId(rawId);
     const entry = await this.db.request()
       .input('id', sql.BigInt, id)
@@ -91,15 +95,15 @@ export class OfficialFeedService {
       .query(`SELECT id AS "entryId", source_key AS "sourceKey",
                       canonical_url AS "canonicalUrl", first_seen_at AS "firstSeenAt",
                       last_seen_at AS "lastSeenAt"
-              FROM official_feed_entry WHERE id=@id AND source_key=@sourceKey;`);
+              FROM ${d.tbl('official_feed_entry')} WHERE id=@id AND source_key=@sourceKey;`);
     if (!entry.recordset.length) throw new NotFoundException('Entry not found');
     const snapshots = await this.db.request()
       .input('id', sql.BigInt, id)
-      .query(`SELECT id AS "snapshotId", title, description,
+      .query(`SELECT ${d.topHead(100)} id AS "snapshotId", title, description,
                      published_at AS "publishedAt", captured_at AS "capturedAt",
                      review_status AS "reviewStatus"
-              FROM official_feed_snapshot
-              WHERE entry_id=@id ORDER BY captured_at DESC, id DESC LIMIT 100;`);
+              FROM ${d.tbl('official_feed_snapshot')}
+              WHERE entry_id=@id ORDER BY captured_at DESC, id DESC ${d.limitTail(100)};`);
     return { entry: entry.recordset[0], snapshots: snapshots.recordset,
       notice: 'Most recent 100 metadata snapshots, not verified legal documents' };
   }

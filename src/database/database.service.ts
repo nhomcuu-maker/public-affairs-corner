@@ -1,20 +1,34 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import * as mssql from 'mssql';
 import { Pool, PoolClient, QueryResult } from 'pg';
+import { SqlTypeMarker } from './db-types';
+import { DbEngine, getDialect, SqlDialect } from './sql-dialect';
 
 export interface DbQueryResult<T = Record<string, unknown>> {
   recordset: T[];
   rowsAffected: number[];
 }
 
-type QueryExecutor = {
+export interface DbRequest {
+  input(name: string, typeOrValue: unknown, maybeValue?: unknown): this;
+  query<T = Record<string, unknown>>(sqlText: string): Promise<DbQueryResult<T>>;
+}
+
+type PgQueryExecutor = {
   query: (text: string, values?: unknown[]) => Promise<QueryResult<Record<string, unknown>>>;
 };
 
-/**
- * Converts T-SQL style `@paramName` placeholders (outside `'...'` literals)
- * into PostgreSQL positional parameters `$1, $2, ...`.
- */
-function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text: string; values: unknown[] } {
+export function resolveDbEngine(env: NodeJS.ProcessEnv = process.env): DbEngine {
+  const raw = env.DB_ENGINE?.trim().toLowerCase();
+  if (raw) {
+    if (raw === 'postgres' || raw === 'pg' || raw === 'postgresql') return 'postgres';
+    if (raw === 'mssql' || raw === 'sqlserver' || raw === 'sql') return 'mssql';
+    throw new Error(`DB_ENGINE must be 'postgres' or 'mssql', received '${env.DB_ENGINE}'`);
+  }
+  return env.DATABASE_URL?.trim() ? 'postgres' : 'mssql';
+}
+
+export function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text: string; values: unknown[] } {
   const values: unknown[] = [];
   const indexByName = new Map<string, number>();
   let out = '';
@@ -23,7 +37,6 @@ function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text:
 
   while (i < n) {
     const ch = sqlText[i];
-    // Skip single-quoted string literals (handling '' escapes)
     if (ch === "'") {
       out += ch;
       i += 1;
@@ -42,7 +55,6 @@ function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text:
       }
       continue;
     }
-    // Skip -- line comments
     if (ch === '-' && i + 1 < n && sqlText[i + 1] === '-') {
       while (i < n && sqlText[i] !== '\n') {
         out += sqlText[i];
@@ -50,8 +62,7 @@ function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text:
       }
       continue;
     }
-    // Replace @identifier (avoiding @@system variables)
-    if (ch === '@' && (i + 1 < n && /[A-Za-z_]/.test(sqlText[i + 1]))) {
+    if (ch === '@' && i + 1 < n && /[A-Za-z_]/.test(sqlText[i + 1])) {
       let j = i + 1;
       while (j < n && /[A-Za-z0-9_]/.test(sqlText[j])) j += 1;
       const name = sqlText.slice(i + 1, j);
@@ -73,13 +84,13 @@ function bindNamedParams(sqlText: string, params: Map<string, unknown>): { text:
   return { text: out, values };
 }
 
-export class PgRequest {
+export class PgRequest implements DbRequest {
   private readonly params = new Map<string, unknown>();
 
-  constructor(private readonly executor: QueryExecutor) {}
+  constructor(private readonly executor: PgQueryExecutor) {}
 
-  input(name: string, _typeOrValue: unknown, maybeValue?: unknown): this {
-    const val = arguments.length >= 3 ? maybeValue : _typeOrValue;
+  input(name: string, typeOrValue: unknown, maybeValue?: unknown): this {
+    const val = arguments.length >= 3 ? maybeValue : typeOrValue;
     this.params.set(name, val === undefined ? null : val);
     return this;
   }
@@ -94,17 +105,91 @@ export class PgRequest {
   }
 }
 
+export function toMssqlType(marker: unknown): mssql.ISqlType | undefined {
+  if (!marker || typeof marker !== 'object' || !('__gdsSqlType' in marker)) return undefined;
+  const m = marker as SqlTypeMarker;
+  switch (m.__gdsSqlType) {
+    case 'NVarChar':
+      return m.length === 'MAX' ? mssql.NVarChar(mssql.MAX) : mssql.NVarChar(m.length);
+    case 'VarChar':
+      return m.length === 'MAX' ? mssql.VarChar(mssql.MAX) : mssql.VarChar(m.length);
+    case 'VarBinary':
+      return m.length === 'MAX' ? mssql.VarBinary(mssql.MAX) : mssql.VarBinary(m.length);
+    case 'Binary':
+      return mssql.Binary();
+    case 'BigInt':
+      return mssql.BigInt();
+    case 'Int':
+      return mssql.Int();
+    case 'SmallInt':
+      return mssql.SmallInt();
+    case 'Bit':
+      return mssql.Bit();
+    case 'DateTime2':
+      return mssql.DateTime2();
+    case 'Date':
+      return mssql.Date();
+    case 'UniqueIdentifier':
+      return mssql.UniqueIdentifier();
+    default:
+      return undefined;
+  }
+}
+
+export class MssqlRequest implements DbRequest {
+  constructor(private readonly inner: mssql.Request) {}
+
+  input(name: string, typeOrValue: unknown, maybeValue?: unknown): this {
+    if (arguments.length >= 3) {
+      const val = maybeValue === undefined ? null : maybeValue;
+      const mapped = toMssqlType(typeOrValue);
+      if (mapped) {
+        this.inner.input(name, mapped, val);
+      } else {
+        this.inner.input(name, val);
+      }
+    } else {
+      this.inner.input(name, typeOrValue === undefined ? null : typeOrValue);
+    }
+    return this;
+  }
+
+  async query<T = Record<string, unknown>>(sqlText: string): Promise<DbQueryResult<T>> {
+    const res = await this.inner.query(sqlText);
+    return {
+      recordset: (res.recordset ?? []) as T[],
+      rowsAffected: res.rowsAffected ?? [0],
+    };
+  }
+}
+
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
-  private pool!: Pool;
+  readonly engine: DbEngine;
+  readonly dialect: SqlDialect;
+  private pgPool: Pool | null = null;
+  private mssqlPool: mssql.ConnectionPool | null = null;
+
+  constructor() {
+    this.engine = resolveDbEngine();
+    this.dialect = getDialect(this.engine);
+  }
 
   async onModuleInit(): Promise<void> {
+    if (this.engine === 'postgres') {
+      await this.initPostgres();
+    } else {
+      await this.initMssql();
+    }
+  }
+
+  private async initPostgres(): Promise<void> {
     const connectionString = process.env.DATABASE_URL?.trim();
     const useSsl = process.env.PGSSL !== 'false';
 
     if (connectionString) {
-      this.pool = new Pool({
+      this.pgPool = new Pool({
         connectionString,
         ssl: useSsl ? { rejectUnauthorized: false } : false,
         max: 5,
@@ -117,7 +202,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       const database = process.env.PGDATABASE ?? process.env.DB_DATABASE ?? 'postgres';
       const user = process.env.PGUSER ?? process.env.DB_USER ?? 'postgres';
       const password = process.env.PGPASSWORD ?? process.env.DB_PASSWORD ?? '';
-      this.pool = new Pool({
+      this.pgPool = new Pool({
         host,
         port,
         database,
@@ -130,32 +215,115 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    await this.pool.query('SELECT 1');
+    await this.pgPool.query('SELECT 1');
     this.logger.log('Connected to PostgreSQL database');
   }
 
-  request(): PgRequest {
-    if (!this.pool) throw new Error('Database is not connected');
-    return new PgRequest(this.pool);
+  private async initMssql(): Promise<void> {
+    const mode = process.env.DB_AUTH_MODE ?? 'windows';
+    const server = process.env.DB_SERVER ?? 'localhost';
+    const database = process.env.DB_DATABASE ?? 'GocDanSinh';
+    if (database !== 'GocDanSinh') {
+      throw new Error(`This package expects DB_DATABASE=GocDanSinh, received ${database}. Check .env.`);
+    }
+    const encrypt = process.env.DB_ENCRYPT !== 'false';
+    const trustCertificate = process.env.DB_TRUST_CERT === 'true';
+
+    if (mode === 'windows') {
+      let native: typeof mssql;
+      try {
+        native = require('mssql/msnodesqlv8') as typeof mssql;
+      } catch {
+        throw new Error('Windows auth requires msnodesqlv8. See README.md.');
+      }
+      const odbcDriver = process.env.DB_ODBC_DRIVER ?? 'ODBC Driver 17 for SQL Server';
+      if (!/^ODBC Driver (17|18) for SQL Server$/.test(odbcDriver)) {
+        throw new Error('DB_ODBC_DRIVER must name ODBC Driver 17 or 18 for SQL Server');
+      }
+      const connectionString =
+        [
+          `Driver={${odbcDriver}}`,
+          `Server=${server}`,
+          `Database=${database}`,
+          'Trusted_Connection=Yes',
+          `Encrypt=${encrypt ? 'Yes' : 'No'}`,
+          `TrustServerCertificate=${trustCertificate ? 'Yes' : 'No'}`,
+        ].join(';') + ';';
+      this.mssqlPool = await new native.ConnectionPool({
+        server,
+        database,
+        connectionString,
+        options: { trustedConnection: true },
+        pool: { max: 5, min: 0, idleTimeoutMillis: 30000 },
+        connectionTimeout: 15000,
+        requestTimeout: 15000,
+      } as mssql.config).connect();
+    } else if (mode === 'sql') {
+      if (!process.env.DB_USER || !process.env.DB_PASSWORD) {
+        throw new Error('DB_USER and DB_PASSWORD are required in SQL auth mode');
+      }
+      const port = Number(process.env.DB_PORT ?? 1433);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error('DB_PORT is invalid');
+      }
+      this.mssqlPool = await new mssql.ConnectionPool({
+        server,
+        database,
+        port,
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        options: { encrypt, trustServerCertificate: trustCertificate },
+        pool: { max: 5, min: 0, idleTimeoutMillis: 30000 },
+        connectionTimeout: 15000,
+        requestTimeout: 15000,
+      }).connect();
+    } else {
+      throw new Error('DB_AUTH_MODE must be windows or sql');
+    }
+    this.logger.log(`Connected to SQL Server database ${database}`);
   }
 
-  async transaction<T>(fn: (req: (executor?: PoolClient) => PgRequest, client: PoolClient) => Promise<T>): Promise<T> {
-    if (!this.pool) throw new Error('Database is not connected');
-    const client = await this.pool.connect();
+  request(): DbRequest {
+    if (this.engine === 'postgres') {
+      if (!this.pgPool) throw new Error('PostgreSQL database is not connected');
+      return new PgRequest(this.pgPool);
+    }
+    if (!this.mssqlPool?.connected) throw new Error('SQL Server database is not connected');
+    return new MssqlRequest(this.mssqlPool.request());
+  }
+
+  async transaction<T>(fn: (req: () => DbRequest) => Promise<T>): Promise<T> {
+    if (this.engine === 'postgres') {
+      if (!this.pgPool) throw new Error('PostgreSQL database is not connected');
+      const client: PoolClient = await this.pgPool.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await fn(() => new PgRequest(client));
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    if (!this.mssqlPool?.connected) throw new Error('SQL Server database is not connected');
+    const tx = new mssql.Transaction(this.mssqlPool);
+    await tx.begin();
     try {
-      await client.query('BEGIN');
-      const result = await fn((c = client) => new PgRequest(c), client);
-      await client.query('COMMIT');
+      const result = await fn(() => new MssqlRequest(new mssql.Request(tx)));
+      await tx.commit();
       return result;
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await tx.rollback().catch(() => undefined);
       throw err;
-    } finally {
-      client.release();
     }
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.pool) await this.pool.end();
+    if (this.pgPool) await this.pgPool.end();
+    if (this.mssqlPool) await this.mssqlPool.close();
   }
 }

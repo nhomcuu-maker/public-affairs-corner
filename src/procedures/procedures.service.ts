@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
-import { detailSql, PUBLIC_LIST_SQL } from './procedures.queries';
+import { detailSql, publicListSql } from './procedures.queries';
 import { parseProvinceCode } from './provinces.catalog';
 
 function checkBusinessCode(code: string): string {
@@ -16,20 +16,22 @@ export class ProceduresService {
   constructor(private readonly database: DatabaseService) {}
 
   async listPublished(provinceCode?: string): Promise<unknown[]> {
+    const d = this.database.dialect;
     const province = parseProvinceCode(provinceCode);
     const result = await this.database.request()
       .input('provinceCode', sql.NVarChar(2), province)
-      .query(PUBLIC_LIST_SQL);
+      .query(publicListSql(d));
     return result.recordset;
   }
 
   async getDetail(code: string, publishedOnly: boolean, provinceCode?: string): Promise<unknown> {
+    const d = this.database.dialect;
     const businessCode = checkBusinessCode(code);
     const province = publishedOnly ? parseProvinceCode(provinceCode) : null;
     const result = await this.database.request()
       .input('businessCode', sql.NVarChar(100), businessCode)
       .input('provinceCode', sql.NVarChar(2), province)
-      .query(detailSql(publishedOnly));
+      .query(detailSql(publishedOnly, d));
     const main = result.recordset[0];
     if (!main) throw new NotFoundException('Procedure not found');
 

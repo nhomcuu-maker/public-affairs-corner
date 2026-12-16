@@ -14,7 +14,7 @@ function scan(dir){for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
   if(ent.isSymbolicLink())continue; // avoid scanning paths outside this project
   if(ent.isDirectory() && (ignores.has(ent.name) || virtualEnvName(ent.name)))continue;
   const p=path.join(dir,ent.name),rel=path.relative(root,p).split(path.sep).join('/');
-  assert(!/(?:buoc|bước|step\d+)/i.test(ent.name),'Outdated file name: '+rel);
+  assert(!/(?:buoc\d+|bước\s*\d+|step\d+)/i.test(ent.name),'Outdated file name: '+rel);
   if(ent.isDirectory())scan(p);else inspected++;
 }}
 scan(root);

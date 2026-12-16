@@ -1,16 +1,32 @@
-// Lightweight SQL type marker shim for PostgreSQL adapter compatibility.
-// Preserves `.input(name, sql.NVarChar(...), val)` call signatures across services.
-const marker = (_len?: unknown) => ({});
+export interface SqlTypeMarker {
+  readonly __gdsSqlType:
+    | 'NVarChar'
+    | 'VarChar'
+    | 'BigInt'
+    | 'Int'
+    | 'SmallInt'
+    | 'Bit'
+    | 'DateTime2'
+    | 'Date'
+    | 'VarBinary'
+    | 'Binary'
+    | 'UniqueIdentifier';
+  readonly length?: number | 'MAX';
+}
 
-export const NVarChar = marker;
-export const VarChar = marker;
-export const BigInt = marker();
-export const Int = marker();
-export const SmallInt = marker();
-export const Bit = marker();
-export const DateTime2 = marker();
-export const Date = marker();
-export const VarBinary = marker;
-export const Binary = marker;
-export const UniqueIdentifier = marker();
-export const MAX = 'MAX';
+const make =
+  (kind: SqlTypeMarker['__gdsSqlType']) =>
+  (length?: number | 'MAX'): SqlTypeMarker => ({ __gdsSqlType: kind, length });
+
+export const NVarChar = make('NVarChar');
+export const VarChar = make('VarChar');
+export const BigInt: SqlTypeMarker = { __gdsSqlType: 'BigInt' };
+export const Int: SqlTypeMarker = { __gdsSqlType: 'Int' };
+export const SmallInt: SqlTypeMarker = { __gdsSqlType: 'SmallInt' };
+export const Bit: SqlTypeMarker = { __gdsSqlType: 'Bit' };
+export const DateTime2: SqlTypeMarker = { __gdsSqlType: 'DateTime2' };
+export const Date: SqlTypeMarker = { __gdsSqlType: 'Date' };
+export const VarBinary = make('VarBinary');
+export const Binary = make('Binary');
+export const UniqueIdentifier: SqlTypeMarker = { __gdsSqlType: 'UniqueIdentifier' };
+export const MAX = 'MAX' as const;
