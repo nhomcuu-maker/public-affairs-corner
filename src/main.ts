@@ -7,9 +7,13 @@ import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // Internal diagnostic HTML pages are available only on this computer in development.
-  // This does NOT replace DEV_PREVIEW_KEY validation on the protected API.
+  app.set('trust proxy', 1);
+  // Global security headers + internal diagnostic restriction in development only.
   app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
     if (req.path === '/kiem-tra-he-thong.html' || req.path === '/kiem-tra-ban-nhap.html') {
       const ip = req.socket.remoteAddress ?? '';
       if (process.env.NODE_ENV !== 'development' ||

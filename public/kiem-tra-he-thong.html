@@ -72,7 +72,9 @@
       try {
         const [health,domains]=await Promise.all([request('health'),request('domains')]);
         if(!(health.ok===true&&health.db==='connected'))throw new Error('Backend / database chưa ở trạng thái connected');
-        d('health').textContent='Kết nối SQL Server thành công. API Backend đang hoạt động.';
+        const ollamaText = health.ollama ? `Ollama (${health.ollama.provider}${health.ollama.model ? ' · ' + health.ollama.model : ''}): ${health.ollama.status}` : 'Ollama: chưa rõ';
+        const indexText = health.index ? `Chỉ mục AI: ${health.index.publishedCount} bài công bố · RAG chunks: ${health.index.ragChunksExists ? 'có' : 'chưa có'}` : 'Chỉ mục: chưa rõ';
+        d('health').textContent=`DB (${health.engine || 'sql'}): connected · ${ollamaText} · ${indexText}`;
         d('domains').textContent=String(domains.length);
         const datasets=await Promise.all(codes.map(async code => {
           const [categories,items]=await Promise.all([
