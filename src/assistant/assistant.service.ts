@@ -105,9 +105,10 @@ export class AssistantService {
       .filter(e => evidenceMatchesQuestion(safeQuestion, e))
       .map(e => {
         const ams = amendByCode.get(e.businessCode);
-        if (!ams?.length) return e;
+        const reviewLabel: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' = e.domain === 'ADMIN' ? 'Phê duyệt nhanh' : 'Đã kiểm duyệt';
+        if (!ams?.length) return { ...e, reviewLabel };
         const note = ' [Đã sửa đổi một phần — trích kèm: ' + ams.map(a => `${a.documentNumber} (${a.relationKind})`).join('; ') + ']';
-        return { ...e, amendments: ams, summary: e.summary + note, excerpt: (e.excerpt || e.summary) + note };
+        return { ...e, reviewLabel, amendments: ams, summary: e.summary + note, excerpt: (e.excerpt || e.summary) + note };
       });
     // Official-site links are supplementary references, never SQL-approved publications.
     const referenceEvidence = staff ? [] : catalogEvidence(safeQuestion, String(domain), sqlEvidence.length)
@@ -130,7 +131,7 @@ export class AssistantService {
       const guardedAnswer = focused || fallback;
       return { ...base, status: 'RETRIEVAL_ONLY', modelActive: false,
         answer: { ...guardedAnswer, citationIds: [] },
-        notice: 'Chưa có đoạn nguồn SQL đã công bố và được xác minh cho câu hỏi; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
+        notice: 'Thiếu căn cứ: chưa có đoạn nguồn SQL đã công bố và được xác minh cho câu hỏi; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
     }
     // GDS_QUICKFIX_20261027: reference-only evidence cannot support freeform official legal guidance.
     // Return the grounded fallback *before* calling slow Ollama (the old guard below remains defensive).

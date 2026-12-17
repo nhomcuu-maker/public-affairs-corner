@@ -11,6 +11,7 @@ this is intentional to prevent unverified text from being served as legal advice
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import json
 import re
 import unicodedata
@@ -63,6 +64,27 @@ def tokenize(text: str, method: str = "whitespace") -> list[str]:
         if tok:
             tokens.append(tok)
     return tokens
+
+
+def is_chunk_published_and_effective(chunk: dict[str, Any], as_of: date | None = None) -> bool:
+    """Only verified, published, and currently effective documents belong in the AI index."""
+    if not bool(chunk.get("verified", False)):
+        return False
+    editorial = str(chunk.get("editorial_status") or "").strip().lower()
+    if editorial and editorial != "published":
+        return False
+    validity = str(chunk.get("validity_status") or "").strip().lower()
+    if validity in {"het_hieu_luc", "ngung_hieu_luc", "chua_hieu_luc"}:
+        return False
+    eff_to = str(chunk.get("effective_to") or "").strip()[:10]
+    if eff_to:
+        try:
+            ref_date = as_of or date.today()
+            if date.fromisoformat(eff_to) <= ref_date:
+                return False
+        except ValueError:
+            pass
+    return True
 
 
 def load_chunks(
@@ -143,7 +165,7 @@ class BM25Index:
                 break
             chunk = self.chunks[idx]
             is_verified = bool(chunk.get("verified", False))
-            if only_verified and not is_verified:
+            if only_verified and not is_chunk_published_and_effective(chunk):
                 continue
             results.append(
                 {

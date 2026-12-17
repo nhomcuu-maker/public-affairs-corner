@@ -61,7 +61,18 @@ export class SearchService {
     const rowsRaw = candidatesResult.recordset as SearchRow[];
     const amendmentsMap = new Map<number, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
     let rows = rowsRaw;
-    if (!staff && rowsRaw.length) {
+    if (!staff) {
+      const todayIso = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+      rows = rowsRaw.filter((r) => {
+        if (r.editorialStatus && r.editorialStatus !== 'published') return false;
+        if (r.effectiveTo) {
+          const effTo = String(r.effectiveTo).slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(effTo) && effTo <= todayIso) return false;
+        }
+        return true;
+      });
+    }
+    if (!staff && rows.length) {
       try {
         const valRes = await this.db.request().query(`
           SELECT kbd.knowledge_version_id AS "versionId",
@@ -86,7 +97,7 @@ export class SearchService {
           effectiveOn?: string | Date;
         }>) {
           const vid = Number(vr.versionId);
-          if (vr.validityStatus === 'het_hieu_luc' || vr.validityStatus === 'ngung_hieu_luc') {
+          if (['het_hieu_luc', 'ngung_hieu_luc', 'chua_hieu_luc'].includes(String(vr.validityStatus ?? ''))) {
             expiredVersions.add(vid);
           } else if (
             vr.newDocNumber &&
@@ -104,7 +115,7 @@ export class SearchService {
           }
         }
         if (expiredVersions.size) {
-          rows = rowsRaw.filter((r) => !expiredVersions.has(Number(r.versionId)));
+          rows = rows.filter((r) => !expiredVersions.has(Number(r.versionId)));
         }
       } catch {
         // Older schema or unit-test mock without validity_status; continue safely.

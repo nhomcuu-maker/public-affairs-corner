@@ -22,7 +22,7 @@ _THIS_DIR = Path(__file__).resolve().parent
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
-from bm25_search import BM25Index, CHUNKS_PATH, load_chunks
+from bm25_search import BM25Index, CHUNKS_PATH, is_chunk_published_and_effective, load_chunks
 
 ROOT = Path(__file__).resolve().parents[2]
 CHROMA_PATH = ROOT / "data" / "law_rag" / "chroma"
@@ -154,7 +154,7 @@ class DenseChromaRetriever:
         for chunk_id, meta, doc, dist in zip(ids, metadatas, documents, distances):
             meta = meta or {}
             is_verified = bool(meta.get("verified", False))
-            if only_verified and not is_verified:
+            if only_verified and not is_chunk_published_and_effective(meta):
                 continue
             results.append(
                 {
@@ -188,9 +188,8 @@ def rrf_fuse(
 
     def _is_verified(item: dict[str, Any]) -> bool:
         base = (chunk_lookup or {}).get(item["id"], {})
-        if "verified" in base:
-            return bool(base["verified"])
-        return bool(item.get("verified", False))
+        merged = {**item, **base}
+        return is_chunk_published_and_effective(merged)
 
     def _ensure_entry(item: dict[str, Any]) -> dict[str, Any]:
         cid = item["id"]

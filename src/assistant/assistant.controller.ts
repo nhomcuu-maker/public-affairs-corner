@@ -1,7 +1,8 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request,Response } from 'express';
 import { AdminGuard } from '../admin/admin.guard';
 import { AssistantService } from './assistant.service';
+import { ConversationInsightsService } from './conversation-insights.service';
 import { FeedbackService } from '../feedback/feedback.service';
 
 function secure(req:Request,res:Response) {
@@ -73,11 +74,21 @@ export class PublicAssistantController {
 @Controller('api/admin/assistant')
 @UseGuards(AdminGuard)
 export class StaffAssistantController {
-  constructor(private readonly assistant:AssistantService, private readonly feedback:FeedbackService) {}
+  constructor(
+    private readonly assistant:AssistantService,
+    private readonly feedback:FeedbackService,
+    @Optional() private readonly insights?: ConversationInsightsService,
+  ) {}
   @Post('ask')
   @HttpCode(200)
   async ask(@Body() body:unknown,@Req() req:Request,@Res({passthrough:true}) res:Response) {
     secure(req,res);throttle(req);const result=await this.assistant.ask(valid(body),true);
     return {...result,feedbackReceipt:this.feedback.issue(result)};
+  }
+  @Get('insights')
+  async getInsights(@Res({passthrough:true}) res:Response) {
+    res.setHeader('Cache-Control','no-store');
+    if(!this.insights) return { enabled:false, unansweredQuestions:[], abbreviationSuggestions:[], faqSuggestions:[] };
+    return this.insights.analyze();
   }
 }
