@@ -131,6 +131,12 @@
                 <input type="email" name="email" placeholder="Địa chỉ Email" autocomplete="email" required>
             </div>
 
+            <div class="input-group" style="display:flex;gap:8px;align-items:center">
+                <i class="fa-solid fa-key"></i>
+                <input type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Mã OTP 6 số" autocomplete="one-time-code" required style="flex:1">
+                <button type="button" id="sendRegisterOtpBtn" style="padding:12px 14px;background:#edf2f7;color:#1a365d;border:1px solid #cbd5e0;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">Gửi mã OTP</button>
+            </div>
+
             <div class="input-group">
                 <i class="fa-solid fa-lock"></i>
                 <input type="password" name="password" placeholder="Mật khẩu (ít nhất 12 ký tự)" minlength="12" autocomplete="new-password" required>

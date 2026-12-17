@@ -15,7 +15,77 @@
     const node=form.parentNode.querySelector('[data-auth-status]');
     if(node){node.textContent=message;node.style.color=error?'#b91c1c':'#166534';}
   }
+  function startCooldown(btn, seconds = 60) {
+    let left = seconds;
+    const baseText = 'Gửi mã OTP';
+    btn.disabled = true;
+    btn.textContent = `Gửi lại (${left}s)`;
+    const timer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(timer);
+        btn.disabled = false;
+        btn.textContent = baseText;
+      } else {
+        btn.textContent = `Gửi lại (${left}s)`;
+      }
+    }, 1000);
+  }
   const login=document.querySelector('#loginForm');
+  const forgot=document.querySelector('#forgotPasswordForm');
+  const openForgot=document.querySelector('#openForgotPass');
+  const backToLogin=document.querySelector('#backToLogin');
+  if(openForgot&&login&&forgot){
+    openForgot.addEventListener('click',e=>{
+      e.preventDefault();
+      login.style.display='none';
+      forgot.style.display='block';
+      status(forgot,'Nhập email để nhận mã OTP đặt lại mật khẩu.');
+    });
+  }
+  if(backToLogin&&login&&forgot){
+    backToLogin.addEventListener('click',e=>{
+      e.preventDefault();
+      forgot.style.display='none';
+      login.style.display='block';
+      status(login,'');
+    });
+  }
+  const sendResetOtpBtn=document.querySelector('#sendResetOtpBtn');
+  if(sendResetOtpBtn&&forgot){
+    sendResetOtpBtn.addEventListener('click',async()=>{
+      const email=forgot.elements.namedItem('email').value.trim();
+      if(!email){status(forgot,'Vui lòng nhập email trước khi gửi mã OTP.',true);return;}
+      sendResetOtpBtn.disabled=true;
+      status(forgot,'Đang gửi mã OTP...');
+      try{
+        const res=await api('forgot-password/request-otp',{email});
+        status(forgot,res.message||'Đã gửi mã OTP tới email của bạn.');
+        startCooldown(sendResetOtpBtn,60);
+      }catch(err){status(forgot,err.message,true);sendResetOtpBtn.disabled=false;}
+    });
+  }
+  if(forgot)forgot.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const submit=forgot.querySelector('button[type="submit"]');
+    const newPassword=forgot.elements.namedItem('newPassword').value;
+    const confirmPassword=forgot.elements.namedItem('confirmPassword').value;
+    if(newPassword!==confirmPassword){status(forgot,'Hai mật khẩu mới không khớp',true);return;}
+    submit.disabled=true;status(forgot,'Đang xác minh OTP và đặt lại mật khẩu...');
+    try{
+      const res=await api('forgot-password/reset',{
+        email:forgot.elements.namedItem('email').value.trim(),
+        otp:forgot.elements.namedItem('otp').value.trim(),
+        newPassword,confirmPassword
+      });
+      status(forgot,res.message||'Đặt lại mật khẩu thành công.');
+      setTimeout(()=>{
+        forgot.reset();
+        forgot.style.display='none';
+        if(login)login.style.display='block';
+      },1200);
+    }catch(err){status(forgot,err.message,true);}finally{submit.disabled=false;}
+  });
   if(login)login.addEventListener('submit',async e=>{
     e.preventDefault();const submit=login.querySelector('button[type="submit"]');submit.disabled=true;
     status(login,'Đang xác thực...');
@@ -26,12 +96,26 @@
     }catch(err){status(login,err.message,true);}finally{submit.disabled=false;}
   });
   const register=document.querySelector('#registerForm');
+  const sendRegisterOtpBtn=document.querySelector('#sendRegisterOtpBtn');
+  if(sendRegisterOtpBtn&&register){
+    sendRegisterOtpBtn.addEventListener('click',async()=>{
+      const email=register.elements.namedItem('email').value.trim();
+      if(!email){status(register,'Vui lòng nhập email trước khi gửi mã OTP.',true);return;}
+      sendRegisterOtpBtn.disabled=true;
+      status(register,'Đang gửi mã OTP xác minh...');
+      try{
+        const res=await api('register/request-otp',{email});
+        status(register,res.message||'Đã gửi mã OTP tới email của bạn.');
+        startCooldown(sendRegisterOtpBtn,60);
+      }catch(err){status(register,err.message,true);sendRegisterOtpBtn.disabled=false;}
+    });
+  }
   if(register)register.addEventListener('submit',async e=>{
     e.preventDefault();const submit=register.querySelector('button[type="submit"]');
     if(register.elements.namedItem('password').value!==register.elements.namedItem('confirmPassword').value){status(register,'Hai mật khẩu không khớp',true);return;}
-    submit.disabled=true;status(register,'Đang đăng ký...');
+    submit.disabled=true;status(register,'Đang xác minh OTP và đăng ký...');
     try{
-      await api('register',{displayName:register.elements.namedItem('displayName').value.trim(),email:register.elements.namedItem('email').value.trim(),password:register.elements.namedItem('password').value,confirmPassword:register.elements.namedItem('confirmPassword').value});
+      await api('register',{displayName:register.elements.namedItem('displayName').value.trim(),email:register.elements.namedItem('email').value.trim(),otp:register.elements.namedItem('otp').value.trim(),password:register.elements.namedItem('password').value,confirmPassword:register.elements.namedItem('confirmPassword').value});
       status(register,'Đăng ký thành công. Chuyển sang đăng nhập...');
       setTimeout(()=>location.assign('login.html'),900);
     }catch(err){status(register,err.message,true);}finally{submit.disabled=false;}

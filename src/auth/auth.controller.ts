@@ -27,11 +27,32 @@ function ipAddress(req: Request) { return req.socket.remoteAddress ?? 'unknown';
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Post('register/request-otp')
+  requestRegisterOtp(@Body() body: Record<string,unknown>, @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    requireSameOrigin(req); forbidCaching(res);
+    if (!body || typeof body !== 'object') throw new BadRequestException();
+    return this.auth.requestRegisterOtp(body, ipAddress(req));
+  }
+
   @Post('register')
   register(@Body() body: Record<string,unknown>, @Req() req: Request, @Res({passthrough:true}) res: Response) {
     requireSameOrigin(req); forbidCaching(res);
     if (!body || typeof body !== 'object') throw new BadRequestException();
     return this.auth.register(body, ipAddress(req));
+  }
+
+  @Post('forgot-password/request-otp')
+  requestForgotPasswordOtp(@Body() body: Record<string,unknown>, @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    requireSameOrigin(req); forbidCaching(res);
+    if (!body || typeof body !== 'object') throw new BadRequestException();
+    return this.auth.requestForgotPasswordOtp(body, ipAddress(req));
+  }
+
+  @Post('forgot-password/reset')
+  resetPasswordWithOtp(@Body() body: Record<string,unknown>, @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    requireSameOrigin(req); forbidCaching(res);
+    if (!body || typeof body !== 'object') throw new BadRequestException();
+    return this.auth.resetPasswordWithOtp(body, ipAddress(req));
   }
 
   @Post('login')

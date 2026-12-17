@@ -141,11 +141,34 @@
             </div>
 
             <div class="forgot-pass">
-                <a href="#">Quên mật khẩu?</a>
+                <a href="#forgot" id="openForgotPass">Quên mật khẩu?</a>
             </div>
 
             <!-- NÚT ĐĂNG NHẬP ĐÃ ĐƯỢC BỔ SUNG -->
             <button type="submit" class="btn-submit">Đăng nhập</button>
+        </form>
+        <form id="forgotPasswordForm" style="display:none">
+            <div class="input-group">
+                <i class="fa-solid fa-envelope"></i>
+                <input type="email" name="email" placeholder="Email đã đăng ký" autocomplete="email" required>
+            </div>
+            <div class="input-group" style="display:flex;gap:8px;align-items:center">
+                <i class="fa-solid fa-key"></i>
+                <input type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Mã OTP 6 số" autocomplete="one-time-code" required style="flex:1">
+                <button type="button" id="sendResetOtpBtn" style="padding:12px 14px;background:#edf2f7;color:#1a365d;border:1px solid #cbd5e0;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">Gửi mã OTP</button>
+            </div>
+            <div class="input-group">
+                <i class="fa-solid fa-lock"></i>
+                <input type="password" name="newPassword" placeholder="Mật khẩu mới (ít nhất 12 ký tự)" minlength="12" autocomplete="new-password" required>
+            </div>
+            <div class="input-group">
+                <i class="fa-solid fa-shield-halved"></i>
+                <input type="password" name="confirmPassword" placeholder="Xác nhận mật khẩu mới" minlength="12" autocomplete="new-password" required>
+            </div>
+            <div class="forgot-pass">
+                <a href="#login" id="backToLogin">Quay lại đăng nhập</a>
+            </div>
+            <button type="submit" class="btn-submit">Đặt lại mật khẩu</button>
         </form>
         <p data-auth-status role="status" aria-live="polite" style="font-size:13px;margin-top:12px"></p>
 
