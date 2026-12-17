@@ -224,7 +224,7 @@ function validateAndLoadApproval({
       reason: 'BAD_APPROVAL',
     });
   }
-  if (now.getTime() > expiresMs) {
+  if (!dryRun && now.getTime() > expiresMs) {
     throw new HarnessAbortError(`Approval expired at ${approval.expires_at}`, {
       reason: 'EXPIRED_APPROVAL',
     });

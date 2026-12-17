@@ -555,6 +555,79 @@ async function runAll() {
       pass('N21', 'PK-less table signature query is deterministic regardless of input column order');
     }
 
+    // N22: AFTER mismatch -> state=FAIL, final test DB is NOT dropped
+    {
+      const { approval } = makeApproval(tmpDir, {
+        mode: 'restore-rehearsal',
+        test_db_name: 'GocDanSinh_RestoreTest_' + '11111111',
+        run_id: '11111111-aaaa-4bbb-8ccc-111111111111',
+        allowed_operations: ['RESTORE_TEST_DB', 'RUN_SCRIPTS', 'DROP_TEST_DB_ON_PASS'],
+        restore: { bak_path: 'nonexistent.bak', bak_sha256: '0'.repeat(64), data_dir: 'C:\\tmp', log_dir: 'C:\\tmp' },
+      });
+      let countCalls = 0;
+      const { ctx, commands } = makeMockCtx(tmpDir, approval, (db, args) => {
+        const q = args.join(' ');
+        if (q.includes('extended_properties')) return { status: 0, stdout: `${approval.test_db_name}|1|${approval.run_id}`, stderr: '' };
+        if (q.includes('MAX(modify_date)')) {
+          countCalls += 1;
+          if (countCalls >= 2) return { status: 0, stdout: '3|1|2026-12-16T00:00:00', stderr: '' };
+        }
+        return defaultReadOnlyMock(db, args);
+      });
+      const beforeFp = core.captureRealDb(ctx, 'BEFORE');
+      ctx.state = 'PASS';
+      const cmp = core.finalizeAfterCapture(ctx, beforeFp);
+      assert.equal(cmp.matched, false);
+      assert.equal(ctx.state, 'FAIL');
+      assert.throws(() => core.guardedDrop(approval.test_db_name, ctx), /state=FAIL/);
+      assertNoDropCommands(commands, 'N22');
+      pass('N22', 'AFTER mismatch flipped state PASS->FAIL and prevented final DROP DATABASE');
+    }
+
+    // N23: Final guardedDrop in q-db-02-harness.cjs runs strictly AFTER finalizeAfterCapture
+    {
+      const harnessSrc = fs.readFileSync(path.join(ROOT, 'tools', 'sql-test', 'q-db-02-harness.cjs'), 'utf8');
+      const runFnIdx = harnessSrc.indexOf('async function runHarness');
+      const tryBlock = harnessSrc.slice(harnessSrc.indexOf('try {', runFnIdx), harnessSrc.indexOf('} catch (err) {', runFnIdx));
+      const finallyBlock = harnessSrc.slice(harnessSrc.indexOf('} finally {', runFnIdx));
+      assert.doesNotMatch(
+        tryBlock.replace(/if\s*\(opts\.cleanupDb\)\s*\{[\s\S]*?\}/, ''),
+        /guardedDrop/,
+        'N23: normal fresh-db/restore-rehearsal paths must NOT call guardedDrop inside try before AFTER'
+      );
+      const finalizePos = finallyBlock.indexOf('finalizeAfterCapture');
+      const finalDropPos = finallyBlock.indexOf('guardedDrop');
+      assert.ok(finalizePos !== -1 && finalDropPos > finalizePos, 'N23: final guardedDrop must run after finalizeAfterCapture in finally');
+      pass('N23', 'Verified final guardedDrop runs strictly after AFTER fingerprint comparison matches');
+    }
+
+    // N24: Every guardedDrop call in q-db-02-harness.cjs uses (dbName, ctx) order, never (ctx, ...)
+    {
+      const harnessSrc = fs.readFileSync(path.join(ROOT, 'tools', 'sql-test', 'q-db-02-harness.cjs'), 'utf8');
+      const badCalls = [...harnessSrc.matchAll(/guardedDrop\(\s*ctx\b/g)];
+      assert.equal(badCalls.length, 0, `N24: found ${badCalls.length} guardedDrop(ctx, ...) calls with reversed arguments`);
+      pass('N24', 'All guardedDrop calls in q-db-02-harness.cjs use valid (dbName, ctx) argument order');
+    }
+
+    // N25: Logger failure during run -> finalizeAfterCapture forces INCOMPLETE and blocks guardedDrop
+    {
+      const { approval } = makeApproval(tmpDir);
+      const { ctx, commands } = makeMockCtx(tmpDir, approval, (db, args) => {
+        const q = args.join(' ');
+        if (q.includes('@@SERVERNAME')) return { status: 0, stdout: 'SYNTH-SQL|SYNTH-HOST|NULL', stderr: '' };
+        if (q.includes('extended_properties')) return { status: 0, stdout: `${approval.test_db_name}|1|${approval.run_id}`, stderr: '' };
+        return { status: 0, stdout: '', stderr: '' };
+      });
+      ctx.logger.isFailed = () => true;
+      ctx.state = 'PASS';
+      const beforeFp = { tableCount: 2, fkCount: 1, maxModifyDate: '2026-12-16T00:00:00', objects: [], modules: [], tables: [], overallHash: 'a'.repeat(64) };
+      core.finalizeAfterCapture(ctx, beforeFp);
+      assert.equal(ctx.state, 'INCOMPLETE');
+      assert.throws(() => core.guardedDrop(approval.test_db_name, ctx), /state=INCOMPLETE/);
+      assertNoDropCommands(commands, 'N25');
+      pass('N25', 'Logger failure in finalizeAfterCapture forced state=INCOMPLETE and blocked DROP DATABASE');
+    }
+
     // Positive 1: Valid guardedDrop sends exactly 1 DROP command to exact test_db_name
     {
       const { approval } = makeApproval(tmpDir);
