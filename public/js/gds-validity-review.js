@@ -24,9 +24,11 @@
       cell(tr, item.documentNumber || '-');
       cell(tr, item.title);
       cell(tr, item.effectiveFrom ? String(item.effectiveFrom).slice(0, 10) : '-');
+      cell(tr, item.effectiveTo ? String(item.effectiveTo).slice(0, 10) : 'Chưa ấn định');
       cell(tr, item.effectiveStatus);
       cell(tr, item.scopeKind);
       cell(tr, item.incomingRelation || 'Không có');
+      cell(tr, item.conclusion || 'Đạt');
       body.append(tr);
     });
   }

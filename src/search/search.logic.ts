@@ -21,8 +21,177 @@ export function fold(value: unknown): string {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+export const NORMALIZER_DICT: Record<string, string> = {
+  bhxh: 'bảo hiểm xã hội', bhyt: 'bảo hiểm y tế', bhtn: 'bảo hiểm thất nghiệp',
+  cccd: 'căn cước công dân', cmnd: 'chứng minh nhân dân', ubnd: 'ủy ban nhân dân',
+  hdld: 'hợp đồng lao động', tthc: 'thủ tục hành chính', dvc: 'dịch vụ công',
+  dvcqg: 'dịch vụ công quốc gia', gcn: 'giấy chứng nhận', qsdd: 'quyền sử dụng đất',
+  sdd: 'sổ đỏ', tncn: 'thu nhập cá nhân', mst: 'mã số thuế', stk: 'số tài khoản',
+  ck: 'chuyển khoản', gplx: 'giấy phép lái xe', gpxd: 'giấy phép xây dựng',
+  dkkd: 'đăng ký kinh doanh', ldtbxh: 'lao động thương binh và xã hội', csgt: 'cảnh sát giao thông',
+  vks: 'viện kiểm sát', ca: 'công an', tp: 'thành phố', tphcm: 'thành phố hồ chí minh',
+  hcm: 'hồ chí minh', hn: 'hà nội', vn: 'việt nam', qh: 'quốc hội', cp: 'chính phủ',
+  btp: 'bộ tư pháp', byt: 'bộ y tế', btc: 'bộ tài chính', bca: 'bộ công an',
+  bgd: 'bộ giáo dục', nhnn: 'ngân hàng nhà nước', dvvl: 'dịch vụ việc làm',
+  csyt: 'cơ sở y tế', kcb: 'khám chữa bệnh', nld: 'người lao động',
+  nsdld: 'người sử dụng lao động', asxh: 'an sinh xã hội', btxh: 'bảo trợ xã hội',
+  hktt: 'hộ khẩu thường trú', kt3: 'tạm trú', dtdd: 'điện thoại di động',
+  sdt: 'số điện thoại', mxh: 'mạng xã hội', ttdt: 'thông tin điện tử',
+  vbpl: 'văn bản pháp luật', qd: 'quyết định', nd: 'nghị định', tt: 'thông tư',
+  nq: 'nghị quyết', hs: 'hồ sơ', kq: 'kết quả', kn: 'khiếu nại', tc: 'trợ cấp',
+  tg: 'thời gian', sl: 'số lượng', yc: 'yêu cầu', bs: 'bổ sung', hso: 'hồ sơ',
+  ttin: 'thông tin', htro: 'hỗ trợ', ktra: 'kiểm tra', ktr: 'kiểm tra',
+  xly: 'xử lý', gquyet: 'giải quyết', dk: 'đăng ký', đk: 'đăng ký',
+  dky: 'đăng ký', đky: 'đăng ký', tk: 'tài khoản', mk: 'mật khẩu',
+  dt: 'điện thoại', đt: 'điện thoại',
+  ko: 'không', k: 'không', kh: 'không', khg: 'không', hok: 'không',
+  hem: 'không', hong: 'không', hk: 'không', kg: 'không', dc: 'được',
+  đc: 'được', duoc: 'được', dkc: 'được', mn: 'mọi người', mng: 'mọi người',
+  ntn: 'như thế nào', saoz: 'sao', vs: 'với', z: 'vậy', zay: 'vậy',
+  vay: 'vậy', j: 'gì', ji: 'gì', bik: 'biết', bit: 'biết', bít: 'biết',
+  mun: 'muốn', mún: 'muốn', lun: 'luôn', r: 'rồi', rui: 'rồi', rùi: 'rồi',
+  tui: 'tôi', mik: 'mình', mkh: 'mình', ng: 'người', ngta: 'người ta',
+  bn: 'bao nhiêu', bnh: 'bao nhiêu', nhiu: 'nhiều', nhìu: 'nhiều',
+  wa: 'quá', wá: 'quá', cx: 'cũng', cg: 'cũng', cug: 'cũng', ns: 'nói',
+  nc: 'nói chuyện', tl: 'trả lời', rep: 'trả lời', tvan: 'tư vấn',
+  giup: 'giúp', dum: 'giùm', nhe: 'nhé', nha: 'nha', ak: 'à', ah: 'à',
+  uhm: 'ừ', oy: 'rồi', zui: 'vui', kỉu: 'kiểu', kiu: 'kiểu', ch: 'chưa',
+  chx: 'chưa', bikko: 'biết không', tgian: 'thời gian', bnhiu: 'bao nhiêu',
+  đg: 'đang', dg: 'đang', trc: 'trước', sauu: 'sau', ngayy: 'ngay',
+  lh: 'liên hệ', lhe: 'liên hệ', gd: 'gia đình', gđ: 'gia đình',
+  cv: 'công việc', cty: 'công ty', nv: 'nhân viên', khach: 'khách',
+  ngheo: 'nghèo', tinh: 'tỉnh', huyen: 'huyện', xa: 'xã', phuong: 'phường',
+  thutuc: 'thủ tục', thuctuc: 'thủ tục', hoso: 'hồ sơ', giayto: 'giấy tờ',
+  thuongtru: 'thường trú', tamtru: 'tạm trú', cancuoc: 'căn cước',
+  hotich: 'hộ tịch', khaisinh: 'khai sinh', kethon: 'kết hôn', khaitu: 'khai tử',
+  hochieu: 'hộ chiếu', datdai: 'đất đai', sodo: 'sổ đỏ', xaydung: 'xây dựng',
+  giaoduc: 'giáo dục', laodong: 'lao động', thaisan: 'thai sản',
+  thatnghiep: 'thất nghiệp', trocap: 'trợ cấp', luadao: 'lừa đảo',
+  maodanh: 'mạo danh', giadanh: 'giả danh', matkhau: 'mật khẩu',
+  taikhoan: 'tài khoản', chuyentien: 'chuyển tiền', chuyenkhoan: 'chuyển khoản',
+  congan: 'công an', nganhang: 'ngân hàng', baohiem: 'bảo hiểm',
+  tienluong: 'tiền lương', hopdong: 'hợp đồng', hocphi: 'học phí',
+  chuyentruong: 'chuyển trường', ansinh: 'an sinh', trogiup: 'trợ giúp',
+  phapluat: 'pháp luật', quyenloi: 'quyền lợi', nopdon: 'nộp đơn',
+  caplai: 'cấp lại', doilai: 'đổi lại', xacnhan: 'xác nhận',
+  tracuu: 'tra cứu', khieunai: 'khiếu nại', viec: 'việc', lam: 'làm', luong: 'lương',
+};
+
+const CANONICAL_VOCAB = [
+  'thủ', 'tục', 'hành', 'chính', 'hồ', 'sơ', 'giấy', 'tờ', 'nộp', 'đơn', 'cơ', 'quan',
+  'tiếp', 'nhận', 'thường', 'trú', 'tạm', 'cư', 'căn', 'cước', 'công', 'dân', 'hộ',
+  'chiếu', 'tịch', 'khai', 'sinh', 'kết', 'hôn', 'tử', 'đất', 'đai', 'sổ', 'đỏ',
+  'xây', 'dựng', 'phép', 'quy', 'hoạch', 'lao', 'động', 'tiền', 'lương', 'hợp', 'đồng',
+  'bảo', 'hiểm', 'xã', 'hội', 'y', 'tế', 'thất', 'nghiệp', 'trợ', 'cấp', 'thai', 'sản',
+  'hưu', 'trí', 'giáo', 'dục', 'học', 'phí', 'chuyển', 'trường', 'an', 'giúp',
+  'lừa', 'đảo', 'mạo', 'danh', 'giả', 'mật', 'khẩu', 'tài', 'khoản', 'ngân', 'hàng',
+  'điện', 'thoại', 'mã', 'số', 'biến', 'chứng', 'nhận', 'quyền', 'sử', 'dụng',
+  'lợi', 'khiếu', 'nại', 'xác', 'minh', 'tra', 'cứu', 'đăng', 'ký', 'đổi', 'lại',
+  'mới', 'nơi', 'thời', 'hạn', 'lệ', 'điều', 'kiện', 'hưởng', 'mức', 'tối', 'thiểu',
+  'khám', 'chữa', 'bệnh', 'tuyến', 'việc', 'làm', 'thôi', 'chấm', 'dứt', 'ngừng',
+  'khóa', 'thẻ', 'trình', 'báo', 'liên', 'lạc', 'đường', 'dây', 'nóng', 'ứng',
+  'bấm', 'nhấn', 'cài', 'đặt', 'phần', 'mềm', 'tuyển', 'nhẹ', 'cao', 'bị',
+  'mất', 'nợ', 'trả', 'cần', 'chuẩn', 'những', 'gì', 'ở', 'đâu', 'như', 'thế', 'nào',
+  'tôi', 'muốn', 'cho', 'biết', 'cách', 'xin', 'được', 'không', 'có', 'và', 'hoặc',
+];
+
+function stripAccentsLower(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+const VALID_FOLDED_WORDS = new Set(CANONICAL_VOCAB.map(stripAccentsLower));
+const FOLDED_TO_ACCENTED = new Map<string, string>();
+for (const w of CANONICAL_VOCAB) {
+  const f = stripAccentsLower(w);
+  if (!FOLDED_TO_ACCENTED.has(f)) FOLDED_TO_ACCENTED.set(f, w);
+}
+
+const FOLDED_PHRASE_VOCAB = [
+  'thu tuc', 'ho so', 'giay to', 'thuong tru', 'tam tru', 'can cuoc', 'ho chieu',
+  'ho tich', 'khai sinh', 'ket hon', 'khai tu', 'dat dai', 'so do', 'xay dung',
+  'bao hiem', 'that nghiep', 'tro cap', 'thai san', 'tien luong', 'hop dong',
+  'lao dong', 'giao duc', 'hoc phi', 'chuyen truong', 'an sinh', 'tro giup',
+  'lua dao', 'mao danh', 'gia danh', 'mat khau', 'tai khoan', 'chuyen tien',
+  'chuyen khoan', 'ngan hang', 'cong an', 'dang ky', 'cap lai', 'xac nhan',
+  'tra cuu', 'khieu nai', 'quyen loi', 'phap luat', 'dieu kien', 'co quan',
+];
+
+function damerauLevenshtein(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + cost);
+      }
+    }
+  }
+  return dp[m][n];
+}
+
+function fixSingleTypo(foldedToken: string): string | null {
+  const cleaned = foldedToken.length >= 4 && /[wsrxj]$/.test(foldedToken) ? foldedToken.slice(0, -1) : foldedToken;
+  if (cleaned !== foldedToken && VALID_FOLDED_WORDS.has(cleaned)) {
+    return FOLDED_TO_ACCENTED.get(cleaned) ?? cleaned;
+  }
+  if (cleaned.length < 4) return null;
+  const maxDist = cleaned.length >= 7 ? 2 : 1;
+  let best: string | null = null;
+  let bestDist = maxDist + 1;
+  for (const cand of VALID_FOLDED_WORDS) {
+    if (Math.abs(cand.length - cleaned.length) > maxDist) continue;
+    const dist = damerauLevenshtein(cleaned, cand);
+    if (dist > 0 && dist < bestDist) {
+      bestDist = dist;
+      best = cand;
+    }
+  }
+  return best ? (FOLDED_TO_ACCENTED.get(best) ?? best) : null;
+}
+
+export function normalizeSurface(sentence: string): string {
+  const raw = String(sentence ?? '');
+  if (!raw.trim()) return raw;
+  return raw.replace(/[\p{L}\p{N}_]+/gu, (token) => {
+    const lower = token.toLowerCase();
+    const folded = stripAccentsLower(lower);
+    if (Object.prototype.hasOwnProperty.call(NORMALIZER_DICT, lower)) {
+      return NORMALIZER_DICT[lower];
+    }
+    if (Object.prototype.hasOwnProperty.call(NORMALIZER_DICT, folded)) {
+      if (lower !== folded && VALID_FOLDED_WORDS.has(folded) && CANONICAL_VOCAB.includes(lower)) return token;
+      if (lower === folded) return NORMALIZER_DICT[folded];
+    }
+    if (lower !== folded || VALID_FOLDED_WORDS.has(folded)) return token;
+    return fixSingleTypo(folded) ?? token;
+  });
+}
+
+export function normalizeForSearch(sentence: string): string {
+  const surface = normalizeSurface(sentence);
+  const folded = stripAccentsLower(surface).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = folded.split(' ');
+  for (let i = 0; i < words.length - 1; i++) {
+    const pair = `${words[i]} ${words[i + 1]}`;
+    if (FOLDED_PHRASE_VOCAB.includes(pair)) continue;
+    for (const target of FOLDED_PHRASE_VOCAB) {
+      if (Math.abs(pair.length - target.length) <= 2 && damerauLevenshtein(pair, target) === 1) {
+        const [a, b] = target.split(' ');
+        words[i] = a;
+        words[i + 1] = b;
+        break;
+      }
+    }
+  }
+  return words.join(' ');
+}
+
 export function analyze(question: string) {
-  const q = fold(question);
+  const q = normalizeForSearch(question);
   const dangerous = /(?:lua dao|bi lua|lua chuyen|mat tien|chuyen khoan|gia danh|mao danh|chuyen tien|doi tien|nop tien|ma otp|otp|mat khau|duong link la|link la|tai khoan la|chiem doat|phishing)/.test(q);
   const benefits = /(?:tro cap that nghiep|bao hiem that nghiep|bhtn|nghi viec|thoi viec|that nghiep)/.test(q);
   const procedure = /(?:thu tuc|ho so|nop don|nop ho so|giay to|co quan tiep nhan|noi nop|dich vu cong)/.test(q);

@@ -342,6 +342,12 @@ export class AdminService {
         ...r,
         effectiveStatus: status,
         scopeKind: r.scopeKind || 'nationwide',
+        conclusion:
+          status === 'het_hieu_luc' || status === 'ngung_hieu_luc'
+            ? 'Hết hiệu lực — AI loại trừ'
+            : status === 'het_hieu_luc_mot_phan'
+              ? 'Sửa đổi một phần — trích kèm'
+              : 'Đạt — dùng cho thực nghiệm',
       };
     });
     const active = rows.filter((x) => x.effectiveStatus === 'con_hieu_luc').length;

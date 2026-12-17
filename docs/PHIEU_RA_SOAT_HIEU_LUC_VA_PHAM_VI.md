@@ -43,7 +43,15 @@
 | 23 | `VAL-B-9977` | `LEGAL` | `20-9977/2026/ND-CP` | 2026-11-01 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (thay thế `VAL-A-9977`) |
 | 24 | `VAL-C-9977` | `LEGAL` | `30-9977/2025/ND-CP` | 2026-11-01 | `het_hieu_luc_mot_phan` *(có quan hệ `sua_doi`)* | Toàn quốc (`nationwide`) | **Sửa đổi một phần** — AI trích kèm `VAL-D-9977` |
 | 25 | `VAL-D-9977` | `LEGAL` | `40-9977/2026/ND-CP` | 2026-11-01 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (văn bản sửa đổi `VAL-C-9977`) |
-| 26–34 | `SCAM-SRC-01` .. `SCAM-SRC-09` | `SCAM` | Nguồn cổng TTĐT (<= 300 ký tự) | 2026-12-17 | Nguồn cổng chính thức | Toàn quốc / TP.HCM / Hà Nội | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn <= 300 ký tự, qua 5 bước) |
+| 26 | `SCAM-SRC-01-MPS` | `SCAM` | Cổng Bộ Công an | 2026-12-17 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 27 | `SCAM-SRC-02-BOCONGAN` | `SCAM` | Cổng Bộ Công an | 2026-12-17 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 28 | `SCAM-SRC-03-CA-TPHCM` | `SCAM` | Công an TP.HCM | 2026-12-17 | `con_hieu_luc` | Toàn quốc / TP.HCM | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 29 | `SCAM-SRC-04-TPHCM` | `SCAM` | Cổng TTĐT TP.HCM | 2026-12-17 | `con_hieu_luc` | Toàn quốc / TP.HCM | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 30 | `SCAM-SRC-05-HANOI` | `SCAM` | Cổng TTĐT Hà Nội | 2026-12-17 | `con_hieu_luc` | Toàn quốc / Hà Nội | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 31 | `SCAM-SRC-06-BHXH-1` | `SCAM` | BHXH VN (`ItemID=25391`) | 2026-12-17 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 32 | `SCAM-SRC-07-BHXH-2` | `SCAM` | BHXH VN (`itemID=24971`) | 2026-12-17 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 33 | `SCAM-SRC-08-CHINHPHU` | `SCAM` | Cổng TTĐT Chính phủ | 2026-12-17 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
+| 34 | `SCAM-SRC-09-DVCQG` | `SCAM` | Cổng DVC Quốc gia | 2026-12-17 | `con_hieu_luc` | Toàn quốc (`nationwide`) | Đạt (chỉ lưu tiêu đề, ngày, link gốc, trích đoạn ≤ 300 ký tự, đủ 5 bước) |
 
 ---
 

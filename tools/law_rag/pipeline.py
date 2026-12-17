@@ -83,23 +83,12 @@ def collect():
  print('COLLECTED',len(records),'INDEXED METADATA TOTAL',len(old))
 
 def chunk_text(text,maxlen=1250):
- # Preserve article headings as anchors instead of blind fixed-size cuts.
- parts=re.split(r'(?=\n\s*(?:Điều\s+\d+[.:]|Chương\s+[IVX]+\b|Mục\s+\d+\b))',text,flags=re.I)
- buf=''
- for part in parts:
-  for paragraph in re.split(r'\n\s*\n',part):
-   paragraph=paragraph.strip()
-   if not paragraph:continue
-   if len(buf)+len(paragraph)+1>maxlen and buf:
-    yield buf;buf=''
-   while len(paragraph)>maxlen:
-    # Prefer a sentence boundary, but ensure progress.
-    cut=paragraph.rfind('. ',0,maxlen)
-    if cut<maxlen//2:cut=maxlen
-    else:cut+=1
-    yield paragraph[:cut].strip();paragraph=paragraph[cut:].strip()
-   buf=(buf+'\n'+paragraph).strip()
- if buf:yield buf
+ from legal_chunker import chunk_legal_document
+ return [c['text'] for c in chunk_legal_document(text, maxlen=maxlen)]
+
+def chunk_structured(text,maxlen=1250):
+ from legal_chunker import chunk_legal_document
+ return chunk_legal_document(text, maxlen=maxlen)
 
 
 
@@ -244,8 +233,8 @@ def process():
   if doc.get('intake_status')=='requires_ocr' or not doc.get('text_file'):continue
   file=ROOT/doc['text_file']
   if not file.is_file():continue
-  for i,content in enumerate(chunk_text(file.read_text(encoding='utf-8'))):
-   chunks.append({'id':doc['id']+'-'+str(i),'document_id':doc['id'],'title':doc['title'],'domain':doc['domain'],'topic':doc['topic'],'url':doc.get('url',''),'doc_number':doc.get('doc_number',''),'effective_from':doc.get('effective_from',''),'verified':False,'text':content})
+  for i,c in enumerate(chunk_structured(file.read_text(encoding='utf-8'))):
+   chunks.append({'id':doc['id']+'-'+str(i),'document_id':doc['id'],'title':doc['title'],'domain':doc['domain'],'topic':doc['topic'],'url':doc.get('url',''),'doc_number':doc.get('doc_number',''),'effective_from':doc.get('effective_from',''),'verified':False,'chapter':c['chapter'],'section':c['section'],'article':c['article'],'clause':c['clause'],'point':c['point'],'structure_path':c['structure_path'],'is_form':c['is_form'],'form_code':c['form_code'],'chunk_kind':c['chunk_kind'],'text':c['text']})
  (PROCESSED/'chunks.jsonl').write_text(''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in chunks),encoding='utf-8')
  print('CHUNKS',len(chunks),'from',p)
 
