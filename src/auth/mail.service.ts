@@ -8,24 +8,26 @@ export class MailService {
   private readonly logger = new Logger(MailService.name);
 
   private config() {
+    const webhookUrl = (process.env.MAIL_WEBHOOK_URL || '').trim();
+    const webhookSecret = (process.env.MAIL_WEBHOOK_SECRET || '').trim();
     const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
     const port = Number(process.env.SMTP_PORT || '465');
     const user = (process.env.SMTP_USER || '').trim();
     const pass = (process.env.SMTP_PASS || '').trim();
     const from = (process.env.MAIL_FROM || (user ? `"Góc Dân Sinh" <${user}>` : '')).trim();
-    return { host, port: Number.isFinite(port) && port > 0 ? port : 465, user, pass, from };
+    return { webhookUrl, webhookSecret, host, port: Number.isFinite(port) && port > 0 ? port : 465, user, pass, from };
   }
 
   isConfigured(): boolean {
     const cfg = this.config();
-    return Boolean(cfg.user && cfg.pass && cfg.from);
+    return Boolean(cfg.webhookUrl || (cfg.user && cfg.pass && cfg.from));
   }
 
   async sendOtpEmail(toEmail: string, otpCode: string, purpose: OtpPurpose): Promise<void> {
     const cfg = this.config();
-    if (!cfg.user || !cfg.pass || !cfg.from) {
+    if (!cfg.webhookUrl && (!cfg.user || !cfg.pass || !cfg.from)) {
       throw new ServiceUnavailableException(
-        'Hệ thống chưa cấu hình email gửi OTP (SMTP_USER / SMTP_PASS).',
+        'Hệ thống chưa cấu hình email gửi OTP (MAIL_WEBHOOK_URL hoặc SMTP_USER / SMTP_PASS).',
       );
     }
 
@@ -58,11 +60,42 @@ export class MailService {
       </div>
     `;
 
+    if (cfg.webhookUrl) {
+      try {
+        const res = await fetch(cfg.webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            secret: cfg.webhookSecret || undefined,
+            to: toEmail,
+            subject,
+            text,
+            html,
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return;
+      } catch (err) {
+        this.logger.error(`Gửi email OTP qua webhook thất bại tới ${toEmail}: ${(err as Error).message}`);
+        if (!cfg.user || !cfg.pass) {
+          throw new ServiceUnavailableException(
+            'Không thể gửi email OTP qua webhook lúc này. Vui lòng thử lại sau.',
+          );
+        }
+      }
+    }
+
     try {
       const transporter = nodemailer.createTransport({
         host: cfg.host,
         port: cfg.port,
         secure: cfg.port === 465,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
         auth: { user: cfg.user, pass: cfg.pass },
       });
       await transporter.sendMail({
@@ -75,7 +108,7 @@ export class MailService {
     } catch (err) {
       this.logger.error(`Gửi email OTP thất bại tới ${toEmail}: ${(err as Error).message}`);
       throw new ServiceUnavailableException(
-        'Không thể gửi email OTP lúc này. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.',
+        'Không thể gửi email OTP lúc này (máy chủ host có thể đang chặn cổng SMTP 465/587).',
       );
     }
   }
