@@ -223,8 +223,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     const mode = process.env.DB_AUTH_MODE ?? 'windows';
     const server = process.env.DB_SERVER ?? 'localhost';
     const database = process.env.DB_DATABASE ?? 'GocDanSinh';
-    if (database !== 'GocDanSinh') {
-      throw new Error(`This package expects DB_DATABASE=GocDanSinh, received ${database}. Check .env.`);
+    if (!['GocDanSinh', 'GocDanSinh_Demo'].includes(database)) {
+      throw new Error(`This package expects DB_DATABASE=GocDanSinh or GocDanSinh_Demo, received ${database}. Check .env.`);
     }
     const encrypt = process.env.DB_ENCRYPT !== 'false';
     const trustCertificate = process.env.DB_TRUST_CERT === 'true';

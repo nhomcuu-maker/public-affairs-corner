@@ -61,7 +61,7 @@ export function getDialect(engine: DbEngine): SqlDialect {
     lateralOne: (alias: string, innerBody: string, leftJoin = true) =>
       isPg
         ? `${leftJoin ? 'LEFT ' : ''}JOIN LATERAL (${innerBody} LIMIT 1) AS ${alias} ON TRUE`
-        : `${leftJoin ? 'OUTER' : 'CROSS'} APPLY (SELECT TOP (1) ${innerBody}) AS ${alias}`,
+        : `${leftJoin ? 'OUTER' : 'CROSS'} APPLY (${innerBody.replace(/^\s*SELECT\b/i, 'SELECT TOP (1)')}) AS ${alias}`,
     tbl: (name: string) => (isPg ? name : `dbo.${name === 'domain' || name === 'source' || name === 'role' ? `[${name}]` : name}`),
   };
 }
