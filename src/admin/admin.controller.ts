@@ -46,6 +46,10 @@ export class AdminController {
   postReviewReport(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.postReviewReport();
   }
+  @Get('validity-review')
+  validityReview(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.validityReviewReport();
+  }
   @Get('intake-options')
   intakeOptions(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.intakeOptions();

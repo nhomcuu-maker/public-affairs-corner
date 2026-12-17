@@ -304,4 +304,53 @@ export class AdminService {
       events: eventsRes.recordset,
     };
   }
+
+  async validityReviewReport() {
+    const d = this.db.dialect;
+    const relExpr = d.isPg ? `r.relation_kind || ':' || fd.document_number` : `r.relation_kind + ':' + fd.document_number`;
+    const res = await this.db.request().query(`
+      SELECT ki.business_code AS "businessCode",
+             dom.code AS "domainCode",
+             kv.id AS "versionId",
+             kv.title,
+             kv.effective_from AS "effectiveFrom",
+             kv.effective_to AS "effectiveTo",
+             ld.document_number AS "documentNumber",
+             ld.validity_status AS "validityStatus",
+             sc.scope_kind AS "scopeKind",
+             (SELECT ${d.top1Head} ${relExpr}
+              FROM ${d.tbl('legal_document_relation')} r
+              JOIN ${d.tbl('legal_document')} fd ON fd.id = r.from_document_id
+              WHERE r.to_document_id = ld.id
+              ORDER BY r.effective_on DESC, r.id DESC ${d.limit1Tail}) AS "incomingRelation"
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} dom ON dom.id = ki.domain_id
+      LEFT JOIN ${d.tbl('knowledge_basis_document')} kbd ON kbd.knowledge_version_id = kv.id
+      LEFT JOIN ${d.tbl('legal_document')} ld ON ld.id = kbd.legal_document_id
+      LEFT JOIN ${d.tbl('item_scope')} sc ON sc.version_id = kv.id
+      WHERE kv.editorial_status = 'published' AND kv.withdrawn_at IS NULL
+      ORDER BY dom.code, ki.business_code;
+    `);
+    const rows = (res.recordset as Array<Record<string, unknown>>).map((r) => {
+      const rel = String(r.incomingRelation ?? '');
+      let status = String(r.validityStatus ?? 'con_hieu_luc');
+      if (status === 'con_hieu_luc' && /^(sua_doi|bo_sung|thay_the_mot_phan|bai_bo_mot_phan):/.test(rel)) {
+        status = 'het_hieu_luc_mot_phan';
+      }
+      return {
+        ...r,
+        effectiveStatus: status,
+        scopeKind: r.scopeKind || 'nationwide',
+      };
+    });
+    const active = rows.filter((x) => x.effectiveStatus === 'con_hieu_luc').length;
+    const expired = rows.filter((x) => x.effectiveStatus === 'het_hieu_luc' || x.effectiveStatus === 'ngung_hieu_luc').length;
+    const partial = rows.filter((x) => x.effectiveStatus === 'het_hieu_luc_mot_phan').length;
+    return {
+      generatedAt: new Date().toISOString(),
+      summary: { total: rows.length, active, expired, partial },
+      items: rows,
+    };
+  }
 }

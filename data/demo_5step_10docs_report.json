@@ -1,0 +1,152 @@
+{
+  "generatedAt": "2026-12-17T07:02:47.067Z",
+  "total": 10,
+  "replacedOldDoc": {
+    "document_number": "106-CU/2024/TT-BCA",
+    "validity_status": "het_hieu_luc"
+  },
+  "docs": [
+    {
+      "code": "DEMO5S-01-LD",
+      "track": "nhanh",
+      "versionId": 36,
+      "status": "DONE_5_STEPS",
+      "eventCount": 8
+    },
+    {
+      "code": "DEMO5S-02-BHXH",
+      "track": "nhanh",
+      "versionId": 37,
+      "status": "DONE_5_STEPS",
+      "eventCount": 7
+    },
+    {
+      "code": "DEMO5S-03-BHYT",
+      "track": "nhanh",
+      "versionId": 38,
+      "status": "DONE_5_STEPS",
+      "eventCount": 7
+    },
+    {
+      "code": "DEMO5S-04-CUTRU",
+      "domain": "ADMIN",
+      "track": "nhanh",
+      "versionId": 40,
+      "documentId": 29,
+      "relKind": null,
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    },
+    {
+      "code": "DEMO5S-05-HOTICH",
+      "domain": "ADMIN",
+      "track": "nhanh",
+      "versionId": 41,
+      "documentId": 30,
+      "relKind": null,
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    },
+    {
+      "code": "DEMO5S-06-CC-CU",
+      "domain": "ADMIN",
+      "track": "xac_minh",
+      "versionId": 42,
+      "documentId": 31,
+      "relKind": null,
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    },
+    {
+      "code": "DEMO5S-07-CC-MOI",
+      "domain": "ADMIN",
+      "track": "xac_minh",
+      "versionId": 43,
+      "documentId": 32,
+      "relKind": "thay_the",
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    },
+    {
+      "code": "DEMO5S-08-DATDAI",
+      "domain": "LEGAL",
+      "track": "xac_minh",
+      "versionId": 44,
+      "documentId": 33,
+      "relKind": "sua_doi",
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    },
+    {
+      "code": "DEMO5S-09-XAYDUNG",
+      "domain": "ADMIN",
+      "track": "xac_minh",
+      "versionId": 45,
+      "documentId": 34,
+      "relKind": null,
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    },
+    {
+      "code": "DEMO5S-10-SCAM",
+      "domain": "SCAM",
+      "track": "xac_minh",
+      "versionId": 46,
+      "documentId": 35,
+      "relKind": null,
+      "events": [
+        "content_check",
+        "submit",
+        "auto_check",
+        "classify",
+        "approve",
+        "publish",
+        "post_review"
+      ]
+    }
+  ]
+}

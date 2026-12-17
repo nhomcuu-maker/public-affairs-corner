@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phiếu rà soát hiệu lực &amp; phạm vi | Góc Dân Sinh</title>
+  <link rel="stylesheet" href="./css/gds-admin.css">
+  <script defer src="./js/gds-validity-review.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">GDS</span> GÓC DÂN SINH</a>
+    <div class="top-actions"><span id="whoami">Đang kiểm tra quyền...</span><a href="./admin.html">Quản trị nội dung</a></div>
+  </header>
+  <main class="shell">
+    <div class="heading">
+      <div><p class="eyebrow">BƯỚC 5 · HẬU KIỂM &amp; THỰC NGHIỆM</p><h1>Phiếu rà soát hiệu lực &amp; phạm vi áp dụng</h1><p class="muted" id="metaLine">Dữ liệu trực tiếp từ các tài liệu đã công bố trong CSDL.</p></div>
+      <button id="printBtn" type="button" class="primary">In phiếu / Xuất PDF</button>
+    </div>
+    <section id="gate" class="panel" aria-live="polite">Đang tải dữ liệu rà soát...</section>
+    <div id="content" hidden>
+      <section class="panel">
+        <div id="summaryCards" class="metrics"></div>
+      </section>
+      <section class="panel">
+        <form id="filterForm" class="filters">
+          <label>Nhóm<select id="fDomain"><option value="">Tất cả</option><option value="LEGAL">LEGAL</option><option value="ADMIN">ADMIN</option><option value="SCAM">SCAM</option></select></label>
+          <label>Hiệu lực<select id="fStatus"><option value="">Tất cả</option><option value="con_hieu_luc">Còn hiệu lực</option><option value="het_hieu_luc">Hết hiệu lực</option><option value="het_hieu_luc_mot_phan">Sửa đổi một phần</option></select></label>
+          <span class="hint" id="rowCount"></span>
+        </form>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>STT</th><th>Mã nghiệp vụ</th><th>Nhóm</th><th>Số hiệu</th><th>Tên tài liệu</th><th>Hiệu lực từ</th><th>Trạng thái</th><th>Phạm vi</th><th>Quan hệ văn bản</th></tr></thead>
+            <tbody id="rowsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>Góc Dân Sinh · Phiếu rà soát hiệu lực và phạm vi áp dụng tài liệu thực nghiệm.</footer>
+</body>
+</html>
