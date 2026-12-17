@@ -6,7 +6,7 @@ import {
   AssistantEvidence, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
   parseModelAnswer, redactSecrets, retrievalFallback, validateQuestion,
 } from './assistant.logic';
-import { citizenEmergencyFirstAid, evidenceMatchesQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 
 @Injectable()
 export class AssistantService {
@@ -43,17 +43,19 @@ export class AssistantService {
       missingInformation: [], evidence: [], links: [], answer: scopeReply(scope),
       disclaimer: 'Trợ lý chỉ hỗ trợ pháp luật, quyền lợi, thủ tục hành chính và phòng tránh lừa đảo.',
     };
-    const clarification = shouldClarifyScam(safeQuestion, recent);
+    const mixed = filterMixedQuestion(safeQuestion);
+    const activeQuestion = mixed.hadFilteredPart ? mixed.sanitizedQuestion : safeQuestion;
+    const clarification = shouldClarifyScam(activeQuestion, recent);
     if (clarification) {
       return {
         mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
         status: 'NEEDS_CLARIFICATION', modelActive: false, intent: 'SAFETY',
         urgentSafety: true, missingInformation: [], evidence: [], links: [],
-        answer: scamClarification(safeQuestion, clarification, staff),
+        answer: scamClarification(activeQuestion, clarification, staff),
         disclaimer: 'Đây là hướng dẫn xử lý ban đầu; không suy đoán thủ đoạn hay kết luận pháp lý.',
       };
     }
-    const result = await this.search.search({ q: safeQuestion, domain, limit: '5' }, staff);
+    const result = await this.search.search({ q: activeQuestion, domain, limit: '5' }, staff);
     const all = [...result.results, ...result.related];
     const excerpts = await this.search.excerptsForAssistant(all, staff);
     const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();

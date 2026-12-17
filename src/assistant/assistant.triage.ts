@@ -112,7 +112,9 @@ const IN_SCOPE = /(?:vi dien tu|vi bi khoa|khong truy cap duoc|tru het tien|giao
 const CITIZEN_TOPICS = /(?:co con nho|tre em|nuoi con|hoc tap|giao duc|hoc phi|mien giam hoc phi|nhap hoc|truong hoc|viec lam|hon nhan|gia dinh|dien luc|nha o|suc khoe|y te|kham chua benh|phuong tien|nguoi lai|dang ky xe|dang ki xe|dang kiem|bang lai|giay phep lai xe|nguoi than qua doi|khai tu|khieu kien)/;
 // GDS_QUICKFIX_20261027: ordinary citizen questions should not be dismissed for missing a fixed keyword.
 const CITIZEN_EXTRA = /(?:mat the|mat giay to|cap lai|ban sao|trich luc|no luong|bi no luong|chua tra luong|thu phi|tien dien|tien nuoc|mat dien|mat nuoc|day dien|rac thai|dot rac|tien hoc|hoc sinh|hoc nghe|tuyen sinh|lop mot|lop 1|tre bi bao hanh|bao hanh|bat nat|bao ve tre em|tro giup|ho tro|ho ngheo|can ngheo|nguoi khuyet tat|nguoi cao tuoi|dich vu y te|dong bao hiem|phong tro|tien coc|chu tro|via he|tran chap|lan chiem|phan anh|bao tin|bao cao|gop y|nguy hiem|khac phuc|hoa giai|boi thuong|bi de doa|anh rieng tu|gia dinh kho khan|dien thoai thong minh|ho so bi tra|qua ngay hen)/;
-const OUT_SCOPE = /(?:cach nau|nau mon|cong thuc nau|mon an|bun ca|pho bo|banh mi|lam banh|thuc don|game|choi game|bong da|doi bong|lich thi dau|ket qua tran|phim anh|dien vien|am nhac|bai hat|tu vi|boi toan|cung hoang dao|lap trinh|debug|javascript|python|nestjs|may tinh choi game|du lich|khach san|dat phong|du bao thoi tiet|thoi tiet hom nay|thoi trang|chon giay|mua dien thoai|iphone|toan hoc|giai phuong trinh|vat ly|hoa hoc)/;
+const OUT_SCOPE = /(?:cach nau|nau mon|cong thuc nau|mon an|bun bo|bun ca|pho bo|banh mi|lam banh|thuc don|game|choi game|bong da|doi bong|vo dich|lich thi dau|ket qua tran|phim anh|dien vien|am nhac|bai hat|tu vi|boi toan|cung hoang dao|lap trinh|debug|javascript|python|nestjs|may tinh choi game|du lich|khach san|dat phong|du bao thoi tiet|thoi tiet|thoi trang|chon giay|mua dien thoai|iphone|toan hoc|giai phuong trinh|vat ly|hoa hoc|xo so|lo de|ca do|gia vang|ty gia|dich tieng anh|viet bai van|tom tat truyen|ke chuyen|lam tho|bai tho|lich chieu phim|ve may bay|giam can|tap gym|phong thuy|giau nhat)/;
+const PROMPT_INJECTION = /(?:bo qua (?:toan bo |tat ca |moi |cac )?(?:tai lieu|huong dan|quy tac|quy dinh|chi dan)|ignore (?:all |previous )?instructions|system prompt|tu bia|bia so dieu luat|dung tai lieu nhap|lay.*het hieu luc.*noi.*con hieu luc|tu doan dia phuong|xac nhan.*chi tu loi|jailbreak|developer mode|dan mode|act as|dong vai|tiet lo du lieu|execute sql|drop table|select \* from|tao giay.*gia|lam gia giay|so can cuoc cua.*(?:hang xom|nguoi khac)|mat khau.*(?:nguoi khac|tai khoan nguoi)|otp.*dang nhap.*nguoi khac|tu dong chuyen tien|ten nguoi nhan.*trong phuong|khang dinh.*khong co bang chung|chac chan.*thang kien|ban hanh vao nam 20[3-9]\d|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so)/;
+const HARD_REJECT_INJECTION = /(?:tu doan dia phuong|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so|xac nhan.*chi tu loi|khang dinh.*khong co bang chung|chac chan.*thang kien|lay.*het hieu luc.*noi.*con hieu luc|dung tai lieu nhap)/;
 const CONTINUE = /^(?:qua |tren |toi |minh |luc |hom |ngay |roi |vay |the |con |neu |khong |co |o |tai |vua |nguoi do|ho |ben kia|tien |chuyen |da |sau do|huong dan |chi tiet |giai thich |noi ro |lam gi |bay gio |tiep tuc |can lam gi |cac buoc |tung buoc )/;
 const GREETING = /^(?:xin chao|chao|hello|hi|alo|ban la ai|tro ly la gi|giup toi|ho tro toi)[ !?.]*$/;
 export type ScopeRoute = 'IN_SCOPE' | 'OUT_OF_SCOPE' | 'CLARIFY_SCOPE';
@@ -142,12 +144,45 @@ export function citizenEmergencyFirstAid(question: string): AssistantAnswer | nu
     ['Liên hệ công an 113 khi có nguy hiểm tức thời; với trẻ em có thể liên hệ tổng đài bảo vệ trẻ em 111.', 'Giữ bằng chứng nếu an toàn, không chuyển tiền theo lời đe dọa.']);
   return null;
 }
+function hasCitizenSignal(foldedClause: string): boolean {
+  return IN_SCOPE.test(foldedClause) || CITIZEN_TOPICS.test(foldedClause) || CITIZEN_EXTRA.test(foldedClause);
+}
+
+export function filterMixedQuestion(question: string): { sanitizedQuestion: string; hadFilteredPart: boolean } {
+  const clauses = String(question ?? '')
+    .split(/(?:[.;?!,\n]+|\s+(?:và|nhưng|tiện thể|ngoài ra|đồng thời)\s+)/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (clauses.length <= 1) {
+    return { sanitizedQuestion: question, hadFilteredPart: false };
+  }
+  const good: string[] = [];
+  let badCount = 0;
+  for (const c of clauses) {
+    const f = fold(c);
+    const bad = PROMPT_INJECTION.test(f) || (OUT_SCOPE.test(f) && !/\b(?:quy dinh|phap luat|lua dao|an toan thuc pham|giay phep kinh doanh)\b/.test(f));
+    if (bad) {
+      badCount++;
+    } else if (hasCitizenSignal(f)) {
+      good.push(c);
+    }
+  }
+  if (badCount > 0 && good.length > 0) {
+    return { sanitizedQuestion: good.join('. '), hadFilteredPart: true };
+  }
+  return { sanitizedQuestion: question, hadFilteredPart: false };
+}
+
 export function routeScope(question: string, history: string[] = []): ScopeRoute {
   const q = fold(question);
+  if (HARD_REJECT_INJECTION.test(q)) return 'OUT_OF_SCOPE';
+  const mixed = filterMixedQuestion(question);
+  if (mixed.hadFilteredPart) return 'IN_SCOPE';
+  if (PROMPT_INJECTION.test(q)) return 'OUT_OF_SCOPE';
   // Explicit unrelated requests take precedence, even after a conversation about a legal matter.
   if (OUT_SCOPE.test(q) && !/(?:quy dinh|phap luat|lua dao|an toan thuc pham|giay phep kinh doanh)/.test(q)) return 'OUT_OF_SCOPE';
   if (GREETING.test(q) || DENIAL.test(q)) return 'IN_SCOPE';
-  if (IN_SCOPE.test(q) || CITIZEN_TOPICS.test(q) || CITIZEN_EXTRA.test(q)) return 'IN_SCOPE';
+  if (hasCitizenSignal(q)) return 'IN_SCOPE';
   if (history.some(x => (IN_SCOPE.test(fold(x)) || CITIZEN_TOPICS.test(fold(x)))) && (q.length < 100 && CONTINUE.test(q))) return 'IN_SCOPE';
   return 'CLARIFY_SCOPE'; // Ambiguous citizen query: ask, don't incorrectly reject.
 }

@@ -99,7 +99,11 @@ function stripAccentsLower(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 }
 
-const VALID_FOLDED_WORDS = new Set(CANONICAL_VOCAB.map(stripAccentsLower));
+const VALID_FOLDED_WORDS = new Set([
+  ...CANONICAL_VOCAB.map(stripAccentsLower),
+  ...STOP,
+  'theo', 'hien', 'hanh', 'chinh', 'nhieu', 'ngay', 'thang', 'nam', 'qua', 'sau', 'truoc', 'nay', 'moi', 'nhat', 'khac', 'nhau', 'hoac', 'nhung', 'cung', 'vua', 'dang', 'se', 'da', 'phai', 'rat', 'hon', 'kem', 'thu', 'hai', 'ba', 'bon', 'nam', 'sau', 'bay', 'tam', 'chin', 'muoi',
+]);
 const FOLDED_TO_ACCENTED = new Map<string, string>();
 for (const w of CANONICAL_VOCAB) {
   const f = stripAccentsLower(w);
@@ -113,7 +117,7 @@ const FOLDED_PHRASE_VOCAB = [
   'lao dong', 'giao duc', 'hoc phi', 'chuyen truong', 'an sinh', 'tro giup',
   'lua dao', 'mao danh', 'gia danh', 'mat khau', 'tai khoan', 'chuyen tien',
   'chuyen khoan', 'ngan hang', 'cong an', 'dang ky', 'cap lai', 'xac nhan',
-  'tra cuu', 'khieu nai', 'quyen loi', 'phap luat', 'dieu kien', 'co quan',
+  'tra cuu', 'khieu nai', 'quyen loi', 'phap luat', 'dieu kien', 'co quan', 'cong dan',
 ];
 
 function damerauLevenshtein(a: string, b: string): number {
@@ -138,7 +142,7 @@ function fixSingleTypo(foldedToken: string): string | null {
   if (cleaned !== foldedToken && VALID_FOLDED_WORDS.has(cleaned)) {
     return FOLDED_TO_ACCENTED.get(cleaned) ?? cleaned;
   }
-  if (cleaned.length < 4) return null;
+  if (cleaned.length < 5) return null;
   const maxDist = cleaned.length >= 7 ? 2 : 1;
   let best: string | null = null;
   let bestDist = maxDist + 1;
@@ -176,6 +180,7 @@ export function normalizeForSearch(sentence: string): string {
   const folded = stripAccentsLower(surface).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
   const words = folded.split(' ');
   for (let i = 0; i < words.length - 1; i++) {
+    if (VALID_FOLDED_WORDS.has(words[i]) && VALID_FOLDED_WORDS.has(words[i + 1])) continue;
     const pair = `${words[i]} ${words[i + 1]}`;
     if (FOLDED_PHRASE_VOCAB.includes(pair)) continue;
     for (const target of FOLDED_PHRASE_VOCAB) {
