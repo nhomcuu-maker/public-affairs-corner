@@ -21,9 +21,7 @@ INSERT INTO schema_migration(migration_code, description)
 VALUES ('M00_BASELINE_01_12', 'Baseline: sql/01, 03, 07, 10, 11, 12 da co truoc khi co bang dang ky')
 ON CONFLICT (migration_code) DO NOTHING;
 
--- Co "da chay 05 lan dau chua" de cac buoc chuyen du lieu chi chay mot lan.
-CREATE TEMP TABLE IF NOT EXISTS gds_m13_first_run AS
-SELECT NOT EXISTS (SELECT 1 FROM schema_migration WHERE migration_code = 'M13_QUY_TRINH_5_BUOC') AS first_run;
+-- Khong dung TEMP TABLE de tuong thich Supabase SQL Editor / transaction pooler.
 
 -- ============ 1. VAI TRO ============
 INSERT INTO role(role_code, role_name) VALUES
@@ -98,7 +96,7 @@ ALTER TABLE legal_document
 UPDATE legal_document
    SET editorial_status = 'published', is_legacy_import = TRUE,
        published_at = NOW(), next_check_at = CURRENT_DATE
- WHERE (SELECT first_run FROM gds_m13_first_run) AND editorial_status = 'draft' AND published_at IS NULL;
+ WHERE NOT EXISTS (SELECT 1 FROM schema_migration WHERE migration_code = 'M13_QUY_TRINH_5_BUOC') AND editorial_status = 'draft' AND published_at IS NULL;
 
 SELECT gds_add_constraint('legal_document', 'FK_gds_legal_entered_by', 'FOREIGN KEY (entered_by) REFERENCES app_user(id)');
 SELECT gds_add_constraint('legal_document', 'FK_gds_legal_approved_by', 'FOREIGN KEY (approved_by) REFERENCES app_user(id)');
@@ -208,7 +206,7 @@ CREATE INDEX IF NOT EXISTS IX_gds_version_next_review ON knowledge_version(next_
 UPDATE knowledge_version v
    SET next_review_at = (v.published_at::DATE + CASE WHEN i.kind = 'scam' THEN 90 ELSE 180 END)
   FROM knowledge_item i
- WHERE i.id = v.item_id AND (SELECT first_run FROM gds_m13_first_run)
+ WHERE i.id = v.item_id AND NOT EXISTS (SELECT 1 FROM schema_migration WHERE migration_code = 'M13_QUY_TRINH_5_BUOC')
    AND v.editorial_status = 'published' AND v.next_review_at IS NULL;
 
 -- Cac cot cua buoc 1-3 bi khoa khi phien ban da approved/published (cot hau kiem van sua duoc).
@@ -665,4 +663,3 @@ SELECT * FROM usp_refresh_legal_validity(NULL);
 INSERT INTO schema_migration(migration_code, description)
 VALUES ('M13_QUY_TRINH_5_BUOC', 'Quy trinh 5 buoc, hieu luc van ban, hau kiem, dong y/xoa hoi thoai, rang buoc liet ke, vai tro viewer')
 ON CONFLICT (migration_code) DO NOTHING;
-DROP TABLE IF EXISTS gds_m13_first_run;
