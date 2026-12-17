@@ -72,19 +72,20 @@ export class MailService {
             text,
             html,
           }),
-          signal: AbortSignal.timeout(10000),
+          redirect: 'follow',
+          signal: AbortSignal.timeout(12000),
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+        const bodyText = (await res.text()).trim();
+        if (!res.ok || bodyText === 'forbidden' || bodyText.startsWith('<')) {
+          throw new Error(`HTTP ${res.status} (${bodyText.slice(0, 80)})`);
         }
         return;
       } catch (err) {
-        this.logger.error(`Gửi email OTP qua webhook thất bại tới ${toEmail}: ${(err as Error).message}`);
-        if (!cfg.user || !cfg.pass) {
-          throw new ServiceUnavailableException(
-            'Không thể gửi email OTP qua webhook lúc này. Vui lòng thử lại sau.',
-          );
-        }
+        const msg = (err as Error).message;
+        this.logger.error(`Gửi email OTP qua webhook thất bại tới ${toEmail}: ${msg}`);
+        throw new ServiceUnavailableException(
+          `Không thể gửi email OTP qua webhook (${msg}).`,
+        );
       }
     }
 
