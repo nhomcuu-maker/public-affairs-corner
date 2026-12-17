@@ -292,6 +292,15 @@
         box.append(el('p','gds-detail-category','Nhóm: '+topic.label+(topic.sublabel?' / '+topic.sublabel:'')));
       }
       box.append(el('h2','',data.title));
+      const validity = data.validity && typeof data.validity === 'object' ? data.validity : { status: 'con_hieu_luc', label: 'Còn hiệu lực', notice: null, relatedDocuments: [] };
+      const valBadge = el('p', 'gds-validity-badge', 'Trạng thái hiệu lực: ' + (validity.label || 'Còn hiệu lực'));
+      valBadge.style.cssText = 'display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;margin:6px 0;background:' + (validity.status === 'het_hieu_luc' ? '#fee2e2;color:#b91c1c' : validity.status === 'het_hieu_luc_mot_phan' ? '#fef3c7;color:#92400e' : '#dcfce7;color:#166534');
+      box.append(valBadge);
+      if (validity.notice) {
+        const noticeBox = el('div', 'gds-validity-notice', validity.notice);
+        noticeBox.style.cssText = 'padding:10px 12px;border-radius:8px;margin:8px 0;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:14px';
+        box.append(noticeBox);
+      }
       if (isScam && data.businessCode) {
         const permalink=el('a','gds-document-link','Liên kết trực tiếp tới bài cảnh báo ↗');
         permalink.href='./canh-bao-lua-dao.html?bai='+encodeURIComponent(data.businessCode);
@@ -322,6 +331,28 @@
       section(box,'Các bước thực hiện',(data.steps || []).map(x => `${x.stepNo}. ${x.title}: ${x.instruction}`),true);
       section(box,'Thành phần hồ sơ',(data.requirements || []).map(x => `${x.documentName}${x.conditionNote ? ' — '+x.conditionNote : ''}`));
       section(box,'Lệ phí (tùy điều kiện áp dụng)',(data.fees || []).map(x => `${x.feeKind}: ${x.amount} ${x.currency || 'VND'} — ${x.pricingRule || 'Kiểm tra điều kiện'}`));
+      const relatedItems = Array.isArray(data.relatedItems) ? data.relatedItems : [];
+      const relatedDocs = Array.isArray(validity.relatedDocuments) ? validity.relatedDocuments : [];
+      if (relatedItems.length || relatedDocs.length) {
+        const relSec = el('section', 'gds-related-section');
+        relSec.append(el('h3', '', 'Liên quan (Luật ↔ Thủ tục ↔ Lừa đảo)'));
+        const ul = el('ul');
+        relatedItems.forEach(item => {
+          const li = el('li');
+          const a = el('a', '', `[${item.domain}] ${item.title} (${item.businessCode})`);
+          a.href = './tim-kiem-tri-thuc.html?q=' + encodeURIComponent(item.title || item.businessCode);
+          li.append(a); ul.append(li);
+        });
+        relatedDocs.forEach(doc => {
+          const li = el('li');
+          const txt = `${doc.documentNumber || ''} ${doc.title || ''}`.trim() + (doc.relationKind ? ` (${doc.relationKind})` : '');
+          const a = el('a', '', txt);
+          a.href = './tim-kiem-tri-thuc.html?q=' + encodeURIComponent(doc.documentNumber || doc.title || '');
+          li.append(a); ul.append(li);
+        });
+        relSec.append(ul);
+        box.append(relSec);
+      }
       box.append(el('p','gds-muted','Thông tin tham khảo. Đối chiếu nguồn chính thức và điều kiện áp dụng trước khi thực hiện.'));
     } catch (err) {
       while (box.children.length > 1) box.lastChild.remove();

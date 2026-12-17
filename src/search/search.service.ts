@@ -20,7 +20,11 @@ function parseQuery(q: Record<string, unknown>): SearchParams {
   }
   const limit = Number(rawLimit);
   if (limit < 1 || limit > 20) throw new BadRequestException('limit phải từ 1 đến 20.');
-  return { question: q.q.trim(), domain: domain as SearchParams['domain'], limit };
+  const validityRaw = q.validity === undefined ? 'ALL' : String(q.validity).trim();
+  if (!['ALL', 'con_hieu_luc', 'het_hieu_luc_mot_phan'].includes(validityRaw)) {
+    throw new BadRequestException('validity phải là ALL, con_hieu_luc hoặc het_hieu_luc_mot_phan.');
+  }
+  return { question: q.q.trim(), domain: domain as SearchParams['domain'], limit, validity: validityRaw } as SearchParams & { validity: string };
 }
 
 type RefRow = { itemId?: number; versionId?: number; title: string; url: string | null; reviewStatus: string; verifiedAt?:string|null; validUntil?:string|null };
@@ -116,6 +120,12 @@ export class SearchService {
         }
         if (expiredVersions.size) {
           rows = rows.filter((r) => !expiredVersions.has(Number(r.versionId)));
+        }
+        const validityFilter = (params as SearchParams & { validity?: string }).validity ?? 'ALL';
+        if (validityFilter === 'het_hieu_luc_mot_phan') {
+          rows = rows.filter((r) => amendmentsMap.has(Number(r.versionId)));
+        } else if (validityFilter === 'con_hieu_luc') {
+          rows = rows.filter((r) => !amendmentsMap.has(Number(r.versionId)));
         }
       } catch {
         // Older schema or unit-test mock without validity_status; continue safely.

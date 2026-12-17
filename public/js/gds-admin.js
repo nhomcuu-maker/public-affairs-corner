@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const ROLES = new Set(['author','editor','reviewer','publisher','admin']);
+  const ROLES = new Set(['author','editor','reviewer','publisher','admin','viewer']);
   const el = id => document.getElementById(id);
   const state = { page:1, total:0, loading:false, actor:null, current:null, intakeOptions:null };
   function txt(value) { return value === null || value === undefined ? '' : String(value); }
@@ -90,7 +90,7 @@
     const body=el('items');body.replaceChildren();
     el('total').textContent='Đang tải...';
     const values=new FormData(el('filters'));
-    const query=new URLSearchParams({domain:txt(values.get('domain')),status:txt(values.get('status')),q:txt(values.get('q')),page:String(state.page)});
+    const query=new URLSearchParams({domain:txt(values.get('domain')),status:txt(values.get('status')),reviewTrack:txt(values.get('reviewTrack')),q:txt(values.get('q')),page:String(state.page)});
     try{
       const data=await call('/api/admin/content?'+query);
       state.total=data.total;
@@ -102,6 +102,7 @@
         add(tr,'td',item.domainCode);
         const name=add(tr,'td');add(name,'span',item.businessCode,'muted');add(name,'span',item.title,'item-title');
         const status=add(tr,'td');add(status,'span',item.editorialStatus,'status '+item.editorialStatus);
+        if(item.reviewTrack){add(status,'span',item.reviewTrack==='fast_track'?'Luồng nhanh':'Cần xác minh','muted');}
         const actions=add(tr,'td');const b=add(actions,'button','Xem');b.type='button';b.addEventListener('click',()=>detail(item.versionId));
       }
       el('pageInfo').textContent='Trang '+state.page;
@@ -389,6 +390,7 @@
       el('gate').hidden=true;el('workspace').hidden=false;
       el('logout').hidden=false;
       const canWrite=info.user.roles.some(r=>['author','editor','admin'].includes(r));
+      const canPostReview=info.user.roles.some(r=>['reviewer','publisher','admin','viewer'].includes(r));
       if(canWrite&&el('intakeSection')){
         el('intakeSection').hidden=false;
         el('toggleIntake').addEventListener('click',()=>{el('intakeForm').hidden=!el('intakeForm').hidden;});
@@ -397,13 +399,33 @@
         el('intakeForm').addEventListener('submit',submitIntake);
         if(el('runAutoCheckBtn'))el('runAutoCheckBtn').addEventListener('click',runPreAutoCheck);
       }
+      async function loadPostReview(){
+        const box=el('postReviewList');if(!box)return;
+        box.textContent='Đang tải danh sách hậu kiểm...';
+        try{
+          const rep=await call('/api/admin/post-review-report');
+          box.replaceChildren();
+          const due=Array.isArray(rep.dueItems)?rep.dueItems:[];
+          if(!due.length){add(box,'p','Hiện không có văn bản nào đến hạn hậu kiểm.','muted');return;}
+          const list=add(box,'div',undefined,'detail-list');
+          due.forEach(d=>{
+            const entry=add(list,'div',undefined,'detail-entry');
+            add(entry,'strong',`${d.targetKind} #${d.targetId} — ${d.targetTitle}`);
+            add(entry,'p',`Hạn hậu kiểm: ${txt(d.dueOn).slice(0,10)} · Cảnh báo mở: ${d.openNotices??0}`,'muted');
+          });
+        }catch(err){showError(box,err);}
+      }
+      if(canPostReview&&el('postReviewSection')){
+        el('postReviewSection').hidden=false;
+        if(el('refreshPostReview'))el('refreshPostReview').addEventListener('click',loadPostReview);
+      }
       el('logout').addEventListener('click',async()=>{try{await call('/api/auth/logout',{method:'POST'});location.assign('/login.html');}catch(e){alert(e.message);}});
       el('filters').addEventListener('submit',e=>{e.preventDefault();state.page=1;list();});
-      el('refresh').addEventListener('click',()=>{overview();list();});
+      el('refresh').addEventListener('click',()=>{overview();list();if(canPostReview)loadPostReview();});
       el('previous').addEventListener('click',()=>{if(state.page>1){state.page--;list();}});
       el('next').addEventListener('click',()=>{if(state.page*20<state.total){state.page++;list();}});
       el('closeDetail').addEventListener('click',()=>{el('detailPanel').hidden=true;});
-      await Promise.all([overview(),list(),canWrite?loadIntakeOptions():Promise.resolve()]);
+      await Promise.all([overview(),list(),canWrite?loadIntakeOptions():Promise.resolve(),canPostReview?loadPostReview():Promise.resolve()]);
     } catch(err) {
       const gate=el('gate');gate.replaceChildren();showError(gate,err);
       const a=add(gate,'a',err.status===401?'Đến trang đăng nhập':'Về trang chủ');a.href=err.status===401?'/login.html':'/index.html';

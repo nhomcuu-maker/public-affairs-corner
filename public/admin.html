@@ -54,6 +54,7 @@
         <form id="filters" class="filters">
           <label>Module<select name="domain"><option value="">Tất cả</option><option value="LEGAL">Pháp luật & Quyền lợi</option><option value="ADMIN">Thủ tục hành chính</option><option value="SCAM">Cảnh báo lừa đảo</option></select></label>
           <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="draft">Draft</option><option value="review">Review</option><option value="rejected">Rejected</option><option value="approved">Approved</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+          <label>Luồng duyệt<select name="reviewTrack"><option value="">Tất cả luồng</option><option value="fast_track">Luồng nhanh (rủi ro thấp)</option><option value="verify_track">Cần xác minh (rủi ro cao)</option></select></label>
           <label class="search">Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
           <button type="submit" class="primary">Tìm kiếm</button>
         </form>
@@ -64,6 +65,10 @@
         <div class="section-head"><h2>Chi tiết bản ghi <span id="detailId"></span></h2><button type="button" id="closeDetail">Đóng</button></div>
         <div id="workflowActions" class="workflow" aria-live="polite"></div>
         <div id="details" class="detail"></div>
+      </section>
+      <section id="postReviewSection" class="panel" hidden>
+        <div class="section-head"><h2>Danh sách văn bản cần hậu kiểm</h2><button type="button" id="refreshPostReview">Tải lại hậu kiểm</button></div>
+        <div id="postReviewList" aria-live="polite"></div>
       </section>
     </div>
   </main>

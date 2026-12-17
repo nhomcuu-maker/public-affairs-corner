@@ -32,14 +32,14 @@
   let active=0;
   async function lookup() {
     const current=++active;
-    const q=$('question').value.trim(),mode=$('mode').value,domain=$('domain').value;
+    const q=$('question').value.trim(),mode=$('mode').value,domain=$('domain').value,validity=$('validity')?$('validity').value:'ALL';
     if(q.length<2 || q.length>240){$('status').textContent='Vui lòng nhập câu hỏi từ 2 đến 240 ký tự.';return;}
     $('search-btn').disabled=true;
     $('status').className='';$('status').textContent='Đang truy xuất dữ liệu...';
     ['analysis','results','related'].forEach(id=>show(id,false));
     try {
       const path=mode==='staff'?'/api/admin/search':'/api/search';
-      const url=path+'?'+new URLSearchParams({q,domain,limit:'8'});
+      const url=path+'?'+new URLSearchParams({q,domain,validity,limit:'8'});
       const res=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
       const data=await res.json().catch(()=>({}));
       if(!res.ok) throw new Error(res.status===401?'Cần đăng nhập trước khi xem bản nháp (login.html).':res.status===403?'Tài khoản chưa có vai trò nội bộ.':data.message||('HTTP '+res.status));

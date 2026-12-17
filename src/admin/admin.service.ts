@@ -4,6 +4,7 @@ import { DatabaseService } from '../database/database.service';
 
 const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
 const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived']);
+const REVIEW_TRACKS = new Set(['', 'fast_track', 'verify_track']);
 
 function ensureVersionId(value: string): number {
   if (!/^[1-9]\d{0,14}$/.test(value)) throw new BadRequestException('Mã phiên bản không hợp lệ');
@@ -80,12 +81,13 @@ export class AdminService {
     };
   }
 
-  async list(params: { domain?: string; status?: string; q?: string; page?: string }) {
+  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string }) {
     const domain = (params.domain ?? '').trim().toUpperCase();
     const status = (params.status ?? '').trim().toLowerCase();
+    const reviewTrack = (params.reviewTrack ?? '').trim().toLowerCase();
     const query = (params.q ?? '').trim();
     const p = params.page ?? '1';
-    if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status)) throw new BadRequestException('Bộ lọc không hợp lệ');
+    if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status) || !REVIEW_TRACKS.has(reviewTrack)) throw new BadRequestException('Bộ lọc không hợp lệ');
     if (query.length > 100) throw new BadRequestException('Từ khóa dài quá 100 ký tự');
     if (!/^[1-9]\d{0,3}$/.test(p)) throw new BadRequestException('Trang không hợp lệ');
     const page = Number(p);
@@ -97,6 +99,7 @@ export class AdminService {
     const request = this.db.request()
       .input('domain', sql.NVarChar(24), domain)
       .input('status', sql.NVarChar(24), status)
+      .input('reviewTrack', sql.NVarChar(24), reviewTrack)
       .input('needle', sql.NVarChar(220), pattern)
       .input('offset', sql.Int, offset)
       .input('size', sql.Int, size);
@@ -104,6 +107,7 @@ export class AdminService {
       SELECT kv.id AS "versionId", ki.business_code AS "businessCode",
              d.code AS "domainCode", ki.kind, kv.title, kv.summary,
              kv.version_no AS "versionNo", kv.editorial_status AS "editorialStatus",
+             kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
              kv.created_at AS "createdAt",
              COUNT(*) OVER () AS "totalCount"
       FROM ${d.tbl('knowledge_version')} kv
@@ -111,6 +115,7 @@ export class AdminService {
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
       WHERE (@domain='' OR d.code=@domain)
         AND (@status='' OR kv.editorial_status=@status)
+        AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
         AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
              OR kv.title ${d.like} @needle ESCAPE '~')
       ORDER BY kv.created_at DESC, kv.id DESC

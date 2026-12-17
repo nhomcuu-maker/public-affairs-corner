@@ -214,7 +214,34 @@ export class ContentService {
       // Older schema without validity_status column; keep default.
     }
 
-    return { ...record, sources: sources.recordset, validity };
+    let relatedItems: Array<{ businessCode: string; domain: string; title: string; relationKind: string }> = [];
+    try {
+      const relRes = await this.db.request().input('versionId', sql.BigInt, record.versionId).query(`
+        SELECT DISTINCT ki2.business_code AS "businessCode", d2.code AS domain,
+               kv2.title, kr.relationship_type AS "relationKind"
+        FROM ${d.tbl('knowledge_version')} kv1
+        JOIN ${d.tbl('knowledge_relationship')} kr
+          ON kr.from_item_id = kv1.item_id OR kr.to_item_id = kv1.item_id
+        JOIN ${d.tbl('knowledge_item')} ki2
+          ON ki2.id = CASE WHEN kr.from_item_id = kv1.item_id THEN kr.to_item_id ELSE kr.from_item_id END
+         AND ki2.deleted_at IS NULL
+        JOIN ${d.tbl('domain')} d2 ON d2.id = ki2.domain_id
+        JOIN ${d.tbl('knowledge_version')} kv2
+          ON kv2.item_id = ki2.id AND kv2.editorial_status = 'published' AND kv2.withdrawn_at IS NULL
+        WHERE kv1.id = @versionId
+        ORDER BY d2.code, kv2.title;
+      `);
+      relatedItems = (relRes.recordset as Array<Record<string, unknown>>).map((r) => ({
+        businessCode: String(r.businessCode ?? ''),
+        domain: String(r.domain ?? ''),
+        title: String(r.title ?? ''),
+        relationKind: String(r.relationKind ?? ''),
+      }));
+    } catch {
+      // Schema without knowledge_relationship or mock; keep empty.
+    }
+
+    return { ...record, sources: sources.recordset, validity, relatedItems };
   }
 
   async reportError(businessCode: string, body: Record<string, unknown>) {
