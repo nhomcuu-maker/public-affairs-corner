@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-17T03:45:56.052Z",
+  "month": "2026-12",
+  "database": "GocDanSinh_Demo",
+  "expiredDocumentsCount": 1,
+  "dueForReviewCount": 11,
+  "dueItems": [
+    {
+      "targetKind": "knowledge_version",
+      "targetId": 15,
+      "targetTitle": "Tro cap cu thay the 9977",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 1
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 1,
+      "targetTitle": "117/2026/TT-BTC - Thông tư 117/2026/TT-BTC về miễn giảm phí cho công dân số",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 2,
+      "targetTitle": "118/2025/QH15 - Luật sửa đổi, bổ sung 10 luật về an ninh, trật tự (118/2025/QH15)",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 3,
+      "targetTitle": "23/2023/QH15 - Luật sửa đổi, bổ sung pháp luật xuất cảnh, nhập cảnh (23/2023/QH15)",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 4,
+      "targetTitle": "28/2026/TT-BTC - Thông tư 28/2026/TT-BTC về phí, lệ phí xuất nhập cảnh",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 5,
+      "targetTitle": "49/2019/QH14 - Luật Xuất cảnh, nhập cảnh của công dân Việt Nam (49/2019/QH14)",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 6,
+      "targetTitle": "64/2025/TT-BTC - Thông tư 64/2025/TT-BTC về giảm phí, lệ phí",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "legal_document",
+      "targetId": 7,
+      "targetTitle": "66.22/2026/NQ-CP - Nghị quyết phát triển công dân số (66.22/2026/NQ-CP)",
+      "dueOn": "2026-12-17T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "knowledge_version",
+      "targetId": 16,
+      "targetTitle": "Tro cap moi thay the 9977",
+      "dueOn": "2027-06-15T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "knowledge_version",
+      "targetId": 17,
+      "targetTitle": "Tro cap sua doi mot phan 9977",
+      "dueOn": "2027-06-15T00:00:00.000Z",
+      "openNotices": 0
+    },
+    {
+      "targetKind": "knowledge_version",
+      "targetId": 18,
+      "targetTitle": "Nghi dinh sua doi 9977",
+      "dueOn": "2027-06-15T00:00:00.000Z",
+      "openNotices": 0
+    }
+  ],
+  "pendingUserReportsCount": 0,
+  "pendingUserReports": []
+}

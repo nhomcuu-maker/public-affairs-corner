@@ -5,6 +5,7 @@ import { AdminGuard } from './admin.guard';
 import { AdminService } from './admin.service';
 import { WorkflowService } from './workflow.service';
 import { EvidenceIntakeService } from './evidence-intake.service';
+import { AutoCheckService } from './auto-check.service';
 
 function getToken(req: Request): string {
   const key = 'gds_session=';
@@ -34,11 +35,40 @@ export class AdminController {
   constructor(private readonly admin: AdminService,
               private readonly workflow: WorkflowService,
               private readonly auth: AuthService,
-              private readonly evidence: EvidenceIntakeService) {}
+              private readonly evidence: EvidenceIntakeService,
+              private readonly autoCheck: AutoCheckService) {}
 
   @Get('overview')
   overview(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.overview();
+  }
+  @Get('post-review-report')
+  postReviewReport(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.postReviewReport();
+  }
+  @Get('intake-options')
+  intakeOptions(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.intakeOptions();
+  }
+  @Post('content/auto-check')
+  async runAutoCheck(@Body() body: Record<string,unknown>,
+                     @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    await this.auth.profile(getToken(req));
+    return this.autoCheck.evaluate(body ?? {});
+  }
+  @Post('content/classify-risk')
+  async classifyRisk(@Body() body: Record<string,unknown>,
+                     @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    await this.auth.profile(getToken(req));
+    return this.autoCheck.classifyRisk(body ?? {});
+  }
+  @Post('content/intake')
+  async createIntake(@Body() body: Record<string,unknown>,
+                     @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.createIntake(await this.auth.profile(getToken(req)), body ?? {});
   }
   @Get('content')
   list(@Query() query: {domain?:string;status?:string;q?:string;page?:string},
@@ -48,6 +78,10 @@ export class AdminController {
   @Get('content/:versionId')
   detail(@Param('versionId') id: string, @Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.detail(id);
+  }
+  @Get('content/:versionId/history')
+  itemHistory(@Param('versionId') id: string, @Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.itemHistory(id);
   }
   @Get('content/:versionId/evidence-candidates')
   evidenceCandidates(@Param('versionId') id: string, @Res({passthrough:true}) res: Response) {
@@ -94,5 +128,17 @@ export class AdminController {
                 @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
     return this.workflow.publish(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/withdraw')
+  async withdraw(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                 @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.withdraw(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/new-version')
+  async createNewVersion(@Param('versionId') id:string,
+                         @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.createNewVersion(id,await this.auth.profile(getToken(req)));
   }
 }

@@ -132,6 +132,133 @@ export class ContentService {
           AND s.canonical_url LIKE 'https://%'
         ORDER BY s.title;
       `);
-    return { ...record, sources: sources.recordset };
+    let validity: {
+      status: string;
+      label: string;
+      notice: string | null;
+      relatedDocuments: Array<{
+        documentNumber: string;
+        title: string;
+        relationKind: string;
+        effectiveOn: string;
+        businessCode: string | null;
+        url: string | null;
+      }>;
+    } = { status: 'con_hieu_luc', label: 'Còn hiệu lực', notice: null, relatedDocuments: [] };
+
+    try {
+      const valRes = await this.db.request().input('versionId', sql.BigInt, record.versionId).query(`
+        SELECT ld.id AS "docId", ld.validity_status AS "validityStatus",
+               fd.document_number AS "newDocNumber", fd.title AS "newTitle",
+               fd.official_status_note AS "newStatusNote",
+               r.relation_kind AS "relationKind", r.effective_on AS "effectiveOn",
+               (SELECT ${d.top1Head} ki2.business_code
+                FROM ${d.tbl('knowledge_basis_document')} kbd2
+                JOIN ${d.tbl('knowledge_version')} kv2 ON kv2.id = kbd2.knowledge_version_id
+                JOIN ${d.tbl('knowledge_item')} ki2 ON ki2.id = kv2.item_id
+                WHERE kbd2.legal_document_id = fd.id AND kv2.editorial_status = 'published' AND ki2.deleted_at IS NULL
+                ORDER BY kv2.id DESC ${d.limit1Tail}) AS "newBusinessCode"
+        FROM ${d.tbl('knowledge_basis_document')} kbd
+        JOIN ${d.tbl('legal_document')} ld ON ld.id = kbd.legal_document_id
+        LEFT JOIN ${d.tbl('legal_document_relation')} r ON r.to_document_id = ld.id
+        LEFT JOIN ${d.tbl('legal_document')} fd ON fd.id = r.from_document_id
+        WHERE kbd.knowledge_version_id = @versionId
+        ORDER BY r.effective_on DESC, fd.id DESC;
+      `);
+      const vRows = valRes.recordset as Array<{
+        validityStatus?: string;
+        newDocNumber?: string | null;
+        newTitle?: string | null;
+        newStatusNote?: string | null;
+        relationKind?: string | null;
+        effectiveOn?: string | Date | null;
+        newBusinessCode?: string | null;
+      }>;
+      if (vRows.length) {
+        let st = vRows[0].validityStatus || 'con_hieu_luc';
+        const hasPartialRel = vRows.some((r) =>
+          ['sua_doi', 'bo_sung', 'thay_the_mot_phan', 'bai_bo_mot_phan'].includes(String(r.relationKind ?? ''))
+        );
+        if (st === 'con_hieu_luc' && hasPartialRel) {
+          st = 'het_hieu_luc_mot_phan';
+        }
+        const labels: Record<string, string> = {
+          het_hieu_luc: 'Hết hiệu lực / Đã được thay thế',
+          ngung_hieu_luc: 'Ngưng hiệu lực',
+          het_hieu_luc_mot_phan: 'Đã sửa đổi / hết hiệu lực một phần',
+          chua_xac_dinh: 'Chưa xác định hiệu lực',
+          con_hieu_luc: 'Còn hiệu lực',
+        };
+        const related = vRows
+          .filter((r) => r.newDocNumber)
+          .map((r) => {
+            const urlMatch = String(r.newStatusNote ?? '').match(/https:\/\/[^\s]+/);
+            return {
+              documentNumber: String(r.newDocNumber),
+              title: String(r.newTitle ?? ''),
+              relationKind: String(r.relationKind ?? ''),
+              effectiveOn: r.effectiveOn ? String(r.effectiveOn).slice(0, 10) : '',
+              businessCode: r.newBusinessCode ? String(r.newBusinessCode) : null,
+              url: urlMatch ? urlMatch[0] : null,
+            };
+          });
+        let notice: string | null = null;
+        if (st === 'het_hieu_luc' || st === 'ngung_hieu_luc') {
+          notice = 'Văn bản này đã hết hiệu lực hoặc được thay thế; vui lòng xem văn bản mới bên dưới.';
+        } else if (st === 'het_hieu_luc_mot_phan') {
+          notice = 'Văn bản này đã được sửa đổi/bổ sung một phần; cần đối chiếu kèm văn bản sửa đổi bên dưới.';
+        }
+        validity = { status: st, label: labels[st] ?? st, notice, relatedDocuments: related };
+      }
+    } catch {
+      // Older schema without validity_status column; keep default.
+    }
+
+    return { ...record, sources: sources.recordset, validity };
+  }
+
+  async reportError(businessCode: string, body: Record<string, unknown>) {
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(businessCode)) {
+      throw new BadRequestException('Invalid business code');
+    }
+    const ALLOWED_REASONS = new Set(['incorrect', 'outdated', 'missing_source', 'unclear', 'unsafe', 'other']);
+    const reasonKind = typeof body.reasonKind === 'string' ? body.reasonKind.trim() : '';
+    if (!ALLOWED_REASONS.has(reasonKind)) {
+      throw new BadRequestException('Lý do báo sai không hợp lệ');
+    }
+    const reportText = typeof body.reportText === 'string' ? body.reportText.trim() : '';
+    if (reportText.length < 10 || reportText.length > 500) {
+      throw new BadRequestException('Mô tả báo sai phải từ 10 đến 500 ký tự');
+    }
+    if (/\d{9,}/.test(reportText) || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(reportText)) {
+      throw new BadRequestException('Không nhập số điện thoại, CCCD hoặc email cá nhân vào phản ánh');
+    }
+
+    const d = this.db.dialect;
+    const found = await this.db.request().input('code', sql.NVarChar(100), businessCode).query(`
+      SELECT ${d.top1Head} kv.id AS "versionId"
+      FROM ${d.tbl('knowledge_item')} ki
+      JOIN ${d.tbl('knowledge_version')} kv ON kv.item_id = ki.id
+      WHERE ki.business_code = @code AND ki.deleted_at IS NULL
+        ${publicVisibility(d)}
+      ORDER BY kv.effective_from DESC, kv.version_no DESC, kv.id DESC
+      ${d.limit1Tail};
+    `);
+    const versionId = Number(found.recordset[0]?.versionId ?? 0);
+    if (!versionId) throw new NotFoundException('Published content not found');
+
+    const ins = await this.db.request()
+      .input('vid', sql.BigInt, versionId)
+      .input('reason', sql.NVarChar(30), reasonKind)
+      .input('txt', sql.NVarChar(500), reportText)
+      .query(
+        d.isPg
+          ? `INSERT INTO content_report(version_id, reason_kind, report_text, report_status, created_at)
+             VALUES (@vid, @reason, @txt, 'pending', NOW()) RETURNING id;`
+          : `INSERT INTO dbo.content_report(version_id, reason_kind, report_text, report_status, created_at)
+             VALUES (@vid, @reason, @txt, N'pending', SYSUTCDATETIME());
+             SELECT CONVERT(BIGINT, SCOPE_IDENTITY()) AS id;`
+      );
+    return { ok: true, reportId: Number(ins.recordset[0]?.id ?? 0), status: 'pending' };
   }
 }

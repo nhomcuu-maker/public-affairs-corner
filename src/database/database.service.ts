@@ -310,10 +310,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (!this.mssqlPool?.connected) throw new Error('SQL Server database is not connected');
-    const tx = new mssql.Transaction(this.mssqlPool);
+    const tx = this.mssqlPool.transaction();
     await tx.begin();
     try {
-      const result = await fn(() => new MssqlRequest(new mssql.Request(tx)));
+      const result = await fn(() => new MssqlRequest(tx.request()));
       await tx.commit();
       return result;
     } catch (err) {

@@ -130,6 +130,14 @@ async function run(){
     await fails(()=>service.submit('17',author,{reason:'Synthetic approval request for a test'}),409,'immutable');
     assert.equal(log.length,0);
   });
+  await t('Editor (author/content checker) is blocked from self-approval',async()=>{
+    const {service:s1}=fixture({status:'review'});
+    await fails(()=>s1.approve('17',author,
+      {reason:'Synthetic legal verification completed in test',verifiedLegal:true,verifiedEvidence:true}),403,'editor cannot approve');
+    const {service:s2}=fixture({status:'review',createdBy:99,submittedBy:99,contentCheckedBy:2});
+    await fails(()=>s2.approve('17',reviewer,
+      {reason:'Synthetic legal verification completed in test',verifiedLegal:true,verifiedEvidence:true}),403,'content checker cannot self-approve');
+  });
   console.log('ALL '+count+' WORKFLOW UNIT TESTS PASSED. These are mocked service tests, not live SQL Server E2E tests.');
 }
 run().catch(error=>{console.error('FAIL:',error);process.exitCode=1});

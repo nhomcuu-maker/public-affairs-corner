@@ -32,3 +32,10 @@ FROM (VALUES
 ) AS v(domain_code, code, name)
 JOIN domain d ON d.code = v.domain_code
 ON CONFLICT (domain_id, code) DO NOTHING;
+
+INSERT INTO organization (organization_code, name, organization_type, official_url) VALUES
+  ('BCA',       'Bộ Công an',   'ministry',             'https://bocongan.gov.vn'),
+  ('BTC',       'Bộ Tài chính', 'ministry',             'https://mof.gov.vn'),
+  ('QUOC_HOI',  'Quốc hội',     'national_legislature', 'https://quochoi.vn'),
+  ('CHINH_PHU', 'Chính phủ',    'central_government',   'https://chinhphu.vn')
+ON CONFLICT (organization_code) DO NOTHING;

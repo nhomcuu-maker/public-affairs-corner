@@ -1,4 +1,4 @@
-﻿/** Grounded assistant: source-aware retrieval with optional model synthesis. */
+/** Grounded assistant: source-aware retrieval with optional model synthesis. */
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { SearchService } from '../search/search.service';
 import { catalogEvidence } from './assistant.catalog';
@@ -56,8 +56,20 @@ export class AssistantService {
     const result = await this.search.search({ q: safeQuestion, domain, limit: '5' }, staff);
     const all = [...result.results, ...result.related];
     const excerpts = await this.search.excerptsForAssistant(all, staff);
+    const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
+    for (const item of all as Array<{ businessCode?: string; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
+      if (item.businessCode && Array.isArray(item.amendments) && item.amendments.length) {
+        amendByCode.set(item.businessCode, item.amendments);
+      }
+    }
     const sqlEvidence = evidenceFromSearch(result, excerpts, staff)
-      .filter(e => evidenceMatchesQuestion(safeQuestion, e));
+      .filter(e => evidenceMatchesQuestion(safeQuestion, e))
+      .map(e => {
+        const ams = amendByCode.get(e.businessCode);
+        if (!ams?.length) return e;
+        const note = ' [Đã sửa đổi một phần — trích kèm: ' + ams.map(a => `${a.documentNumber} (${a.relationKind})`).join('; ') + ']';
+        return { ...e, amendments: ams, summary: e.summary + note, excerpt: (e.excerpt || e.summary) + note };
+      });
     // Official-site links are supplementary references, never SQL-approved publications.
     const referenceEvidence = staff ? [] : catalogEvidence(safeQuestion, String(domain), sqlEvidence.length)
       .filter(e => evidenceMatchesQuestion(safeQuestion, e));

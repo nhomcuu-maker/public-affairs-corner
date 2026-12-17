@@ -24,6 +24,31 @@
         <div class="section-head"><h2>Tổng quan theo module</h2><button id="refresh" type="button">Tải lại</button></div>
         <div id="overview" class="metrics" aria-live="polite"></div>
       </section>
+      <section id="intakeSection" class="panel" hidden>
+        <div class="section-head"><h2>Tiếp nhận văn bản mới (Bước 1)</h2><button id="toggleIntake" type="button">Mở / Thu gọn form</button></div>
+        <form id="intakeForm" class="filters" hidden>
+          <label>Nhóm *<select name="domainCode" id="intakeDomain" required><option value="LEGAL">LEGAL — Pháp luật &amp; Quyền lợi</option><option value="ADMIN">ADMIN — Thủ tục hành chính</option><option value="SCAM">SCAM — Cảnh báo lừa đảo</option></select></label>
+          <label>Danh mục *<select name="categoryId" id="intakeCategory" required></select></label>
+          <label>Mã nghiệp vụ *<input name="businessCode" maxlength="60" minlength="3" required placeholder="VD: ND-123-2026"></label>
+          <label>Số hiệu văn bản *<input name="documentNumber" maxlength="100" minlength="2" required placeholder="VD: 123/2026/NĐ-CP"></label>
+          <label>Cơ quan ban hành *<select name="issuingOrganizationId" id="intakeOrg" required></select></label>
+          <label>Loại văn bản *<select name="documentKind" required><option value="luat">Luật</option><option value="nghi_dinh">Nghị định</option><option value="thong_tu">Thông tư</option><option value="quyet_dinh">Quyết định</option><option value="nghi_quyet">Nghị quyết</option><option value="cong_van">Công văn</option><option value="khac">Khác</option></select></label>
+          <label>Ngày ban hành *<input type="date" name="issuedOn" required></label>
+          <label>Ngày hiệu lực *<input type="date" name="effectiveFrom" required></label>
+          <label>Ngày hết hiệu lực<input type="date" name="effectiveTo"></label>
+          <label class="search">URL nguồn (https://) *<input type="url" name="sourceUrl" maxlength="500" required placeholder="https://congbao.chinhphu.vn/..."></label>
+          <label class="search">Tiêu đề văn bản *<input name="title" maxlength="300" minlength="5" required placeholder="Tên đầy đủ của văn bản / nội dung"></label>
+          <label class="search">Tóm tắt *<textarea name="summary" rows="2" maxlength="2000" minlength="10" required placeholder="Tóm tắt ngắn gọn phạm vi, đối tượng áp dụng..."></textarea></label>
+          <label class="search">Nội dung chính (Markdown) *<textarea name="bodyMarkdown" rows="4" maxlength="20000" minlength="20" required placeholder="Nội dung chi tiết đã đối chiếu với văn bản gốc..."></textarea></label>
+          <label>Quan hệ văn bản<select name="relationKind" id="intakeRelKind"><option value="">Không có quan hệ</option><option value="sua_doi">Sửa đổi</option><option value="bo_sung">Bổ sung</option><option value="thay_the">Thay thế</option><option value="thay_the_mot_phan">Thay thế một phần</option><option value="bai_bo">Bãi bỏ</option><option value="bai_bo_mot_phan">Bãi bỏ một phần</option></select></label>
+          <label class="search">Văn bản bị ảnh hưởng<select name="targetDocumentId" id="intakeTargetDoc" disabled><option value="">-- Chọn văn bản bị ảnh hưởng --</option></select></label>
+          <label class="search">Ghi chú quan hệ<input name="relationNote" maxlength="500" placeholder="VD: Sửa đổi Điều 5..."></label>
+          <label class="tick-label search"><input type="checkbox" name="crossChecked" id="intakeCrossChecked" required> <strong>Đã đối chiếu với bản gốc</strong> (bắt buộc)</label>
+          <button type="button" id="runAutoCheckBtn">Kiểm tra tự động (Bước 2)</button>
+          <button type="submit" class="primary">Tiếp nhận &amp; Lưu bản nháp</button>
+          <div id="intakeStatus" class="search" aria-live="polite"></div>
+        </form>
+      </section>
       <section class="panel">
         <div class="section-head"><h2>Danh sách phiên bản nội dung</h2><span class="hint" id="total"></span></div>
         <form id="filters" class="filters">

@@ -2,7 +2,7 @@
   'use strict';
   const ROLES = new Set(['author','editor','reviewer','publisher','admin']);
   const el = id => document.getElementById(id);
-  const state = { page:1, total:0, loading:false, actor:null, current:null };
+  const state = { page:1, total:0, loading:false, actor:null, current:null, intakeOptions:null };
   function txt(value) { return value === null || value === undefined ? '' : String(value); }
   function element(tag, text, cls) {
     const node = document.createElement(tag);
@@ -61,6 +61,9 @@
     entries(root,'Căn cứ pháp lý',d.legalBases??[],(e,x)=>{add(e,'strong',x.documentNumber+' — '+x.title);add(e,'p',[x.basisRole,x.statusNote].filter(Boolean).join(' · '));});
     entries(root,'Chứng cứ và nguồn',d.evidence??[],(e,x)=>{add(e,'strong',x.sourceTitle+' · Snapshot #'+x.snapshotId);add(e,'p',[x.evidenceRole,x.locator,x.storageKey].filter(Boolean).join(' · '));if(x.snapshotSha256)add(e,'p','SHA-256: '+x.snapshotSha256,'muted');add(e,'p',(x.isVerified===true||x.isVerified===1)?'ĐÃ CÓ XÁC MINH HIỆU LỰC trong CSDL':'CHƯA CÓ XÁC MINH HỢP LỆ trong CSDL (không được coi là nguồn đã kiểm chứng)',(x.isVerified===true||x.isVerified===1)?'verified-note':'error');link(e,x.sourceUrl,'Mở nguồn chính thức ↗');});
     entries(root,'Lịch sử kiểm duyệt',d.history??[],(e,x)=>{add(e,'strong',x.action+' · '+x.fromStatus+' → '+x.toStatus);add(e,'p',[x.actorName,x.reasonNote,x.occurredAt].filter(Boolean).join(' · '));});
+    const histLink=add(root,'a','Xem đầy đủ lịch sử & các phiên bản cũ của văn bản này ↗');
+    histLink.href='./lich-su-van-ban.html?versionId='+encodeURIComponent(d.versionId);
+    histLink.target='_blank';histLink.rel='noopener noreferrer';
     section(root,'Cảnh báo',d.notice);
   }
   async function detail(id){
@@ -251,7 +254,8 @@
     const canReject=d.editorialStatus==='review'&&reviewer;
     const canApprove=d.editorialStatus==='review'&&reviewer&&allVerified;
     const canPublish=d.editorialStatus==='approved'&&publisher&&allVerified;
-    if(canSubmit||canReject||canApprove||canPublish){
+    const canWithdraw=d.editorialStatus==='published'&&publisher;
+    if(canSubmit||canReject||canApprove||canPublish||canWithdraw){
       const note=controls(fields,'Lý do / biên bản đối chiếu (bắt buộc)','textarea','Mô tả kết quả kiểm tra, điều khoản, tài liệu nguồn...','');
       note.maxLength=1000;
       const confirmation=add(fields,'div',undefined,'workflow-confirm');
@@ -281,11 +285,100 @@
       if(canReject) appendButton(actions,'Trả lại chỉnh sửa',()=>action('reject',20,'Trả lại phiên bản này để chỉnh sửa?'));
       if(canApprove) appendButton(actions,'Phê duyệt',()=>action('approve',30,'Xác nhận đã đối chiếu chứng cứ và quy định pháp luật? SQL có thể từ chối nếu nguồn chưa được xác minh.'),'primary');
       if(canPublish) appendButton(actions,'CÔNG BỐ',()=>action('publish',30,'XÁC NHẬN CÔNG BỐ NỘI DUNG RA WEBSITE CÔNG KHAI? Hành động này không thể hoàn tác bằng cách sửa trực tiếp.'),'primary danger');
+      if(canWithdraw) appendButton(actions,'GỠ CÔNG BỐ',()=>action('withdraw',15,'XÁC NHẬN GỠ CÔNG BỐ NỘI DUNG NÀY? Trợ lý AI và tìm kiếm công khai sẽ ngừng sử dụng ngay.'),'danger');
     } else {
       add(fields,'p',d.editorialStatus==='published'
-          ?'Đã công bố. Không được sửa trực tiếp; muốn cập nhật phải tạo phiên bản mới.'
+          ?'Đã công bố. Không được sửa trực tiếp; muốn cập nhật phải tạo phiên bản mới hoặc gỡ công bố.'
           :'Không có thao tác chuyển trạng thái nào phù hợp với tài khoản và phiên bản này. Người tạo/gửi duyệt phải khác người kiểm duyệt; người công bố phải độc lập với người phê duyệt.','muted');
     }
+    if((d.editorialStatus==='published'||d.editorialStatus==='archived')&&writer){
+      const nvBtn=appendButton(fields,'TẠO PHIÊN BẢN MỚI ĐỂ SỬA',async()=>{
+        if(!window.confirm('Tạo phiên bản nháp mới từ phiên bản #'+id+' để cập nhật nội dung?'))return;
+        try{
+          const res=await call('/api/admin/content/'+encodeURIComponent(id)+'/new-version',{method:'POST'});
+          await Promise.all([overview(),list()]);
+          await detail(res.versionId);
+        }catch(err){alert(err.message);}
+      });
+      nvBtn.style.marginTop='8px';
+    }
+  }
+  function filterCategories(){
+    const catSel=el('intakeCategory');if(!catSel||!state.intakeOptions)return;
+    const dom=el('intakeDomain').value;
+    const cats=state.intakeOptions.categories.filter(c=>c.domainCode===dom);
+    catSel.replaceChildren();
+    for(const c of cats){const opt=document.createElement('option');opt.value=String(c.id);opt.textContent=c.name;catSel.append(opt);}
+  }
+  async function loadIntakeOptions(){
+    if(!el('intakeForm'))return;
+    const data=await call('/api/admin/intake-options');
+    state.intakeOptions=data;
+    const orgSel=el('intakeOrg');orgSel.replaceChildren();
+    for(const o of data.organizations){const opt=document.createElement('option');opt.value=String(o.id);opt.textContent=o.name;orgSel.append(opt);}
+    const docSel=el('intakeTargetDoc');docSel.replaceChildren();
+    const blank=document.createElement('option');blank.value='';blank.textContent='-- Chọn văn bản bị ảnh hưởng --';docSel.append(blank);
+    for(const doc of data.documents){const opt=document.createElement('option');opt.value=String(doc.id);opt.textContent=`${doc.documentNumber} — ${doc.title}`;docSel.append(opt);}
+    filterCategories();
+  }
+  function collectIntakePayload(){
+    const form=el('intakeForm');const fd=new FormData(form);
+    return {
+      domainCode:txt(fd.get('domainCode')),
+      categoryId:txt(fd.get('categoryId')),
+      businessCode:txt(fd.get('businessCode')),
+      documentNumber:txt(fd.get('documentNumber')),
+      issuingOrganizationId:txt(fd.get('issuingOrganizationId')),
+      documentKind:txt(fd.get('documentKind')),
+      issuedOn:txt(fd.get('issuedOn')),
+      effectiveFrom:txt(fd.get('effectiveFrom')),
+      effectiveTo:txt(fd.get('effectiveTo'))||null,
+      sourceUrl:txt(fd.get('sourceUrl')),
+      title:txt(fd.get('title')),
+      summary:txt(fd.get('summary')),
+      bodyMarkdown:txt(fd.get('bodyMarkdown')),
+      relationKind:txt(fd.get('relationKind')).trim(),
+      targetDocumentId:txt(fd.get('targetDocumentId')).trim()||null,
+      relationNote:txt(fd.get('relationNote')),
+      crossChecked:!!el('intakeCrossChecked')?.checked,
+    };
+  }
+  async function runPreAutoCheck(){
+    const box=el('intakeStatus');box.replaceChildren();
+    const payload=collectIntakePayload();
+    // Tính SHA-256 trên trình duyệt từ nội dung để kiểm tra tự động trước khi gửi
+    const enc=new TextEncoder().encode(`${payload.title}\n${payload.summary}\n${payload.bodyMarkdown}`);
+    const hashBuf=await crypto.subtle.digest('SHA-256',enc);
+    payload.sha256=Array.from(new Uint8Array(hashBuf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    try{
+      const res=await call('/api/admin/content/auto-check',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
+      if(res.passed){
+        const risk=await call('/api/admin/content/classify-risk',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({
+          domainCode:payload.domainCode,sourceUrl:payload.sourceUrl,autoCheckStatus:res.status,
+          relationKind:payload.relationKind,affectedCount:(res.affectedDocuments||[]).length,effectiveFrom:payload.effectiveFrom
+        })});
+        const aff=res.affectedDocuments?.length
+          ? ` | Ảnh hưởng ${res.affectedDocuments.length} văn bản cũ: `+res.affectedDocuments.map(d=>`${d.documentNumber} (${d.reason})`).join('; ')
+          : '';
+        const msg=`Bước 2 ĐẠT · Bước 3: Rủi ro ${risk.riskLevel==='thap'?'THẤP (luồng nhanh → đi thẳng phê duyệt)':'CAO (vào hàng chờ Kiểm duyệt viên)'} — ${risk.reasons.join('; ')}${aff}`;
+        box.replaceChildren(element('p',msg,risk.riskLevel==='thap'?'verified-note':'notice'));
+      }else{
+        box.replaceChildren(element('div','Không đạt kiểm tra tự động: '+res.reasons.join(' | '),'error'));
+      }
+    }catch(err){showError(box,err);}
+  }
+  async function submitIntake(e){
+    e.preventDefault();
+    const form=el('intakeForm');const box=el('intakeStatus');box.replaceChildren();
+    const payload=collectIntakePayload();
+    if(payload.relationKind&&!payload.targetDocumentId){showError(box,new Error('Vui lòng chọn văn bản bị ảnh hưởng.'));return;}
+    try{
+      const res=await call('/api/admin/content/intake',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
+      box.replaceChildren(element('p',`Đã tiếp nhận thành công! Phiên bản #${res.versionId}, văn bản #${res.documentId} (trạng thái: ${res.status}).`,'verified-note'));
+      form.reset();filterCategories();el('intakeTargetDoc').disabled=true;
+      await Promise.all([overview(),list(),loadIntakeOptions()]);
+      await detail(res.versionId);
+    }catch(err){showError(box,err);}
   }
   async function init(){
     try {
@@ -295,13 +388,22 @@
       el('whoami').textContent=info.user.displayName+' · '+info.user.roles.join(', ');
       el('gate').hidden=true;el('workspace').hidden=false;
       el('logout').hidden=false;
+      const canWrite=info.user.roles.some(r=>['author','editor','admin'].includes(r));
+      if(canWrite&&el('intakeSection')){
+        el('intakeSection').hidden=false;
+        el('toggleIntake').addEventListener('click',()=>{el('intakeForm').hidden=!el('intakeForm').hidden;});
+        el('intakeDomain').addEventListener('change',filterCategories);
+        el('intakeRelKind').addEventListener('change',()=>{el('intakeTargetDoc').disabled=!el('intakeRelKind').value;});
+        el('intakeForm').addEventListener('submit',submitIntake);
+        if(el('runAutoCheckBtn'))el('runAutoCheckBtn').addEventListener('click',runPreAutoCheck);
+      }
       el('logout').addEventListener('click',async()=>{try{await call('/api/auth/logout',{method:'POST'});location.assign('/login.html');}catch(e){alert(e.message);}});
       el('filters').addEventListener('submit',e=>{e.preventDefault();state.page=1;list();});
       el('refresh').addEventListener('click',()=>{overview();list();});
       el('previous').addEventListener('click',()=>{if(state.page>1){state.page--;list();}});
       el('next').addEventListener('click',()=>{if(state.page*20<state.total){state.page++;list();}});
       el('closeDetail').addEventListener('click',()=>{el('detailPanel').hidden=true;});
-      await Promise.all([overview(),list()]);
+      await Promise.all([overview(),list(),canWrite?loadIntakeOptions():Promise.resolve()]);
     } catch(err) {
       const gate=el('gate');gate.replaceChildren();showError(gate,err);
       const a=add(gate,'a',err.status===401?'Đến trang đăng nhập':'Về trang chủ');a.href=err.status===401?'/login.html':'/index.html';

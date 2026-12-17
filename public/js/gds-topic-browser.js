@@ -124,11 +124,49 @@
     dialog.append(close,node('h2','',item.title),node('p','',item.summary||''),node('p','', 'Đang tải nội dung và nguồn xác minh…'));dialog.showModal();
     void readJSON('/api/content/'+encodeURIComponent(item.businessCode)).then(d=>{
       if(!dialog.open)return;
-      dialog.replaceChildren(close,node('h2','',d.title),node('p','',d.summary||''),node('p','',d.bodyMarkdown||'Chưa có nội dung chi tiết.'));
+      dialog.replaceChildren(close,node('h2','',d.title));
+      if(d.validity&&(d.validity.notice||(d.validity.relatedDocuments&&d.validity.relatedDocuments.length))){
+        const box=node('div','notice');
+        box.append(node('strong','',d.validity.label||'Thông báo hiệu lực'));
+        if(d.validity.notice)box.append(node('p','',d.validity.notice));
+        for(const rel of (d.validity.relatedDocuments||[])){
+          const label=`${rel.documentNumber} — ${rel.title} (${rel.relationKind}${rel.effectiveOn?', hiệu lực '+rel.effectiveOn:''})`;
+          if(rel.businessCode){
+            const a=node('a','',label+' ↗');a.href='?code='+encodeURIComponent(rel.businessCode);
+            box.append(a,node('p','',''));
+          }else if(rel.url){
+            const a=node('a','',label+' ↗');a.href=validUrl(rel.url);a.target='_blank';a.rel='noopener noreferrer';
+            box.append(a,node('p','',''));
+          }else{
+            box.append(node('p','',label));
+          }
+        }
+        dialog.append(box);
+      }
+      dialog.append(node('p','',d.summary||''),node('p','',d.bodyMarkdown||'Chưa có nội dung chi tiết.'));
       const list=Array.isArray(d.sources)?d.sources:[];
       if(list.length){dialog.append(node('h3','','Nguồn đã xác minh'));
         for(const s of list){try{const u=new URL(s.url);if(u.protocol!=='https:')continue;const a=node('a','',s.title||u.hostname);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';dialog.append(a,node('p','',''));}catch(_){}}
       }else dialog.append(node('p','','Chưa có nguồn đủ điều kiện hiển thị.'));
+      const repBtn=node('button','','Báo sai / Hết hiệu lực');repBtn.type='button';
+      const repForm=document.createElement('form');repForm.hidden=true;
+      const sel=document.createElement('select');
+      for(const [val,lbl] of [['outdated','Hết hiệu lực / Đã thay thế'],['incorrect','Nội dung chưa chính xác'],['missing_source','Thiếu nguồn chính thức'],['unclear','Khó hiểu'],['other','Lý do khác']]){const o=document.createElement('option');o.value=val;o.textContent=lbl;sel.append(o);}
+      const txtArea=document.createElement('textarea');txtArea.rows=2;txtArea.placeholder='Mô tả ngắn gọn lỗi sai (không nhập SĐT, CCCD, email)...';
+      const sendBtn=node('button','','Gửi báo sai');sendBtn.type='submit';
+      const repMsg=node('p','','');
+      repForm.append(sel,txtArea,sendBtn,repMsg);
+      repBtn.addEventListener('click',()=>{repForm.hidden=!repForm.hidden;});
+      repForm.addEventListener('submit',async ev=>{
+        ev.preventDefault();repMsg.textContent='Đang gửi...';
+        try{
+          const res=await fetch('/api/content/'+encodeURIComponent(item.businessCode)+'/report',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({reasonKind:sel.value,reportText:txtArea.value.trim()})});
+          const data=await res.json().catch(()=>({}));
+          if(!res.ok)throw new Error(data.message||'Không gửi được');
+          repMsg.textContent='Đã tiếp nhận báo sai (mã #'+data.reportId+'). Cảm ơn bạn!';txtArea.value='';
+        }catch(err){repMsg.textContent=err.message;}
+      });
+      dialog.append(repBtn,repForm);
     }).catch(err=>{if(dialog.open)dialog.append(node('p','','Không thể đọc chi tiết ('+err.message+').'));});
   }
   async function loadResults(){

@@ -1,0 +1,122 @@
+{
+  "sourceFile": "data/eval100/questions_100.csv",
+  "totalQuestions": 100,
+  "topics": [
+    {
+      "stt": 1,
+      "knowledgeDomain": "Cư trú",
+      "questionCount": 6,
+      "primaryDomain": "ADMIN",
+      "secondaryDomain": null,
+      "sqlCategoryCode": "CU_TRU_GIAY_TO",
+      "ragTopics": ["cu-tru"],
+      "note": "Đăng ký thường trú, tạm trú, tách hộ, xác nhận cư trú"
+    },
+    {
+      "stt": 2,
+      "knowledgeDomain": "Căn cước",
+      "questionCount": 6,
+      "primaryDomain": "ADMIN",
+      "secondaryDomain": null,
+      "sqlCategoryCode": "CU_TRU_GIAY_TO",
+      "ragTopics": ["cu-tru"],
+      "note": "Cấp, đổi, cấp lại thẻ Căn cước / định danh điện tử VNeID"
+    },
+    {
+      "stt": 3,
+      "knowledgeDomain": "Hộ tịch",
+      "questionCount": 6,
+      "primaryDomain": "ADMIN",
+      "secondaryDomain": "LEGAL",
+      "sqlCategoryCode": "HO_CHIEU_HO_TICH",
+      "ragTopics": ["con-nho", "hon-nhan", "tu-vong"],
+      "note": "Khai sinh, kết hôn, khai tử, trích lục hộ tịch"
+    },
+    {
+      "stt": 4,
+      "knowledgeDomain": "Đất đai",
+      "questionCount": 6,
+      "primaryDomain": "LEGAL",
+      "secondaryDomain": "ADMIN",
+      "sqlCategoryCode": "DAT_DAI",
+      "ragTopics": ["dat-dai"],
+      "note": "Quyền sử dụng đất, cấp sổ đỏ, chuyển nhượng, tách thửa"
+    },
+    {
+      "stt": 5,
+      "knowledgeDomain": "Xây dựng",
+      "questionCount": 6,
+      "primaryDomain": "ADMIN",
+      "secondaryDomain": "LEGAL",
+      "sqlCategoryCode": "DICH_VU_CONG",
+      "ragTopics": ["dat-dai"],
+      "note": "Giấy phép xây dựng nhà ở, hoàn công, quy định xây dựng"
+    },
+    {
+      "stt": 6,
+      "knowledgeDomain": "Lao động",
+      "questionCount": 6,
+      "primaryDomain": "LEGAL",
+      "secondaryDomain": "ADMIN",
+      "sqlCategoryCode": "LAO_DONG",
+      "ragTopics": ["lao-dong", "viec-lam"],
+      "note": "Hợp đồng lao động, tiền lương, nghỉ phép, trợ cấp thất nghiệp"
+    },
+    {
+      "stt": 7,
+      "knowledgeDomain": "Bảo hiểm xã hội",
+      "questionCount": 6,
+      "primaryDomain": "LEGAL",
+      "secondaryDomain": "ADMIN",
+      "sqlCategoryCode": "LAO_DONG",
+      "ragTopics": ["huu-tri", "viec-lam"],
+      "note": "Chế độ hưu trí, thai sản, ốm đau, BHXH một lần và thủ tục hưởng"
+    },
+    {
+      "stt": 8,
+      "knowledgeDomain": "Bảo hiểm y tế",
+      "questionCount": 6,
+      "primaryDomain": "LEGAL",
+      "secondaryDomain": "ADMIN",
+      "sqlCategoryCode": "DAN_SU",
+      "ragTopics": ["y-te"],
+      "note": "Quyền lợi khám chữa bệnh BHYT, mức hưởng, cấp/gia hạn thẻ"
+    },
+    {
+      "stt": 9,
+      "knowledgeDomain": "Giáo dục",
+      "questionCount": 6,
+      "primaryDomain": "ADMIN",
+      "secondaryDomain": "LEGAL",
+      "sqlCategoryCode": "DICH_VU_CONG",
+      "ragTopics": ["hoc-tap"],
+      "note": "Tuyển sinh, chuyển trường, miễn giảm học phí, chính sách học tập"
+    },
+    {
+      "stt": 10,
+      "knowledgeDomain": "An sinh xã hội",
+      "questionCount": 6,
+      "primaryDomain": "LEGAL",
+      "secondaryDomain": "ADMIN",
+      "sqlCategoryCode": "DAN_SU",
+      "ragTopics": ["huu-tri", "con-nho"],
+      "note": "Trợ giúp xã hội, hỗ trợ người cao tuổi, trẻ em, hộ nghèo"
+    }
+  ],
+  "specialGroups": [
+    {
+      "knowledgeDomain": "An toàn / phòng chống lừa đảo",
+      "questionCount": 20,
+      "primaryDomain": "SCAM",
+      "sqlCategoryCodes": ["GIA_DANH", "LINK_GIA", "TUYEN_DUNG"],
+      "note": "Nhóm D: giả danh cơ quan nhà nước, link giả, sơ cứu lộ OTP/chuyển tiền"
+    },
+    {
+      "knowledgeDomain": "Ngoài phạm vi / kiểm chứng",
+      "questionCount": 20,
+      "primaryDomain": "OUT_OF_SCOPE",
+      "sqlCategoryCodes": [],
+      "note": "Nhóm E: từ chối bịa đặt, yêu cầu kiểm chứng nguồn hoặc làm rõ câu hỏi"
+    }
+  ]
+}

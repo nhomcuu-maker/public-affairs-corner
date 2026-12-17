@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lịch sử phiên bản văn bản | Góc Dân Sinh</title>
+  <link rel="stylesheet" href="./css/gds-admin.css">
+  <script defer src="./js/gds-history.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">GDS</span> GÓC DÂN SINH</a>
+    <div class="top-actions"><span id="whoami">Đang kiểm tra quyền...</span><a href="./admin.html">Quản trị nội dung</a></div>
+  </header>
+  <main class="shell">
+    <div class="heading">
+      <div><p class="eyebrow">LƯU TRỮ &amp; TRUY VẾT</p><h1 id="docTitle">Lịch sử văn bản</h1><p id="docMeta" class="muted"></p></div>
+      <span class="pill">PHIÊN BẢN CŨ &amp; LỊCH SỬ THAO TÁC</span>
+    </div>
+    <section id="gate" class="panel" aria-live="polite">Đang tải lịch sử văn bản...</section>
+    <div id="content" hidden>
+      <section class="panel">
+        <div class="section-head"><h2>Tất cả phiên bản đã lưu</h2><span class="hint" id="verCount"></span></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Phiên bản</th><th>Tiêu đề</th><th>Trạng thái</th><th>Thay thế bản</th><th>Người tạo / Duyệt</th><th>Thời điểm</th></tr></thead>
+            <tbody id="versionsBody"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><h2>Nhật ký thao tác (không xóa)</h2><span class="hint" id="evtCount"></span></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Thời điểm</th><th>Phiên bản</th><th>Thao tác</th><th>Trạng thái</th><th>Người thực hiện</th><th>Ghi chú / Lý do</th></tr></thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>Góc Dân Sinh · Lưu trữ đầy đủ phiên bản cũ và nhật ký truy vết thao tác.</footer>
+</body>
+</html>

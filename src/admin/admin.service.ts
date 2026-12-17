@@ -29,6 +29,57 @@ export class AdminService {
     return { database: 'GocDanSinh', rows: result.recordset, notice: 'Số phiên bản theo trạng thái; không phải số bài đã công bố' };
   }
 
+  async intakeOptions() {
+    const d = this.db.dialect;
+    const [orgs, cats, docs] = await Promise.all([
+      this.db.request().query(`SELECT id, name FROM ${d.tbl('organization')} ORDER BY id;`),
+      this.db.request().query(`
+        SELECT c.id, d.code AS "domainCode", c.code, c.name
+        FROM ${d.tbl('category')} c
+        JOIN ${d.tbl('domain')} d ON d.id=c.domain_id
+        WHERE c.is_active=${d.isPg ? 'TRUE' : '1'}
+        ORDER BY c.id;
+      `),
+      this.db.request().query(`
+        SELECT id, document_number AS "documentNumber", title
+        FROM ${d.tbl('legal_document')}
+        ORDER BY id DESC;
+      `),
+    ]);
+    return {
+      organizations: orgs.recordset,
+      categories: cats.recordset,
+      documents: docs.recordset,
+    };
+  }
+
+  async postReviewReport() {
+    const d = this.db.dialect;
+    await this.db.request().query(
+      d.isPg ? `SELECT usp_refresh_legal_validity(NULL);` : `EXEC dbo.usp_refresh_legal_validity @as_of=NULL;`
+    );
+    const [dueRes, repRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT target_kind AS "targetKind", target_id AS "targetId", target_title AS "targetTitle",
+               due_on AS "dueOn", open_notices AS "openNotices"
+        FROM ${d.tbl('v_post_review_due')}
+        ORDER BY due_on ASC;
+      `),
+      this.db.request().query(`
+        SELECT cr.id, cr.version_id AS "versionId", cr.reason_kind AS "reasonKind",
+               cr.report_text AS "reportText", cr.report_status AS "reportStatus", cr.created_at AS "createdAt"
+        FROM ${d.tbl('content_report')} cr
+        WHERE cr.report_status IN ('pending', 'reviewing')
+        ORDER BY cr.created_at DESC;
+      `),
+    ]);
+    return {
+      generatedAt: new Date().toISOString(),
+      dueItems: dueRes.recordset,
+      pendingReports: repRes.recordset,
+    };
+  }
+
   async list(params: { domain?: string; status?: string; q?: string; page?: string }) {
     const domain = (params.domain ?? '').trim().toUpperCase();
     const status = (params.status ?? '').trim().toLowerCase();
@@ -203,5 +254,54 @@ export class AdminService {
     return { ...main, ...specific, legalBases:legal.recordset,
       evidence:evidence.recordset, history: history.recordset,
       notice: main.editorialStatus === 'published' ? 'NỘI DUNG ĐÃ CÔNG BỐ — KHÔNG SỬA TRỰC TIẾP' : 'DỮ LIỆU NỘI BỘ — CHỈ CÔNG BỐ SAU KHI KIỂM CHỨNG' };
+  }
+
+  async itemHistory(raw: string) {
+    const versionId = ensureVersionId(raw);
+    const d = this.db.dialect;
+    const itemRes = await this.db.request().input('id', sql.BigInt, versionId).query(`
+      SELECT ${d.top1Head} ki.id AS "itemId", ki.business_code AS "businessCode",
+             ki.canonical_title AS "canonicalTitle", dom.code AS "domainCode"
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} dom ON dom.id = ki.domain_id
+      WHERE kv.id = @id ${d.limit1Tail};
+    `);
+    const item = itemRes.recordset[0] as { itemId?: number; businessCode?: string; canonicalTitle?: string; domainCode?: string } | undefined;
+    if (!item?.itemId) throw new NotFoundException('Không tìm thấy tài liệu');
+
+    const [versionsRes, eventsRes] = await Promise.all([
+      this.db.request().input('itemId', sql.BigInt, Number(item.itemId)).query(`
+        SELECT kv.id AS "versionId", kv.version_no AS "versionNo", kv.title,
+               kv.editorial_status AS "editorialStatus",
+               kv.supersedes_version_id AS "supersedesVersionId",
+               kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
+               kv.created_at AS "createdAt", kv.approved_at AS "approvedAt",
+               kv.published_at AS "publishedAt", kv.withdrawn_at AS "withdrawnAt",
+               au.display_name AS "createdByName", ap.display_name AS "approvedByName"
+        FROM ${d.tbl('knowledge_version')} kv
+        LEFT JOIN ${d.tbl('app_user')} au ON au.id = kv.created_by
+        LEFT JOIN ${d.tbl('app_user')} ap ON ap.id = kv.approved_by
+        WHERE kv.item_id = @itemId
+        ORDER BY kv.version_no DESC, kv.id DESC;
+      `),
+      this.db.request().input('itemId', sql.BigInt, Number(item.itemId)).query(`
+        SELECT me.id, me.version_id AS "versionId", kv.version_no AS "versionNo",
+               me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
+               me.reason_note AS "reasonNote", me.occurred_at AS "occurredAt",
+               au.display_name AS "actorName"
+        FROM ${d.tbl('moderation_event')} me
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.id = me.version_id
+        LEFT JOIN ${d.tbl('app_user')} au ON au.id = me.actor_id
+        WHERE kv.item_id = @itemId
+        ORDER BY me.occurred_at DESC, me.id DESC;
+      `),
+    ]);
+
+    return {
+      item,
+      versions: versionsRes.recordset,
+      events: eventsRes.recordset,
+    };
   }
 }

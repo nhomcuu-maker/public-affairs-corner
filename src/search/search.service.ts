@@ -58,7 +58,58 @@ export class SearchService {
       FROM eligible WHERE rn=1 ORDER BY "createdAt" DESC,"versionId" DESC
       ${d.limitTail(MAX_CANDIDATES)};
     `);
-    const rows = candidatesResult.recordset as SearchRow[];
+    const rowsRaw = candidatesResult.recordset as SearchRow[];
+    const amendmentsMap = new Map<number, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
+    let rows = rowsRaw;
+    if (!staff && rowsRaw.length) {
+      try {
+        const valRes = await this.db.request().query(`
+          SELECT kbd.knowledge_version_id AS "versionId",
+                 ld.validity_status AS "validityStatus",
+                 fd.document_number AS "newDocNumber",
+                 fd.title AS "newTitle",
+                 r.relation_kind AS "relationKind",
+                 r.effective_on AS "effectiveOn"
+          FROM ${d.tbl('knowledge_basis_document')} kbd
+          JOIN ${d.tbl('legal_document')} ld ON ld.id = kbd.legal_document_id
+          LEFT JOIN ${d.tbl('legal_document_relation')} r ON r.to_document_id = ld.id
+          LEFT JOIN ${d.tbl('legal_document')} fd ON fd.id = r.from_document_id
+          WHERE ld.validity_status IS NOT NULL;
+        `);
+        const expiredVersions = new Set<number>();
+        for (const vr of valRes.recordset as Array<{
+          versionId: number;
+          validityStatus?: string;
+          newDocNumber?: string;
+          newTitle?: string;
+          relationKind?: string;
+          effectiveOn?: string | Date;
+        }>) {
+          const vid = Number(vr.versionId);
+          if (vr.validityStatus === 'het_hieu_luc' || vr.validityStatus === 'ngung_hieu_luc') {
+            expiredVersions.add(vid);
+          } else if (
+            vr.newDocNumber &&
+            (vr.validityStatus === 'het_hieu_luc_mot_phan' ||
+              ['sua_doi', 'bo_sung', 'thay_the_mot_phan', 'bai_bo_mot_phan'].includes(String(vr.relationKind ?? '')))
+          ) {
+            const arr = amendmentsMap.get(vid) ?? [];
+            arr.push({
+              documentNumber: String(vr.newDocNumber),
+              title: String(vr.newTitle ?? ''),
+              relationKind: String(vr.relationKind ?? ''),
+              effectiveOn: vr.effectiveOn ? String(vr.effectiveOn).slice(0, 10) : '',
+            });
+            amendmentsMap.set(vid, arr);
+          }
+        }
+        if (expiredVersions.size) {
+          rows = rowsRaw.filter((r) => !expiredVersions.has(Number(r.versionId)));
+        }
+      } catch {
+        // Older schema or unit-test mock without validity_status; continue safely.
+      }
+    }
 
     // Only relationships whose BOTH endpoints passed the same visibility policy survive.
     // The SQL query itself returns no end-user output until the graph is restricted.
@@ -114,6 +165,7 @@ const displayed = [...graph.primary, ...graph.related];
       effectiveTo: item.effectiveTo, publishedAt: item.publishedAt,
       score: item.score, matchedTerms: item.hits,
       sources: refs.get(Number(item.versionId)) ?? [],
+      amendments: amendmentsMap.get(Number(item.versionId)) ?? [],
     });
 
     return {

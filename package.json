@@ -40,7 +40,8 @@
     "official:sync": "node tools/source/sync-official-feed.cjs --apply && node tools/source/official-public-library.cjs --apply --download-pdf",
     "test:official-library": "node tools/test-official-public-library.cjs",
     "test:sql-feedback-status-live": "node tools/sql-test/q-db-02-harness.cjs",
-    "test:db-postgres": "node tools/db/kiem-thu-postgres.mjs"
+    "test:db-postgres": "node tools/db/kiem-thu-postgres.mjs",
+    "post-review": "node tools/db/run-post-review.cjs"
   },
   "engines": {
     "node": ">=20"

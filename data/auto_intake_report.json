@@ -1,0 +1,143 @@
+{
+  "collectedAt": "2026-12-17T02:46:14.355Z",
+  "db": "GocDanSinh_Demo",
+  "total": 9,
+  "results": [
+    {
+      "id": 1,
+      "businessCode": "AUTO-SRC-01-CONGBAO-74-2025",
+      "url": "https://congbao.chinhphu.vn/van-ban/luat-so-74-2025-qh15-45562.htm",
+      "kind": "html",
+      "sha256": "ab25fbf387af96c482c718dc2c8884458dcb692a54fe832678e2565a2e7e432f",
+      "bytes": 147451,
+      "usedOcr": false,
+      "extractedChars": 7972,
+      "title": "Luật số 74/2025/QH15 luật Việc làm.",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 3
+      }
+    },
+    {
+      "id": 2,
+      "businessCode": "AUTO-SRC-02-PDF-74-2025",
+      "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2025/7/74qh15.signed.pdf",
+      "kind": "pdf",
+      "extractWarning": "SyntaxError: Unexpected token 'w', \"warning: T\"... is not valid JSON",
+      "sha256": "64bc8c066afea584cd661d040b5e12996e797a9dc7460f1a0c12181d98f7e3c7",
+      "bytes": 1230315,
+      "usedOcr": false,
+      "extractedChars": 0,
+      "title": "Luật số 74/2025/QH15 (Bản PDF ký số)",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 4
+      }
+    },
+    {
+      "id": 3,
+      "businessCode": "AUTO-SRC-03-VANBAN-CP",
+      "url": "https://vanban.chinhphu.vn/",
+      "kind": "html",
+      "sha256": "a26432d49df91d00991e39a9b98ef51944698a4a67ccc5605fda226c0e696708",
+      "bytes": 271552,
+      "usedOcr": false,
+      "extractedChars": 36120,
+      "title": "Cổng Thông tin điện tử Chính phủ",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 5
+      }
+    },
+    {
+      "id": 4,
+      "businessCode": "AUTO-SRC-04-CHINHPHU-DOC",
+      "url": "https://chinhphu.vn/?docid=198540&pageid=27160",
+      "kind": "html",
+      "sha256": "a101ca3a5520b3ad8b534431e7a327f9e4edc5ac6daca7105b5e2bdc4fde7b00",
+      "bytes": 82892,
+      "usedOcr": false,
+      "extractedChars": 3697,
+      "title": "Luật số 45/2019/QH14 của Quốc hội: Bộ Luật Lao động",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 6
+      }
+    },
+    {
+      "id": 5,
+      "businessCode": "AUTO-SRC-05-VBPL-BTP",
+      "url": "https://vbpl.vn/",
+      "kind": "html",
+      "sha256": "38a5a2abaa84577fa09a36687c19289f0cd56bcba87839f56825bdf8bac03cdd",
+      "bytes": 82183,
+      "usedOcr": false,
+      "extractedChars": 289,
+      "title": "Trang chủ | CSDL quốc gia về pháp luật",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 7
+      }
+    },
+    {
+      "id": 6,
+      "businessCode": "AUTO-SRC-06-DVC-QUOCGIA",
+      "url": "https://dichvucong.gov.vn/p/home/dvc-trang-chu-cong-dan.html",
+      "kind": "html",
+      "sha256": "39fcea5cba7e56d28db516d340531ede41c73ad124598ec400e73af6ed90be08",
+      "bytes": 5222,
+      "usedOcr": false,
+      "extractedChars": 67,
+      "title": "Cổng Dịch vụ công Quốc gia - Trung tâm dữ liệu quốc gia, Bộ Công an",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 8
+      }
+    },
+    {
+      "id": 7,
+      "businessCode": "AUTO-SRC-07-TTHC-1014748",
+      "url": "https://vpcp.dichvucong.gov.vn/p/home/dvc-chi-tiet-thu-tuc-hanh-chinh.html?ma_thu_tuc=1.014748",
+      "kind": "html",
+      "sha256": "92394dcfe8a5a8f864603ac4ff551d9b0a711d935182b3bbf20caf957ebc8f0c",
+      "bytes": 77409,
+      "usedOcr": false,
+      "extractedChars": 17402,
+      "title": "Cổng Dịch vụ c&ocirc;ng Quốc gia",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 9
+      }
+    },
+    {
+      "id": 8,
+      "businessCode": "AUTO-SRC-08-BHXH-25391",
+      "url": "https://baohiemxahoi.gov.vn/tintuc/Pages/hoat-dong-he-thong-bao-hiem-xa-hoi.aspx?CateID=52&ItemID=25391",
+      "kind": "html",
+      "sha256": "9e7b18216f6b6d7a27c454c900c9f843dcf59cdc9e41d643075cb30aff0db407",
+      "bytes": 136970,
+      "usedOcr": false,
+      "extractedChars": 9240,
+      "title": "Hoạt động hệ thống Bảo Hiểm Xã Hội",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 10
+      }
+    },
+    {
+      "id": 9,
+      "businessCode": "AUTO-SRC-09-BHXH-24971",
+      "url": "https://baohiemxahoi.gov.vn/tintuc/Pages/hoat-dong-he-thong-bao-hiem-xa-hoi.aspx?CateID=52&itemID=24971",
+      "kind": "html",
+      "sha256": "f156391ae0c62dec211b84285eb5b7ccfcfd364a8171a7c18b2b15acb8c369a8",
+      "bytes": 137456,
+      "usedOcr": false,
+      "extractedChars": 8787,
+      "title": "Hoạt động hệ thống Bảo Hiểm Xã Hội",
+      "result": {
+        "status": "DUPLICATE_SKIPPED",
+        "existingId": 11
+      }
+    }
+  ]
+}

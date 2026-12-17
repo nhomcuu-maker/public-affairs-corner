@@ -103,10 +103,10 @@ export class EvidenceIntakeService {
     if (!actor.roles.some(r=>['editor','admin'].includes(r)) && actor.id!==ctx.createdBy)
       throw new ForbiddenException('Không có quyền biên tập bài viết này');
     const source=await this.db.request().input('item',sql.BigInt,ctx.itemId).input('source',sql.BigInt,sourceId).query(`
-      SELECT src.canonical_url AS url
-      FROM knowledge_source_candidate k JOIN source src ON src.id=k.source_id
+      SELECT ${this.db.dialect.top1Head} src.canonical_url AS url
+      FROM ${this.db.dialect.tbl('knowledge_source_candidate')} k JOIN ${this.db.dialect.tbl('source')} src ON src.id=k.source_id
       WHERE k.item_id=@item AND k.source_id=@source AND src.archived_at IS NULL
-      LIMIT 1;
+      ${this.db.dialect.limit1Tail};
     `);
     if (!source.recordset.length) throw new BadRequestException('Nguồn chưa được đề xuất cho bài viết này');
     const officialUrl=String(source.recordset[0].url ?? '');
@@ -204,14 +204,14 @@ export class EvidenceIntakeService {
     if(ctx.createdBy===actor.id || ctx.submittedBy===actor.id)
       throw new ForbiddenException('Người biên tập/gửi duyệt không được tự xác minh');
     const result=await this.db.request().input('v',sql.BigInt,version).input('snapshot',sql.BigInt,snapshot).query(`
-      SELECT fa.storage_key AS "storageKey", fa.sha256 AS "originalHash", fa.size_bytes AS "sizeBytes",
+      SELECT ${this.db.dialect.top1Head} fa.storage_key AS "storageKey", fa.sha256 AS "originalHash", fa.size_bytes AS "sizeBytes",
         s.canonical_url AS "officialUrl", ss.content_sha256 AS "snapshotHash"
-      FROM knowledge_version_source ks
-      JOIN source_snapshot ss ON ss.id=ks.snapshot_id
-      JOIN source s ON s.id=ss.source_id
-      JOIN file_asset fa ON fa.id=ss.file_asset_id
+      FROM ${this.db.dialect.tbl('knowledge_version_source')} ks
+      JOIN ${this.db.dialect.tbl('source_snapshot')} ss ON ss.id=ks.snapshot_id
+      JOIN ${this.db.dialect.tbl('source')} s ON s.id=ss.source_id
+      JOIN ${this.db.dialect.tbl('file_asset')} fa ON fa.id=ss.file_asset_id
       WHERE ks.version_id=@v AND ks.snapshot_id=@snapshot
-      LIMIT 1;
+      ${this.db.dialect.limit1Tail};
     `);
     if (!result.recordset.length) throw new NotFoundException('Snapshot chưa liên kết bài viết');
     const f=result.recordset[0] as { storageKey: string; originalHash: Buffer; sizeBytes: number; officialUrl: string | null; snapshotHash: Buffer };

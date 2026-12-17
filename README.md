@@ -36,6 +36,11 @@ Khi dựng mới CSDL `GocDanSinh` trong SSMS, chạy theo đúng thứ tự mig
 5. `sql/10_Tao_Bang_Phan_Hoi_Tro_Ly.sql` — bảng lưu phản hồi trợ lý (không lưu PII).
 6. `sql/11_Schema_Bo_Sung_RSS.sql` — bảng hàng chờ đồng bộ nguồn Công báo (`official_feed_entry`, `official_feed_snapshot`).
 7. `sql/12_Mo_Rong_Trang_Thai_Phan_Hoi.sql` — chạy sau `sql/10` và `sql/11` để nâng cấp ràng buộc `CK_assistant_feedback_status` trên database đã có lên đủ 8 trạng thái đồng bộ với backend (an toàn chạy lại nhiều lần; tự `SKIP` nếu bảng chưa tồn tại).
+8. `sql/13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql` — quy trình 5 bước, quản lý hiệu lực văn bản, hậu kiểm, đồng ý và xoá hội thoại, vai trò `viewer`.
+
+## 2.2. Dựng và chạy DB demo (`GocDanSinh_Demo`) trên máy khác
+
+Để cài đặt và chạy thử trên một máy Windows khác mà không đụng vào database thật `GocDanSinh`, xem hướng dẫn chi tiết từng bước tại [docs/CAI_DAT_DB_DEMO.md](docs/CAI_DAT_DB_DEMO.md).
 
 - **Các script chỉ đọc (READ_ONLY, chạy nhiều lần không sửa dữ liệu):** `sql/02_GocDanSinh_Kiem_Tra_Toan_Bo.sql`, `sql/08_Kiem_Tra_Tri_Thuc_READ_ONLY.sql`, `sql/09_Kiem_Tra_Tim_Kiem_READ_ONLY.sql`.
 - **Các script tùy chọn / thử nghiệm:** `sql/05_GocDanSinh_TuyChon_CapVaiTroNhanSu.sql`, `sql/06_Kiem_Thu_Xac_Thuc_ROLLBACK.sql` (tự rollback), `sql/Danh_Muc_Tinh_Thanh_2025.sql`, `sql/Cap_Nhat_Du_Lieu_Thu_Tuc_That_Nghiep_2026.sql`.

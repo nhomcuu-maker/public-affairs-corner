@@ -1,0 +1,124 @@
+{
+  "generatedAt": "2026-12-17T06:49:43.089Z",
+  "db": "GocDanSinh_Demo",
+  "total": 9,
+  "results": [
+    {
+      "id": 1,
+      "code": "SCAM-SRC-01-MPS",
+      "channel": "Bộ Công an",
+      "url": "https://www.mps.gov.vn/",
+      "title": "Cổng Thông tin điện tử Bộ Công an",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 27
+      }
+    },
+    {
+      "id": 2,
+      "code": "SCAM-SRC-02-BOCONGAN",
+      "channel": "Cổng Bộ Công an",
+      "url": "https://bocongan.gov.vn/",
+      "title": "Cổng Thông tin điện tử Bộ Công an",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 28
+      }
+    },
+    {
+      "id": 3,
+      "code": "SCAM-SRC-03-CA-TPHCM",
+      "channel": "Công an TP.HCM",
+      "url": "https://congan.hochiminhcity.gov.vn/",
+      "title": "Cổng thông tin điện tử Công An Thành Phố Hồ Chí Minh",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 29
+      }
+    },
+    {
+      "id": 4,
+      "code": "SCAM-SRC-04-TPHCM",
+      "channel": "Cổng TTĐT TP.HCM",
+      "url": "https://hochiminhcity.gov.vn/",
+      "title": "Trang chủ - Cổng thông tin Thành Phố Hồ Chí Minh",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 30
+      }
+    },
+    {
+      "id": 5,
+      "code": "SCAM-SRC-05-HANOI",
+      "channel": "Kênh địa phương (Hà Nội)",
+      "url": "https://hanoi.gov.vn/",
+      "title": "Cổng thông tin điện tử Thành phố Hà Nội",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 31
+      }
+    },
+    {
+      "id": 6,
+      "code": "SCAM-SRC-06-BHXH-1",
+      "channel": "BHXH Việt Nam",
+      "url": "https://baohiemxahoi.gov.vn/tintuc/Pages/hoat-dong-he-thong-bao-hiem-xa-hoi.aspx?CateID=52&ItemID=25391",
+      "title": "Hoạt động hệ thống Bảo Hiểm Xã Hội",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 32
+      }
+    },
+    {
+      "id": 7,
+      "code": "SCAM-SRC-07-BHXH-2",
+      "channel": "BHXH Việt Nam",
+      "url": "https://baohiemxahoi.gov.vn/tintuc/Pages/hoat-dong-he-thong-bao-hiem-xa-hoi.aspx?CateID=52&itemID=24971",
+      "title": "Hoạt động hệ thống Bảo Hiểm Xã Hội",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 33
+      }
+    },
+    {
+      "id": 8,
+      "code": "SCAM-SRC-08-CHINHPHU",
+      "channel": "Cổng TTĐT Chính phủ",
+      "url": "https://chinhphu.vn/?docid=198540&pageid=27160",
+      "title": "Luật số 45/2019/QH14 của Quốc hội: Bộ Luật Lao động",
+      "date": "2026-12-17",
+      "excerptLength": 300,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 34
+      }
+    },
+    {
+      "id": 9,
+      "code": "SCAM-SRC-09-DVCQG",
+      "channel": "Cổng DVC Quốc gia",
+      "url": "https://dichvucong.gov.vn/p/home/dvc-trang-chu-cong-dan.html",
+      "title": "Cổng Dịch vụ công Quốc gia - Trung tâm dữ liệu quốc gia, Bộ Công an",
+      "date": "2026-12-17",
+      "excerptLength": 67,
+      "result": {
+        "status": "PUBLISHED_5_STEP",
+        "versionId": 35
+      }
+    }
+  ]
+}
