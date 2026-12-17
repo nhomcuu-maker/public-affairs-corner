@@ -25,6 +25,13 @@
   feed.setAttribute('role','log');feed.setAttribute('aria-live','polite');feed.setAttribute('aria-relevant','additions');feed.setAttribute('aria-label','Nội dung trò chuyện');
   const foot=el('div','gds-chat-bottom',undefined,wrap);
   el('p','gds-chat-hint','Không gửi OTP, mật khẩu hoặc thông tin cá nhân. Câu trả lời chỉ để tham khảo.',foot);
+  const consentRow=el('div','gds-chat-consent',undefined,foot);
+  const consentLabel=el('label','',undefined,consentRow);
+  const consentCheck=el('input','',undefined,consentLabel);consentCheck.type='checkbox';consentCheck.checked=false;consentCheck.id='gds-chat-consent-save';
+  el('span','',' Lưu hội thoại ẩn danh (tự xóa sau 180 ngày)',consentLabel);
+  const deleteSavedBtn=el('button','gds-chat-delete-saved','Xóa hội thoại đã lưu',consentRow);
+  deleteSavedBtn.type='button';deleteSavedBtn.hidden=true;
+  deleteSavedBtn.style.cssText='margin-left:8px;border:1px solid #cbd5e0;background:#fff;color:#b91c1c;border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer';
   let staff=false;
   if(full){
     const detail=el('details','gds-chat-staff',undefined,foot);
@@ -39,10 +46,23 @@
   const submit=el('button','gds-chat-submit','Gửi',form);submit.type='submit';
   const notice=el('p','gds-chat-notice',undefined,foot);notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   let waiting=false; let aborter=null; let sequence=0;
-  let recentQuestions=[]; // short, in-memory conversation context; cleared on new chat
+  let recentQuestions=[]; // short, in-memory conversation context (up to 10 turns); cleared on new chat
+  let savedConversationId=null;
+  function makeClientToken(){const b=new Uint8Array(16);(window.crypto||globalThis.crypto).getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+  let clientToken=makeClientToken();
   function scroll(){feed.scrollTop=feed.scrollHeight;}
   function welcome(){const block=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);el('p','', 'Xin chào! Bạn cần tìm hiểu về quyền lợi, thủ tục hành chính hay nhận diện lừa đảo?',block);scroll();}
-  function clearChat(){recentQuestions=[];sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
+  function clearChat(){recentQuestions=[];savedConversationId=null;clientToken=makeClientToken();deleteSavedBtn.hidden=true;sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
+  deleteSavedBtn.addEventListener('click',async()=>{
+    if(!savedConversationId)return;
+    deleteSavedBtn.disabled=true;
+    try{
+      const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({conversationId:savedConversationId,clientToken})});
+      if(!r.ok)throw Error('HTTP '+r.status);
+      clearChat();notice.textContent='Đã xóa hoàn toàn hội thoại đã lưu.';
+    }catch(err){notice.textContent='Không xóa được hội thoại: '+(err.message||String(err));}
+    finally{deleteSavedBtn.disabled=false;}
+  });
   clear.addEventListener('click',clearChat);welcome();
   function setOpen(state){wrap.hidden=!state;toggle?.setAttribute('aria-expanded',String(state));if(state){input.focus();scroll();}else toggle?.focus();}
   if(!full)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wrap.hidden)setOpen(false);});
@@ -95,19 +115,23 @@
     const q=String(question||'').trim();
     if(q.length<5||q.length>240){notice.textContent='Hãy nhập câu hỏi từ 5 đến 240 ký tự.';input.focus();return;}
     notice.textContent='';userBubble(q);input.value='';
-    const history=recentQuestions.slice(-3);
-    recentQuestions=[...recentQuestions.slice(-2),q];
+    const history=recentQuestions.slice(-10);
+    recentQuestions=[...recentQuestions.slice(-9),q];
+    const wantSave=Boolean(consentCheck.checked);
     const pending=el('div','gds-chat-bubble gds-chat-bot gds-chat-pending','Đang tìm thông tin và soạn câu trả lời…',feed);scroll();
     waiting=true;input.disabled=true;submit.disabled=true;
     const ticket=++sequence;aborter=new AbortController();
     try{
+      const payload={question:q,domain,history,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
+      if(wantSave){payload.clientToken=clientToken;if(savedConversationId)payload.conversationId=savedConversationId;}
       const r=await fetch(staff?'/api/admin/assistant/ask':'/api/assistant/ask',{
         method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({question:q,domain,history}),signal:aborter.signal
+        body:JSON.stringify(payload),signal:aborter.signal
       });
       const d=await r.json().catch(()=>({}));
       if(!r.ok){const msg=r.status===401?'Vui lòng đăng nhập bằng tài khoản nội bộ để sử dụng bản nháp.':r.status===403?'Bạn không có quyền truy cập nội dung này.':r.status===429?'Bạn hỏi quá nhanh. Vui lòng thử lại sau.':(Array.isArray(d.message)?d.message.join('; '):d.message)||'Không kết nối được máy chủ.';throw Error(msg);}
       if(ticket!==sequence)return;
+      if(wantSave&&d&&d.conversation&&d.conversation.conversationId){savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;}
       renderAnswer(pending,d);
     }catch(e){if(ticket!==sequence||e.name==='AbortError')return;fail(pending,'Không thể trả lời lúc này. '+(e.message||'Vui lòng thử lại.'));}
     finally{if(ticket===sequence){waiting=false;input.disabled=false;submit.disabled=false;aborter=null;input.focus();}}

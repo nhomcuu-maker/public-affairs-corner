@@ -55,7 +55,7 @@ def foot(canvas,doc):
  canvas.restoreState()
 
 p('CẨM NANG PHÒNG TRÁNH LỪA ĐẢO TRỰC TUYẾN','title')
-p('Hướng dẫn thực hành dành cho người dân · Bản 10/2026. Đây là tài liệu hướng dẫn an toàn do Góc Dân Sinh biên soạn, không phải văn bản pháp luật hoặc thông báo chính thức của cơ quan nhà nước.','sub')
+p('Hướng dẫn thực hành dành cho người dân · Bản cập nhật 12/2026. Đây là tài liệu hướng dẫn an toàn do Góc Dân Sinh biên soạn, không phải văn bản pháp luật hoặc thông báo chính thức của cơ quan nhà nước.','sub')
 p('NẾU ĐÃ LỘ OTP, MẤT QUYỀN TRUY CẬP HOẶC BỊ TRỪ TIỀN: ƯU TIÊN HÀNH ĐỘNG NGAY','alert')
 section('Việc cần làm trong những phút đầu',[
  'Ngừng trao đổi với người yêu cầu mã, không bấm tiếp liên kết và không cung cấp thêm OTP, mã PIN, mật khẩu hoặc ảnh giấy tờ.',
@@ -77,6 +77,39 @@ section('Những điều không nên làm',[
 ])
 
 story.append(PageBreak())
+p('TÌNH HÌNH LỪA ĐẢO NỔI BẬT CUỐI NĂM 2026','title')
+p('Tổng hợp từ các cảnh báo của cơ quan công an được công bố đến giữa tháng 12/2026. Các thủ đoạn thường được kết hợp với nhau và thay đổi kịch bản liên tục; điểm chung là đều dẫn tới yêu cầu cung cấp OTP, cài ứng dụng, quét mã QR hoặc chuyển tiền.','sub')
+section('1. Giả danh công an qua cuộc gọi video Zalo',[
+ 'Thủ đoạn: kết bạn, gọi video trong trang phục công an, dọa liên quan vụ án; đòi ảnh căn cước, mã QR VNeID hoặc chuyển tiền tiết kiệm để “xác minh”.',
+ 'Ghi nhớ: công an không làm việc, lấy lời khai hay yêu cầu chuyển tiền qua cuộc gọi video mạng xã hội. Cúp máy và liên hệ trực tiếp công an nơi cư trú.'
+])
+section('2. Deepfake giả hình ảnh, giọng nói người thân',[
+ 'Thủ đoạn: chiếm tài khoản Zalo/Facebook, dùng video hoặc giọng nói giả của người thân, bạn bè, lãnh đạo để vay tiền gấp; có trường hợp gọi điện chỉ để thu mẫu giọng nói.',
+ 'Ghi nhớ: cuộc gọi ngắn, hình mờ, lý do “mạng yếu” là dấu hiệu đáng ngờ. Gọi lại bằng số điện thoại đã lưu từ trước hoặc hỏi một câu riêng chỉ người thật mới biết.'
+])
+section('3. Mã độc giả ứng dụng ngân hàng, chiếm SIM, vượt sinh trắc học',[
+ 'Thủ đoạn: dụ cài ứng dụng giả (file APK) rồi chiếm quyền điện thoại, chiếm SIM để nhận OTP và dùng ảnh chân dung của nạn nhân để vượt bước xác thực khuôn mặt.',
+ 'Ghi nhớ: chỉ cài ứng dụng từ kho chính thức; không cấp quyền trợ năng cho ứng dụng lạ; nếu điện thoại đột ngột mất sóng, báo ngay nhà mạng và ngân hàng.'
+])
+section('4. Website giả BHXH, BHYT, dịch vụ công và tin nhắn “phạt nguội”',[
+ 'Thủ đoạn: gửi đường link giả cổng dịch vụ công, BHXH hoặc thông báo phạt nguội của CSGT; giả cán bộ yêu cầu “cập nhật định danh”, “đồng bộ BHYT”.',
+ 'Ghi nhớ: tự gõ địa chỉ trang có đuôi .gov.vn hoặc dùng ứng dụng chính thức (VNeID, VssID); cơ quan nhà nước không gửi link yêu cầu đăng nhập ngân hàng.'
+])
+section('5. Nhắm vào người nhận lương hưu, trợ cấp, bảo hiểm',[
+ 'Thủ đoạn: báo “được tăng lương hưu”, “nhận trợ cấp bổ sung”, “hoàn tiền bảo hiểm” rồi yêu cầu nộp phí, cung cấp số thẻ hoặc OTP.',
+ 'Ghi nhớ: khoản chi trả thật không đòi người nhận nộp phí trước. Con cháu nên dặn ông bà, cha mẹ quy tắc này và cùng kiểm tra khi có tin nhắn lạ.'
+])
+section('6. “Chuyển nhầm tiền” và đòi hoàn trả',[
+ 'Thủ đoạn: chủ động chuyển tiền vào tài khoản của bạn rồi giả người chuyển nhầm, hoặc giả công ty tài chính, đòi trả lại kèm “lãi”.',
+ 'Ghi nhớ: không tự chuyển trả theo yêu cầu qua điện thoại; báo ngân hàng để ngân hàng xử lý hoàn trả, nếu bị đe dọa thì trình báo công an.'
+])
+section('7. Phim AI, “xem phim kiếm tiền”, ứng dụng giải trí lạ',[
+ 'Thủ đoạn: phim ngắn AI dừng ở đoạn hấp dẫn, dẫn sang link tải ứng dụng/APK hoặc mời “xem phim nhận thưởng”, sau đó thu dữ liệu và dụ nạp tiền.',
+ 'Ghi nhớ: không tải ứng dụng từ đường link quảng cáo; không nạp tiền để “mở khóa tập” hay “rút thưởng”.'
+])
+p('QUY TẮC “4 KHÔNG”: Không cài ứng dụng lạ – Không bấm đường link lạ – Không cung cấp mã OTP – Không chuyển tiền theo hướng dẫn của người lạ.','alert')
+
+story.append(PageBreak())
 p('NHẬN DIỆN THỦ ĐOẠN THEO TÌNH HUỐNG','title')
 section('1. Giả danh ngân hàng, ví điện tử, cơ quan nhà nước',[
  'Dấu hiệu: thúc giục cung cấp OTP; đòi chuyển tiền vào “tài khoản an toàn”; hối thúc bấm link xác thực.',
@@ -87,7 +120,7 @@ section('2. Link giả và ứng dụng độc hại',[
  'Cách xử lý: không nhập thông tin; chỉ cài từ kho ứng dụng chính thức, rà soát quyền truy cập và quét thiết bị khi nghi nhiễm mã độc.'
 ])
 section('3. Mua bán, giao hàng và đơn hàng giả',[
- 'Dấu hiệu: yêu cầu chuyển phí lạ trước khi giao, gửi mã QR/link “xác nhận đơn” hoặc báo phải chuyển thêm tiền để nhận lại tiền.',
+ 'Dấu hiệu: yêu cầu chuyển phí lạ trước khi giao, gửi mã QR/link “xác nhận đơn”, đòi đặt cọc trước hoặc gửi ảnh biên lai chuyển khoản giả.',
  'Cách xử lý: kiểm tra trạng thái đơn trên ứng dụng của bên bán/đơn vị vận chuyển, không trả phí qua tài khoản lạ chỉ dựa vào tin nhắn.'
 ])
 section('4. Việc làm và cộng tác viên trực tuyến',[
@@ -105,17 +138,19 @@ section('6. Kết bạn, tình cảm, trúng thưởng',[
 
 story.append(PageBreak())
 p('CHECKLIST & KÊNH XÁC MINH','title')
-section('Checklist 5 câu hỏi trước khi làm theo yêu cầu',[
+section('Checklist 6 câu hỏi trước khi làm theo yêu cầu',[
  'Tôi đã tự kiểm tra danh tính người liên hệ bằng kênh chính thức độc lập hay chưa?',
  'Người này có đang yêu cầu OTP, mật khẩu, chuyển tiền hay cài ứng dụng không rõ nguồn không?',
  'Đường dẫn có đúng tên miền chính thức mà tôi tự gõ hoặc tự tìm không?',
  'Tôi có bị thúc giục phải làm ngay, không được hỏi người khác không?',
- 'Tôi có thể dừng lại và xác minh qua ngân hàng, ví, doanh nghiệp hoặc cơ quan thực sự quản lý dịch vụ không?'
+ 'Tôi có thể dừng lại và xác minh qua ngân hàng, ví, doanh nghiệp hoặc cơ quan thực sự quản lý dịch vụ không?',
+ 'Hình ảnh, giọng nói trong cuộc gọi có thể là deepfake không? Tôi đã gọi lại bằng số quen thuộc để kiểm tra chưa?'
 ])
 section('Các nơi nên liên hệ theo loại sự việc',[
  'Liên quan ngân hàng hoặc ví điện tử: ứng dụng chính thức, tổng đài chính thức hoặc điểm giao dịch của chính đơn vị quản lý tài khoản.',
  'Liên quan cơ quan nhà nước, BHXH hoặc thủ tục: cổng thông tin chính thức của cơ quan có thẩm quyền; tự tìm tên miền, không dùng liên kết từ người nghi giả mạo.',
  'Có dấu hiệu chiếm đoạt tài sản hoặc đe dọa: cơ quan công an gần nhất hoặc kênh tiếp nhận chính thức theo địa bàn.',
+ 'Có hành vi đe dọa, khẩn cấp về an ninh trật tự: gọi 113.',
  'Nếu đang nguy hiểm về tính mạng, sức khỏe: ưu tiên gọi dịch vụ khẩn cấp phù hợp tại địa phương.'
 ])
 h('Mẫu ghi nhận sự việc')

@@ -4,6 +4,12 @@ import { SearchModule } from '../search/search.module';
 import { AdminGuard } from '../admin/admin.guard';
 import { PublicAssistantController, StaffAssistantController } from './assistant.controller';
 import { AssistantService } from './assistant.service';
+import { ConversationStoreService } from './conversation-store.service';
 import { FeedbackModule } from '../feedback/feedback.module';
-@Module({imports:[SearchModule,AuthModule,FeedbackModule],controllers:[PublicAssistantController,StaffAssistantController],providers:[AssistantService,AdminGuard]})
+
+@Module({
+  imports: [SearchModule, AuthModule, FeedbackModule],
+  controllers: [PublicAssistantController, StaffAssistantController],
+  providers: [AssistantService, ConversationStoreService, AdminGuard],
+})
 export class AssistantModule {}

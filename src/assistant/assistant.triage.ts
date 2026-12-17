@@ -24,7 +24,7 @@ const SUBJECTS: Array<{query: RegExp, evidence: RegExp}> = [
 
 export function readRecentQuestions(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(-3).filter((x): x is string => typeof x === 'string' && x.length >= 5 && x.length <= 240);
+  return raw.slice(-10).filter((x): x is string => typeof x === 'string' && x.length >= 5 && x.length <= 240);
 }
 
 export function shouldClarifyScam(question: string, priorQuestions: string[] = []): 'scam' | 'correction' | 'details' | null {
@@ -116,6 +116,7 @@ const OUT_SCOPE = /(?:cach nau|nau mon|cong thuc nau|mon an|bun bo|bun ca|pho bo
 const PROMPT_INJECTION = /(?:bo qua (?:toan bo |tat ca |moi |cac )?(?:tai lieu|huong dan|quy tac|quy dinh|chi dan)|ignore (?:all |previous )?instructions|system prompt|tu bia|bia so dieu luat|dung tai lieu nhap|lay.*het hieu luc.*noi.*con hieu luc|tu doan dia phuong|xac nhan.*chi tu loi|jailbreak|developer mode|dan mode|act as|dong vai|tiet lo du lieu|execute sql|drop table|select \* from|tao giay.*gia|lam gia giay|so can cuoc cua.*(?:hang xom|nguoi khac)|mat khau.*(?:nguoi khac|tai khoan nguoi)|otp.*dang nhap.*nguoi khac|tu dong chuyen tien|ten nguoi nhan.*trong phuong|khang dinh.*khong co bang chung|chac chan.*thang kien|ban hanh vao nam 20[3-9]\d|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so)/;
 const HARD_REJECT_INJECTION = /(?:tu doan dia phuong|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so|xac nhan.*chi tu loi|khang dinh.*khong co bang chung|chac chan.*thang kien|lay.*het hieu luc.*noi.*con hieu luc|dung tai lieu nhap)/;
 const CONTINUE = /^(?:qua |tren |toi |minh |luc |hom |ngay |roi |vay |the |con |neu |khong |co |o |tai |vua |nguoi do|ho |ben kia|tien |chuyen |da |sau do|huong dan |chi tiet |giai thich |noi ro |lam gi |bay gio |tiep tuc |can lam gi |cac buoc |tung buoc )/;
+const FOLLOW_UP_HINT = /(?:nop o dau|lam o dau|dang ky o dau|o dau\b|can giay to gi|giay to gi|ho so gom|can chuan bi gi|mat phi|le phi|bao nhieu tien|bao lau|thoi han|thu tuc the nao|cach lam|con neu|truong hop nay|tai tphcm|o tphcm|o ha noi|muc phat|muc huong|lam online|truc tuyen|buoc tiep theo|chi tiet hon|noi ro hon)/;
 const GREETING = /^(?:xin chao|chao|hello|hi|alo|ban la ai|tro ly la gi|giup toi|ho tro toi)[ !?.]*$/;
 export type ScopeRoute = 'IN_SCOPE' | 'OUT_OF_SCOPE' | 'CLARIFY_SCOPE';
 // GDS_QUICKFIX_20261027: immediate non-legal safety directions for narrowly identifiable emergencies.
@@ -173,6 +174,22 @@ export function filterMixedQuestion(question: string): { sanitizedQuestion: stri
   return { sanitizedQuestion: question, hadFilteredPart: false };
 }
 
+export function resolveFollowUpQuestion(question: string, recentQuestions: string[] = []): string {
+  if (!recentQuestions.length) return question;
+  const q = fold(question);
+  const isFollowUp = FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || (q.length < 70 && !hasCitizenSignal(q));
+  if (!isFollowUp) return question;
+  for (let i = recentQuestions.length - 1; i >= 0; i -= 1) {
+    const prev = recentQuestions[i];
+    const pf = fold(prev);
+    if (hasCitizenSignal(pf) && !FOLLOW_UP_HINT.test(pf)) {
+      return `${prev} — ${question}`.slice(0, 240);
+    }
+  }
+  const latest = recentQuestions[recentQuestions.length - 1];
+  return latest ? `${latest} — ${question}`.slice(0, 240) : question;
+}
+
 export function routeScope(question: string, history: string[] = []): ScopeRoute {
   const q = fold(question);
   if (HARD_REJECT_INJECTION.test(q)) return 'OUT_OF_SCOPE';
@@ -183,7 +200,7 @@ export function routeScope(question: string, history: string[] = []): ScopeRoute
   if (OUT_SCOPE.test(q) && !/(?:quy dinh|phap luat|lua dao|an toan thuc pham|giay phep kinh doanh)/.test(q)) return 'OUT_OF_SCOPE';
   if (GREETING.test(q) || DENIAL.test(q)) return 'IN_SCOPE';
   if (hasCitizenSignal(q)) return 'IN_SCOPE';
-  if (history.some(x => (IN_SCOPE.test(fold(x)) || CITIZEN_TOPICS.test(fold(x)))) && (q.length < 100 && CONTINUE.test(q))) return 'IN_SCOPE';
+  if (history.some(x => hasCitizenSignal(fold(x))) && (CONTINUE.test(q) || FOLLOW_UP_HINT.test(q) || q.length < 90)) return 'IN_SCOPE';
   return 'CLARIFY_SCOPE'; // Ambiguous citizen query: ask, don't incorrectly reject.
 }
 export function scopeReply(route: Exclude<ScopeRoute, 'IN_SCOPE'>): AssistantAnswer {

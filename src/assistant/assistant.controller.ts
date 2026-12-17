@@ -28,10 +28,16 @@ function valid(body:unknown):Record<string,unknown> {
   const d=body as Record<string,unknown>;
   if(typeof d.question!=='string'||d.question.trim().length<5||d.question.trim().length>240)
     throw new BadRequestException('Câu hỏi cần từ 5 đến 240 ký tự.');
-  if(d.history!==undefined && (!Array.isArray(d.history) || d.history.length>3 || !d.history.every((x:unknown)=>typeof x==='string' && x.length>=5 && x.length<=240)))
+  if(d.history!==undefined && (!Array.isArray(d.history) || d.history.length>10 || !d.history.every((x:unknown)=>typeof x==='string' && x.length>=5 && x.length<=240)))
     throw new BadRequestException('Lịch sử trao đổi không hợp lệ.');
   if(d.domain!==undefined&&!['ALL','LEGAL','ADMIN','SCAM'].includes(String(d.domain)))
     throw new BadRequestException('Lĩnh vực không hợp lệ.');
+  if(d.saveConversation!==undefined&&typeof d.saveConversation!=='boolean')
+    throw new BadRequestException('Tùy chọn lưu hội thoại không hợp lệ.');
+  if(d.consentGiven!==undefined&&typeof d.consentGiven!=='boolean')
+    throw new BadRequestException('Trạng thái đồng ý không hợp lệ.');
+  if(d.conversationId!==undefined&&(!Number.isInteger(d.conversationId)||Number(d.conversationId)<=0))
+    throw new BadRequestException('Mã hội thoại không hợp lệ.');
   return d;
 }
 @Controller('api/assistant')
@@ -54,6 +60,14 @@ export class PublicAssistantController {
   async ask(@Body() body:unknown,@Req() req:Request,@Res({passthrough:true}) res:Response) {
     secure(req,res);throttle(req);const result=await this.assistant.ask(valid(body),false);
     return {...result,feedbackReceipt:this.feedback.issue(result)};
+  }
+  @Post('conversation/delete')
+  @HttpCode(200)
+  async deleteConversation(@Body() body:unknown,@Req() req:Request,@Res({passthrough:true}) res:Response) {
+    secure(req,res);
+    if(!body||typeof body!=='object'||Array.isArray(body)) throw new BadRequestException('Dữ liệu không hợp lệ.');
+    const d=body as Record<string,unknown>;
+    return this.assistant.deleteConversation(d.conversationId,d.clientToken);
   }
 }
 @Controller('api/admin/assistant')

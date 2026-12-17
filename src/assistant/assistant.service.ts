@@ -6,14 +6,50 @@ import {
   AssistantEvidence, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
   parseModelAnswer, redactSecrets, retrievalFallback, validateQuestion,
 } from './assistant.logic';
-import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { ConversationStoreService } from './conversation-store.service';
 
 @Injectable()
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
-  constructor(private readonly search: SearchService) {}
+  constructor(
+    private readonly search: SearchService,
+    private readonly conversationStore?: ConversationStoreService,
+  ) {}
+
+  async deleteConversation(conversationId: unknown, clientToken: unknown): Promise<{ ok: true }> {
+    if (!this.conversationStore) return { ok: true };
+    return this.conversationStore.deleteConversation(conversationId, clientToken);
+  }
 
   async ask(body: Record<string, unknown>, staff: boolean) {
+    const result = await this.askCore(body, staff);
+    if (body.saveConversation === true && body.consentGiven === true && this.conversationStore) {
+      try {
+        const answerSummary =
+          result && typeof result.answer === 'object' && result.answer && 'summary' in result.answer
+            ? String((result.answer as { summary?: unknown }).summary ?? '')
+            : '';
+        const saved = await this.conversationStore.saveTurn({
+          saveConversation: true,
+          consentGiven: true,
+          consentVersion: typeof body.consentVersion === 'string' ? body.consentVersion : undefined,
+          clientToken: typeof body.clientToken === 'string' ? body.clientToken : undefined,
+          conversationId: typeof body.conversationId === 'number' ? body.conversationId : undefined,
+          userText: String(body.question ?? ''),
+          assistantText: answerSummary,
+        });
+        if (saved) {
+          return { ...result, conversation: saved };
+        }
+      } catch (err) {
+        this.logger.warn(`Không lưu được hội thoại ẩn danh: ${(err as Error).message}`);
+      }
+    }
+    return result;
+  }
+
+  private async askCore(body: Record<string, unknown>, staff: boolean) {
     const question = validateQuestion(body.question);
     const domain = body.domain === undefined ? 'ALL' : body.domain;
     if (!['ALL', 'LEGAL', 'ADMIN', 'SCAM'].includes(String(domain)))
@@ -45,6 +81,7 @@ export class AssistantService {
     };
     const mixed = filterMixedQuestion(safeQuestion);
     const activeQuestion = mixed.hadFilteredPart ? mixed.sanitizedQuestion : safeQuestion;
+    const contextualQuestion = resolveFollowUpQuestion(activeQuestion, recent);
     const clarification = shouldClarifyScam(activeQuestion, recent);
     if (clarification) {
       return {
@@ -55,7 +92,7 @@ export class AssistantService {
         disclaimer: 'Đây là hướng dẫn xử lý ban đầu; không suy đoán thủ đoạn hay kết luận pháp lý.',
       };
     }
-    const result = await this.search.search({ q: activeQuestion, domain, limit: '5' }, staff);
+    const result = await this.search.search({ q: contextualQuestion, domain, limit: '5' }, staff);
     const all = [...result.results, ...result.related];
     const excerpts = await this.search.excerptsForAssistant(all, staff);
     const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
@@ -251,7 +288,7 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
       sourceStatus: e.sourceStatus, editorialStatus: e.editorialStatus }));
     const payload = { model, messages: [
       { role: 'system', content: createSystemPrompt(staff) },
-      { role: 'user', content: JSON.stringify({ question, recentUserMessages: history.slice(-3), mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY', evidence: context }) },
+      { role: 'user', content: JSON.stringify({ question, recentUserMessages: history.slice(-10), mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY', evidence: context }) },
     ], temperature: 0.1, max_tokens: 1200, response_format: { type: 'json_object' } };
     const controller = new AbortController();
     // Local CPU inference can take longer than a remote model.
