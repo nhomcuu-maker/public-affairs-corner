@@ -438,7 +438,7 @@ async function runFreshDbScenarios(ctx) {
   assert.equal(countTB1b, 8, 'T-B1 (after T-N1): expected exactly 8 rows');
   recordScenario(ctx, 'T-B1', 'Real FeedbackService: 8/8 ok:true & 8 rows on both upgraded and fresh schemas');
   ctx.state = 'PASS';
-  core.guardedDrop(ctx, testDb);
+  core.guardedDrop(testDb, ctx);
   ctx.state = 'RUNNING';
 
   // CYCLE 3: T-N2 (sql/01 + sql/11 without sql/10)
@@ -648,8 +648,6 @@ async function runHarness(argv = process.argv.slice(2), overrides = {}) {
     } else if (opts.mode === 'fresh-db') {
       await runFreshDbScenarios(ctx);
       ctx.state = 'PASS';
-      // Drop final cycle DB only when state === PASS
-      core.guardedDrop(approval.test_db_name, ctx);
       recordScenario(
         ctx,
         'T-F1',
@@ -658,7 +656,6 @@ async function runHarness(argv = process.argv.slice(2), overrides = {}) {
     } else {
       await runRestoreRehearsalScenarios(ctx, beforeFp);
       ctx.state = 'PASS';
-      core.guardedDrop(approval.test_db_name, ctx);
     }
   } catch (err) {
     if (ctx.state !== 'INTERRUPTED') {
@@ -673,6 +670,18 @@ async function runHarness(argv = process.argv.slice(2), overrides = {}) {
     removeSignals();
     core.killLiveChildren(ctx);
     afterCompare = core.finalizeAfterCapture(ctx, beforeFp);
+    if (!opts.cleanupDb && ctx.state === 'PASS' && afterCompare.matched === true) {
+      try {
+        core.guardedDrop(approval.test_db_name, ctx);
+      } catch (dropErr) {
+        ctx.state = 'FAIL';
+        try {
+          logger.error(`FINAL_DROP_FAILED reason=${dropErr.reason || 'ERROR'}: ${dropErr.message}`);
+        } catch {
+          // ignore
+        }
+      }
+    }
     if (ctx.state === 'PASS') {
       try {
         fs.rmSync(ctx.tempDir, { recursive: true, force: true });
