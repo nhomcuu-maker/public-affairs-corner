@@ -65,7 +65,7 @@ mark.dien{background:#FFE58A;color:#3B2F00;padding:0 .25em;border-radius:3px}
 .tasks b{display:block;font-size:1.05rem;color:var(--accent-ink)}
 .tasks span{color:var(--muted);font-size:.97rem}
 details{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:.6rem 0;padding:0 1.1rem}
-summary{cursor:pointer;padding:.85rem 0;font-weight:600;list-style-position:outside}
+summary{cursor:pointer;padding:.85rem .15rem;font-weight:600;list-style-position:inside}
 details[open] summary{border-bottom:1px solid var(--line);margin-bottom:.6rem}
 details p:last-child{padding-bottom:.4rem}
 
