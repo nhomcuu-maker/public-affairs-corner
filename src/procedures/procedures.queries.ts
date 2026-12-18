@@ -66,7 +66,7 @@ export function publicListSql(d: SqlDialect): string {
         SELECT 1 FROM ${d.tbl('item_scope')} AS sc
         WHERE sc.version_id = kv.id
           AND (sc.scope_kind = 'nationwide'
-               OR (@provinceCode IS NOT NULL AND sc.scope_kind = 'unit' AND EXISTS (
+               OR (${d.isPg ? 'CAST(@provinceCode AS TEXT)' : '@provinceCode'} IS NOT NULL AND sc.scope_kind = 'unit' AND EXISTS (
                  SELECT 1 FROM ${d.tbl('admin_unit')} AS au
                  WHERE au.id = sc.admin_unit_id
                    AND au.official_code = @provinceCode
@@ -105,7 +105,7 @@ export function detailSql(publishedOnly: boolean, d: SqlDialect = getDialect('po
         SELECT 1 FROM ${d.tbl('item_scope')} sc
         WHERE sc.version_id = kv.id AND (
           sc.scope_kind = 'nationwide' OR
-          (@provinceCode IS NOT NULL AND sc.scope_kind = 'unit' AND EXISTS (
+          (${d.isPg ? 'CAST(@provinceCode AS TEXT)' : '@provinceCode'} IS NOT NULL AND sc.scope_kind = 'unit' AND EXISTS (
             SELECT 1 FROM ${d.tbl('admin_unit')} au
             WHERE au.id = sc.admin_unit_id AND au.official_code = @provinceCode
               AND au.level = 'province'
