@@ -14,6 +14,9 @@ async function bootstrap(): Promise<void> {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+    }
     if (req.path === '/kiem-tra-he-thong.html' || req.path === '/kiem-tra-ban-nhap.html') {
       const ip = req.socket.remoteAddress ?? '';
       if (process.env.NODE_ENV !== 'development' ||

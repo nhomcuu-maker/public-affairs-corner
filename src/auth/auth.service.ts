@@ -143,9 +143,10 @@ export class AuthService {
     const existing = await this.db.request()
       .input('email', sql.NVarChar(254), email)
       .query(`SELECT ${d.top1Head} id FROM ${d.tbl('app_user')} WHERE email = @email ${d.limit1Tail};`);
-    if (existing.recordset.length) throw new ConflictException('Email đã được đăng ký');
-    await this.issueOtp(email, 'register');
-    return { ok: true, message: 'Đã gửi mã OTP xác minh tới email của bạn (hiệu lực 10 phút).' };
+    if (!existing.recordset.length) {
+      await this.issueOtp(email, 'register');
+    }
+    return { ok: true, message: 'Nếu email hợp lệ và chưa được đăng ký, mã OTP xác minh đã được gửi (hiệu lực 10 phút).' };
   }
 
   async requestForgotPasswordOtp(body: Record<string, unknown>, ip: string) {

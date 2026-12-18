@@ -524,7 +524,7 @@
     </nav>
 
     <!-- 3. BIỂU MẪU BÁO CÁO LỪA ĐẢO TRUNG TÂM -->
-    <main class="main-container">
+    <main class="main-container" style="padding-bottom: 80px;">
         <div class="report-card">
             
             <!-- HEADER THẺ VÀNG NHƯ BẢN VẼ -->
@@ -545,7 +545,7 @@
                     <div class="upload-zone" onclick="document.getElementById('fileUpload').click()">
                         <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
                         <div class="upload-text" id="fileNameText">Nhấp để chọn ảnh hoặc kéo thả vào đây</div>
-                        <div class="upload-subtext">Hỗ trợ JPG, PNG, WEBP (Tối đa 5MB) — chỉ băm SHA-256 trên máy bạn, không tải ảnh gốc</div>
+                        <div class="upload-subtext">Hỗ trợ JPG, PNG, WEBP (Tối đa 5MB) — ảnh chỉ nằm trên máy bạn, chúng tôi không tải ảnh lên.</div>
                     </div>
                     <input type="file" id="fileUpload" class="file-input-hidden" accept="image/png,image/jpeg,image/webp,image/gif" onchange="handleFileSelect(this)">
                     <input type="hidden" id="evidenceSha256" name="evidenceSha256" value="">
@@ -617,10 +617,15 @@
                     <input type="text" class="form-input" id="moneyAmount" placeholder="Ví dụ: 5.000.000 VNĐ" oninput="formatCurrency(this)">
                 </div>
 
-                <!-- NÚT GỬI -->
+                <!-- NÚT HƯỚNG DẪN BÁO CÁO -->
                 <button type="submit" class="btn-submit-report">
-                    <i class="fa-solid fa-paper-plane"></i> GỬI BÁO CÁO NGAY
+                    <i class="fa-solid fa-phone-volume"></i> TÔI CẦN BÁO NGAY
                 </button>
+                <div id="reportGuidanceBox" role="alert" style="display:none; margin-top:14px; padding:14px 16px; border-radius:10px; background:#fff7ed; border:1px solid #fdba74; color:#7c2d12; font-size:14px; line-height:1.6;">
+                    <strong style="display:block; margin-bottom:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Góc Dân Sinh chưa tiếp nhận báo cáo trực tuyến</strong>
+                    <p style="margin:0 0 8px;">Hãy gọi ngay số hotline in ở mặt sau thẻ ngân hàng của bạn để yêu cầu tra soát, khóa giao dịch; đồng thời báo công an qua số <strong>113</strong> hoặc trình báo tại công an xã/phường gần nhất.</p>
+                    <p style="margin:0;"><a href="canh-bao-lua-dao.html" style="color:#9a3412; font-weight:600; text-decoration:underline;">Xem hướng dẫn phòng tránh và xử lý lừa đảo →</a></p>
+                </div>
 
             </form>
         </div>
@@ -698,45 +703,13 @@
             }
         }
 
-        // Gửi báo cáo (chỉ gửi mã băm SHA-256, không gửi ảnh thô)
+        // Hiển thị hướng dẫn báo cáo thực tế (không giả lập gửi thành công khi chưa có API)
         function submitForm(event) {
             event.preventDefault();
-            const sha = document.getElementById('evidenceSha256').value;
-            if (!sha) {
-                alert('Vui lòng chọn ảnh bằng chứng để tạo mã băm SHA-256 trước khi gửi.');
-                return;
-            }
-            alert(`Gửi báo cáo thành công! Hệ thống chỉ ghi nhận mã băm SHA-256 để bảo vệ quyền riêng tư:\n${sha}`);
-            window.location.href = 'canh-bao-lua-dao.html';
-        }
-
-        // Bật tắt Chatbot AI
-        function toggleAIChat() {
-            const modal = document.getElementById('aiChatModal');
-            modal.style.display = (modal.style.display === 'flex') ? 'none' : 'flex';
-        }
-
-        function sendAIMessage() {
-            const input = document.getElementById('aiInput');
-            const chatBody = document.getElementById('chatBody');
-            const text = input.value.trim();
-
-            if (text !== '') {
-                const userMsg = document.createElement('div');
-                userMsg.className = 'chat-msg user';
-                userMsg.textContent = text;
-                chatBody.appendChild(userMsg);
-
-                input.value = '';
-                chatBody.scrollTop = chatBody.scrollHeight;
-
-                setTimeout(() => {
-                    const botMsg = document.createElement('div');
-                    botMsg.className = 'chat-msg bot';
-                    botMsg.textContent = 'Trợ lý Dân Sinh đã ghi nhận. Hãy đảm bảo ảnh bằng chứng của bạn hiển thị rõ số tài khoản/số điện thoại của đối tượng nhé!';
-                    chatBody.appendChild(botMsg);
-                    chatBody.scrollTop = chatBody.scrollHeight;
-                }, 800);
+            const box = document.getElementById('reportGuidanceBox');
+            if (box) {
+                box.style.display = 'block';
+                box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
         }
     </script>

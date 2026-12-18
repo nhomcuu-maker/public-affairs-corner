@@ -52,7 +52,14 @@
   function makeClientToken(){const b=new Uint8Array(16);(window.crypto||globalThis.crypto).getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
   let clientToken=makeClientToken();
   function scroll(){feed.scrollTop=feed.scrollHeight;}
-  function welcome(){const block=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);el('p','', 'Xin chào! Bạn cần tìm hiểu về quyền lợi, thủ tục hành chính hay nhận diện lừa đảo?',block);scroll();}
+  const isStaticHost=typeof location!=='undefined' && location.hostname.endsWith('.github.io');
+  function isEmergencyQuestion(q){const s=String(q||'').toLowerCase();return /(chuyển tiền|công an|tòa án|viện kiểm sát|otp|mã xác nhận|cài app|lừa đảo|chiếm đoạt|phong tỏa|bắt giữ|đe dọa)/.test(s);}
+  function welcome(){
+    const block=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);
+    el('p','', 'Xin chào! Bạn cần tìm hiểu về quyền lợi, thủ tục hành chính hay nhận diện lừa đảo?',block);
+    if(isStaticHost){el('p','gds-chat-static-note','Bản trình diễn tĩnh — trợ lý cần máy chủ để trả lời. Bạn vẫn có thể xem hướng dẫn khẩn cấp hoặc tìm trong Thư viện.',block);}
+    scroll();
+  }
   function clearChat(){recentQuestions=[];savedConversationId=null;clientToken=makeClientToken();deleteSavedBtn.hidden=true;sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
   cancelBtn.addEventListener('click',()=>{
     if(!waiting||!aborter)return;
@@ -137,7 +144,20 @@
     else if(d.status==='AI_GENERATED' && !sources.length)el('p','gds-chat-subtle','Thiếu căn cứ: chưa có nguồn đã kiểm chứng cho câu hỏi này; cần đối chiếu cơ quan có thẩm quyền.',target);
     scroll();
   }
-  function fail(target,message){target.replaceChildren();target.classList.remove('gds-chat-pending');el('p','',message,target);scroll();}
+  function fail(target,message,question){
+    target.replaceChildren();target.classList.remove('gds-chat-pending');
+    if(question && isEmergencyQuestion(question)){
+      const urgent=el('p','', 'Khẩn cấp: Nếu bạn đang bị yêu cầu chuyển tiền hoặc đọc mã OTP, hãy DỪNG LẠI NGAY, không chuyển tiền, gọi ngay 113 hoặc số hotline in ở mặt sau thẻ ngân hàng của bạn.',target);
+      urgent.style.cssText='font-weight:700;color:#991b1b;background:#fef2f2;padding:8px 10px;border-radius:8px;border:1px solid #fecaca;margin-bottom:8px;';
+    }
+    el('p','','Trợ lý đang tạm ngưng ('+(message||'không kết nối được máy chủ')+').',target);
+    const links=el('p','',undefined,target);
+    links.style.cssText='margin-top:6px;font-size:13px;';
+    const a1=el('a','','Cảnh báo lừa đảo',links);a1.href='canh-bao-lua-dao.html';a1.style.cssText='color:#1d4ed8;font-weight:600;text-decoration:underline;';
+    el('span','',' · ',links);
+    const a2=el('a','','Tìm trong thư viện',links);a2.href='thu-vien.html';a2.style.cssText='color:#1d4ed8;font-weight:600;text-decoration:underline;';
+    scroll();
+  }
   async function ask(question){
     if(waiting)return;
     const q=String(question||'').trim();
@@ -161,7 +181,7 @@
       if(ticket!==sequence)return;
       if(wantSave&&d&&d.conversation&&d.conversation.conversationId){savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;}
       renderAnswer(pending,d);
-    }catch(e){if(ticket!==sequence||e.name==='AbortError')return;fail(pending,'Không thể trả lời lúc này. '+(e.message||'Vui lòng thử lại.'));}
+    }catch(e){if(ticket!==sequence||e.name==='AbortError')return;fail(pending,(e.message||'Không kết nối được máy chủ.'),q);}
     finally{if(ticket===sequence){waiting=false;input.disabled=false;submit.disabled=false;cancelBtn.hidden=true;aborter=null;input.focus();}}
   }
   form.addEventListener('submit',e=>{e.preventDefault();void ask(input.value);});

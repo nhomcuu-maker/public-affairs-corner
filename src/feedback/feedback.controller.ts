@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, HttpStatus, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request,Response } from 'express';
 import { AdminGuard } from '../admin/admin.guard';
 import { AuthService } from '../auth/auth.service';
@@ -13,10 +13,10 @@ function security(req:Request,res:Response){
   else if(site!=='same-origin')throw new ForbiddenException('Cần gửi yêu cầu từ chính website.');
 }
 function limit(req:Request){
-  const now=Date.now(),ip=req.socket.remoteAddress||'local';
+  const now=Date.now(),ip=req.ip||req.socket.remoteAddress||'local';
   if(requests.size>2000)for(const [k,v] of requests)if(v.reset<now)requests.delete(k);
   let slot=requests.get(ip);if(!slot||slot.reset<now){slot={count:0,reset:now+60000};requests.set(ip,slot);}
-  if(++slot.count>15)throw new BadRequestException('Vui lòng thử lại sau một phút.');
+  if(++slot.count>15)throw new HttpException('Vui lòng thử lại sau một phút.', HttpStatus.TOO_MANY_REQUESTS);
 }
 function token(req:Request){return (req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith('gds_session='))?.slice(12)??'';}
 @Controller('api/assistant')

@@ -20,6 +20,10 @@ function scan(dir){for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
 scan(root);
 for(const file of fs.readdirSync(path.join(root,'public')).filter(x=>x.endsWith('.html'))){
   const markup=fs.readFileSync(path.join(root,'public',file),'utf8');
+  assert(!/alert\(['"](?:Tính năng|Xem:|Gửi phản ánh|Tra cứu kết quả|Báo cáo sự cố)/i.test(markup),'Placeholder alert() menu found on '+file);
+  if(file==='bieu-mau-bao-cao.html'){
+    assert(!/Gửi báo cáo thành công/i.test(markup),'Fake success alert must not exist without backend fetch on '+file);
+  }
   for(const m of markup.matchAll(/(?:src|href)=["']\/(css|js)\/([^"'?\s]+)["']/gi)){
    assert(fs.existsSync(path.join(root,'public',m[1],m[2])),'Broken asset on '+file+': '+m[0]);refs++;
   }

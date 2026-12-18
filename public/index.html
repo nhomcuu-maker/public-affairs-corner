@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -62,7 +62,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(255, 255, 255, 0.15);
+            background: linear-gradient(rgba(15, 23, 42, 0.56), rgba(15, 23, 42, 0.48));
             z-index: 2;
         }
 
@@ -103,16 +103,16 @@
             justify-content: center;
             color: white;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 13px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
 
         .site-title {
             font-size: 24px;
             font-weight: 800;
-            color: #1a365d;
+            color: #ffffff;
             letter-spacing: 1px;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.65);
         }
 
         .header-actions {
@@ -132,15 +132,19 @@
             font-weight: 600;
         }
 
+        .auth-links {
+            color: #e2e8f0;
+        }
+
         .auth-links a {
-            color: #1a365d;
+            color: #ffffff;
             font-weight: 700;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.65);
             transition: color 0.2s;
         }
 
         .auth-links a:hover {
-            color: #2b6cb0;
+            color: #bfdbfe;
             text-decoration: underline;
         }
 
@@ -312,16 +316,26 @@
         .category-card {
             border: 1px solid #cbd5e0;
             border-radius: 12px;
-            height: 180px;
+            min-height: 165px;
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
+            gap: 8px;
             text-align: center;
             padding: 20px;
             background-color: #fff;
             box-shadow: 0 4px 6px rgba(0,0,0,0.03);
             cursor: pointer;
+            text-decoration: none;
             transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .category-card small {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #4a5568;
+            font-weight: 400;
         }
 
         .category-card:hover {
@@ -347,30 +361,112 @@
         .news-card {
             border: 1px solid #e2e8f0;
             background-color: #fff;
-            height: 130px;
+            min-height: 120px;
             border-radius: 8px;
             padding: 15px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            gap: 10px;
+            text-decoration: none;
             box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-            transition: border-color 0.2s;
+            transition: border-color 0.2s, transform 0.2s;
         }
 
         .news-card:hover {
-            border-color: #a0aec0;
+            border-color: #3182ce;
+            transform: translateY(-2px);
         }
 
         .news-title {
             font-weight: 600;
             font-size: 14px;
-            color: #2d3748;
-            line-height: 1.4;
+            color: #1a202c;
+            line-height: 1.45;
         }
 
         .news-date {
-            font-size: 12px;
-            color: #718096;
+            font-size: 13px;
+            color: #4a5568;
+        }
+
+        .nav-toggle {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.92);
+            color: #0f2b48;
+            border: 1px solid rgba(15, 43, 72, 0.2);
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 6px 0;
+        }
+
+        @media (max-width: 760px) {
+            .hero-section {
+                min-height: 290px;
+            }
+            .top-header {
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 12px 16px;
+            }
+            .site-title {
+                font-size: 20px;
+            }
+            .header-actions {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                font-size: 13px;
+            }
+            .navbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+                padding: 4px 16px;
+            }
+            .nav-toggle {
+                display: inline-flex;
+            }
+            .navbar .nav-item {
+                display: none;
+                width: 100%;
+                padding: 4px 0;
+            }
+            .navbar.is-open .nav-item {
+                display: block;
+            }
+            .navbar .nav-item > a {
+                justify-content: space-between;
+                padding: 10px 12px;
+                background: rgba(255, 255, 255, 0.88);
+            }
+            .navbar .dropdown-menu {
+                position: static;
+                transform: none;
+                opacity: 1;
+                visibility: visible;
+                box-shadow: none;
+                margin-top: 4px;
+                min-width: 0;
+            }
+            .search-container {
+                padding: 18px 16px;
+            }
+            .search-box {
+                width: 100%;
+                max-width: 100%;
+            }
+            .categories-grid,
+            .news-grid {
+                grid-template-columns: 1fr;
+            }
         }
 
         /* --- AI FLOATING BUTTON --- */
@@ -439,32 +535,35 @@
         <div class="hero-content">
             <!-- 1. HEADER -->
             <header class="top-header">
-                <div class="logo-section" onclick="location.href='index.html'">
+                <a class="logo-section" href="index.html" style="text-decoration:none">
                     <div class="logo-placeholder">GDS</div>
-                    <div class="site-title" data-i18n="title">GÓC DÂN SINH</div>
-                </div>
+                    <h1 class="site-title" data-i18n="title" style="margin:0">GÓC DÂN SINH</h1>
+                </a>
                 <div class="header-actions">
-                    <select class="lang-select" id="languageSelect" onchange="changeLanguage()">
+                    <select class="lang-select" id="languageSelect" aria-label="Chọn ngôn ngữ" onchange="changeLanguage()">
                         <option value="vi">Tiếng Việt</option>
-                        <option value="en">English</option>
+                        <option value="en">English (một phần)</option>
                     </select>
                     <div class="auth-links">
-                        <a href="bat-dau.html" style="color:#15549b;font-weight:800">BẮT ĐẦU TRA CỨU</a> | <a href="login.html" data-i18n="login">Đăng nhập</a> | <a href="register.html" data-i18n="register">Đăng ký</a>
+                        <a href="bat-dau.html" style="font-weight:800">BẮT ĐẦU TRA CỨU</a> | <a href="login.html" data-i18n="login">Đăng nhập</a> | <a href="register.html" data-i18n="register">Đăng ký</a>
                     </div>
                 </div>
             </header>
 
             <!-- 2. NAVBAR VỚI DROPDOWN MENU NÂNG CẤP -->
-            <nav class="navbar">
+            <nav class="navbar" aria-label="Điều hướng chính">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng" onclick="toggleMobileNav(this)">
+                    <i class="fa-solid fa-bars"></i> Menu
+                </button>
                 <div class="nav-item">
-                    <a href="index.html"><i class="fa-solid fa-house"></i></a>
+                    <a href="index.html" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
                 </div>
 
                 <!-- MỤC 1: GIỚI THIỆU -->
                 <div class="nav-item">
-                    <a href="#" data-i18n="nav_about">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="gioi-thieu.html" data-i18n="nav_about">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
-                        <a href="bat-dau.html">
+                        <a href="gioi-thieu.html">
                             <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
                         </a>
                     </div>
@@ -472,7 +571,7 @@
 
                 <!-- MỤC 2: THÔNG TIN DÂN SINH -->
                 <div class="nav-item">
-                    <a href="#" data-i18n="nav_info">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="bat-dau.html" data-i18n="nav_info">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="phap-luat-quyen-loi.html">
                             <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
@@ -488,12 +587,12 @@
 
                 <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
                 <div class="nav-item">
-                    <a href="#" data-i18n="nav_feedback">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="phan-hoi.html" data-i18n="nav_feedback">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
-                        <a href="#" onclick="alert('Tính năng: Gửi phản ánh đang được tạo!')">
+                        <a href="phan-hoi.html#gui">
                             <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
                         </a>
-                        <a href="#" onclick="alert('Tính năng: Tra cứu kết quả trả lời đang được tạo!')">
+                        <a href="phan-hoi.html#tra-cuu">
                             <i class="fa-solid fa-magnifying-glass"></i> Tra cứu kết quả trả lời
                         </a>
                     </div>
@@ -501,15 +600,15 @@
 
                 <!-- MỤC 4: HỖ TRỢ -->
                 <div class="nav-item">
-                    <a href="#" data-i18n="nav_support">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="ho-tro.html" data-i18n="nav_support">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
-                        <a href="#" onclick="alert('Xem: Điều khoản sử dụng')">
+                        <a href="dieu-khoan-su-dung.html">
                             <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
                         </a>
                         <a href="bat-dau.html">
                             <i class="fa-solid fa-book"></i> Hướng dẫn sử dụng
                         </a>
-                        <a href="#" onclick="alert('Tính năng: Báo cáo sự cố')">
+                        <a href="phan-hoi.html#gui">
                             <i class="fa-solid fa-bug"></i> Báo cáo sự cố
                         </a>
                     </div>
@@ -519,8 +618,8 @@
             <!-- 3. SEARCH BAR -->
             <div class="search-container">
                 <div class="search-box">
-                    <input type="text" id="searchInput" placeholder="Nhập từ khóa tìm kiếm...">
-                    <button onclick="handleSearch()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    <input type="text" id="searchInput" aria-label="Tìm kiếm thông tin dân sinh" placeholder="Nhập từ khóa tìm kiếm...">
+                    <button type="button" aria-label="Tìm kiếm" onclick="handleSearch()"><i class="fa-solid fa-magnifying-glass"></i></button>
                 </div>
             </div>
         </div>
@@ -532,45 +631,27 @@
         <!-- 4. HẠNG MỤC TRA CỨU -->
         <h2 class="section-title" data-i18n="categories_title">HẠNG MỤC TRA CỨU</h2>
         <div class="categories-grid">
-            <div class="category-card" onclick="location.href='phap-luat-quyen-loi.html'">
+            <a class="category-card" href="phap-luat-quyen-loi.html">
                 <span data-i18n="cat_2">Pháp luật & quyền lợi</span>
-            </div>
-            <div class="category-card" onclick="location.href='thu-tuc-hanh-chinh.html'">
+                <small>Quyền lợi lao động, bảo hiểm, đất đai — có trích dẫn văn bản</small>
+            </a>
+            <a class="category-card" href="thu-tuc-hanh-chinh.html">
                 <span data-i18n="cat_1">Thủ tục hành chính</span>
-            </div>
-            <div class="category-card" onclick="location.href='canh-bao-lua-dao.html'">
+                <small>Giấy tờ cần chuẩn bị, nơi nộp, lệ phí và thời hạn giải quyết</small>
+            </a>
+            <a class="category-card" href="canh-bao-lua-dao.html">
                 <span data-i18n="cat_3">Cảnh báo lừa đảo</span>
-            </div>
+                <small>Thủ đoạn mới và cách xử lý khi đã lỡ chuyển tiền</small>
+            </a>
         </div>
 
-        <!-- 5. TIN TỨC MỚI NHẤT -->
-        <h2 class="section-title" data-i18n="news_title">TIN TỨC MỚI NHẤT</h2>
-        <p style="text-align:center;font-size:12px;color:#64748b;margin-bottom:12px">Nội dung minh họa giao diện, chưa kết nối nguồn tin tức được xác minh.</p>
-        <div class="news-grid">
-            <div class="news-card">
-                <div class="news-title">Cập nhật quy định mới về cấp đổi Căn cước công dân...</div>
-                <div class="news-date">Hôm nay</div>
-            </div>
-            <div class="news-card">
-                <div class="news-title">Cảnh báo thủ đoạn lừa đảo giả danh cơ quan công an qua điện thoại...</div>
-                <div class="news-date">Hôm nay</div>
-            </div>
-            <div class="news-card">
-                <div class="news-title">Hướng dẫn đăng ký biến động đất đai trực tuyến trên Cổng dịch vụ công...</div>
-                <div class="news-date">Hôm qua</div>
-            </div>
-            <div class="news-card">
-                <div class="news-title">Những chính sách bảo hiểm xã hội mới có hiệu lực từ tháng này...</div>
-                <div class="news-date">Hôm qua</div>
-            </div>
-            <div class="news-card">
-                <div class="news-title">Phòng tránh sập bẫy lừa đảo tuyển dụng việc làm online...</div>
-                <div class="news-date">2 ngày trước</div>
-            </div>
-            <div class="news-card">
-                <div class="news-title">Quy trình giải quyết tranh chấp đất đai tại cấp xã/phường...</div>
-                <div class="news-date">3 ngày trước</div>
-            </div>
+        <!-- 5. VĂN BẢN & CẢNH BÁO MỚI CẬP NHẬT (NGUỒN THẬT) -->
+        <h2 class="section-title" data-i18n="news_title">VĂN BẢN MỚI CẬP NHẬT</h2>
+        <div class="news-grid" id="latestDocsGrid">
+            <a class="news-card" href="thu-vien.html">
+                <div class="news-title">Đang tải danh mục văn bản từ thư viện...</div>
+                <div class="news-date">Xem toàn bộ thư viện →</div>
+            </a>
         </div>
 
     </div>
@@ -640,6 +721,39 @@
                 alert("Vui lòng nhập từ khóa tìm kiếm!");
             }
         }
+        function toggleMobileNav(btn) {
+            const nav = btn.closest('.navbar');
+            if (!nav) return;
+            const open = nav.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', String(open));
+        }
+
+        (function loadLatestDocs() {
+            const grid = document.getElementById('latestDocsGrid');
+            if (!grid) return;
+            fetch('./library-catalog.json')
+                .then(r => r.ok ? r.json() : [])
+                .then(items => {
+                    if (!Array.isArray(items) || items.length === 0) return;
+                    const sorted = items.slice().sort((a, b) => String(b.issuedDate || '').localeCompare(String(a.issuedDate || ''))).slice(0, 6);
+                    grid.replaceChildren();
+                    sorted.forEach(item => {
+                        const a = document.createElement('a');
+                        a.className = 'news-card';
+                        a.href = 'thu-vien.html';
+                        const title = document.createElement('div');
+                        title.className = 'news-title';
+                        title.textContent = item.title || item.code || 'Văn bản thư viện';
+                        const date = document.createElement('div');
+                        date.className = 'news-date';
+                        date.textContent = (item.code ? item.code + ' · ' : '') + (item.issuedDate || item.effectiveStatus || 'Thư viện Góc Dân Sinh');
+                        a.appendChild(title);
+                        a.appendChild(date);
+                        grid.appendChild(a);
+                    });
+                })
+                .catch(() => {});
+        })();
     </script>
     <script defer src="./js/gds-live.js"></script>
 <script defer src="./js/gds-home-search.js"></script>

@@ -863,6 +863,42 @@
                 display: none;
             }
         }
+        .banner-overlay {
+            background: linear-gradient(rgba(15, 23, 42, 0.56), rgba(15, 23, 42, 0.48)) !important;
+        }
+        .site-title, .auth-links, .auth-links a {
+            color: #ffffff !important;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.65) !important;
+        }
+        .nav-toggle {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.92);
+            color: #0f2b48;
+            border: 1px solid rgba(15, 43, 72, 0.2);
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 6px 0;
+        }
+        @media (max-width: 760px) {
+            .top-header { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+            .site-title { font-size: 20px; }
+            .header-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+            .navbar { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 16px; }
+            .nav-toggle { display: inline-flex; }
+            .navbar .nav-item { display: none; width: 100%; padding: 4px 0; }
+            .navbar.is-open .nav-item { display: block; }
+            .navbar .nav-item > a { justify-content: space-between; padding: 10px 12px; background: rgba(255,255,255,0.88); }
+            .navbar .dropdown-menu { position: static; transform: none; opacity: 1; visibility: visible; box-shadow: none; margin-top: 4px; min-width: 0; }
+            .search-container { padding: 14px 16px; }
+            .search-box, .search-box-legal, .search-box-procedure { width: 100%; max-width: 100%; }
+            .scam-grid, .news-grid, .categories-grid { grid-template-columns: 1fr; }
+        }
     </style>
     <link rel="stylesheet" href="./css/gds-live.css">
     <link rel="stylesheet" href="./css/gds-scam-categories.css">
@@ -888,9 +924,9 @@
                     <div class="site-title">GÓC DÂN SINH</div>
                 </div>
                 <div class="header-actions">
-                    <select class="lang-select">
+                    <select class="lang-select" aria-label="Chọn ngôn ngữ">
                         <option value="vi">Tiếng Việt</option>
-                        <option value="en">English</option>
+                        <option value="en">English (một phần)</option>
                     </select>
                     <div class="auth-links">
                         <a href="login.html">Đăng nhập</a> | <a href="register.html">Đăng ký</a>
@@ -899,16 +935,19 @@
             </header>
 
             <!-- NAVBAR CỐ ĐỊNH TÍCH HỢP DROPDOWN MENU -->
-            <nav class="navbar">
+            <nav class="navbar" aria-label="Điều hướng chính">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng" onclick="var n=this.closest('.navbar');this.setAttribute('aria-expanded',String(n.classList.toggle('is-open')))">
+                    <i class="fa-solid fa-bars"></i> Menu
+                </button>
                 <div class="nav-item">
-                    <a href="index.html"><i class="fa-solid fa-house"></i></a>
+                    <a href="index.html" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
                 </div>
 
                 <!-- MỤC 1: GIỚI THIỆU -->
                 <div class="nav-item">
-                    <a href="#">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="gioi-thieu.html">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
-                        <a href="#" onclick="alert('Xem: Tổng quan về GÓC DÂN SINH')">
+                        <a href="gioi-thieu.html">
                             <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
                         </a>
                     </div>
@@ -916,7 +955,7 @@
 
                 <!-- MỤC 2: THÔNG TIN DÂN SINH -->
                 <div class="nav-item">
-                    <a href="#">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="bat-dau.html">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="phap-luat-quyen-loi.html">
                             <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
@@ -932,12 +971,12 @@
 
                 <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
                 <div class="nav-item">
-                    <a href="#">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="phan-hoi.html">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
-                        <a href="#" onclick="alert('Gửi phản ánh')">
+                        <a href="phan-hoi.html#gui">
                             <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
                         </a>
-                        <a href="#" onclick="alert('Tra cứu kết quả trả lời')">
+                        <a href="phan-hoi.html#tra-cuu">
                             <i class="fa-solid fa-magnifying-glass"></i> Tra cứu kết quả trả lời
                         </a>
                     </div>
@@ -945,15 +984,15 @@
 
                 <!-- MỤC 4: HỖ TRỢ -->
                 <div class="nav-item">
-                    <a href="#">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="ho-tro.html">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
-                        <a href="#" onclick="alert('Xem: Điều khoản sử dụng')">
+                        <a href="dieu-khoan-su-dung.html">
                             <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
                         </a>
-                        <a href="#" onclick="alert('Xem: Hướng dẫn sử dụng')">
+                        <a href="bat-dau.html">
                             <i class="fa-solid fa-book"></i> Hướng dẫn sử dụng
                         </a>
-                        <a href="#" onclick="alert('Báo cáo sự cố')">
+                        <a href="phan-hoi.html#gui">
                             <i class="fa-solid fa-bug"></i> Báo cáo sự cố
                         </a>
                     </div>

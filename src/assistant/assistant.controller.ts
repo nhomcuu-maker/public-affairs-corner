@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, HttpStatus, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request,Response } from 'express';
 import { AdminGuard } from '../admin/admin.guard';
 import { AssistantService } from './assistant.service';
@@ -18,11 +18,11 @@ function secure(req:Request,res:Response) {
 }
 const counters=new Map<string,{num:number;expires:number}>();
 function throttle(req:Request) {
-  const now=Date.now(), key=req.socket.remoteAddress||'local';
+  const now=Date.now(), key=req.ip||req.socket.remoteAddress||'local';
   if(counters.size>2000) for(const [k,v] of counters) if(v.expires<now) counters.delete(k);
   const current=counters.get(key);
   if(!current||current.expires<now) counters.set(key,{num:1,expires:now+60000});
-  else {current.num++; if(current.num>12) throw new BadRequestException('Bạn gửi quá nhiều câu hỏi, vui lòng thử lại sau một phút.');}
+  else {current.num++; if(current.num>12) throw new HttpException('Bạn gửi quá nhiều câu hỏi, vui lòng thử lại sau một phút.', HttpStatus.TOO_MANY_REQUESTS);}
 }
 function valid(body:unknown):Record<string,unknown> {
   if(!body||typeof body!=='object'||Array.isArray(body)) throw new BadRequestException('Dữ liệu gửi lên không hợp lệ.');

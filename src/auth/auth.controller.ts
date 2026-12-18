@@ -21,7 +21,7 @@ function requireSameOrigin(req: Request) {
   } catch { throw new ForbiddenException('Origin denied'); }
 }
 function forbidCaching(res: Response) { res.setHeader('Cache-Control','no-store'); }
-function ipAddress(req: Request) { return req.socket.remoteAddress ?? 'unknown'; }
+function ipAddress(req: Request) { return req.ip ?? req.socket.remoteAddress ?? 'unknown'; }
 
 @Controller('api/auth')
 export class AuthController {

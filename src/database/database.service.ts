@@ -187,11 +187,15 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private async initPostgres(): Promise<void> {
     const connectionString = process.env.DATABASE_URL?.trim();
     const useSsl = process.env.PGSSL !== 'false';
+    const pgSslCa = process.env.PGSSL_CA?.replace(/\\n/g, '\n');
+    const sslConfig = useSsl
+      ? (pgSslCa ? { ca: pgSslCa, rejectUnauthorized: true } : { rejectUnauthorized: false })
+      : false;
 
     if (connectionString) {
       this.pgPool = new Pool({
         connectionString,
-        ssl: useSsl ? { rejectUnauthorized: false } : false,
+        ssl: sslConfig,
         max: 5,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 15000,
@@ -208,7 +212,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         database,
         user,
         password,
-        ssl: useSsl && host !== 'localhost' && host !== '127.0.0.1' ? { rejectUnauthorized: false } : false,
+        ssl: useSsl && host !== 'localhost' && host !== '127.0.0.1' ? sslConfig : false,
         max: 5,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 15000,
