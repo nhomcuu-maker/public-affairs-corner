@@ -76,11 +76,11 @@ Dùng SSMS chạy các truy vấn `READ_ONLY` sau khi kiểm tra đúng tên dat
 
 Để vận hành thực tế cần: kiểm thử DB và phân quyền bằng tài khoản thật tách vai trò; kiểm tra tính hợp lệ của 3 nguồn cụ thể và quy định hiện hành, đối chiếu từng địa phương; xác nhận lập lịch đồng bộ hợp pháp/có giới hạn theo API nguồn; kiểm thử backup–restore, HTTPS, CORS, secret, giám sát và bảo vệ dữ liệu cá nhân trong môi trường triển khai. Không coi tệp HTML/PDF lưu cục bộ hoặc bài kiểm tra ngoại tuyến là bằng chứng đã kết nối được cổng dữ liệu nhà nước.
 
-Xem [hướng dẫn cài đặt chi tiết](docs/README_BAT_DAU.md) và [hướng dẫn kiểm duyệt nguồn](docs/HUONG_DAN_KIEM_DUYET_NGUON.md).
+Xem [hướng dẫn cài đặt chi tiết](docs/HUONG_DAN_CAI_DAT_VA_CHAY.md#phần-1-cập-nhật-thiết-lập-csdl-và-đăng-nhập) và [hướng dẫn kiểm duyệt nguồn](docs/KIEM_DUYET_VA_TAI_KHOAN.md#phần-1-hướng-dẫn-rà-soát-và-xác-minh-nguồn-dữ-liệu).
 
 ## Cập nhật tiếp nhận tài liệu có kiểm soát (11/10/2026)
 
-Bản hiện tại có lệnh CLI `.\.venv\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn cài đặt RAG](docs/CAI_DAT_RAG_GOC_DAN_SINH.md) và [kiểm thử](tools/law_rag/test_import_local.py).
+Bản hiện tại có lệnh CLI `.\.venv\Scripts\python.exe tools/law_rag/pipeline.py import-local --input-dir "D:\TaiLieuChoDuyet"`, nhập PDF/DOCX/TXT/HTML/JSON/JSONL/CSV từ thư mục do quản trị viên chuẩn bị. Tất cả dữ liệu chỉ chờ kiểm duyệt, không tự công bố hay thay thế CSDL. Xem [hướng dẫn cài đặt RAG](docs/HUONG_DAN_CAI_DAT_VA_CHAY.md#phần-3-nâng-cấp-thu-thập-tài-liệu-và-rag-bên-trong-góc-dân-sinh) và [kiểm thử](tools/law_rag/test_import_local.py).
 
 **Lưu ý Python trên Windows:** tạo `.venv` bằng `py -3 -m venv .venv`, cài thư viện bằng `.\.venv\Scripts\python.exe -m pip install -r tools/law_rag/requirements-rag.txt`, và sử dụng chính tệp `python.exe` đó khi chạy `test_import_local.py` hoặc các script RAG. Không xóa `.venv` để khắc phục lỗi kiểm thử tên tệp.
 

@@ -41,7 +41,8 @@
     "test:official-library": "node tools/test-official-public-library.cjs",
     "test:sql-feedback-status-live": "node tools/sql-test/q-db-02-harness.cjs",
     "test:db-postgres": "node tools/db/kiem-thu-postgres.mjs",
-    "post-review": "node tools/db/run-post-review.cjs"
+    "post-review": "node tools/db/run-post-review.cjs",
+    "test:sql-harness-safety": "node tools/test-sql-harness-safety.cjs"
   },
   "engines": {
     "node": ">=20"
