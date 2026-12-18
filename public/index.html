@@ -740,18 +740,30 @@
                         grid.appendChild(empty);
                         return;
                     }
-                    const sorted = items.slice().sort((a, b) => String(b.issuedDate || '').localeCompare(String(a.issuedDate || ''))).slice(0, 6);
+                    const sorted = items.slice(0, 6);
                     grid.replaceChildren();
                     sorted.forEach(item => {
                         const a = document.createElement('a');
                         a.className = 'news-card';
-                        a.href = 'thu-vien.html';
+                        const rawUrl = String(item.sourceUrl || item.url || '');
+                        if (/^https:\/\//i.test(rawUrl)) {
+                            a.href = rawUrl;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                        } else if (/^\/library-files\/[A-Za-z0-9_-]+\.pdf$/i.test(rawUrl)) {
+                            a.href = '.' + rawUrl;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                        } else {
+                            a.href = 'thu-vien.html';
+                        }
                         const title = document.createElement('div');
                         title.className = 'news-title';
-                        title.textContent = item.title || item.code || 'Văn bản thư viện';
+                        title.textContent = item.title || item.documentCode || 'Văn bản chính thức';
                         const date = document.createElement('div');
                         date.className = 'news-date';
-                        date.textContent = (item.code ? item.code + ' · ' : '') + (item.issuedDate || item.effectiveStatus || 'Thư viện Góc Dân Sinh');
+                        const sourceLabel = item.sourceName || (/CÔNG BÁO/i.test(String(item.excerpt || '')) ? 'Công báo Chính phủ (Văn phòng Chính phủ)' : 'Nguồn cơ quan nhà nước');
+                        date.textContent = 'Nguồn: ' + sourceLabel + (item.topic ? ' · ' + item.topic : '') + ' ↗';
                         a.appendChild(title);
                         a.appendChild(date);
                         grid.appendChild(a);
