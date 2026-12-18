@@ -30,7 +30,12 @@ export class FeedbackController {
 export class FeedbackAdminController {
   constructor(private readonly service:FeedbackService,private readonly auth:AuthService){}
   @Get()
-  list(@Res({passthrough:true}) res:Response){res.setHeader('Cache-Control','no-store');return this.service.overview();}
+  list(@Req() req:Request,@Res({passthrough:true}) res:Response){
+    res.setHeader('Cache-Control','no-store');
+    const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
+    if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem phản hồi.');
+    return this.service.overview();
+  }
   @Post(':id/review')
   async review(@Param('id') id:string,@Req() req:Request,@Res({passthrough:true}) res:Response){
     security(req,res);return this.service.markReviewed(id,await this.auth.profile(token(req)));

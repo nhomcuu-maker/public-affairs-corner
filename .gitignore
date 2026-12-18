@@ -29,3 +29,4 @@ sql/Tao_Tai_Khoan_*.sql
 # Blind grading sealed mapping and internal agent workspace
 data/eval100/blind_mapping_sealed.json
 .agent-workspace/
+~$*

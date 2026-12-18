@@ -525,6 +525,7 @@
 
     <!-- 3. BIỂU MẪU BÁO CÁO LỪA ĐẢO TRUNG TÂM -->
     <main class="main-container" style="padding-bottom: 80px;">
+        <style>.form-input,.form-select,.form-textarea{scroll-margin-top:90px;}</style>
         <div class="report-card">
             
             <!-- HEADER THẺ VÀNG NHƯ BẢN VẼ -->
@@ -533,8 +534,17 @@
                 <p>Tiếp nhận thông tin cảnh báo & tình nghi lừa đảo từ người dân</p>
             </div>
 
-            <!-- NỘI DUNG BIỂU MẪU 6 MỤC YÊU CẦU -->
+            <!-- NỘI DUNG BIỂU MẪU CHUẨN BỊ THÔNG TIN TRÌNH BÁO -->
             <form class="report-body" onsubmit="submitForm(event)">
+
+                <div id="reportGuidanceBox" role="note" style="margin-bottom:18px; padding:14px 16px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca; color:#7f1d1d; font-size:14px; line-height:1.6;">
+                    <strong style="display:block; margin-bottom:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Đang bị lừa chuyển tiền? Làm ngay:</strong>
+                    <p style="margin:0 0 6px;">1. Gọi ngay số hotline in ở mặt sau thẻ ngân hàng để yêu cầu tra soát, khóa giao dịch.</p>
+                    <p style="margin:0 0 8px;">2. Gọi <strong>113</strong> hoặc đến trực tiếp công an xã/phường gần nhất để trình báo.</p>
+                    <p style="margin:0;"><a href="canh-bao-lua-dao.html" style="color:#991b1b; font-weight:600; text-decoration:underline;">Xem hướng dẫn phòng tránh và xử lý lừa đảo →</a></p>
+                </div>
+
+                <h2 style="font-size:16px; color:#1e293b; margin:0 0 12px;">Chuẩn bị thông tin để trình báo (lưu trên máy bạn)</h2>
                 
                 <!-- 1. CẢNH BÁO / BẰNG CHỨNG (ẢNH CHỤP < 5MB) -->
                 <div class="form-group">
@@ -561,34 +571,21 @@
 
                 <!-- 2. THÔNG TIN KẺ LỪA ĐẢO (SĐT/STK/TÊN KHÁC) -->
                 <div class="form-group">
-                    <label class="form-label">
+                    <label class="form-label" for="scamTargetInput">
                         <i class="fa-solid fa-user-ninja"></i> 
-                        2. Thông tin kẻ lừa đảo (SĐT/STK/Tên/Link) <span class="required-asterisk">*</span>
+                        2. Thông tin kẻ lừa đảo (SĐT/STK/Tên/Link)
                     </label>
-                    <input type="text" class="form-input" placeholder="Ví dụ: 0912345xxx hoặc STK: 1029384xxx (Ngân hàng ABC)..." required>
+                    <input type="text" class="form-input" id="scamTargetInput" placeholder="Ví dụ: 0912345xxx hoặc STK: 1029384xxx (Ngân hàng ABC)...">
                 </div>
 
-                <!-- 3. SĐT LIÊN HỆ CỦA NGƯỜI BÁO CÁO -->
+                <!-- 3. HÌNH THỨC LỪA ĐẢO -->
                 <div class="form-group">
-                    <label class="form-label">
-                        <i class="fa-solid fa-phone"></i> 
-                        3. SĐT liên hệ của người báo cáo
-                    </label>
-                    <input type="tel" class="form-input" placeholder="Nhập số điện thoại của bạn (để xác minh nếu cần)...">
-                    <div class="privacy-note">
-                        <i class="fa-solid fa-user-shield" style="margin-top:2px;"></i>
-                        <span>Thông tin liên hệ được giữ kín và chỉ dùng khi cần xác minh. Bạn có thể để trống nếu muốn gửi báo cáo ẩn danh.</span>
-                    </div>
-                </div>
-
-                <!-- 4. HÌNH THỨC LỪA ĐẢO -->
-                <div class="form-group">
-                    <label class="form-label">
+                    <label class="form-label" for="scamTypeSelect">
                         <i class="fa-solid fa-layer-group"></i> 
-                        4. Hình thức lừa đảo <span class="required-asterisk">*</span>
+                        3. Hình thức lừa đảo
                     </label>
-                    <select class="form-select" required>
-                        <option value="" disabled selected>-- Chọn hình thức lừa đảo --</option>
+                    <select class="form-select" id="scamTypeSelect">
+                        <option value="" selected>-- Chọn hình thức lừa đảo --</option>
                         <option value="1">Giả danh cơ quan công an / nhà nước</option>
                         <option value="2">Tuyển dụng việc nhẹ lương cao / làm nhiệm vụ</option>
                         <option value="3">Vay tiền online / Đầu tư tài chính, chứng khoán</option>
@@ -599,33 +596,29 @@
                     </select>
                 </div>
 
-                <!-- 5. MÔ TẢ NGẮN -->
+                <!-- 4. MÔ TẢ NGẮN -->
                 <div class="form-group">
-                    <label class="form-label">
+                    <label class="form-label" for="scamDescInput">
                         <i class="fa-solid fa-pen-to-square"></i> 
-                        5. Mô tả ngắn diễn biến vụ việc <span class="required-asterisk">*</span>
+                        4. Mô tả ngắn diễn biến vụ việc
                     </label>
-                    <textarea class="form-textarea" rows="4" placeholder="Mô tả tóm tắt thủ đoạn kẻ lừa đảo đã sử dụng, thời gian xảy ra..." required></textarea>
+                    <textarea class="form-textarea" id="scamDescInput" rows="4" placeholder="Mô tả tóm tắt thủ đoạn kẻ lừa đảo đã sử dụng, thời gian xảy ra..."></textarea>
                 </div>
 
-                <!-- 6. SỐ TIỀN BỊ LỪA (NẾU CÓ) -->
+                <!-- 5. SỐ TIỀN BỊ LỪA (NẾU CÓ) -->
                 <div class="form-group">
-                    <label class="form-label">
+                    <label class="form-label" for="moneyAmount">
                         <i class="fa-solid fa-money-bill-wave"></i> 
-                        6. Số tiền bị lừa (nếu có)
+                        5. Số tiền bị lừa (nếu có)
                     </label>
                     <input type="text" class="form-input" id="moneyAmount" placeholder="Ví dụ: 5.000.000 VNĐ" oninput="formatCurrency(this)">
                 </div>
 
-                <!-- NÚT HƯỚNG DẪN BÁO CÁO -->
+                <!-- NÚT SAO CHÉP NỘI DUNG TRÌNH BÁO -->
                 <button type="submit" class="btn-submit-report">
-                    <i class="fa-solid fa-phone-volume"></i> TÔI CẦN BÁO NGAY
+                    <i class="fa-solid fa-copy"></i> SAO CHÉP NỘI DUNG ĐỂ GỬI CÔNG AN
                 </button>
-                <div id="reportGuidanceBox" role="alert" style="display:none; margin-top:14px; padding:14px 16px; border-radius:10px; background:#fff7ed; border:1px solid #fdba74; color:#7c2d12; font-size:14px; line-height:1.6;">
-                    <strong style="display:block; margin-bottom:6px;"><i class="fa-solid fa-triangle-exclamation"></i> Góc Dân Sinh chưa tiếp nhận báo cáo trực tuyến</strong>
-                    <p style="margin:0 0 8px;">Hãy gọi ngay số hotline in ở mặt sau thẻ ngân hàng của bạn để yêu cầu tra soát, khóa giao dịch; đồng thời báo công an qua số <strong>113</strong> hoặc trình báo tại công an xã/phường gần nhất.</p>
-                    <p style="margin:0;"><a href="canh-bao-lua-dao.html" style="color:#9a3412; font-weight:600; text-decoration:underline;">Xem hướng dẫn phòng tránh và xử lý lừa đảo →</a></p>
-                </div>
+                <p id="copyReportStatus" role="status" aria-live="polite" style="margin-top:10px; font-size:13px; color:#166534; font-weight:600;"></p>
 
             </form>
         </div>
@@ -633,8 +626,8 @@
     <!-- 5. FOOTER THÔNG TIN CƠ BẢN -->
     <footer>
         <div class="footer-content">
-            <span><i class="fa-solid fa-globe"></i> www.gocdansinh.com.vn</span>
-            <span><i class="fa-solid fa-headset"></i> Tổng đài liên hệ: XXXXXX</span>
+            <span><i class="fa-solid fa-shield-halved"></i> Góc Dân Sinh — Cổng tra cứu cộng đồng</span>
+            <span><i class="fa-solid fa-phone-volume"></i> Khẩn cấp: 113 · Hotline ngân hàng: số in mặt sau thẻ</span>
             <span><i class="fa-solid fa-envelope"></i> Email liên hệ: gocdansinh@gmail.com</span>
         </div>
     </footer>
@@ -703,13 +696,30 @@
             }
         }
 
-        // Hiển thị hướng dẫn báo cáo thực tế (không giả lập gửi thành công khi chưa có API)
+        // Sao chép thông tin đã chuẩn bị để người dân trình báo công an/ngân hàng
         function submitForm(event) {
             event.preventDefault();
-            const box = document.getElementById('reportGuidanceBox');
-            if (box) {
-                box.style.display = 'block';
-                box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            const target = (document.getElementById('scamTargetInput')?.value || '').trim();
+            const sel = document.getElementById('scamTypeSelect');
+            const kind = sel && sel.value ? sel.options[sel.selectedIndex].text : '';
+            const desc = (document.getElementById('scamDescInput')?.value || '').trim();
+            const money = (document.getElementById('moneyAmount')?.value || '').trim();
+            const sha = (document.getElementById('evidenceSha256')?.value || '').trim();
+            const lines = [
+                'THÔNG TIN TRÌNH BÁO NGHI LỪA ĐẢO',
+                target ? '- Đối tượng (SĐT/STK/Link): ' + target : '',
+                kind ? '- Hình thức: ' + kind : '',
+                desc ? '- Diễn biến: ' + desc : '',
+                money ? '- Số tiền liên quan: ' + money : '',
+                sha ? '- Mã băm ảnh bằng chứng (SHA-256): ' + sha : ''
+            ].filter(Boolean).join('\n');
+            const statusEl = document.getElementById('copyReportStatus');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(lines).then(() => {
+                    if (statusEl) statusEl.textContent = 'Đã sao chép nội dung trình báo vào bộ nhớ tạm. Bạn có thể dán để gửi cơ quan công an hoặc ngân hàng.';
+                }).catch(() => {
+                    if (statusEl) statusEl.textContent = 'Không tự sao chép được. Bạn hãy chọn và sao chép trực tiếp nội dung đã nhập.';
+                });
             }
         }
     </script>

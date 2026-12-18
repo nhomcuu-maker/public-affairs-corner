@@ -86,8 +86,10 @@ export class StaffAssistantController {
     return {...result,feedbackReceipt:this.feedback.issue(result)};
   }
   @Get('insights')
-  async getInsights(@Res({passthrough:true}) res:Response) {
+  async getInsights(@Req() req:Request,@Res({passthrough:true}) res:Response) {
     res.setHeader('Cache-Control','no-store');
+    const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
+    if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem thống kê câu hỏi.');
     if(!this.insights) return { enabled:false, unansweredQuestions:[], abbreviationSuggestions:[], faqSuggestions:[] };
     return this.insights.analyze();
   }

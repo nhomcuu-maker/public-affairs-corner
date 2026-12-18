@@ -658,8 +658,8 @@
     <!-- 6. FOOTER -->
     <footer>
         <div class="footer-content">
-            <span>www.gocdansinh.com.vn</span>
-            <span>Tổng đài liên hệ: XXXXXX</span>
+            <span>Góc Dân Sinh — Cổng tra cứu cộng đồng</span>
+            <span>Khẩn cấp: 113 · Hotline ngân hàng: số in mặt sau thẻ</span>
             <span>Email liên hệ: gocdansinh@gmail.com</span>
         </div>
     </footer>
@@ -714,12 +714,8 @@
         }
 
         function handleSearch() {
-            const query = document.getElementById("searchInput").value;
-            if(query.trim() !== "") {
-                alert("Đang tìm kiếm với AI: " + query);
-            } else {
-                alert("Vui lòng nhập từ khóa tìm kiếm!");
-            }
+            const el = document.getElementById("searchInput");
+            if (el && !el.value.trim()) el.focus();
         }
         function toggleMobileNav(btn) {
             const nav = btn.closest('.navbar');
@@ -732,9 +728,18 @@
             const grid = document.getElementById('latestDocsGrid');
             if (!grid) return;
             fetch('./library-catalog.json')
-                .then(r => r.ok ? r.json() : [])
-                .then(items => {
-                    if (!Array.isArray(items) || items.length === 0) return;
+                .then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); })
+                .then(data => {
+                    const items = Array.isArray(data) ? data : (data && data.items) || [];
+                    if (items.length === 0) {
+                        grid.replaceChildren();
+                        const empty = document.createElement('a');
+                        empty.className = 'news-card';
+                        empty.href = 'thu-vien.html';
+                        empty.textContent = 'Chưa có văn bản trong thư viện. Xem toàn bộ thư viện →';
+                        grid.appendChild(empty);
+                        return;
+                    }
                     const sorted = items.slice().sort((a, b) => String(b.issuedDate || '').localeCompare(String(a.issuedDate || ''))).slice(0, 6);
                     grid.replaceChildren();
                     sorted.forEach(item => {
@@ -752,7 +757,15 @@
                         grid.appendChild(a);
                     });
                 })
-                .catch(() => {});
+                .catch(err => {
+                    console.warn('loadLatestDocs:', err);
+                    grid.replaceChildren();
+                    const fallback = document.createElement('a');
+                    fallback.className = 'news-card';
+                    fallback.href = 'thu-vien.html';
+                    fallback.textContent = 'Chưa tải được danh mục. Xem toàn bộ thư viện →';
+                    grid.appendChild(fallback);
+                });
         })();
     </script>
     <script defer src="./js/gds-live.js"></script>

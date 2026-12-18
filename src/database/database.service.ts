@@ -188,6 +188,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     const connectionString = process.env.DATABASE_URL?.trim();
     const useSsl = process.env.PGSSL !== 'false';
     const pgSslCa = process.env.PGSSL_CA?.replace(/\\n/g, '\n');
+    if (useSsl && !pgSslCa && process.env.NODE_ENV === 'production') {
+      this.logger.warn('PGSSL_CA chưa đặt: kết nối có mã hóa nhưng không kiểm chứng máy chủ CSDL.');
+    }
     const sslConfig = useSsl
       ? (pgSslCa ? { ca: pgSslCa, rejectUnauthorized: true } : { rejectUnauthorized: false })
       : false;

@@ -24,9 +24,14 @@ for(const file of fs.readdirSync(path.join(root,'public')).filter(x=>x.endsWith(
   if(file==='bieu-mau-bao-cao.html'){
     assert(!/Gửi báo cáo thành công/i.test(markup),'Fake success alert must not exist without backend fetch on '+file);
   }
+  assert(!/fetch\(\s*['"]\/(?!api\/)/i.test(markup),'Use relative ./ path instead of root-relative / in fetch() on '+file);
   for(const m of markup.matchAll(/(?:src|href)=["']\/(css|js)\/([^"'?\s]+)["']/gi)){
    assert(fs.existsSync(path.join(root,'public',m[1],m[2])),'Broken asset on '+file+': '+m[0]);refs++;
   }
+}
+for(const jsFile of fs.readdirSync(path.join(root,'public','js')).filter(x=>x.endsWith('.js'))){
+  const code=fs.readFileSync(path.join(root,'public','js',jsFile),'utf8');
+  assert(!/fetch\(\s*['"]\/(?!api\/)/i.test(code),'Use relative ./ path instead of root-relative / in fetch() in public/js/'+jsFile);
 }
 // A user's local .env is expected after setup; verify only the public tree excludes it.
 assert(!fs.existsSync(path.join(root,'public','.env')),'Never publicly expose .env');

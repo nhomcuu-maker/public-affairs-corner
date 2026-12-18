@@ -34,10 +34,14 @@ jobs:
           mkdir _site
           cp -r public/. _site/
           cd _site
-          rm -f admin.html kiem-tra-ban-nhap.html kiem-tra-he-thong.html mvp-noi-bo.html nguon-cong-bao-noi-bo.html phan-hoi-noi-bo.html
+          rm -f admin.html demo.html phieu-ra-soat-hieu-luc.html kiem-tra-ban-nhap.html kiem-tra-he-thong.html mvp-noi-bo.html nguon-cong-bao-noi-bo.html phan-hoi-noi-bo.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Kiem tra ban da trien khai
+        run: |
+          curl -fsS "${{ steps.deployment.outputs.page_url }}library-catalog.json" > /dev/null
+          curl -fsS "${{ steps.deployment.outputs.page_url }}scam-official-references.json" > /dev/null

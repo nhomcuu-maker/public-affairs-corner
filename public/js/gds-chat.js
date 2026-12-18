@@ -25,7 +25,9 @@
   feed.setAttribute('role','log');feed.setAttribute('aria-live','polite');feed.setAttribute('aria-relevant','additions');feed.setAttribute('aria-label','Nội dung trò chuyện');
   const foot=el('div','gds-chat-bottom',undefined,wrap);
   el('p','gds-chat-hint','Phạm vi hỗ trợ: chỉ tra cứu pháp luật, thủ tục hành chính, quyền lợi dân sinh và phòng chống lừa đảo. Không gửi OTP, mật khẩu hoặc thông tin cá nhân; câu trả lời chỉ để tham khảo.',foot);
+  const isStaticHost=typeof location!=='undefined' && location.hostname.endsWith('.github.io');
   const consentRow=el('div','gds-chat-consent',undefined,foot);
+  if(isStaticHost)consentRow.hidden=true;
   const consentLabel=el('label','',undefined,consentRow);
   const consentCheck=el('input','',undefined,consentLabel);consentCheck.type='checkbox';consentCheck.checked=false;consentCheck.id='gds-chat-consent-save';
   el('span','',' Lưu hội thoại ẩn danh (tự xóa sau 180 ngày)',consentLabel);
@@ -52,7 +54,6 @@
   function makeClientToken(){const b=new Uint8Array(16);(window.crypto||globalThis.crypto).getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
   let clientToken=makeClientToken();
   function scroll(){feed.scrollTop=feed.scrollHeight;}
-  const isStaticHost=typeof location!=='undefined' && location.hostname.endsWith('.github.io');
   function isEmergencyQuestion(q){const s=String(q||'').toLowerCase();return /(chuyển tiền|công an|tòa án|viện kiểm sát|otp|mã xác nhận|cài app|lừa đảo|chiếm đoạt|phong tỏa|bắt giữ|đe dọa)/.test(s);}
   function welcome(){
     const block=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);
@@ -150,7 +151,8 @@
       const urgent=el('p','', 'Khẩn cấp: Nếu bạn đang bị yêu cầu chuyển tiền hoặc đọc mã OTP, hãy DỪNG LẠI NGAY, không chuyển tiền, gọi ngay 113 hoặc số hotline in ở mặt sau thẻ ngân hàng của bạn.',target);
       urgent.style.cssText='font-weight:700;color:#991b1b;background:#fef2f2;padding:8px 10px;border-radius:8px;border:1px solid #fecaca;margin-bottom:8px;';
     }
-    el('p','','Trợ lý đang tạm ngưng ('+(message||'không kết nối được máy chủ')+').',target);
+    const cleanMsg=String(message||'không kết nối được máy chủ').replace(/\.+$/,'');
+    el('p','','Trợ lý đang tạm ngưng ('+cleanMsg+').',target);
     const links=el('p','',undefined,target);
     links.style.cssText='margin-top:6px;font-size:13px;';
     const a1=el('a','','Cảnh báo lừa đảo',links);a1.href='canh-bao-lua-dao.html';a1.style.cssText='color:#1d4ed8;font-weight:600;text-decoration:underline;';

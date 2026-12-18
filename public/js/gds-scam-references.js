@@ -7,7 +7,7 @@ let items=[];
 const heading=h('h2','Cảnh báo mới từ cơ quan chức năng');
 const note=h('p','Các cảnh báo lừa đảo từ cơ quan chức năng (lọc theo dạng lừa đảo, kèm đường dẫn bài gốc). Các bài đã kiểm duyệt trong CSDL hiển thị ở mục Cảnh báo đã được công bố.');
 const list=h('div');mount.append(heading,note,list);
-function render(q='',cat=''){
+function render(q='',cat='',shouldScroll=false){
   list.replaceChildren();
   const words=norm(q).trim().split(/\s+/).filter(Boolean);
   const result=items.filter(x=>(!cat||x.category===cat||x.category==='general')&&words.every(w=>norm([x.title,x.searchText,catNames[x.category]].join(' ')).includes(w)));
@@ -20,9 +20,9 @@ function render(q='',cat=''){
     const p=h('p');const a=h('a','Đọc bài gốc ↗');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);article.append(p);list.append(article);
   }
   if(!result.length)list.append(h('p','Không tìm thấy cảnh báo phù hợp từ cơ quan chức năng.'));
-  mount.scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(shouldScroll)mount.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-fetch('/scam-official-references.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>{items=Array.isArray(d.items)?d.items:[];render();}).catch(()=>{list.textContent='Không tải được nguồn cảnh báo tham khảo.';});
-const search=document.getElementById('scamSearch');if(search){window.handleSearch=()=>render(search.value);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();render(search.value);}},true);}
-document.querySelectorAll('[data-scam-category]').forEach(b=>b.addEventListener('click',()=>render('',b.dataset.scamCategory)));
+fetch('./scam-official-references.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>{items=Array.isArray(d.items)?d.items:[];render('', '', false);}).catch(err=>{console.warn('scam-official-references:',err);list.textContent='Không tải được nguồn cảnh báo tham khảo.';});
+const search=document.getElementById('scamSearch');if(search){window.handleSearch=()=>render(search.value,'',true);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();render(search.value,'',true);}},true);}
+document.querySelectorAll('[data-scam-category]').forEach(b=>b.addEventListener('click',()=>render('',b.dataset.scamCategory,true)));
 })();

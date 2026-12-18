@@ -24,10 +24,10 @@
   function loadCatalog() {
     if (!catalogPromise) {
       catalogPromise = Promise.all([
-        fetch('/library-catalog.json', { cache: 'no-store' })
+        fetch('./library-catalog.json', { cache: 'no-store' })
           .then(r => r.ok ? r.json() : null),
-        fetch('/curated-official-catalog.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
-        fetch('/official-reference-catalog.json', { cache: 'no-store' })
+        fetch('./curated-official-catalog.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+        fetch('./official-reference-catalog.json', { cache: 'no-store' })
           .then(r => r.ok ? r.json() : null)
       ]).then(([local, curated, official]) => [
         ...(local?.items || []),

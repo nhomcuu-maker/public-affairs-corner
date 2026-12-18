@@ -31,7 +31,7 @@ async function inspect(page,code,expected){
  assert.equal(pdf.length,expected,'Actual PDFs must appear directly in search results for '+code);
  assert(pdf.every(x=>/^\/library-files\/[a-zA-Z0-9_-]+\.pdf$/.test(x.href)));
  assert(all.some(x=>String(x.textContent).includes('Ch\u01b0a ki\u1ec3m duy\u1ec7t')));
- assert(urls.includes('/library-catalog.json'));
+ assert(urls.includes('./library-catalog.json'));
  assert(urls.some(u=>u==='./api/content?domain='+code||u==='/api/content?domain='+code));
 }
 (async()=>{

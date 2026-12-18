@@ -857,10 +857,6 @@
                         <span>LUẬT LAO ĐỘNG</span>
                         <i class="fa-solid fa-chevron-right"></i>
                     </button>
-                    <button class="category-btn" onclick="selectCategory(this, 'LUẬT DÂN SỰ')">
-                        <span>LUẬT DÂN SỰ</span>
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
                     <button class="category-btn" onclick="selectCategory(this, 'LUẬT ĐẤT ĐAI')">
                         <span>LUẬT ĐẤT ĐAI</span>
                         <i class="fa-solid fa-chevron-right"></i>
@@ -885,7 +881,7 @@
     <!-- 5. FOOTER -->
     <footer>
         <div class="footer-content">
-            <span><i class="fa-solid fa-globe"></i> www.gocdansinh.com.vn</span>
+            <span><i class="fa-solid fa-shield-halved"></i> Góc Dân Sinh — Cổng tra cứu cộng đồng</span>
             <span><i class="fa-solid fa-book-open"></i> Tra cứu nguồn công khai, không thu thập OTP</span>
             <span><i class="fa-solid fa-envelope"></i> Email: gocdansinh@gmail.com</span>
         </div>
@@ -893,21 +889,14 @@
 
     <script>
         function handleLegalSearch() {
-            const query = document.getElementById('legalSearch').value;
-            if(query.trim() !== "") {
-                alert("Đang tìm kiếm văn bản pháp luật với từ khóa: " + query);
-            } else {
-                alert("Vui lòng nhập từ khóa tìm kiếm!");
-            }
+            const el = document.getElementById('legalSearch');
+            if (el && !el.value.trim()) el.focus();
         }
 
-        function selectCategory(btn, categoryName) {
-            // Đổi active button
+        function selectCategory(btn) {
             const buttons = document.querySelectorAll('.category-btn');
             buttons.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-
-            alert("Đã chọn danh mục: " + categoryName);
+            if (btn) btn.classList.add('active');
         }
 
         function toggleChat() {

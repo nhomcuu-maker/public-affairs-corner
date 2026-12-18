@@ -1153,53 +1153,16 @@
     <!-- 7. FOOTER -->
     <footer>
         <div class="footer-content">
-            <span><i class="fa-solid fa-globe"></i> www.gocdansinh.com.vn</span>
-            <span><i class="fa-solid fa-headset"></i> Tổng đài liên hệ: XXXXXX</span>
+            <span><i class="fa-solid fa-shield-halved"></i> Góc Dân Sinh — Cổng tra cứu cộng đồng</span>
+            <span><i class="fa-solid fa-phone-volume"></i> Khẩn cấp: 113 · Hotline ngân hàng: số in mặt sau thẻ</span>
             <span><i class="fa-solid fa-envelope"></i> Email liên hệ: gocdansinh@gmail.com</span>
         </div>
     </footer>
 
     <script>
         function handleSearch() {
-            const query = document.getElementById('scamSearch').value.trim();
-            if(query !== "") {
-                alert(`Đang truy xuất dữ liệu cảnh báo liên quan đến từ khóa: "${query}"`);
-            } else {
-                alert("Vui lòng nhập từ khóa để thực hiện tìm kiếm!");
-            }
-        }
-
-        function openScamDetail(title) {
-            alert(`Chi tiết danh mục: [${title}]\n\nHệ thống đang mở thông tin khuyến cáo chi tiết & cách phòng tránh.`);
-        }
-
-        function toggleAIChat() {
-            const modal = document.getElementById('aiChatModal');
-            modal.style.display = (modal.style.display === 'flex') ? 'none' : 'flex';
-        }
-
-        function sendAIMessage() {
-            const input = document.getElementById('aiInput');
-            const chatBody = document.getElementById('chatBody');
-            const text = input.value.trim();
-
-            if (text !== '') {
-                const userMsg = document.createElement('div');
-                userMsg.className = 'chat-msg user';
-                userMsg.textContent = text;
-                chatBody.appendChild(userMsg);
-
-                input.value = '';
-                chatBody.scrollTop = chatBody.scrollHeight;
-
-                setTimeout(() => {
-                    const botMsg = document.createElement('div');
-                    botMsg.className = 'chat-msg bot';
-                    botMsg.textContent = 'Trợ lý Dân Sinh cảm ơn thông tin của bạn. Khuyến cáo không chuyển tiền hoặc cung cấp mã OTP cho bất kỳ ai yêu cầu!';
-                    chatBody.appendChild(botMsg);
-                    chatBody.scrollTop = chatBody.scrollHeight;
-                }, 800);
-            }
+            const el = document.getElementById('scamSearch');
+            if (el && !el.value.trim()) el.focus();
         }
     </script>
     <script defer src="./js/gds-live.js"></script>

@@ -14,5 +14,7 @@ services:
         sync: false
       - key: PGSSL
         value: "true"
+      - key: PGSSL_CA
+        sync: false
       - key: DEV_PREVIEW_KEY
         generateValue: true

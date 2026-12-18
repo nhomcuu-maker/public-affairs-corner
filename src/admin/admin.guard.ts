@@ -19,6 +19,7 @@ export class AdminGuard implements CanActivate {
     if (!actor.roles.some(role => STAFF_ROLES.has(role))) {
       throw new ForbiddenException('Tài khoản không có quyền truy cập khu vực biên tập');
     }
+    (request as Request & { gdsActor?: typeof actor }).gdsActor = actor;
     return true;
   }
 }

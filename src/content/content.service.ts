@@ -257,7 +257,8 @@ export class ContentService {
     if (reportText.length < 10 || reportText.length > 500) {
       throw new BadRequestException('Mô tả báo sai phải từ 10 đến 500 ký tự');
     }
-    if (/\d{9,}/.test(reportText) || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(reportText)) {
+    const digitsOnly = reportText.replace(/[\s.\-()]/g, '');
+    if (/\d{9,}/.test(digitsOnly) || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(reportText)) {
       throw new BadRequestException('Không nhập số điện thoại, CCCD hoặc email cá nhân vào phản ánh');
     }
 
