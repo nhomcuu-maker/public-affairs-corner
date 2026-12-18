@@ -13,14 +13,20 @@
   const title=el('div','gds-chat-title',undefined,header);
   el('span','gds-chat-symbol','✦',title);el('span','', 'Trợ lý Dân Sinh',title);
   const actions=el('div','gds-chat-actions',undefined,header);
-  const clear=el('button','gds-chat-clear','Cuộc trò chuyện mới',actions);clear.type='button';clear.title='Xóa nội dung chat khỏi trang hiện tại';
+  const historyBtn=el('button','gds-chat-clear','Lịch sử',actions);historyBtn.type='button';historyBtn.hidden=true;historyBtn.title='Xem các đoạn hội thoại đã lưu';
+  const clear=el('button','gds-chat-clear','Cuộc trò chuyện mới',actions);clear.type='button';clear.title='Bắt đầu một đoạn hội thoại mới';
   let toggle;
   if(!full){
-    const close=el('button','gds-chat-close','×',actions);close.type='button';close.setAttribute('aria-label','Đóng trò chuyện');
+    const minimize=el('button','gds-chat-close','—',actions);minimize.type='button';minimize.title='Thu nhỏ xuống góc màn hình';minimize.setAttribute('aria-label','Thu nhỏ trò chuyện');
+    minimize.addEventListener('click',()=>setOpen(false));
+    const close=el('button','gds-chat-close','×',actions);close.type='button';close.title='Đóng trò chuyện';close.setAttribute('aria-label','Đóng trò chuyện');
     close.addEventListener('click',()=>setOpen(false));
     toggle=el('button','gds-chat-launch','✦ Hỏi trợ lý',document.body);toggle.type='button';toggle.setAttribute('aria-controls','gds-chat-panel');toggle.setAttribute('aria-expanded','false');
     toggle.addEventListener('click',()=>setOpen(wrap.hidden));
   }
+  const historyDrawer=el('div','gds-chat-history',undefined,wrap);
+  historyDrawer.hidden=true;
+  historyDrawer.style.cssText='max-height:190px;overflow-y:auto;background:#f8fafc;border-bottom:1px solid #cbd5e0;padding:8px 12px;font-size:13px;';
   const feed=el('div','gds-chat-messages',undefined,wrap);
   feed.setAttribute('role','log');feed.setAttribute('aria-live','polite');feed.setAttribute('aria-relevant','additions');feed.setAttribute('aria-label','Nội dung trò chuyện');
   const foot=el('div','gds-chat-bottom',undefined,wrap);
@@ -52,6 +58,66 @@
   let recentQuestions=[]; // short, in-memory conversation context (up to 10 turns); cleared on new chat
   let savedConversationId=null;
   let isLoggedIn=false;
+  let savedConversations=[];
+  function renderHistoryList(){
+    historyDrawer.replaceChildren();
+    const topBar=el('div','',undefined,historyDrawer);
+    topBar.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;';
+    el('strong','','Các đoạn hội thoại đã lưu',topBar);
+    const delAll=el('button','','Xóa tất cả',topBar);delAll.type='button';
+    delAll.style.cssText='border:0;background:none;color:#b91c1c;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;';
+    delAll.addEventListener('click',async()=>{
+      delAll.disabled=true;
+      try{
+        const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({})});
+        if(r.ok){savedConversations=[];historyDrawer.hidden=true;clearChat();notice.textContent='Đã xóa toàn bộ lịch sử chat.';}
+      }finally{delAll.disabled=false;}
+    });
+    if(!savedConversations.length){el('p','','Chưa có hội thoại nào được lưu.',historyDrawer);return;}
+    for(const c of savedConversations){
+      const row=el('div','',undefined,historyDrawer);
+      row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;margin-bottom:4px;background:'+(c.id===savedConversationId?'#e0f2fe':'#fff')+';border:1px solid #e2e8f0;';
+      const pick=el('button','',c.title||'Cuộc trò chuyện',row);pick.type='button';
+      pick.style.cssText='flex:1;text-align:left;border:0;background:none;color:#1e293b;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+      pick.addEventListener('click',()=>{historyDrawer.hidden=true;void loadUserHistory(c.id);});
+      const dStr=c.startedAt?new Date(c.startedAt).toLocaleDateString('vi-VN'):'';
+      if(dStr){const tm=el('span','',dStr,row);tm.style.cssText='font-size:11px;color:#64748b;flex-shrink:0;';}
+      const delOne=el('button','','×',row);delOne.type='button';delOne.title='Xóa đoạn hội thoại này';
+      delOne.style.cssText='border:0;background:none;color:#b91c1c;font-weight:700;cursor:pointer;padding:0 4px;';
+      delOne.addEventListener('click',async()=>{
+        const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({conversationId:c.id})});
+        if(r.ok){if(c.id===savedConversationId)clearChat();void loadUserHistory(c.id===savedConversationId?null:savedConversationId);}
+      });
+    }
+  }
+  async function loadUserHistory(targetCid){
+    if(isStaticHost||staff)return;
+    try{
+      const url=targetCid?'/api/assistant/history?conversationId='+encodeURIComponent(targetCid):'/api/assistant/history';
+      const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+      if(!r.ok)return;
+      const h=await r.json();
+      if(!h||!h.loggedIn)return;
+      isLoggedIn=true;
+      historyBtn.hidden=false;
+      consentText.textContent=' Lưu lịch sử chat vào tài khoản (tự xóa sau 180 ngày)';
+      deleteSavedBtn.textContent='Xóa hội thoại này';
+      savedConversations=Array.isArray(h.conversations)?h.conversations:[];
+      renderHistoryList();
+      if(h.conversationId){
+        savedConversationId=h.conversationId;deleteSavedBtn.hidden=false;consentCheck.checked=true;
+        if(Array.isArray(h.messages) && h.messages.length){
+          recentQuestions=[];feed.replaceChildren();
+          for(const m of h.messages){
+            if(m.role==='user'){userBubble(m.text);recentQuestions=[...recentQuestions.slice(-9),m.text];}
+            else{const b=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);el('p','gds-chat-summary',m.text,b);}
+          }
+          scroll();
+        }
+      }
+    }catch{}
+  }
+  historyBtn.addEventListener('click',()=>{historyDrawer.hidden=!historyDrawer.hidden;if(!historyDrawer.hidden)renderHistoryList();});
   function makeClientToken(){const b=new Uint8Array(16);(window.crypto||globalThis.crypto).getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
   let clientToken=makeClientToken();
   function scroll(){feed.scrollTop=feed.scrollHeight;}
@@ -83,22 +149,7 @@
   });
   clear.addEventListener('click',clearChat);welcome();
   if(!staff && !isStaticHost){
-    fetch('/api/assistant/history',{credentials:'same-origin',cache:'no-store'})
-      .then(r=>r.ok?r.json():null)
-      .then(h=>{
-        if(!h||!h.loggedIn)return;
-        isLoggedIn=true;
-        consentText.textContent=' Lưu lịch sử chat vào tài khoản (tự xóa sau 180 ngày)';
-        deleteSavedBtn.textContent='Xóa lịch sử chat';
-        if(h.conversationId){savedConversationId=h.conversationId;deleteSavedBtn.hidden=false;consentCheck.checked=true;}
-        if(Array.isArray(h.messages) && h.messages.length){
-          for(const m of h.messages){
-            if(m.role==='user'){userBubble(m.text);recentQuestions=[...recentQuestions.slice(-9),m.text];}
-            else{const b=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);el('p','gds-chat-summary',m.text,b);}
-          }
-          scroll();
-        }
-      }).catch(()=>{});
+    void loadUserHistory(null);
   }
   function setOpen(state){wrap.hidden=!state;toggle?.setAttribute('aria-expanded',String(state));if(state){input.focus();scroll();}else toggle?.focus();}
   if(!full)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wrap.hidden)setOpen(false);});
@@ -207,7 +258,15 @@
       if(d && (d.status==='OUT_OF_SCOPE' || d.status==='INSUFFICIENT_EVIDENCE')){
         recentQuestions=recentQuestions.slice(0,-1);
       }
-      if(wantSave&&d&&d.conversation&&d.conversation.conversationId){savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;}
+      if(wantSave&&d&&d.conversation&&d.conversation.conversationId){
+        savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;
+        if(isLoggedIn){
+          fetch('/api/assistant/history?conversationId='+encodeURIComponent(savedConversationId),{credentials:'same-origin',cache:'no-store'})
+            .then(r=>r.ok?r.json():null)
+            .then(h=>{if(h&&Array.isArray(h.conversations)){savedConversations=h.conversations;renderHistoryList();}})
+            .catch(()=>{});
+        }
+      }
       renderAnswer(pending,d);
     }catch(e){if(ticket!==sequence||e.name==='AbortError')return;fail(pending,(e.message||'Không kết nối được máy chủ.'),q);}
     finally{if(ticket===sequence){waiting=false;input.disabled=false;submit.disabled=false;cancelBtn.hidden=true;aborter=null;input.focus();}}

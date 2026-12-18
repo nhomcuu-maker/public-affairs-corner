@@ -17,9 +17,9 @@ export class AssistantService {
     private readonly conversationStore?: ConversationStoreService,
   ) {}
 
-  async listUserHistory(userId: number) {
-    if (!this.conversationStore) return { conversationId: null, messages: [] };
-    return this.conversationStore.listUserHistory(userId);
+  async listUserHistory(userId: number, conversationId?: number | null) {
+    if (!this.conversationStore) return { conversationId: null, conversations: [], messages: [] };
+    return this.conversationStore.listUserHistory(userId, conversationId);
   }
 
   async deleteConversation(conversationId: unknown, clientToken: unknown, userId?: number | null): Promise<{ ok: true }> {

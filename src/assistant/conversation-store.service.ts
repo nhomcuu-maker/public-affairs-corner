@@ -123,21 +123,35 @@ export class ConversationStoreService {
     };
   }
 
-  async listUserHistory(userId: number): Promise<{ conversationId: number | null; messages: Array<{ role: string; text: string }> }> {
+  async listUserHistory(userId: number, requestedConvId?: number | null): Promise<{
+    conversationId: number | null;
+    conversations: Array<{ id: number; startedAt: string; title: string }>;
+    messages: Array<{ role: string; text: string }>;
+  }> {
     const d = this.db.dialect;
-    const conv = await this.db.request()
+    const convs = await this.db.request()
       .input('uid', sql.BigInt, userId)
       .query(`
-        SELECT ${d.top1Head} id
-        FROM ${d.tbl('conversation')}
-        WHERE user_id = @uid AND retention_until > ${d.now}
-        ORDER BY started_at DESC, id DESC
-        ${d.limit1Tail};
+        SELECT ${d.topHead(15)} c.id, c.started_at AS "startedAt",
+               (SELECT ${d.top1Head} m.message_text FROM ${d.tbl('message')} m
+                WHERE m.conversation_id = c.id AND m.sender_role = 'user'
+                ORDER BY m.sequence_no ASC ${d.limit1Tail}) AS title
+        FROM ${d.tbl('conversation')} c
+        WHERE c.user_id = @uid AND c.retention_until > ${d.now}
+        ORDER BY c.started_at DESC, c.id DESC
+        ${d.limitTail(15)};
       `);
-    const cid = Number(conv.recordset[0]?.id ?? 0);
-    if (!cid) return { conversationId: null, messages: [] };
+    const conversations = (convs.recordset as Array<{ id: number; startedAt: unknown; title: string | null }>).map(c => ({
+      id: Number(c.id),
+      startedAt: c.startedAt instanceof Date ? c.startedAt.toISOString() : String(c.startedAt ?? ''),
+      title: String(c.title || 'Cuộc trò chuyện').slice(0, 70),
+    }));
+    if (!conversations.length) return { conversationId: null, conversations: [], messages: [] };
+    const targetId = requestedConvId && conversations.some(c => c.id === requestedConvId)
+      ? requestedConvId
+      : conversations[0].id;
     const msgs = await this.db.request()
-      .input('cid', sql.BigInt, cid)
+      .input('cid', sql.BigInt, targetId)
       .query(`
         SELECT sender_role AS role, message_text AS text
         FROM ${d.tbl('message')}
@@ -145,7 +159,8 @@ export class ConversationStoreService {
         ORDER BY sequence_no ASC;
       `);
     return {
-      conversationId: cid,
+      conversationId: targetId,
+      conversations,
       messages: (msgs.recordset as Array<{ role: string; text: string }>).map(m => ({
         role: String(m.role),
         text: String(m.text),

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, HttpStatus, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, HttpStatus, Optional, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request,Response } from 'express';
 import { AdminGuard } from '../admin/admin.guard';
 import { AuthService } from '../auth/auth.service';
@@ -71,11 +71,12 @@ export class PublicAssistantController {
       note: 'Trang thai cau hinh; de xac nhan AI thuc su tra loi, goi POST /api/assistant/ask.' };
   }
   @Get('history')
-  async history(@Req() req:Request,@Res({passthrough:true}) res:Response) {
+  async history(@Query('conversationId') convIdRaw: string | undefined, @Req() req:Request,@Res({passthrough:true}) res:Response) {
     res.setHeader('Cache-Control','no-store');
     const userId = await this.resolveUserId(req);
-    if (!userId) return { loggedIn: false, conversationId: null, messages: [] };
-    return { loggedIn: true, ...(await this.assistant.listUserHistory(userId)) };
+    if (!userId) return { loggedIn: false, conversationId: null, conversations: [], messages: [] };
+    const cid = convIdRaw && /^\d+$/.test(convIdRaw) ? Number(convIdRaw) : null;
+    return { loggedIn: true, ...(await this.assistant.listUserHistory(userId, cid)) };
   }
   @Post('ask')
   @HttpCode(200)
