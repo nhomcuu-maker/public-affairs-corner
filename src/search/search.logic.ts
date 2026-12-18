@@ -213,7 +213,7 @@ export function analyze(question: string) {
       bigrams.push(pair);
     }
   }
-  const terms = [...words, ...bigrams];
+  const terms = [...words];
   const phraseTerms: string[] = [];
   // Never seed BHXH, OTP or any named victim/agency into every scam report.
   // Only terms actually supplied by the person can identify a scam subtype.
@@ -224,7 +224,7 @@ export function analyze(question: string) {
   }
   if (intent === 'BENEFIT') phraseTerms.push('tro cap that nghiep', 'bao hiem that nghiep', 'nghi viec', 'bhtn');
   if (intent === 'PROCEDURE') phraseTerms.push('thu tuc', 'ho so', 'nop ho so');
-  const unique = [...new Set([...terms, ...phraseTerms])].slice(0, 28);
+  const unique = [...new Set([...terms, ...phraseTerms])].slice(0, 24);
   const specificWords = [...new Set(words.filter(w => !GENERIC_QUERY_WORDS.has(w)))];
   const specificBigrams = [...new Set(bigrams.filter(bg => {
     const [a, b] = bg.split(' ');
@@ -262,10 +262,11 @@ export function rank(row: SearchRow, terms: string[], intent: Intent): { score: 
   return { score, hits };
 }
 
-function matchesSpecificTopic(hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
+function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
   if (!specificWords.length) return true;
+  const full = padFolded([row.title, row.summary, row.category, row.sample].map(fold).filter(Boolean).join(' '));
+  if (specificBigrams.some(bg => hasWordOrPhrase(full, bg))) return true;
   const hitSet = new Set(hits);
-  if (specificBigrams.some(bg => hitSet.has(bg))) return true;
   const matchedSpecific = specificWords.filter(w => hitSet.has(w)).length;
   if (specificWords.length === 1) return matchedSpecific === 1;
   return matchedSpecific >= Math.min(2, specificWords.length);
@@ -275,7 +276,7 @@ export function searchGraph(rows: SearchRow[], links: SearchLink[], params: Sear
   const analysis = analyze(params.question);
   const scores = rows.map(row => {
     const ranked = rank(row, analysis.terms, analysis.intent);
-    const topicOk = ranked.score > 0 && matchesSpecificTopic(ranked.hits, analysis.specificWords, analysis.specificBigrams);
+    const topicOk = ranked.score > 0 && matchesSpecificTopic(row, ranked.hits, analysis.specificWords, analysis.specificBigrams);
     return { ...row, score: topicOk ? ranked.score : 0, hits: topicOk ? ranked.hits : [] };
   });
   const matches = scores.filter(r => r.score > 0 && (params.domain === 'ALL' || r.domain === params.domain))
