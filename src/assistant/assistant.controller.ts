@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, HttpStatus, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request,Response } from 'express';
 import { AdminGuard } from '../admin/admin.guard';
+import { AuthService } from '../auth/auth.service';
 import { AssistantService } from './assistant.service';
 import { ConversationInsightsService } from './conversation-insights.service';
 import { FeedbackService } from '../feedback/feedback.service';
@@ -43,7 +44,20 @@ function valid(body:unknown):Record<string,unknown> {
 }
 @Controller('api/assistant')
 export class PublicAssistantController {
-  constructor(private readonly assistant:AssistantService, private readonly feedback:FeedbackService) {}
+  constructor(
+    private readonly assistant:AssistantService,
+    private readonly feedback:FeedbackService,
+    @Optional() private readonly auth?: AuthService,
+  ) {}
+  private async resolveUserId(req: Request): Promise<number | null> {
+    if (!this.auth) return null;
+    const token = (req.headers.cookie ?? '').split(';').map(x => x.trim()).find(x => x.startsWith('gds_session='))?.slice(12) ?? '';
+    if (!token) return null;
+    try {
+      const actor = await this.auth.profile(token);
+      return Number(actor.id) > 0 ? Number(actor.id) : null;
+    } catch { return null; }
+  }
   @Get('status')
   status(@Res({passthrough:true}) res:Response) {
     res.setHeader('Cache-Control','no-store');
@@ -56,10 +70,19 @@ export class PublicAssistantController {
       publicPolicy: 'PUBLISHED_VERIFIED_ONLY',
       note: 'Trang thai cau hinh; de xac nhan AI thuc su tra loi, goi POST /api/assistant/ask.' };
   }
+  @Get('history')
+  async history(@Req() req:Request,@Res({passthrough:true}) res:Response) {
+    res.setHeader('Cache-Control','no-store');
+    const userId = await this.resolveUserId(req);
+    if (!userId) return { loggedIn: false, conversationId: null, messages: [] };
+    return { loggedIn: true, ...(await this.assistant.listUserHistory(userId)) };
+  }
   @Post('ask')
   @HttpCode(200)
   async ask(@Body() body:unknown,@Req() req:Request,@Res({passthrough:true}) res:Response) {
-    secure(req,res);throttle(req);const result=await this.assistant.ask(valid(body),false);
+    secure(req,res);throttle(req);
+    const userId = await this.resolveUserId(req);
+    const result=await this.assistant.ask(valid(body),false,userId);
     return {...result,feedbackReceipt:this.feedback.issue(result)};
   }
   @Post('conversation/delete')
@@ -68,7 +91,8 @@ export class PublicAssistantController {
     secure(req,res);
     if(!body||typeof body!=='object'||Array.isArray(body)) throw new BadRequestException('Dữ liệu không hợp lệ.');
     const d=body as Record<string,unknown>;
-    return this.assistant.deleteConversation(d.conversationId,d.clientToken);
+    const userId = await this.resolveUserId(req);
+    return this.assistant.deleteConversation(d.conversationId,d.clientToken,userId);
   }
 }
 @Controller('api/admin/assistant')

@@ -17,12 +17,17 @@ export class AssistantService {
     private readonly conversationStore?: ConversationStoreService,
   ) {}
 
-  async deleteConversation(conversationId: unknown, clientToken: unknown): Promise<{ ok: true }> {
-    if (!this.conversationStore) return { ok: true };
-    return this.conversationStore.deleteConversation(conversationId, clientToken);
+  async listUserHistory(userId: number) {
+    if (!this.conversationStore) return { conversationId: null, messages: [] };
+    return this.conversationStore.listUserHistory(userId);
   }
 
-  async ask(body: Record<string, unknown>, staff: boolean) {
+  async deleteConversation(conversationId: unknown, clientToken: unknown, userId?: number | null): Promise<{ ok: true }> {
+    if (!this.conversationStore) return { ok: true };
+    return this.conversationStore.deleteConversation(conversationId, clientToken, userId);
+  }
+
+  async ask(body: Record<string, unknown>, staff: boolean, userId?: number | null) {
     const result = await this.askCore(body, staff);
     if (body.saveConversation === true && body.consentGiven === true && this.conversationStore) {
       try {
@@ -36,6 +41,7 @@ export class AssistantService {
           consentVersion: typeof body.consentVersion === 'string' ? body.consentVersion : undefined,
           clientToken: typeof body.clientToken === 'string' ? body.clientToken : undefined,
           conversationId: typeof body.conversationId === 'number' ? body.conversationId : undefined,
+          userId: userId ?? null,
           userText: String(body.question ?? ''),
           assistantText: answerSummary,
         });

@@ -13,6 +13,7 @@ export interface SaveTurnInput {
   consentVersion?: string;
   clientToken?: string;
   conversationId?: number;
+  userId?: number | null;
   userText: string;
   assistantText: string;
 }
@@ -43,7 +44,8 @@ export class ConversationStoreService {
     if (!input.saveConversation || !input.consentGiven) {
       return null;
     }
-    const token = validClientToken(input.clientToken);
+    const userId = input.userId && Number.isInteger(input.userId) && input.userId > 0 ? input.userId : null;
+    const token = userId && !input.clientToken ? 'user-' + String(userId).padStart(12, '0') : validClientToken(input.clientToken);
     const tokenHash = sha256(token);
     const consentVersion = (input.consentVersion || DEFAULT_CONSENT_VERSION).trim().slice(0, 40) || DEFAULT_CONSENT_VERSION;
     const safeUser = redactSecrets(input.userText).slice(0, 2000);
@@ -55,13 +57,15 @@ export class ConversationStoreService {
       let nextSeq = 1;
 
       if (convId > 0) {
-        const existing = await req()
-          .input('cid', sql.BigInt, convId)
-          .input('tokenHash', sql.VarBinary(32), tokenHash)
-          .query(`
+        const ownerCond = userId
+          ? `(client_token_hash = @tokenHash OR user_id = @uid)`
+          : `client_token_hash = @tokenHash`;
+        const qReq = req().input('cid', sql.BigInt, convId).input('tokenHash', sql.VarBinary(32), tokenHash);
+        if (userId) qReq.input('uid', sql.BigInt, userId);
+        const existing = await qReq.query(`
             SELECT ${d.top1Head} id
             FROM ${d.tbl('conversation')}
-            WHERE id = @cid AND client_token_hash = @tokenHash AND retention_until > ${d.now}
+            WHERE id = @cid AND ${ownerCond} AND retention_until > ${d.now}
             ${d.limit1Tail};
           `);
         if (!existing.recordset.length) {
@@ -77,12 +81,13 @@ export class ConversationStoreService {
       if (convId <= 0) {
         const insertConvSql = d.isPg
           ? `INSERT INTO conversation (user_id, started_at, retention_until, client_token_hash, consent_given_at, consent_version)
-             VALUES (NULL, NOW(), NOW() + INTERVAL '180 days', @tokenHash, NOW(), @consentVersion)
+             VALUES (@uid, NOW(), NOW() + INTERVAL '180 days', @tokenHash, NOW(), @consentVersion)
              RETURNING id;`
           : `INSERT INTO ${d.tbl('conversation')} (user_id, started_at, retention_until, client_token_hash, consent_given_at, consent_version)
-             VALUES (NULL, SYSUTCDATETIME(), DATEADD(DAY, 180, SYSUTCDATETIME()), @tokenHash, SYSUTCDATETIME(), @consentVersion);
+             VALUES (@uid, SYSUTCDATETIME(), DATEADD(DAY, 180, SYSUTCDATETIME()), @tokenHash, SYSUTCDATETIME(), @consentVersion);
              SELECT CONVERT(BIGINT, SCOPE_IDENTITY()) AS id;`;
         const created = await req()
+          .input('uid', sql.BigInt, userId)
           .input('tokenHash', sql.VarBinary(32), tokenHash)
           .input('consentVersion', sql.NVarChar(40), consentVersion)
           .query(insertConvSql);
@@ -118,23 +123,72 @@ export class ConversationStoreService {
     };
   }
 
-  async deleteConversation(conversationIdRaw: unknown, clientTokenRaw: unknown): Promise<{ ok: true }> {
+  async listUserHistory(userId: number): Promise<{ conversationId: number | null; messages: Array<{ role: string; text: string }> }> {
+    const d = this.db.dialect;
+    const conv = await this.db.request()
+      .input('uid', sql.BigInt, userId)
+      .query(`
+        SELECT ${d.top1Head} id
+        FROM ${d.tbl('conversation')}
+        WHERE user_id = @uid AND retention_until > ${d.now}
+        ORDER BY started_at DESC, id DESC
+        ${d.limit1Tail};
+      `);
+    const cid = Number(conv.recordset[0]?.id ?? 0);
+    if (!cid) return { conversationId: null, messages: [] };
+    const msgs = await this.db.request()
+      .input('cid', sql.BigInt, cid)
+      .query(`
+        SELECT sender_role AS role, message_text AS text
+        FROM ${d.tbl('message')}
+        WHERE conversation_id = @cid
+        ORDER BY sequence_no ASC;
+      `);
+    return {
+      conversationId: cid,
+      messages: (msgs.recordset as Array<{ role: string; text: string }>).map(m => ({
+        role: String(m.role),
+        text: String(m.text),
+      })),
+    };
+  }
+
+  async deleteConversation(conversationIdRaw: unknown, clientTokenRaw: unknown, userId?: number | null): Promise<{ ok: true }> {
+    const d = this.db.dialect;
+    const uid = userId && Number.isInteger(userId) && userId > 0 ? userId : null;
+
+    if (uid && (conversationIdRaw === undefined || conversationIdRaw === null)) {
+      const list = await this.db.request()
+        .input('uid', sql.BigInt, uid)
+        .query(`SELECT id FROM ${d.tbl('conversation')} WHERE user_id = @uid;`);
+      for (const row of list.recordset as Array<{ id: number }>) {
+        await this.db.request()
+          .input('cid', sql.BigInt, Number(row.id))
+          .input('uid', sql.BigInt, uid)
+          .query(
+            d.isPg
+              ? `SELECT usp_delete_conversation(@cid, NULL, @uid, 'nguoi_dung_yeu_cau');`
+              : `EXEC dbo.usp_delete_conversation @conversation_id = @cid, @client_token_hash = NULL, @actor_user_id = @uid, @reason = N'nguoi_dung_yeu_cau';`,
+          );
+      }
+      return { ok: true };
+    }
+
     const conversationId = Number(conversationIdRaw);
     if (!Number.isInteger(conversationId) || conversationId <= 0) {
       throw new BadRequestException('Mã hội thoại không hợp lệ.');
     }
-    const token = validClientToken(clientTokenRaw);
-    const tokenHash = sha256(token);
-    const d = this.db.dialect;
+    const tokenHash = uid ? null : sha256(validClientToken(clientTokenRaw));
 
     try {
       await this.db.request()
         .input('cid', sql.BigInt, conversationId)
         .input('tokenHash', sql.VarBinary(32), tokenHash)
+        .input('uid', sql.BigInt, uid)
         .query(
           d.isPg
-            ? `SELECT usp_delete_conversation(@cid, @tokenHash, NULL, 'nguoi_dung_yeu_cau');`
-            : `EXEC dbo.usp_delete_conversation @conversation_id = @cid, @client_token_hash = @tokenHash, @actor_user_id = NULL, @reason = N'nguoi_dung_yeu_cau';`,
+            ? `SELECT usp_delete_conversation(@cid, @tokenHash, @uid, 'nguoi_dung_yeu_cau');`
+            : `EXEC dbo.usp_delete_conversation @conversation_id = @cid, @client_token_hash = @tokenHash, @actor_user_id = @uid, @reason = N'nguoi_dung_yeu_cau';`,
         );
       return { ok: true };
     } catch (err) {

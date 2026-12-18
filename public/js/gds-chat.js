@@ -30,7 +30,7 @@
   if(isStaticHost)consentRow.hidden=true;
   const consentLabel=el('label','',undefined,consentRow);
   const consentCheck=el('input','',undefined,consentLabel);consentCheck.type='checkbox';consentCheck.checked=false;consentCheck.id='gds-chat-consent-save';
-  el('span','',' Lưu hội thoại ẩn danh (tự xóa sau 180 ngày)',consentLabel);
+  const consentText=el('span','',' Lưu hội thoại ẩn danh (tự xóa sau 180 ngày)',consentLabel);
   const deleteSavedBtn=el('button','gds-chat-delete-saved','Xóa hội thoại của tôi',consentRow);
   deleteSavedBtn.type='button';deleteSavedBtn.hidden=true;
   deleteSavedBtn.style.cssText='border:1px solid #cbd5e0;background:#fff;color:#b91c1c;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer';
@@ -49,19 +49,9 @@
   const cancelBtn=el('button','gds-chat-cancel','Hủy',form);cancelBtn.type='button';cancelBtn.hidden=true;
   const notice=el('p','gds-chat-notice',undefined,foot);notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   let waiting=false; let aborter=null; let sequence=0;
-  const SESSION_KEY='gds_chat_session_v1';
-  let recentQuestions=[]; // short, session-scoped conversation context (up to 10 turns); cleared on new chat
-  let sessionHistory=[];
+  let recentQuestions=[]; // short, in-memory conversation context (up to 10 turns); cleared on new chat
   let savedConversationId=null;
-  function saveSession(){try{if(typeof sessionStorage!=='undefined')sessionStorage.setItem(SESSION_KEY,JSON.stringify(sessionHistory.slice(-10)));}catch{}}
-  function loadSession(){
-    try{
-      if(typeof sessionStorage==='undefined')return [];
-      const raw=sessionStorage.getItem(SESSION_KEY);
-      const arr=raw?JSON.parse(raw):[];
-      return Array.isArray(arr)?arr.filter(x=>x&&typeof x.q==='string'&&x.d&&typeof x.d==='object').slice(-10):[];
-    }catch{return [];}
-  }
+  let isLoggedIn=false;
   function makeClientToken(){const b=new Uint8Array(16);(window.crypto||globalThis.crypto).getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
   let clientToken=makeClientToken();
   function scroll(){feed.scrollTop=feed.scrollHeight;}
@@ -72,7 +62,7 @@
     if(isStaticHost){el('p','gds-chat-static-note','Bản trình diễn tĩnh — trợ lý cần máy chủ để trả lời. Bạn vẫn có thể xem hướng dẫn khẩn cấp hoặc tìm trong Thư viện.',block);}
     scroll();
   }
-  function clearChat(){recentQuestions=[];sessionHistory=[];try{if(typeof sessionStorage!=='undefined')sessionStorage.removeItem(SESSION_KEY);}catch{}savedConversationId=null;clientToken=makeClientToken();deleteSavedBtn.hidden=true;sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
+  function clearChat(){recentQuestions=[];savedConversationId=null;clientToken=makeClientToken();deleteSavedBtn.hidden=true;sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
   cancelBtn.addEventListener('click',()=>{
     if(!waiting||!aborter)return;
     sequence++;aborter.abort();aborter=null;waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;
@@ -81,28 +71,34 @@
     notice.textContent='Đã hủy yêu cầu.';input.focus();
   });
   deleteSavedBtn.addEventListener('click',async()=>{
-    if(!savedConversationId)return;
+    if(!savedConversationId && !isLoggedIn)return;
     deleteSavedBtn.disabled=true;
     try{
-      const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({conversationId:savedConversationId,clientToken})});
+      const delPayload=isLoggedIn?{conversationId:savedConversationId||undefined}:{conversationId:savedConversationId,clientToken};
+      const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(delPayload)});
       if(!r.ok)throw Error('HTTP '+r.status);
-      clearChat();notice.textContent='Đã xóa hoàn toàn hội thoại đã lưu.';
+      clearChat();notice.textContent='Đã xóa hoàn toàn lịch sử chat đã lưu.';
     }catch(err){notice.textContent='Không xóa được hội thoại: '+(err.message||String(err));}
     finally{deleteSavedBtn.disabled=false;}
   });
   clear.addEventListener('click',clearChat);welcome();
-  if(!staff){
-    const prev=loadSession();
-    if(prev.length){
-      sessionHistory=prev;
-      recentQuestions=prev.filter(x=>x.d.status!=='OUT_OF_SCOPE'&&x.d.status!=='INSUFFICIENT_EVIDENCE').map(x=>x.q).slice(-10);
-      for(const turn of prev){
-        userBubble(turn.q);
-        const bubble=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);
-        renderAnswer(bubble,turn.d);
-      }
-      scroll();
-    }
+  if(!staff && !isStaticHost){
+    fetch('/api/assistant/history',{credentials:'same-origin',cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(h=>{
+        if(!h||!h.loggedIn)return;
+        isLoggedIn=true;
+        consentText.textContent=' Lưu lịch sử chat vào tài khoản (tự xóa sau 180 ngày)';
+        deleteSavedBtn.textContent='Xóa lịch sử chat';
+        if(h.conversationId){savedConversationId=h.conversationId;deleteSavedBtn.hidden=false;consentCheck.checked=true;}
+        if(Array.isArray(h.messages) && h.messages.length){
+          for(const m of h.messages){
+            if(m.role==='user'){userBubble(m.text);recentQuestions=[...recentQuestions.slice(-9),m.text];}
+            else{const b=el('div','gds-chat-bubble gds-chat-bot',undefined,feed);el('p','gds-chat-summary',m.text,b);}
+          }
+          scroll();
+        }
+      }).catch(()=>{});
   }
   function setOpen(state){wrap.hidden=!state;toggle?.setAttribute('aria-expanded',String(state));if(state){input.focus();scroll();}else toggle?.focus();}
   if(!full)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wrap.hidden)setOpen(false);});
@@ -210,10 +206,6 @@
       if(ticket!==sequence)return;
       if(d && (d.status==='OUT_OF_SCOPE' || d.status==='INSUFFICIENT_EVIDENCE')){
         recentQuestions=recentQuestions.slice(0,-1);
-      }
-      if(!staff){
-        sessionHistory=[...sessionHistory.slice(-9),{q,d}];
-        saveSession();
       }
       if(wantSave&&d&&d.conversation&&d.conversation.conversationId){savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;}
       renderAnswer(pending,d);
