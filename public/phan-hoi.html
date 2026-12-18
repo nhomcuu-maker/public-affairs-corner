@@ -21,14 +21,14 @@
 <main id="noi-dung"><article>
 
 <h1>Phản hồi và góp ý</h1>
-<p class="lead">Báo nội dung sai, lỗi thời hoặc đề xuất chủ đề cần thêm. Bạn không cần tài khoản. Sau khi gửi, bạn nhận một mã để xem kết quả xử lý.</p>
+<p class="lead">Dùng biểu mẫu dưới đây để báo nội dung sai, hết hiệu lực hoặc đề xuất chủ đề mới. Không cần đăng ký tài khoản. Sau khi gửi, bạn nhận được một mã theo dõi để tra cứu kết quả xử lý.</p>
 
 <h2 id="gui">Gửi góp ý</h2>
 <form id="form-gui" novalidate>
-  <label for="kind">Bạn muốn gửi gì?</label>
+  <label for="kind">Loại góp ý</label>
   <select id="kind" name="kind" required>
-    <option value="content_error">Báo nội dung sai hoặc lỗi thời</option>
-    <option value="suggestion">Góp ý, đề xuất chủ đề</option>
+    <option value="content_error">Nội dung sai hoặc hết hiệu lực</option>
+    <option value="suggestion">Góp ý, đề xuất chủ đề mới</option>
     <option value="question">Câu hỏi về website</option>
     <option value="scam_tip">Thủ đoạn lừa đảo mới</option>
     <option value="other">Khác</option>
@@ -51,19 +51,19 @@
   <div class="msg" id="kq-gui" role="status" aria-live="polite" tabindex="-1"></div>
 </form>
 
-<h2 id="tra-cuu">Xem kết quả góp ý đã gửi</h2>
+<h2 id="tra-cuu">Tra cứu kết quả góp ý</h2>
 <form id="form-tra" novalidate>
   <label for="ma">Mã theo dõi <small>(ví dụ PH-ABCD-EFGH-JKMN)</small></label>
   <input type="text" id="ma" name="ma" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-  <button type="submit" id="nut-tra">Xem kết quả</button>
+  <button type="submit" id="nut-tra">Tra cứu</button>
   <div class="msg" id="kq-tra" role="status" aria-live="polite" tabindex="-1"></div>
 </form>
-<p>Cần hỗ trợ khác? Xem trang <a href="ho-tro.html">Hỗ trợ</a>. Cách chúng tôi xử lý dữ liệu nằm ở <a href="chinh-sach-bao-mat.html">Chính sách bảo mật</a>.</p>
+<p>Hướng dẫn khác xem tại trang <a href="ho-tro.html">Hỗ trợ</a>. Việc xử lý dữ liệu góp ý được quy định tại <a href="chinh-sach-bao-mat.html">Chính sách bảo mật</a>.</p>
 
 </article></main>
 </div>
 <footer><div class="foot-in">
-  <span>© Góc Dân Sinh. Cập nhật lần cuối: 11/10/2026.</span>
+  <span>© Góc Dân Sinh. Cập nhật lần cuối: 18/12/2026.</span>
   <nav aria-label="Liên kết chân trang"><a href="gioi-thieu.html">Giới thiệu</a><a href="ho-tro.html">Hỗ trợ</a><a href="phan-hoi.html">Phản hồi và góp ý</a><a href="dieu-khoan-su-dung.html">Điều khoản</a><a href="chinh-sach-bao-mat.html">Bảo mật</a></nav>
 </div></footer>
 <script>
@@ -71,7 +71,7 @@
 var API = { gui: "/api/feedback", tra: "/api/feedback/track" };
 
 var NHAN_TRANG_THAI = { received:"Đã tiếp nhận", in_review:"Đang xem xét", resolved:"Đã xử lý", rejected:"Không thể thực hiện" };
-var NHAN_LOAI = { content_error:"Báo nội dung sai hoặc lỗi thời", suggestion:"Góp ý, đề xuất", question:"Câu hỏi", scam_tip:"Thủ đoạn lừa đảo mới", other:"Khác" };
+var NHAN_LOAI = { content_error:"Nội dung sai hoặc hết hiệu lực", suggestion:"Góp ý, đề xuất", question:"Câu hỏi", scam_tip:"Thủ đoạn lừa đảo mới", other:"Khác" };
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement("div"); d.textContent = s==null ? "" : String(s); return d.innerHTML; }
 function ngay(iso){ try { return new Date(iso).toLocaleString("vi-VN"); } catch(e){ return iso || ""; } }
@@ -90,7 +90,7 @@ async function goiApi(url, payload){
   } catch(e) { throw new Error("Chưa kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại."); }
   var data = null;
   try { data = await res.json(); } catch(e) {}
-  if (!res.ok) throw new Error((data && data.message) || ("Máy chủ trả lỗi " + res.status + "."));
+  if (!res.ok) throw new Error((data && data.message) || ("Máy chủ báo lỗi " + res.status + ". Vui lòng thử lại sau."));
   return data || {};
 }
 
@@ -107,8 +107,8 @@ $("form-gui").addEventListener("submit", async function(ev){
     var r = await goiApi(API.gui, { kind:$("kind").value, subject:subject, message:message, email:email || null, relatedCode:bai || null });
     var code = r.trackingCode;
     if (!code) throw new Error("Máy chủ không trả về mã theo dõi. Góp ý có thể chưa được lưu.");
-    box.innerHTML = '<div class="ok"><p><strong>Đã gửi góp ý. Hãy lưu mã này:</strong></p><p class="code" id="ma-hien">'+esc(code)+'</p>'+
-      '<p>Mã chỉ hiện một lần và chúng tôi không tra lại được nếu bạn làm mất.</p>'+
+    box.innerHTML = '<div class="ok"><p><strong>Góp ý đã được gửi. Vui lòng lưu lại mã theo dõi:</strong></p><p class="code" id="ma-hien">'+esc(code)+'</p>'+
+      '<p>Mã chỉ hiển thị một lần và không thể cấp lại nếu bị mất.</p>'+
       '<button type="button" class="ghost" id="nut-chep" style="margin-left:0">Sao chép mã</button></div>';
     $("nut-chep").addEventListener("click", function(){
       var t = $("ma-hien").textContent;
@@ -127,9 +127,9 @@ $("form-tra").addEventListener("submit", async function(ev){
   btn.disabled = true; btn.textContent = "Đang tra…"; box.innerHTML = "";
   try {
     var r = await goiApi(API.tra, { code: ma });
-    if (!r.found) { box.innerHTML = '<div class="note"><p>Không tìm thấy góp ý với mã này. Hãy kiểm tra lại từng ký tự.</p></div>'; box.focus(); return; }
-    var reply = r.reply ? '<div class="ok"><p><strong>Phản hồi từ chúng tôi:</strong></p><p>'+esc(r.reply)+'</p></div>'
-                        : '<div class="note"><p>Chưa có nội dung phản hồi. Vui lòng quay lại sau.</p></div>';
+    if (!r.found) { box.innerHTML = '<div class="note"><p>Không tìm thấy góp ý ứng với mã này. Vui lòng kiểm tra lại mã đã nhập.</p></div>'; box.focus(); return; }
+    var reply = r.reply ? '<div class="ok"><p><strong>Phản hồi của Góc Dân Sinh:</strong></p><p>'+esc(r.reply)+'</p></div>'
+                        : '<div class="note"><p>Góp ý chưa có phản hồi. Vui lòng tra cứu lại sau.</p></div>';
     box.innerHTML = '<dl class="result"><dt>Tình trạng</dt><dd><strong>'+esc(NHAN_TRANG_THAI[r.status] || r.status)+'</strong></dd>'+
       '<dt>Loại</dt><dd>'+esc(NHAN_LOAI[r.kind] || r.kind)+'</dd>'+
       '<dt>Tiêu đề</dt><dd>'+esc(r.subject)+'</dd>'+
@@ -137,7 +137,7 @@ $("form-tra").addEventListener("submit", async function(ev){
       '<dt>Cập nhật</dt><dd>'+esc(ngay(r.updatedAt))+'</dd></dl>' + reply;
     box.focus();
   } catch(e) { hienLoi(box, e.message); }
-  finally { btn.disabled = false; btn.textContent = "Xem kết quả"; }
+  finally { btn.disabled = false; btn.textContent = "Tra cứu"; }
 });
 if (location.hash === "#tra-cuu") $("ma").focus();
 </script>
