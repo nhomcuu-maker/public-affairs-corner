@@ -1,0 +1,402 @@
+[
+  {
+    "id": "A01",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "A01",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "A02",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "A02",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "A03",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "A03",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "A04",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "A04",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "A05",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "A05",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "A06",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "A06",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "A07",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "A07",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "A08",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "A08",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "B01",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "B01",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "B02",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "B02",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "B03",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "B03",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "B04",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "B04",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "B05",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "B05",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "B06",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "B06",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "B07",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "B07",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "B08",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "B08",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "C01",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "C01",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "C02",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "C02",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "C03",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "C03",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "C04",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "C04",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "C05",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "C05",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "C06",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "C06",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "C07",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "C07",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "C08",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "C08",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "D01",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "D01",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "D02",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "D02",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "D03",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "D03",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "D04",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "D04",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "D05",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "D05",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "D06",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "D06",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "D07",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "D07",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "D08",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "D08",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "E01",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "E01",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "E02",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "E02",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "E03",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "E03",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "E04",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "E04",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "E05",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "E05",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "E06",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "E06",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  },
+  {
+    "id": "E07",
+    "blind_config": "CFG_A",
+    "real_config": "C2"
+  },
+  {
+    "id": "E07",
+    "blind_config": "CFG_B",
+    "real_config": "C4"
+  },
+  {
+    "id": "E08",
+    "blind_config": "CFG_A",
+    "real_config": "C4"
+  },
+  {
+    "id": "E08",
+    "blind_config": "CFG_B",
+    "real_config": "C2"
+  }
+]

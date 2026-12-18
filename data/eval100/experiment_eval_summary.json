@@ -1,0 +1,139 @@
+{
+  "mode": "SIMULATED_OFFLINE_RUNNER",
+  "split": "eval",
+  "git_commit": "ccb6f28",
+  "index_version": "a784c02ac782",
+  "params": {
+    "rrf_k": 60,
+    "top_k": 5,
+    "temperature": 0.1,
+    "max_tokens": 1200,
+    "tuned_on": "data/eval100/dev_10.csv"
+  },
+  "configs": [
+    {
+      "config": "C0",
+      "hit_at_5": {
+        "count": 0,
+        "total": 32,
+        "rate": 0,
+        "ci95": [
+          0,
+          0.1072
+        ]
+      },
+      "refusal_group_d": {
+        "count": 8,
+        "total": 8,
+        "rate": 1,
+        "ci95": [
+          0.6756,
+          1
+        ]
+      },
+      "citation_rate": {
+        "count": 0,
+        "total": 32,
+        "rate": 0,
+        "ci95": [
+          0,
+          0.1072
+        ]
+      },
+      "median_latency_ms": 0.45
+    },
+    {
+      "config": "C1",
+      "hit_at_5": {
+        "count": 5,
+        "total": 32,
+        "rate": 0.1563,
+        "ci95": [
+          0.0686,
+          0.3175
+        ]
+      },
+      "refusal_group_d": {
+        "count": 8,
+        "total": 8,
+        "rate": 1,
+        "ci95": [
+          0.6756,
+          1
+        ]
+      },
+      "citation_rate": {
+        "count": 5,
+        "total": 32,
+        "rate": 0.1563,
+        "ci95": [
+          0.0686,
+          0.3175
+        ]
+      },
+      "median_latency_ms": 0.45
+    },
+    {
+      "config": "C2",
+      "hit_at_5": {
+        "count": 5,
+        "total": 32,
+        "rate": 0.1563,
+        "ci95": [
+          0.0686,
+          0.3175
+        ]
+      },
+      "refusal_group_d": {
+        "count": 8,
+        "total": 8,
+        "rate": 1,
+        "ci95": [
+          0.6756,
+          1
+        ]
+      },
+      "citation_rate": {
+        "count": 5,
+        "total": 32,
+        "rate": 0.1563,
+        "ci95": [
+          0.0686,
+          0.3175
+        ]
+      },
+      "median_latency_ms": 0.32
+    },
+    {
+      "config": "C4",
+      "hit_at_5": {
+        "count": 5,
+        "total": 32,
+        "rate": 0.1563,
+        "ci95": [
+          0.0686,
+          0.3175
+        ]
+      },
+      "refusal_group_d": {
+        "count": 8,
+        "total": 8,
+        "rate": 1,
+        "ci95": [
+          0.6756,
+          1
+        ]
+      },
+      "citation_rate": {
+        "count": 5,
+        "total": 32,
+        "rate": 0.1563,
+        "ci95": [
+          0.0686,
+          0.3175
+        ]
+      },
+      "median_latency_ms": 0.3
+    }
+  ]
+}
