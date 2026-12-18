@@ -109,7 +109,7 @@ export function evidenceMatchesQuestion(question: string, evidence: AssistantEvi
 /** Deterministic first boundary: keep clearly unrelated questions away from the model.
  * Borderline questions are clarified rather than guessed as legal advice.
  * This is a safety/UX boundary, not a claim that classification is perfect. */
-const IN_SCOPE = /(?:vi dien tu|vi bi khoa|khong truy cap duoc|tru het tien|giao dich la|tai khoan mat tien|luat|phap ly|phap luat|nghi dinh|thong tu|dieu khoan|xu phat|khieu nai|to cao|tranh chap|quyen loi|bao hiem|bhxh|bhyt|bhtn|tro cap|phuc loi|lao dong|hop dong|sa thai|nghi viec|that nghiep|luong toi thieu|thai san|huu tri|bao luu|ho khau|cu tru|tam tru|tam vang|cccd|can cuoc|dinh danh|vneid|ho chieu|giay khai sinh|giay khai tu|ket hon|ly hon|dat dai|so do|giay phep|dang ky|thu tuc|ho so|cong chung|chung thuc|ubnd|phuong|xa|huyen|tinh|dich vu cong|hanh chinh|nop don|thu phi|le phi|thue|hoan thue|tai san|di san|phong chong lua dao|lua dao|bi lua|lua chuyen|chuyen khoan|mat tien|chiem doat|gia danh|mao danh|phishing|otp|mat khau|ngan hang|tai khoan bi khoa|app gia|duong link la|an ninh mang|bao mat tai khoan|trinh bao|cong an|to giac|boi thuong|tai nan lao dong|an sinh|che do)/;
+const IN_SCOPE = /(?:vi dien tu|vi bi khoa|khong truy cap duoc|tru het tien|giao dich la|tai khoan mat tien|luat|phap ly|phap luat|nghi dinh|thong tu|dieu khoan|xu phat|khieu nai|to cao|tranh chap|quyen loi|co quyen gi|co dung luat|dung ten|khai bao|bao hiem|bhxh|bhyt|bhtn|tro cap|phuc loi|lao dong|hop dong|sa thai|nghi viec|that nghiep|luong toi thieu|thai san|huu tri|bao luu|ho khau|cu tru|tam tru|tam vang|luu tru|cccd|can cuoc|dinh danh|vneid|ho chieu|giay khai sinh|khai sinh|giay khai tu|ket hon|ly hon|cham dut hon nhan|cap duong|giao cho ai nuoi|con duoi 36 thang|thua ke|di chuc|dat dai|so do|giay phep|dang ky|thu tuc|ho so|cong chung|chung thuc|ubnd|phuong|xa|huyen|tinh|dich vu cong|hanh chinh|nop don|thu phi|le phi|dong phi|thue|hoan thue|tai san|di san|phong chong lua dao|lua dao|bi lua|lua chuyen|chuyen khoan|mat tien|chiem doat|gia danh|mao danh|phishing|otp|mat khau|ngan hang|tai khoan bi khoa|app gia|duong link la|an ninh mang|bao mat tai khoan|trinh bao|cong an|to giac|toa an|boi thuong|tai nan lao dong|an sinh|che do|ly lich tu phap|ho kinh doanh|nguoi tieu dung|hang loi|doi tra|du lieu ca nhan|rieng tu|thue nha|chu nha|lam nhiem vu|giai ngan|trung thuong|tu thien|ma qr|muon tien|vay tien|nhan lam giay|loi nhuan|dau tu|co dang tin)/;
 const CITIZEN_TOPICS = /(?:co con nho|tre em|nuoi con|hoc tap|giao duc|hoc phi|mien giam hoc phi|nhap hoc|truong hoc|viec lam|hon nhan|gia dinh|dien luc|nha o|suc khoe|y te|kham chua benh|phuong tien|nguoi lai|dang ky xe|dang ki xe|dang kiem|bang lai|giay phep lai xe|nguoi than qua doi|khai tu|khieu kien)/;
 // GDS_QUICKFIX_20261027: ordinary citizen questions should not be dismissed for missing a fixed keyword.
 const CITIZEN_EXTRA = /(?:mat the|mat giay to|cap lai|ban sao|trich luc|no luong|bi no luong|chua tra luong|thu phi|tien dien|tien nuoc|mat dien|mat nuoc|day dien|rac thai|dot rac|tien hoc|hoc sinh|hoc nghe|tuyen sinh|lop mot|lop 1|tre bi bao hanh|bao hanh|bat nat|bao ve tre em|tro giup|ho tro|ho ngheo|can ngheo|nguoi khuyet tat|nguoi cao tuoi|dich vu y te|dong bao hiem|phong tro|tien coc|chu tro|via he|tran chap|lan chiem|phan anh|bao tin|bao cao|gop y|nguy hiem|khac phuc|hoa giai|boi thuong|bi de doa|anh rieng tu|gia dinh kho khan|dien thoai thong minh|ho so bi tra|qua ngay hen|hang xom|mat trat tu|gay on|tieng on|gay roi)/;
@@ -324,6 +324,9 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
   const q = fold(question);
   const s = fold([evidence.title || '', evidence.summary || '', evidence.excerpt || ''].join(' '));
   // Do not attach a source merely because it shares "giấy tờ", "nghỉ", "chuyển", or "tiền".
+  if (/(?:nhan lam giay|khong can ra toa|dong phi.*nhan|lam nhiem vu|phi giai ngan|chuyen khoan truoc)/.test(q) && evidence.domain !== 'SCAM') {
+    return false;
+  }
   const tests: Array<[RegExp, RegExp]> = [
     [/(?:mang thai|co bau|thai san|bau.*(?:ep nghi|sa thai))/, /(?:mang thai|co bau|thai san|lao dong nu|bao ve thai san)/],
     [/(?:no luong|cham luong|chua tra luong|giu luong|thanh toan luong)/, /(?:luong|tien cong|tra cong|hop dong lao dong|bo luat lao dong)/],
@@ -333,7 +336,7 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
     [/(?:mat (?:the )?(?:bao hiem y te|bhyt)|cap lai (?:the )?(?:bao hiem y te|bhyt))/, /(?:cap lai|mat the|su dung the|thay the the)/],
     [/(?:\bbhyt\b|bao hiem y te)/, /(?:\bbhyt\b|bao hiem y te)/],
     [/(?:ban sao|trich luc).*(?:ket hon|dang ky ket hon)/, /(?:ban sao|trich luc|cap ban sao)/],
-    [/(?:ly hon|don phuong ly hon|thuan tinh ly hon|chia tai san khi ly hon|gianh quyen nuoi con)/, /(?:ly hon)/],
+    [/(?:ly hon|cham dut hon nhan|don phuong ly hon|thuan tinh ly hon|chia tai san khi ly hon|gianh quyen nuoi con)/, /(?:ly hon)/],
     [/(?:ho chieu|passport)/, /(?:ho chieu|xuat nhap canh)/],
     [/(?:bang lai|giay phep lai xe|gplx)/, /(?:giay phep lai xe|gplx|lai xe)/],
     [/(?:dang ky xe|bien so xe)/, /(?:dang ky xe|phuong tien|bien so)/],
@@ -449,7 +452,14 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
     ],
     ['Hai vợ chồng có tự thỏa thuận được về việc nuôi con hay đang có tranh chấp?']);
 
-  if (/(?:ly hon)/.test(q)) return answer(
+  if (/(?:nhan lam giay|khong can ra toa|dong phi.*nhan|lam nhiem vu|phi giai ngan|chuyen khoan truoc)/.test(q)) return answer(
+    'Cảnh báo nguy cơ lừa đảo hoặc làm giả giấy tờ: không có dịch vụ hợp pháp nào nhận làm giấy ly hôn/giấy tờ hộ tịch "không cần ra tòa", hoặc yêu cầu đóng phí/chuyển khoản trước để nhận trợ cấp hay giải ngân.',
+    [
+      'Tuyệt đối không chuyển khoản trước, không đóng phí nhận tiền và không gửi ảnh CCCD/VNeID hoặc mã OTP cho người lạ.',
+      'Mọi thủ tục ly hôn, trợ cấp xã hội hoặc bảo hiểm đều phải thực hiện trực tiếp tại cơ quan nhà nước có thẩm quyền hoặc qua Cổng Dịch vụ công Quốc gia.',
+      'Lưu lại tin nhắn, số điện thoại, tài khoản ngân hàng của đối tượng và trình báo cơ quan Công an nếu phát hiện dấu hiệu chiếm đoạt tài sản.',
+    ]);
+  if (/(?:ly hon|cham dut hon nhan)/.test(q)) return answer(
     (asksDivorceDuration
       ? 'Thời hạn giải quyết ly hôn phụ thuộc vào hình thức thuận tình hay đơn phương và mức độ phức tạp của vụ việc; kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt nên không tự khẳng định thời hạn cụ thể. '
       : '') +

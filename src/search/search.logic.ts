@@ -201,10 +201,16 @@ const GENERIC_QUERY_WORDS = new Set(
 
 export function analyze(question: string) {
   const q = normalizeForSearch(question);
-  const dangerous = /(?:lua dao|bi lua|lua chuyen|mat tien|chuyen khoan|gia danh|mao danh|chuyen tien|doi tien|nop tien|ma otp|otp|mat khau|duong link la|link la|tai khoan la|chiem doat|phishing)/.test(q);
-  const benefits = /(?:tro cap that nghiep|bao hiem that nghiep|bhtn|nghi viec|thoi viec|that nghiep)/.test(q);
-  const procedure = /(?:thu tuc|ho so|nop don|nop ho so|giay to|co quan tiep nhan|noi nop|dich vu cong)/.test(q);
-  const intent: Intent = dangerous ? 'SAFETY' : procedure ? 'PROCEDURE' : benefits ? 'BENEFIT' : 'GENERAL';
+  const dangerous = /(?:lua dao|bi lua|lua chuyen|mat tien|chuyen khoan|gia danh|mao danh|chuyen tien|doi tien|nop tien|dong phi|nop phi|phi giai ngan|chuyen khoan truoc|nap tien|lam nhiem vu|nhan lam giay|khong can ra toa|trung thuong|quet ma qr|ma otp|otp|mat khau|duong link la|link la|tai khoan la|chiem doat|phishing)/.test(q);
+  const benefits = /(?:tro cap that nghiep|bao hiem that nghiep|bhtn|nghi viec|thoi viec|that nghiep|no luong|cham luong|bhxh|bhyt)/.test(q);
+  const legalRight = /(?:co dung luat|vi pham phap luat|co quyen gi|quyen loi|duoc huong|co duoc|thua ke|di chuc|lan chiem|cap duong|nguoi tieu dung|du lieu ca nhan|rieng tu)/.test(q);
+  const adminAction = /(?:thu tuc|ho so|nop don|gui don|nop ho so|giay to|giay xac nhan|co quan tiep nhan|noi nop|o dau|dich vu cong|chuan bi.*(?:ho so|giay to)|xin phieu|mo ho kinh doanh|lam lai|cap lai|dang ky (?:tam tru|thuong tru|ket hon|xe|khai sinh|ho kinh doanh)|ket hon|khai tu|lam ho chieu|ly lich tu phap|thong bao luu tru|cham dut hon nhan)/.test(q);
+  const procedure = adminAction;
+  const intent: Intent = dangerous ? 'SAFETY'
+    : (adminAction && !/(?:co dung luat|vi pham phap luat|co quyen gi)/.test(q) && !/(?:duoc huong|co duoc huong)/.test(q)) ? 'PROCEDURE'
+    : (benefits || legalRight) ? 'BENEFIT'
+    : procedure ? 'PROCEDURE'
+    : 'GENERAL';
   const words = q.split(' ').filter(w => w.length >= 2 && !STOP.has(w));
   const bigrams: string[] = [];
   for (let i = 0; i < words.length - 1; i++) {
@@ -271,6 +277,9 @@ const CORE_COMPOUNDS = [
 function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
   if (!specificWords.length) return true;
   const full = padFolded([row.title, row.summary, row.category, row.sample].map(fold).filter(Boolean).join(' '));
+  if (specificBigrams.includes('cham dut') && specificBigrams.includes('hon nhan') && !hasWordOrPhrase(full, 'ly hon')) {
+    return false;
+  }
   for (const comp of CORE_COMPOUNDS) {
     if (specificBigrams.includes(comp) && !hasWordOrPhrase(full, comp)) {
       return false;
