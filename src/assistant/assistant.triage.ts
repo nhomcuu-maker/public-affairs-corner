@@ -403,23 +403,57 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   if (/(?:ban sao|trich luc)/.test(q) && /(?:ket hon|dang ky ket hon)/.test(q)) return answer(
     'Xin bản sao hoặc trích lục đăng ký kết hôn khác với đăng ký kết hôn lần đầu. Mình chưa có nguồn được duyệt để xác nhận hồ sơ cụ thể.',
     ['Tra cứu thủ tục cấp bản sao/trích lục hộ tịch tại cơ quan có thẩm quyền.', 'Chuẩn bị thông tin về việc đã đăng ký kết hôn để hỏi nơi lưu trữ hồ sơ.']);
-  if (/(?:don phuong ly hon|ly hon don phuong)/.test(q)) return answer(
-    'Ly hôn đơn phương là trường hợp một bên vợ hoặc chồng yêu cầu Tòa án giải quyết ly hôn khi không có sự đồng thuận của bên còn lại. Thẩm quyền giải quyết sơ thẩm thông thường thuộc Tòa án nhân dân có thẩm quyền (khu vực/cấp có thẩm quyền). Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
+  const isUnilateralDivorce = /(?:don phuong ly hon|ly hon don phuong)/.test(q) ||
+    (/(?:ly hon)/.test(q) && /(?:chong|vo|ben kia|mot ben|nguoi kia).{0,20}(?:khong dong y|khong chiu|tu choi|khong thuan|bo di|mat tich)/.test(q));
+  const isMutualDivorce = /(?:thuan tinh ly hon|ly hon thuan tinh)/.test(q) ||
+    (/(?:ly hon)/.test(q) && /(?:cung dong y|hai vo chong.*dong y|ca hai.*dong y|hai ben.*dong y|dong thuan)/.test(q));
+  const asksDivorceDuration = /(?:ly hon)/.test(q) && /(?:bao lau|mat bao|thoi han|may thang|may ngay|khi nao xong)/.test(q);
+  const lostMarriageCert = /(?:ly hon)/.test(q) && /(?:mat|thieu|khong con|khong co|that lac).{0,25}(?:giay|dang ky|chung nhan).{0,15}ket hon/.test(q);
+  const asksChildCustody = /(?:ly hon)/.test(q) && /(?:nuoi con|quyen nuoi con|gianh con|cap duong)/.test(q);
+
+  if (lostMarriageCert) return answer(
+    'Khi làm thủ tục ly hôn nhưng bị mất bản chính Giấy chứng nhận kết hôn, bạn không thể tự bỏ qua giấy tờ này mà cần xin cấp bản sao trích lục kết hôn trước hoặc kèm theo hồ sơ nộp Tòa án. Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
+    [
+      'Liên hệ cơ quan hộ tịch / UBND cấp xã nơi đã đăng ký kết hôn trước đây (hoặc tra cứu trên Cổng Dịch vụ công Quốc gia) để xin cấp bản sao trích lục đăng ký kết hôn.',
+      'Chuẩn bị đơn ly hôn (thuận tình hoặc đơn phương tùy sự đồng thuận của hai bên), giấy tờ tùy thân, giấy khai sinh con chung và tài liệu tài sản chung (nếu có).',
+      'Nộp hồ sơ kèm bản sao trích lục kết hôn tại Tòa án nhân dân có thẩm quyền.',
+    ],
+    ['Hai vợ chồng có cùng đồng ý ly hôn hay một bên yêu cầu đơn phương?']);
+
+  if (isUnilateralDivorce) return answer(
+    (asksDivorceDuration
+      ? 'Thời hạn giải quyết ly hôn đơn phương phụ thuộc vào tính chất, mức độ phức tạp của từng vụ án và trình tự tố tụng; kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt nên không tự khẳng định số ngày hoặc số tháng cụ thể. '
+      : '') +
+    'Ly hôn đơn phương là trường hợp một bên vợ hoặc chồng yêu cầu Tòa án giải quyết ly hôn khi không có sự đồng thuận của bên còn lại. Thẩm quyền giải quyết sơ thẩm thông thường thuộc Tòa án nhân dân có thẩm quyền (khu vực/cấp có thẩm quyền).',
     [
       'Chuẩn bị đơn khởi kiện ly hôn và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh của con nếu có, tài liệu về tài sản chung nếu yêu cầu Tòa án giải quyết).',
-      'Nộp đơn tại Tòa án nhân dân có thẩm quyền (thông thường là nơi bị đơn cư trú hoặc làm việc).',
+      'Nộp đơn tại Tòa án nhân dân có thẩm quyền (thông thường nơi bị đơn cư trú hoặc làm việc).',
       'Theo dõi thông báo xem xét đơn, thực hiện nghĩa vụ tạm ứng án phí và tham gia thủ tục tố tụng theo giấy triệu tập.',
     ],
     ['Có tranh chấp về quyền nuôi con, cấp dưỡng, tài sản chung hoặc yếu tố nước ngoài hay không?']);
-  if (/(?:thuan tinh ly hon|ly hon thuan tinh)/.test(q)) return answer(
+
+  if (isMutualDivorce) return answer(
     'Thuận tình ly hôn là trường hợp cả hai vợ chồng cùng tự nguyện yêu cầu Tòa án công nhận việc ly hôn và đã thỏa thuận được về con chung, tài sản chung. Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
     [
-      'Chuẩn bị đơn yêu cầu công nhận thuận tình ly hôn có chữ ký của cả hai vợ chồng và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh con chung, thỏa thuận tài sản nếu có).',
+      'Chuẩn bị đơn yêu cầu công nhận thuận tình ly hôn có chữ ký của cả hai vợ chồng và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh con chung, thỏa thuận về con và tài sản nếu có).',
       'Nộp đơn tại Tòa án nhân dân có thẩm quyền nơi một trong hai bên cư trú hoặc làm việc.',
       'Tham gia phiên hòa giải và thực hiện lệ phí giải quyết việc dân sự theo thông báo của Tòa án.',
     ]);
+
+  if (asksChildCustody) return answer(
+    'Bạn đang hỏi kết hợp về ly hôn và giành quyền nuôi con. Ngoài yêu cầu chấm dứt quan hệ hôn nhân, Tòa án sẽ xem xét quyền lợi mọi mặt của con; kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết nên chưa thể khẳng định điều kiện hoặc giấy tờ cụ thể.',
+    [
+      'Xác định trường hợp là thuận tình (hai bên tự thỏa thuận người trực tiếp nuôi con và cấp dưỡng) hay ly hôn đơn phương (yêu cầu Tòa án giải quyết tranh chấp nuôi con).',
+      'Chuẩn bị đơn ly hôn, giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh của con và các tài liệu thể hiện điều kiện chăm sóc, nuôi dưỡng con (thu nhập, chỗ ở, thời gian chăm sóc...).',
+      'Liên hệ Tòa án nhân dân có thẩm quyền hoặc tra cứu trên Cổng Dịch vụ công Quốc gia để đối chiếu hồ sơ và án phí hiện hành.',
+    ],
+    ['Hai vợ chồng có tự thỏa thuận được về việc nuôi con hay đang có tranh chấp?']);
+
   if (/(?:ly hon)/.test(q)) return answer(
-    'Thủ tục ly hôn gồm hai hình thức chính là thuận tình ly hôn (hai bên tự nguyện và đã thỏa thuận về con chung, tài sản) và ly hôn đơn phương (một bên yêu cầu Tòa án giải quyết khi không đạt được sự đồng thuận). Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết nên chưa thể khẳng định danh mục hồ sơ, án phí hoặc thời hạn cụ thể.',
+    (asksDivorceDuration
+      ? 'Thời hạn giải quyết ly hôn phụ thuộc vào hình thức thuận tình hay đơn phương và mức độ phức tạp của vụ việc; kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt nên không tự khẳng định thời hạn cụ thể. '
+      : '') +
+    'Thủ tục ly hôn gồm hai hình thức chính là thuận tình ly hôn (hai bên tự nguyện và đã thỏa thuận về con chung, tài sản) và ly hôn đơn phương (một bên yêu cầu Tòa án giải quyết khi không đạt được sự đồng thuận).',
     [
       'Xác định trường hợp là thuận tình ly hôn hay ly hôn đơn phương vì trình tự tố tụng khác nhau.',
       'Tra cứu thủ tục giải quyết việc dân sự/ly hôn trên Cổng Dịch vụ công Quốc gia hoặc liên hệ Tòa án nhân dân có thẩm quyền nơi cư trú để kiểm tra hồ sơ và án phí hiện hành.',
