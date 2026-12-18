@@ -120,8 +120,15 @@
       setTimeout(()=>location.assign('login.html'),900);
     }catch(err){status(register,err.message,true);}finally{submit.disabled=false;}
   });
+  const isStaticHost = typeof location !== 'undefined' && location.hostname.endsWith('.github.io');
+  if (isStaticHost) {
+    document.querySelectorAll('#loginForm, #registerForm, #forgotPasswordForm').forEach((f) => {
+      status(f, 'Bản trình diễn tĩnh trên GitHub Pages chưa hỗ trợ đăng nhập/đăng ký (cần máy chủ backend). Bạn có thể quay lại Trang chủ để tra cứu.', true);
+      f.querySelectorAll('button[type="submit"], button[data-otp-btn]').forEach((b) => { b.disabled = true; });
+    });
+  }
   const authLinks=document.querySelector('.auth-links');
-  if(authLinks){
+  if(authLinks && !isStaticHost){
     api('me').then(({user})=>{
       authLinks.replaceChildren();
       const label=document.createElement('span');label.textContent='Xin chào, '+user.displayName+' ';

@@ -34,7 +34,7 @@ jobs:
           mkdir _site
           cp -r public/. _site/
           cd _site
-          rm -f admin.html login.html register.html kiem-tra-ban-nhap.html kiem-tra-he-thong.html mvp-noi-bo.html nguon-cong-bao-noi-bo.html phan-hoi-noi-bo.html
+          rm -f admin.html kiem-tra-ban-nhap.html kiem-tra-he-thong.html mvp-noi-bo.html nguon-cong-bao-noi-bo.html phan-hoi-noi-bo.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
