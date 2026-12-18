@@ -8,9 +8,9 @@
       "origin": "official_reference"
     },
     {
-      "title": "Cảnh báo lừa đảo tuyển sinh đại học",
+      "title": "Cảnh báo lừa đảo tuyển sinh đại học và việc làm online",
       "category": "jobs",
-      "searchText": "tuyển sinh học tập giả danh đại học",
+      "searchText": "tuyển sinh học tập giả danh đại học việc nhẹ lương cao",
       "url": "https://hvcsnd.bocongan.gov.vn/canh-bao-lua-dao-tuyen-sinh-dai-hoc-12988",
       "origin": "official_reference"
     },
@@ -39,6 +39,55 @@
       "title": "Cảnh báo giả mạo thủ tục, dịch vụ công để chiếm đoạt thông tin",
       "category": "public-services",
       "searchText": "dịch vụ công giả mạo hồ sơ đất đai vay tiền",
+      "url": "https://www.bocongan.gov.vn/bai-viet/phu-tho-canh-bao-thu-doan-gia-danh-can-bo-xa-de-lua-lay-thong-tin-ca-nhan-vay-tien-truc-tuyen-1786691661",
+      "origin": "official_reference"
+    },
+    {
+      "title": "Cảnh báo giả mạo Bảo hiểm xã hội Việt Nam để lừa đảo",
+      "category": "public-services",
+      "searchText": "bảo hiểm xã hội bhxh vssid giả mạo dịch vụ công",
+      "url": "https://baohiemxahoi.gov.vn/tintuc/Pages/hoat-dong-he-thong-bao-hiem-xa-hoi.aspx?CateID=52&itemID=24971",
+      "origin": "official_reference"
+    },
+    {
+      "title": "25 kịch bản lừa đảo mua bán trực tuyến trên không gian mạng năm 2026",
+      "category": "shopping",
+      "searchText": "mua bán đơn hàng giả đặt cọc thương mại điện tử",
+      "url": "https://www.bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614",
+      "origin": "official_reference"
+    },
+    {
+      "title": "Cảnh báo giả danh ngân hàng đòi mã OTP, thông tin thẻ",
+      "category": "banking",
+      "searchText": "ngân hàng otp thẻ ví điện tử chuyển tiền",
+      "url": "https://www.bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614",
+      "origin": "official_reference"
+    },
+    {
+      "title": "Cảnh báo giả danh shipper giao hàng thu tiền hộ, gửi link lạ",
+      "category": "parcel",
+      "searchText": "giao hàng shipper bưu kiện thu tiền hộ",
+      "url": "https://www.bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614",
+      "origin": "official_reference"
+    },
+    {
+      "title": "Cảnh báo lừa đảo tình cảm, kết bạn qua mạng xã hội gửi quà đòi phí",
+      "category": "romance",
+      "searchText": "tình cảm kết bạn gửi quà hải quan lừa đảo",
+      "url": "https://www.bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614",
+      "origin": "official_reference"
+    },
+    {
+      "title": "Cảnh báo chiêu trò thông báo trúng thưởng, quà tặng giả mạo",
+      "category": "prizes",
+      "searchText": "trúng thưởng quà tặng giả nộp phí nhận giải",
+      "url": "https://bocongan.gov.vn/tin-tuc-su-kien/tin-an-ninh-trat-tu/canh-giac-mao-danh-nhan-vien-dien-may-xanh--de-lua-dao-d22-t45623.html",
+      "origin": "official_reference"
+    },
+    {
+      "title": "Cảnh báo cài đặt ứng dụng độc hại (file APK) chiếm quyền điện thoại",
+      "category": "malware",
+      "searchText": "ứng dụng độc hại apk chiếm quyền điện thoại vneid giả",
       "url": "https://www.bocongan.gov.vn/bai-viet/phu-tho-canh-bao-thu-doan-gia-danh-can-bo-xa-de-lua-lay-thong-tin-ca-nhan-vay-tien-truc-tuyen-1786691661",
       "origin": "official_reference"
     },

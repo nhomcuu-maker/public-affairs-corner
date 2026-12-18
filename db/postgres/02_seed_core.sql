@@ -28,14 +28,24 @@ FROM (VALUES
   ('ADMIN', 'DICH_VU_CONG',     'Dịch vụ công trực tuyến'),
   ('SCAM',  'GIA_DANH',         'Giả danh cơ quan, tổ chức'),
   ('SCAM',  'LINK_GIA',         'Liên kết và trang web giả mạo'),
-  ('SCAM',  'TUYEN_DUNG',       'Lừa đảo tuyển dụng, đầu tư')
+  ('SCAM',  'TUYEN_DUNG',       'Lừa đảo tuyển dụng, đầu tư'),
+  ('SCAM',  'DAU_TU',           'Đầu tư, vay tiền, tài chính'),
+  ('SCAM',  'MANG_XA_HOI',      'Mạo danh trên mạng xã hội'),
+  ('SCAM',  'DICH_VU_CONG',     'Giả mạo dịch vụ công, hồ sơ'),
+  ('SCAM',  'MUA_BAN',          'Mua bán, đơn hàng giả'),
+  ('SCAM',  'NGAN_HANG',        'Ngân hàng, OTP, thẻ'),
+  ('SCAM',  'GIAO_HANG',        'Giả giao hàng, bưu kiện'),
+  ('SCAM',  'TINH_CAM',         'Lừa đảo tình cảm, kết bạn'),
+  ('SCAM',  'TRUNG_THUONG',     'Trúng thưởng, quà tặng giả'),
+  ('SCAM',  'UNG_DUNG_DOC_HAI', 'Ứng dụng độc hại, chiếm quyền')
 ) AS v(domain_code, code, name)
 JOIN domain d ON d.code = v.domain_code
 ON CONFLICT (domain_id, code) DO NOTHING;
 
 INSERT INTO organization (organization_code, name, organization_type, official_url) VALUES
-  ('BCA',       'Bộ Công an',   'ministry',             'https://bocongan.gov.vn'),
-  ('BTC',       'Bộ Tài chính', 'ministry',             'https://mof.gov.vn'),
-  ('QUOC_HOI',  'Quốc hội',     'national_legislature', 'https://quochoi.vn'),
-  ('CHINH_PHU', 'Chính phủ',    'central_government',   'https://chinhphu.vn')
+  ('BCA',       'Bộ Công an',               'ministry',             'https://bocongan.gov.vn'),
+  ('BHXH',      'Bảo hiểm xã hội Việt Nam', 'government_agency',    'https://baohiemxahoi.gov.vn'),
+  ('BTC',       'Bộ Tài chính',             'ministry',             'https://mof.gov.vn'),
+  ('QUOC_HOI',  'Quốc hội',                 'national_legislature', 'https://quochoi.vn'),
+  ('CHINH_PHU', 'Chính phủ',                'central_government',   'https://chinhphu.vn')
 ON CONFLICT (organization_code) DO NOTHING;
