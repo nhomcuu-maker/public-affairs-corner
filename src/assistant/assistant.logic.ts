@@ -123,10 +123,22 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
     .filter(l => /^\[Điều kiện\]/i.test(l) || /^\[Dấu hiệu\]/i.test(l))
     .map(l => l.replace(/^\[(Điều kiện|Dấu hiệu)\]\s*/i, ''));
 
+  const q = fold(question);
+  const askDuration = /(?:bao lau|thoi han|may ngay|khi nao xong)/.test(q);
+  const askDocs = /(?:giay to|ho so|dieu kien|can gi|chuan bi gi)/.test(q);
+  const askSteps = /(?:quy trinh|cac buoc|lam sao|the nao|cach lam|huong dan)/.test(q);
+
+  const focusedLead = askDuration && timeInfo
+    ? `${timeInfo}.`
+    : askDocs && extractedConds.length
+      ? `Điều kiện / yêu cầu chính: ${extractedConds[0]}`
+      : '';
+
   const detailSummary = [
+    focusedLead,
     first?.summary ? String(first.summary).trim() : '',
-    entitlementInfo || '',
-    timeInfo || '',
+    !askDuration && timeInfo ? timeInfo : '',
+    !askDocs && entitlementInfo ? entitlementInfo : '',
   ].filter(Boolean).join(' ');
 
   const summary = items.length
@@ -136,8 +148,7 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
         ? `Tìm thấy thủ tục hoặc tài liệu tham khảo liên quan: ${title}.${procedureInfo} Nguồn bên ngoài chưa được kiểm duyệt trong SQL; hãy mở nguồn để kiểm tra nội dung và hiệu lực.`
         : `${title}${procedureInfo}${detailSummary ? ' — ' + detailSummary : '. Vui lòng mở nguồn để đối chiếu chi tiết.'}`
     : 'Chưa tìm thấy căn cứ đã đủ điều kiện để đưa ra kết luận cho câu hỏi này.';
-  const conditions = extractedConds.length ? extractedConds.slice(0, 4) : profile.missingInformation.slice(0, 4);
-  const q = fold(question);
+  const conditions = extractedConds.length ? extractedConds.slice(0, 4) : (askSteps ? [] : profile.missingInformation.slice(0, 4));
   const procedure = /(?:thu tuc|ho so|giay to|ho chieu|cccd|can cuoc|khai sinh|cu tru|dang ky|nop don|chung thuc|cong chung)/.test(q);
   const dispute = /(?:no luong|khong tra luong|khieu nai|khieu kien|to cao|tranh chap|bi sa thai|bi tu choi|qua han)/.test(q);
   const safety = profile.urgentSafety;
