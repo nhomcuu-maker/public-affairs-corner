@@ -588,8 +588,13 @@ async function runAll() {
 
     // Positive 3: --dry-run prints plan and executes 0 sqlcmd commands
     {
+      const dryApprovalData = JSON.parse(fs.readFileSync(EXAMPLE_APPROVAL, 'utf8'));
+      dryApprovalData.issued_at = new Date().toISOString();
+      dryApprovalData.expires_at = new Date(Date.now() + 3600_000).toISOString();
+      const dryApprovalPath = path.join(tmpDir, 'dry-run-approval.json');
+      fs.writeFileSync(dryApprovalPath, JSON.stringify(dryApprovalData, null, 2), 'utf8');
       const dry = await harness.runHarness(
-        ['--mode', 'fresh-db', '--dry-run', '--approval', EXAMPLE_APPROVAL],
+        ['--mode', 'fresh-db', '--dry-run', '--approval', dryApprovalPath],
         { logDir: tmpDir }
       );
       assert.equal(dry.dryRun, true);
