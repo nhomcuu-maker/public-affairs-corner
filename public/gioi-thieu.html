@@ -33,15 +33,16 @@
 <h3>Trợ lý hỏi đáp</h3>
 <p>Người dùng đặt câu hỏi bằng ngôn ngữ thông thường. Trợ lý chỉ sử dụng các bài viết đã công bố trên website và trích dẫn nguồn trong câu trả lời. Khi không tìm được căn cứ phù hợp, trợ lý thông báo chưa đủ căn cứ để trả lời.</p>
 
-<h2 id="kiem-chung">Quy trình kiểm chứng nội dung</h2>
-<p>Mỗi bài viết phải hoàn tất bốn bước trước khi hiển thị công khai:</p>
+<h2 id="kiem-chung">Quy trình kiểm chứng nội dung (5 bước)</h2>
+<p>Mỗi bài viết đều đi qua quy trình 5 bước chặt chẽ (hiển thị công khai sau bước 4 và tiếp tục hậu kiểm ở bước 5):</p>
 <ol>
-  <li><strong>Soạn thảo.</strong> Biên tập viên lập bản nháp. Bản nháp không hiển thị với người dùng.</li>
-  <li><strong>Gắn nguồn chính thức.</strong> Văn bản gốc, trang thủ tục hoặc thông báo của cơ quan nhà nước được lưu làm căn cứ và đối chiếu với nội dung bài.</li>
-  <li><strong>Kiểm duyệt độc lập.</strong> Người duyệt phải là người khác với người soạn. Hệ thống không cho phép tự duyệt bài của chính mình.</li>
-  <li><strong>Công bố theo ngày hiệu lực.</strong> Bài hiển thị kể từ ngày có hiệu lực. Khi quy định thay đổi, hệ thống tạo phiên bản mới và giữ nguyên phiên bản cũ để đối chiếu.</li>
+  <li><strong>Tiếp nhận và đối chiếu bản gốc.</strong> Biên tập viên lập bản nháp từ nguồn chính thức (văn bản gốc, trang thủ tục hoặc thông báo của cơ quan nhà nước), đối chiếu nội dung và khai báo quan hệ văn bản.</li>
+  <li><strong>Kiểm tra tự động.</strong> Hệ thống tự động kiểm tra đường dẫn HTTPS, mã băm SHA-256, đầy đủ trường bắt buộc, chống trùng lặp, logic ngày hiệu lực và phát hiện văn bản cũ bị ảnh hưởng.</li>
+  <li><strong>Phân loại rủi ro và kiểm duyệt.</strong> Tài liệu rủi ro thấp đi qua luồng nhanh; tài liệu rủi ro cao hoặc nhạy cảm được chuyển tới kiểm duyệt viên độc lập đối chiếu lại với bản gốc.</li>
+  <li><strong>Phê duyệt công bố.</strong> Người phê duyệt độc lập (khác với biên tập viên soạn thảo — hệ thống chặn tự phê duyệt) quyết định công bố và đưa vào chỉ mục tìm kiếm theo ngày hiệu lực.</li>
+  <li><strong>Quản lý hiệu lực và hậu kiểm.</strong> Tự động cập nhật khi có văn bản thay thế, sửa đổi hoặc hết hiệu lực; giữ nguyên phiên bản cũ để đối chiếu, chạy lịch hậu kiểm định kỳ và xử lý báo sai từ người dân.</li>
 </ol>
-<p>Bài chưa hoàn tất đủ bốn bước sẽ không được hiển thị, vì vậy một số chuyên mục hiện chưa có bài.</p>
+<p>Bài chưa hoàn tất đến bước công bố sẽ không được hiển thị công khai, vì vậy một số chuyên mục hiện chưa có bài.</p>
 
 <h2 id="khong-lam">Phạm vi và giới hạn</h2>
 <div class="warn">
