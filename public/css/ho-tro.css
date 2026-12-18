@@ -67,6 +67,7 @@ mark.dien{background:#FFE58A;color:#3B2F00;padding:0 .25em;border-radius:3px}
 details{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:.6rem 0;padding:0 1.25rem}
 summary{cursor:pointer;padding:.85rem 0;font-weight:600;list-style:none;display:flex;align-items:center;gap:.65rem}
 summary::-webkit-details-marker{display:none}
+summary::marker{content:"";display:none}
 summary::before{content:"▸";font-size:.95rem;color:var(--accent-ink);transition:transform .15s ease;flex-shrink:0}
 details[open] summary::before{transform:rotate(90deg)}
 details[open] summary{border-bottom:1px solid var(--line);margin-bottom:.6rem}
