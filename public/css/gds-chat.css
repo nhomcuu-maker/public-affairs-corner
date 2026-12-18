@@ -5,13 +5,14 @@
 .gds-chat[hidden]{display:none!important}
 .gds-chat-popup{position:fixed;right:22px;bottom:88px;width:min(430px,calc(100vw - 28px));height:min(650px,calc(100dvh - 115px));z-index:2147482000}
 .gds-chat-full{height:min(75dvh,760px);min-height:450px;max-width:880px;margin:0 auto;border-radius:20px}
-.gds-chat-header{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#126c68;color:#fff;padding:15px 17px;min-height:64px;flex-shrink:0}
-.gds-chat-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:720}
-.gds-chat-symbol{display:grid;place-items:center;border-radius:10px;width:32px;height:32px;background:#ffffff2d;font-size:20px}
-.gds-chat-actions{display:flex;align-items:center;gap:6px}
-.gds-chat-actions button{background:transparent;border:0;color:#fff;font:inherit;font-size:12px;border-radius:8px;padding:7px 8px;cursor:pointer}
-.gds-chat-actions button:hover{background:#ffffff25}
-.gds-chat-actions .gds-chat-close{font-size:25px;line-height:20px;width:32px}
+.gds-chat-header{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#126c68;color:#fff;padding:12px 14px;min-height:58px;flex-shrink:0}
+.gds-chat-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:720;white-space:nowrap}
+.gds-chat-symbol{display:grid;place-items:center;border-radius:10px;width:30px;height:30px;background:#ffffff2d;font-size:18px;flex-shrink:0}
+.gds-chat-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.gds-chat-actions button,.gds-chat-actions a{display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:#fff;font:inherit;font-size:12px;border-radius:8px;padding:6px 7px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.gds-chat-actions button:hover,.gds-chat-actions a:hover{background:#ffffff25}
+.gds-chat-actions .gds-chat-close{font-size:22px;line-height:20px;width:28px;height:30px;padding:4px}
+.gds-chat-actions .gds-chat-expand{font-size:16px;line-height:20px;width:28px;height:30px;padding:4px}
 .gds-chat-messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:#f5f8fa}
 .gds-chat-bubble{width:fit-content;max-width:92%;border-radius:16px;padding:13px 15px;line-height:1.58;font-size:14px;overflow-wrap:anywhere}
 .gds-chat-bubble p{margin:0 0 9px}.gds-chat-bubble p:last-child{margin-bottom:0}

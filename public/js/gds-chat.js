@@ -14,9 +14,10 @@
   el('span','gds-chat-symbol','✦',title);el('span','', 'Trợ lý Dân Sinh',title);
   const actions=el('div','gds-chat-actions',undefined,header);
   const historyBtn=el('button','gds-chat-clear','Lịch sử',actions);historyBtn.type='button';historyBtn.hidden=true;historyBtn.title='Xem các đoạn hội thoại đã lưu';
-  const clear=el('button','gds-chat-clear','Cuộc trò chuyện mới',actions);clear.type='button';clear.title='Bắt đầu một đoạn hội thoại mới';
-  let toggle;
+  const clear=el('button','gds-chat-clear',full?'Cuộc trò chuyện mới':'Đoạn mới',actions);clear.type='button';clear.title='Bắt đầu một đoạn hội thoại mới';clear.setAttribute('aria-label','Cuộc trò chuyện mới');
+  let toggle;let expandLink=null;
   if(!full){
+    expandLink=el('a','gds-chat-expand','↗',actions);expandLink.href='./tro-ly-ai.html';expandLink.target='_blank';expandLink.rel='noopener noreferrer';expandLink.title='Mở rộng ra tab mới';expandLink.setAttribute('aria-label','Mở rộng ra tab mới');
     const minimize=el('button','gds-chat-close','—',actions);minimize.type='button';minimize.title='Thu nhỏ xuống góc màn hình';minimize.setAttribute('aria-label','Thu nhỏ trò chuyện');
     minimize.addEventListener('click',()=>setOpen(false));
     const close=el('button','gds-chat-close','×',actions);close.type='button';close.title='Đóng trò chuyện';close.setAttribute('aria-label','Đóng trò chuyện');
@@ -106,6 +107,7 @@
       renderHistoryList();
       if(h.conversationId){
         savedConversationId=h.conversationId;deleteSavedBtn.hidden=false;consentCheck.checked=true;
+        if(expandLink)expandLink.href='./tro-ly-ai.html?conversationId='+encodeURIComponent(savedConversationId);
         if(Array.isArray(h.messages) && h.messages.length){
           recentQuestions=[];feed.replaceChildren();
           for(const m of h.messages){
@@ -128,7 +130,7 @@
     if(isStaticHost){el('p','gds-chat-static-note','Bản trình diễn tĩnh — trợ lý cần máy chủ để trả lời. Bạn vẫn có thể xem hướng dẫn khẩn cấp hoặc tìm trong Thư viện.',block);}
     scroll();
   }
-  function clearChat(){recentQuestions=[];savedConversationId=null;clientToken=makeClientToken();deleteSavedBtn.hidden=true;sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
+  function clearChat(){recentQuestions=[];savedConversationId=null;if(expandLink)expandLink.href='./tro-ly-ai.html';clientToken=makeClientToken();deleteSavedBtn.hidden=true;sequence++;if(aborter){aborter.abort();aborter=null;}waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;input.value='';notice.textContent='';feed.replaceChildren();welcome();}
   cancelBtn.addEventListener('click',()=>{
     if(!waiting||!aborter)return;
     sequence++;aborter.abort();aborter=null;waiting=false;submit.disabled=false;cancelBtn.hidden=true;input.disabled=false;
@@ -149,7 +151,8 @@
   });
   clear.addEventListener('click',clearChat);welcome();
   if(!staff && !isStaticHost){
-    void loadUserHistory(null);
+    const initialCid=new URLSearchParams(location.search).get('conversationId');
+    void loadUserHistory(initialCid||null);
   }
   function setOpen(state){wrap.hidden=!state;toggle?.setAttribute('aria-expanded',String(state));if(state){input.focus();scroll();}else toggle?.focus();}
   if(!full)document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wrap.hidden)setOpen(false);});
@@ -260,6 +263,7 @@
       }
       if(wantSave&&d&&d.conversation&&d.conversation.conversationId){
         savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;
+        if(expandLink)expandLink.href='./tro-ly-ai.html?conversationId='+encodeURIComponent(savedConversationId);
         if(isLoggedIn){
           fetch('/api/assistant/history?conversationId='+encodeURIComponent(savedConversationId),{credentials:'same-origin',cache:'no-store'})
             .then(r=>r.ok?r.json():null)
