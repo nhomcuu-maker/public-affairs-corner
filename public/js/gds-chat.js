@@ -97,7 +97,10 @@
     const answer=d&&typeof d.answer==='object'?d.answer:{};
     const summary=typeof answer.summary==='string'&&answer.summary.trim()?answer.summary.trim():'Thiếu căn cứ: chưa có câu trả lời phù hợp.';
     const conclusionWrap=el('div','gds-chat-section',undefined,target);
-    el('strong','', 'Kết luận',conclusionWrap);
+    const isNonAnswer = d.status==='OUT_OF_SCOPE' || d.status==='NEEDS_CLARIFICATION';
+    if(!isNonAnswer){
+      el('strong','', 'Kết luận',conclusionWrap);
+    }
     el('p','gds-chat-summary',summary,conclusionWrap);
     if(d.status==='INSUFFICIENT_EVIDENCE')el('p','gds-chat-subtle','Thiếu căn cứ: chưa tìm thấy tài liệu đủ điều kiện để kết luận.',target);
     if(domain==='SCAM'||d.urgentSafety){
@@ -181,6 +184,9 @@
       const d=await r.json().catch(()=>({}));
       if(!r.ok){const msg=r.status===401?'Vui lòng đăng nhập bằng tài khoản nội bộ để sử dụng bản nháp.':r.status===403?'Bạn không có quyền truy cập nội dung này.':r.status===429?'Bạn hỏi quá nhanh. Vui lòng thử lại sau.':(Array.isArray(d.message)?d.message.join('; '):d.message)||'Không kết nối được máy chủ.';throw Error(msg);}
       if(ticket!==sequence)return;
+      if(d && (d.status==='OUT_OF_SCOPE' || d.status==='INSUFFICIENT_EVIDENCE')){
+        recentQuestions=recentQuestions.slice(0,-1);
+      }
       if(wantSave&&d&&d.conversation&&d.conversation.conversationId){savedConversationId=d.conversation.conversationId;deleteSavedBtn.hidden=false;}
       renderAnswer(pending,d);
     }catch(e){if(ticket!==sequence||e.name==='AbortError')return;fail(pending,(e.message||'Không kết nối được máy chủ.'),q);}

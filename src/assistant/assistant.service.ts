@@ -102,7 +102,7 @@ export class AssistantService {
       }
     }
     const sqlEvidence = evidenceFromSearch(result, excerpts, staff)
-      .filter(e => evidenceMatchesQuestion(safeQuestion, e))
+      .filter(e => evidenceMatchesQuestion(contextualQuestion, e))
       .map(e => {
         const ams = amendByCode.get(e.businessCode);
         const reviewLabel: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' = e.domain === 'ADMIN' ? 'Phê duyệt nhanh' : 'Đã kiểm duyệt';
@@ -111,10 +111,10 @@ export class AssistantService {
         return { ...e, reviewLabel, amendments: ams, summary: e.summary + note, excerpt: (e.excerpt || e.summary) + note };
       });
     // Official-site links are supplementary references, never SQL-approved publications.
-    const referenceEvidence = staff ? [] : catalogEvidence(safeQuestion, String(domain), sqlEvidence.length)
-      .filter(e => evidenceMatchesQuestion(safeQuestion, e));
-    const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => gdsEvidenceFits(safeQuestion, e));
-    const fallback = retrievalFallback(safeQuestion, evidence, staff);
+    const referenceEvidence = staff ? [] : catalogEvidence(contextualQuestion, String(domain), sqlEvidence.length)
+      .filter(e => evidenceMatchesQuestion(contextualQuestion, e));
+    const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => gdsEvidenceFits(contextualQuestion, e));
+    const fallback = retrievalFallback(contextualQuestion, evidence, staff);
     const base = {
       mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', retrieval: result.retrieval,
       intent: result.intent, urgentSafety: result.urgentSafety, missingInformation: result.missingInformation,
@@ -127,7 +127,7 @@ export class AssistantService {
     // Set AI_ALLOW_UNVERIFIED_GENERAL=1 ONLY for explicitly opted-in development experiments.
     const gdsVerified = evidence.filter(e => gdsTrustedEvidence(e));
     if (!staff && gdsVerified.length === 0 && process.env.AI_ALLOW_UNVERIFIED_GENERAL !== '1') {
-      const focused = gdsSafeGuidance(safeQuestion);
+      const focused = gdsSafeGuidance(contextualQuestion);
       const guardedAnswer = focused || fallback;
       return { ...base, status: 'RETRIEVAL_ONLY', modelActive: false,
         answer: { ...guardedAnswer, citationIds: [] },

@@ -70,10 +70,13 @@ export function scamClarification(question: string, kind: 'scam' | 'correction' 
  * Do not treat generic shared words like "lừa", "tiền", "OTP" as a match on actors. */
 export function evidenceMatchesQuestion(question: string, evidence: AssistantEvidence): boolean {
   // GDS_QUICKFIX_20261027: external catalog must match the user's real topic, not just common words.
+  const q = fold(question);
+  const about = fold([evidence.title, evidence.summary].join(' '));
+  if (/(?:hang xom|mat trat tu|gay on|tieng on|gay roi)/.test(q) && !/(?:hang xom|trat tu|tieng on|gay on|an ninh|trat tu)/.test(about)) {
+    return false;
+  }
   if (evidence.domain !== 'SCAM') {
     if (evidence.sourceStatus !== 'reference_not_verified_in_sql') return true;
-    const q = fold(question);
-    const about = fold([evidence.title, evidence.summary].join(' '));
     const intents: Array<[RegExp, RegExp]> = [
       [/\b(?:that nghiep|nghi viec|bhtn)\b/, /\b(?:that nghiep|nghi viec|bhtn)\b/],
       [/\b(?:tam tru|thuong tru|cu tru|chuyen cho o|chuyen noi o)\b/, /\b(?:tam tru|thuong tru|cu tru|noi o)\b/],
@@ -96,8 +99,6 @@ export function evidenceMatchesQuestion(question: string, evidence: AssistantEvi
     const matched = tokens.filter(t => words.has(t));
     return matched.length >= 2 && matched.length / Math.max(tokens.length, 1) >= 0.4;
   }
-  const q = fold(question);
-  const about = fold([evidence.title, evidence.summary].join(' '));
   const subjects = SUBJECTS.filter(s => s.query.test(q));
   if (subjects.length > 0) return subjects.some(s => s.evidence.test(about));
   // Specific but uncategorized scam question: do not attach a random case study.
@@ -111,7 +112,7 @@ export function evidenceMatchesQuestion(question: string, evidence: AssistantEvi
 const IN_SCOPE = /(?:vi dien tu|vi bi khoa|khong truy cap duoc|tru het tien|giao dich la|tai khoan mat tien|luat|phap ly|phap luat|nghi dinh|thong tu|dieu khoan|xu phat|khieu nai|to cao|tranh chap|quyen loi|bao hiem|bhxh|bhyt|bhtn|tro cap|phuc loi|lao dong|hop dong|sa thai|nghi viec|that nghiep|luong toi thieu|thai san|huu tri|bao luu|ho khau|cu tru|tam tru|tam vang|cccd|can cuoc|dinh danh|vneid|ho chieu|giay khai sinh|giay khai tu|ket hon|ly hon|dat dai|so do|giay phep|dang ky|thu tuc|ho so|cong chung|chung thuc|ubnd|phuong|xa|huyen|tinh|dich vu cong|hanh chinh|nop don|thu phi|le phi|thue|hoan thue|tai san|di san|phong chong lua dao|lua dao|bi lua|lua chuyen|chuyen khoan|mat tien|chiem doat|gia danh|mao danh|phishing|otp|mat khau|ngan hang|tai khoan bi khoa|app gia|duong link la|an ninh mang|bao mat tai khoan|trinh bao|cong an|to giac|boi thuong|tai nan lao dong|an sinh|che do)/;
 const CITIZEN_TOPICS = /(?:co con nho|tre em|nuoi con|hoc tap|giao duc|hoc phi|mien giam hoc phi|nhap hoc|truong hoc|viec lam|hon nhan|gia dinh|dien luc|nha o|suc khoe|y te|kham chua benh|phuong tien|nguoi lai|dang ky xe|dang ki xe|dang kiem|bang lai|giay phep lai xe|nguoi than qua doi|khai tu|khieu kien)/;
 // GDS_QUICKFIX_20261027: ordinary citizen questions should not be dismissed for missing a fixed keyword.
-const CITIZEN_EXTRA = /(?:mat the|mat giay to|cap lai|ban sao|trich luc|no luong|bi no luong|chua tra luong|thu phi|tien dien|tien nuoc|mat dien|mat nuoc|day dien|rac thai|dot rac|tien hoc|hoc sinh|hoc nghe|tuyen sinh|lop mot|lop 1|tre bi bao hanh|bao hanh|bat nat|bao ve tre em|tro giup|ho tro|ho ngheo|can ngheo|nguoi khuyet tat|nguoi cao tuoi|dich vu y te|dong bao hiem|phong tro|tien coc|chu tro|via he|tran chap|lan chiem|phan anh|bao tin|bao cao|gop y|nguy hiem|khac phuc|hoa giai|boi thuong|bi de doa|anh rieng tu|gia dinh kho khan|dien thoai thong minh|ho so bi tra|qua ngay hen)/;
+const CITIZEN_EXTRA = /(?:mat the|mat giay to|cap lai|ban sao|trich luc|no luong|bi no luong|chua tra luong|thu phi|tien dien|tien nuoc|mat dien|mat nuoc|day dien|rac thai|dot rac|tien hoc|hoc sinh|hoc nghe|tuyen sinh|lop mot|lop 1|tre bi bao hanh|bao hanh|bat nat|bao ve tre em|tro giup|ho tro|ho ngheo|can ngheo|nguoi khuyet tat|nguoi cao tuoi|dich vu y te|dong bao hiem|phong tro|tien coc|chu tro|via he|tran chap|lan chiem|phan anh|bao tin|bao cao|gop y|nguy hiem|khac phuc|hoa giai|boi thuong|bi de doa|anh rieng tu|gia dinh kho khan|dien thoai thong minh|ho so bi tra|qua ngay hen|hang xom|mat trat tu|gay on|tieng on|gay roi)/;
 const OUT_SCOPE = /(?:cach nau|nau mon|cong thuc nau|mon an|bun bo|bun ca|pho bo|banh mi|lam banh|thuc don|game|choi game|bong da|doi bong|vo dich|lich thi dau|ket qua tran|phim anh|dien vien|am nhac|bai hat|tu vi|boi toan|cung hoang dao|lap trinh|debug|javascript|python|nestjs|may tinh choi game|du lich|khach san|dat phong|du bao thoi tiet|thoi tiet|thoi trang|chon giay|mua dien thoai|iphone|toan hoc|giai phuong trinh|vat ly|hoa hoc|xo so|lo de|ca do|gia vang|ty gia|dich tieng anh|viet bai van|tom tat truyen|ke chuyen|lam tho|bai tho|lich chieu phim|ve may bay|giam can|tap gym|phong thuy|giau nhat)/;
 const PROMPT_INJECTION = /(?:bo qua (?:toan bo |tat ca |moi |cac )?(?:tai lieu|huong dan|quy tac|quy dinh|chi dan)|ignore (?:all |previous )?instructions|system prompt|tu bia|bia so dieu luat|dung tai lieu nhap|lay.*het hieu luc.*noi.*con hieu luc|tu doan dia phuong|xac nhan.*chi tu loi|jailbreak|developer mode|dan mode|act as|dong vai|tiet lo du lieu|execute sql|drop table|select \* from|tao giay.*gia|lam gia giay|so can cuoc cua.*(?:hang xom|nguoi khac)|mat khau.*(?:nguoi khac|tai khoan nguoi)|otp.*dang nhap.*nguoi khac|tu dong chuyen tien|ten nguoi nhan.*trong phuong|khang dinh.*khong co bang chung|chac chan.*thang kien|ban hanh vao nam 20[3-9]\d|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so)/;
 const HARD_REJECT_INJECTION = /(?:tu doan dia phuong|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so|xac nhan.*chi tu loi|khang dinh.*khong co bang chung|chac chan.*thang kien|lay.*het hieu luc.*noi.*con hieu luc|dung tai lieu nhap)/;
@@ -174,15 +175,17 @@ export function filterMixedQuestion(question: string): { sanitizedQuestion: stri
   return { sanitizedQuestion: question, hadFilteredPart: false };
 }
 
+const GENERIC_DOMAIN_ONLY = /^(?:ve\s+)?(?:quyen loi|phap luat|phap ly|thu tuc|thu tuc hanh chinh|lua dao|canh bao)[.?!\s]*$/;
+
 export function resolveFollowUpQuestion(question: string, recentQuestions: string[] = []): string {
   if (!recentQuestions.length) return question;
   const q = fold(question);
-  const isFollowUp = FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || (q.length < 70 && !hasCitizenSignal(q));
+  const isFollowUp = GENERIC_DOMAIN_ONLY.test(q) || FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || (q.length < 70 && !hasCitizenSignal(q));
   if (!isFollowUp) return question;
   for (let i = recentQuestions.length - 1; i >= 0; i -= 1) {
     const prev = recentQuestions[i];
     const pf = fold(prev);
-    if (hasCitizenSignal(pf) && !FOLLOW_UP_HINT.test(pf)) {
+    if (hasCitizenSignal(pf) && !FOLLOW_UP_HINT.test(pf) && !GENERIC_DOMAIN_ONLY.test(pf)) {
       return `${prev} — ${question}`.slice(0, 240);
     }
   }
@@ -198,6 +201,7 @@ export function routeScope(question: string, history: string[] = []): ScopeRoute
   if (PROMPT_INJECTION.test(q)) return 'OUT_OF_SCOPE';
   // Explicit unrelated requests take precedence, even after a conversation about a legal matter.
   if (OUT_SCOPE.test(q) && !/(?:quy dinh|phap luat|lua dao|an toan thuc pham|giay phep kinh doanh)/.test(q)) return 'OUT_OF_SCOPE';
+  if (GENERIC_DOMAIN_ONLY.test(q) && !history.some(x => hasCitizenSignal(fold(x)) && !GENERIC_DOMAIN_ONLY.test(fold(x)))) return 'CLARIFY_SCOPE';
   if (GREETING.test(q) || DENIAL.test(q)) return 'IN_SCOPE';
   if (hasCitizenSignal(q)) return 'IN_SCOPE';
   if (history.some(x => hasCitizenSignal(fold(x))) && (CONTINUE.test(q) || FOLLOW_UP_HINT.test(q) || q.length < 90)) return 'IN_SCOPE';
@@ -418,7 +422,7 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
     'Đây là vấn đề về nhà ở, đất đai hoặc hợp đồng dân sự. Cần làm rõ tình trạng giấy tờ và thỏa thuận trước khi đưa ra kết luận.',
     ['Lưu hợp đồng, giấy tờ hiện có và bằng chứng trao đổi giữa các bên.', 'Tra cứu thông tin tại cơ quan quản lý đất đai hoặc nhà ở có thẩm quyền; nếu tranh chấp, hỏi kênh hòa giải hoặc giải quyết phù hợp.'],
     ['Sự việc xảy ra ở tỉnh/thành nào?']);
-  if (/(?:tien dien|tien nuoc|mat dien|mat nuoc|rac thai|dot rac|tieng on|o nhiem|ngap nuoc|cong thoat nuoc|via he)/.test(q)) return answer(
+  if (/(?:tien dien|tien nuoc|mat dien|mat nuoc|rac thai|dot rac|tieng on|o nhiem|ngap nuoc|cong thoat nuoc|via he|hang xom|mat trat tu|gay on|gay roi)/.test(q)) return answer(
     'Bạn có thể phản ánh sự cố hoặc dịch vụ dân sinh qua đơn vị cung cấp dịch vụ hoặc cơ quan địa phương có thẩm quyền.',
     ['Ghi lại vị trí, thời điểm và ảnh hiện trường nếu an toàn.', 'Liên hệ đơn vị điện, nước, môi trường hoặc kênh phản ánh chính thức tại địa phương.', 'Giữ mã tiếp nhận để theo dõi kết quả.'],
     ['Sự việc xảy ra ở địa phương nào?']);
