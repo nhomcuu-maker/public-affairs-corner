@@ -195,13 +195,25 @@ export function normalizeForSearch(sentence: string): string {
   return words.join(' ');
 }
 
+const GENERIC_QUERY_WORDS = new Set(
+  'thu tuc giay to dang ky xin lam nop don quy trinh cac buoc huong dan xem tim kiem tra cuu cach chi tiet truc tuyen online hanh chinh dich vu'.split(' '),
+);
+
 export function analyze(question: string) {
   const q = normalizeForSearch(question);
   const dangerous = /(?:lua dao|bi lua|lua chuyen|mat tien|chuyen khoan|gia danh|mao danh|chuyen tien|doi tien|nop tien|ma otp|otp|mat khau|duong link la|link la|tai khoan la|chiem doat|phishing)/.test(q);
   const benefits = /(?:tro cap that nghiep|bao hiem that nghiep|bhtn|nghi viec|thoi viec|that nghiep)/.test(q);
   const procedure = /(?:thu tuc|ho so|nop don|nop ho so|giay to|co quan tiep nhan|noi nop|dich vu cong)/.test(q);
   const intent: Intent = dangerous ? 'SAFETY' : procedure ? 'PROCEDURE' : benefits ? 'BENEFIT' : 'GENERAL';
-  const terms = q.split(' ').filter(w => w.length >= 3 && !STOP.has(w));
+  const words = q.split(' ').filter(w => w.length >= 2 && !STOP.has(w));
+  const bigrams: string[] = [];
+  for (let i = 0; i < words.length - 1; i++) {
+    const pair = `${words[i]} ${words[i + 1]}`;
+    if (!GENERIC_QUERY_WORDS.has(words[i]) || !GENERIC_QUERY_WORDS.has(words[i + 1])) {
+      bigrams.push(pair);
+    }
+  }
+  const terms = [...words, ...bigrams];
   const phraseTerms: string[] = [];
   // Never seed BHXH, OTP or any named victim/agency into every scam report.
   // Only terms actually supplied by the person can identify a scam subtype.
@@ -212,26 +224,35 @@ export function analyze(question: string) {
   }
   if (intent === 'BENEFIT') phraseTerms.push('tro cap that nghiep', 'bao hiem that nghiep', 'nghi viec', 'bhtn');
   if (intent === 'PROCEDURE') phraseTerms.push('thu tuc', 'ho so', 'nop ho so');
-  const unique = [...new Set([...terms, ...phraseTerms])].slice(0, 24);
+  const unique = [...new Set([...terms, ...phraseTerms])].slice(0, 28);
+  const specificWords = [...new Set(words.filter(w => !GENERIC_QUERY_WORDS.has(w)))];
+  const specificBigrams = [...new Set(bigrams.filter(bg => {
+    const [a, b] = bg.split(' ');
+    return !GENERIC_QUERY_WORDS.has(a) && !GENERIC_QUERY_WORDS.has(b);
+  }))];
   const missingInformation = intent === 'BENEFIT'
     ? ['Thời gian và quá trình đóng bảo hiểm thất nghiệp', 'Lý do và thời điểm chấm dứt việc làm', 'Tình trạng việc làm hiện tại']
     : intent === 'SAFETY'
       ? ['Đã chuyển tiền hoặc cung cấp mã OTP hay chưa?', 'Thông tin nào có thể xác minh qua kênh chính thức?']
       : [];
-  return { intent, terms: unique, missingInformation, urgentSafety: intent === 'SAFETY' };
+  return { intent, terms: unique, specificWords, specificBigrams, missingInformation, urgentSafety: intent === 'SAFETY' };
 }
 
+const padFolded = (s: string) => (s ? ` ${s} ` : '');
+const hasWordOrPhrase = (padded: string, term: string) => padded.includes(` ${term} `);
+
 export function rank(row: SearchRow, terms: string[], intent: Intent): { score: number; hits: string[] } {
-  const title = fold(row.title), summary = fold(row.summary), body = fold(row.sample), category = fold(row.category);
+  const title = padFolded(fold(row.title)), summary = padFolded(fold(row.summary)),
+    body = padFolded(fold(row.sample)), category = padFolded(fold(row.category));
   const hits: string[] = [];
   let score = 0;
   for (const term of terms) {
     if (!term) continue;
     let weight = 0;
-    if (title.includes(term)) weight = 9;
-    else if (summary.includes(term)) weight = 5;
-    else if (category.includes(term)) weight = 4;
-    else if (body.includes(term)) weight = 2;
+    if (hasWordOrPhrase(title, term)) weight = 9;
+    else if (hasWordOrPhrase(summary, term)) weight = 5;
+    else if (hasWordOrPhrase(category, term)) weight = 4;
+    else if (hasWordOrPhrase(body, term)) weight = 2;
     if (weight) { score += weight * (term.includes(' ') ? 2 : 1); hits.push(term); }
   }
   if (!hits.length) return { score: 0, hits: [] };
@@ -241,9 +262,22 @@ export function rank(row: SearchRow, terms: string[], intent: Intent): { score: 
   return { score, hits };
 }
 
+function matchesSpecificTopic(hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
+  if (!specificWords.length) return true;
+  const hitSet = new Set(hits);
+  if (specificBigrams.some(bg => hitSet.has(bg))) return true;
+  const matchedSpecific = specificWords.filter(w => hitSet.has(w)).length;
+  if (specificWords.length === 1) return matchedSpecific === 1;
+  return matchedSpecific >= Math.min(2, specificWords.length);
+}
+
 export function searchGraph(rows: SearchRow[], links: SearchLink[], params: SearchParams) {
   const analysis = analyze(params.question);
-  const scores = rows.map(row => ({ ...row, ...rank(row, analysis.terms, analysis.intent) }));
+  const scores = rows.map(row => {
+    const ranked = rank(row, analysis.terms, analysis.intent);
+    const topicOk = ranked.score > 0 && matchesSpecificTopic(ranked.hits, analysis.specificWords, analysis.specificBigrams);
+    return { ...row, score: topicOk ? ranked.score : 0, hits: topicOk ? ranked.hits : [] };
+  });
   const matches = scores.filter(r => r.score > 0 && (params.domain === 'ALL' || r.domain === params.domain))
     .sort((a, b) => b.score - a.score || a.businessCode.localeCompare(b.businessCode));
   const primary = matches.slice(0, params.limit);

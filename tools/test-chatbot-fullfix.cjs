@@ -30,6 +30,20 @@ const check=(title,fn)=>{fn();console.log('PASS '+(++done)+' '+title);};
 (async()=>{
  check('Cross-topic residence source blocked',()=>assert.equal(triage.gdsEvidenceFits('Tôi chuyển chỗ ở, phải làm gì?',{title:'Chứng thực bản sao',summary:'Thủ tục chứng thực bản sao'}),false));
  check('Cross-topic maternity/unemployment blocked',()=>assert.equal(triage.gdsEvidenceFits('Tôi đang mang thai bị ép nghỉ việc',{title:'Giải quyết hưởng trợ cấp thất nghiệp',summary:'BHTN'}),false));
+ check('Divorce query must not match passport or marriage registration in searchGraph',()=>{
+  const r=searchLogic.searchGraph([
+   {itemId:1,versionId:1,businessCode:'1.014748',domain:'ADMIN',category:'Hành chính',title:'Thủ tục cấp hộ chiếu phổ thông không gắn chíp/gắn chíp trực tuyến',summary:'Công dân Việt Nam nộp hồ sơ trực tuyến',sample:'Thủ tục cấp hộ chiếu, nộp hồ sơ trên Cổng Dịch vụ công',editorialStatus:'published'},
+   {itemId:2,versionId:2,businessCode:'1.000894',domain:'ADMIN',category:'Hôn nhân và gia đình',title:'Thủ tục đăng ký kết hôn',summary:'Đăng ký kết hôn tại UBND',sample:'Nộp hồ sơ đăng ký kết hôn',editorialStatus:'published'},
+  ],[],{question:'thủ tục ly hôn',domain:'ALL',limit:5});
+  assert.equal(r.primary.length,0);
+ });
+ check('Divorce query blocked from passport evidence and gets honest safe guidance',async()=>{
+  assert.equal(triage.gdsEvidenceFits('thủ tục ly hôn',{title:'Thủ tục cấp hộ chiếu phổ thông',summary:'Nộp hồ sơ hộ chiếu'}),false);
+  const res=await service.ask({question:'thủ tục ly hôn'},false);
+  assert.equal(res.modelActive,false);
+  assert.match(res.answer.summary,/ly hôn/);
+  assert.equal(res.answer.citationIds.length,0);
+ });
  check('BHYT lost versus infant coverage blocked',()=>assert.equal(triage.gdsEvidenceFits('Mất thẻ BHYT cần cấp lại',{title:'Khai sinh và cấp thẻ bảo hiểm y tế',summary:'Trẻ em dưới 6 tuổi'}),false));
  check('Proper unemployment source allowed',()=>assert.equal(triage.gdsEvidenceFits('Tôi thất nghiệp',{title:'Giải quyết hưởng trợ cấp thất nghiệp',summary:'BHTN'}),true));
  check('External references are never SQL verified',()=>assert.equal(triage.gdsTrustedEvidence({sourceStatus:'reference_not_verified_in_sql',editorialStatus:'published',excerpt:'x'.repeat(50)}),false));

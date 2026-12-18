@@ -333,6 +333,11 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
     [/(?:mat (?:the )?(?:bao hiem y te|bhyt)|cap lai (?:the )?(?:bao hiem y te|bhyt))/, /(?:cap lai|mat the|su dung the|thay the the)/],
     [/(?:\bbhyt\b|bao hiem y te)/, /(?:\bbhyt\b|bao hiem y te)/],
     [/(?:ban sao|trich luc).*(?:ket hon|dang ky ket hon)/, /(?:ban sao|trich luc|cap ban sao)/],
+    [/(?:ly hon|don phuong ly hon|thuan tinh ly hon|chia tai san khi ly hon|gianh quyen nuoi con)/, /(?:ly hon|hon nhan va gia dinh)/],
+    [/(?:ho chieu|passport)/, /(?:ho chieu|xuat nhap canh)/],
+    [/(?:bang lai|giay phep lai xe|gplx)/, /(?:giay phep lai xe|gplx|lai xe)/],
+    [/(?:dang ky xe|bien so xe)/, /(?:dang ky xe|phuong tien|bien so)/],
+    [/(?:ly lich tu phap)/, /(?:ly lich tu phap)/],
     [/(?:khai sinh|giay khai sinh|dang ky khai sinh)/, /(?:khai sinh|ho tich)/],
     [/(?:ket hon|dang ky ket hon)/, /(?:ket hon|ho tich)/],
     [/(?:can cuoc|cccd|giay to tuy than)/, /(?:can cuoc|cccd|giay to tuy than|luat can cuoc)/],
@@ -398,6 +403,14 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   if (/(?:ban sao|trich luc)/.test(q) && /(?:ket hon|dang ky ket hon)/.test(q)) return answer(
     'Xin bản sao hoặc trích lục đăng ký kết hôn khác với đăng ký kết hôn lần đầu. Mình chưa có nguồn được duyệt để xác nhận hồ sơ cụ thể.',
     ['Tra cứu thủ tục cấp bản sao/trích lục hộ tịch tại cơ quan có thẩm quyền.', 'Chuẩn bị thông tin về việc đã đăng ký kết hôn để hỏi nơi lưu trữ hồ sơ.']);
+  if (/(?:ly hon|don phuong ly hon|thuan tinh ly hon)/.test(q)) return answer(
+    'Bạn đang hỏi về thủ tục ly hôn (thuận tình hoặc đơn phương). Kho dữ liệu đã kiểm chứng hiện chưa có bài hướng dẫn chi tiết cho thủ tục ly hôn nên chưa thể khẳng định danh mục giấy tờ, án phí hoặc thời hạn cụ thể.',
+    [
+      'Xác định trường hợp là thuận tình ly hôn hay ly hôn đơn phương.',
+      'Tra cứu thủ tục giải quyết việc dân sự/ly hôn trên Cổng Dịch vụ công Quốc gia hoặc liên hệ Tòa án nhân dân có thẩm quyền nơi cư trú để kiểm tra hồ sơ và án phí hiện hành.',
+      'Chuẩn bị thông tin đăng ký kết hôn, giấy tờ tùy thân, giấy khai sinh con chung và tài liệu tài sản chung (nếu có) để đối chiếu yêu cầu thực tế.',
+    ],
+    ['Bạn muốn hỏi về thuận tình ly hôn hay ly hôn đơn phương?']);
   if (/(?:mat (?:can cuoc|cccd)|lam lai (?:can cuoc|cccd)|cap lai (?:can cuoc|cccd))/.test(q)) return answer(
     'Bạn cần kiểm tra thủ tục cấp lại thẻ căn cước theo hướng dẫn hiện hành. Khi có việc gấp, hãy hỏi cơ quan tiếp nhận về cách xác minh danh tính trong thời gian chờ xử lý.',
     ['Kiểm tra thông tin trong ứng dụng định danh hợp lệ nếu bạn đang sử dụng.', 'Liên hệ cơ quan giải quyết thủ tục căn cước qua kênh chính thức; không đưa số căn cước thật vào khung chat.'],
