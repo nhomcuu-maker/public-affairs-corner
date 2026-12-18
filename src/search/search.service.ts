@@ -220,13 +220,68 @@ const displayed = [...graph.primary, ...graph.related];
     });
     const visibility=staff ? "AND kv.editorial_status <> 'archived'" : publicVisibility(d);
     const query=await req.query(`
-      SELECT kv.id AS "versionId", LEFT(kv.body_markdown, 2400) AS excerpt
+      SELECT kv.id AS "versionId", kv.summary, LEFT(kv.body_markdown, 2400) AS excerpt,
+             pd.processing_time_text AS "processingTime", pd.result_description AS "resultDescription",
+             bd.entitlement_text AS "entitlementText", bd.claim_guidance AS "claimGuidance",
+             sd.warning_signs AS "warningSigns", sd.immediate_actions AS "immediateActions", sd.reporting_guidance AS "reportingGuidance"
       FROM ${d.tbl('knowledge_version')} kv
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
+      LEFT JOIN ${d.tbl('procedure_detail')} pd ON pd.version_id=kv.id
+      LEFT JOIN ${d.tbl('benefit_detail')} bd ON bd.version_id=kv.id
+      LEFT JOIN ${d.tbl('scam_detail')} sd ON sd.version_id=kv.id
       WHERE kv.id IN (${ids.join(',')}) AND ki.deleted_at IS NULL
       ${visibility};
     `);
-    for(const row of query.recordset) result.set(Number(row.versionId),String(row.excerpt??''));
+    const stepsMap = new Map<number, string[]>();
+    try {
+      const sReq = this.db.request();
+      const sIds = items.slice(0,12).map((item,i)=>{ sReq.input('sid'+i,sql.BigInt,item.versionId); return '@sid'+i; });
+      const sRes = await sReq.query(`
+        SELECT version_id AS "versionId", step_no AS "stepNo", step_title AS "stepTitle", instruction
+        FROM ${d.tbl('procedure_step')}
+        WHERE version_id IN (${sIds.join(',')})
+        ORDER BY version_id, step_no;
+      `);
+      for (const r of sRes.recordset as Array<{versionId:number; stepNo:number; stepTitle:string; instruction:string}>) {
+        const vid = Number(r.versionId);
+        const list = stepsMap.get(vid) ?? [];
+        list.push(`[Bước ${r.stepNo}] ${String(r.stepTitle||'').trim()}: ${String(r.instruction||'').trim()}`);
+        stepsMap.set(vid, list);
+      }
+    } catch { /* ignore if table absent in minimal unit tests */ }
+    const condMap = new Map<number, string[]>();
+    try {
+      const cReq = this.db.request();
+      const cIds = items.slice(0,12).map((item,i)=>{ cReq.input('cid'+i,sql.BigInt,item.versionId); return '@cid'+i; });
+      const cRes = await cReq.query(`
+        SELECT version_id AS "versionId", condition_text AS "conditionText"
+        FROM ${d.tbl('benefit_condition')}
+        WHERE version_id IN (${cIds.join(',')})
+        ORDER BY version_id, condition_no;
+      `);
+      for (const r of cRes.recordset as Array<{versionId:number; conditionText:string}>) {
+        const vid = Number(r.versionId);
+        const list = condMap.get(vid) ?? [];
+        list.push(`[Điều kiện] ${String(r.conditionText||'').trim()}`);
+        condMap.set(vid, list);
+      }
+    } catch { /* ignore if table absent in minimal unit tests */ }
+    for(const row of query.recordset as Array<Record<string, unknown>>) {
+      const vid = Number(row.versionId);
+      const parts = [String(row.excerpt ?? '')];
+      const steps = stepsMap.get(vid);
+      if (steps?.length) parts.push(...steps);
+      if (row.processingTime) parts.push(`[Thời hạn] ${String(row.processingTime)}`);
+      if (row.resultDescription) parts.push(`[Kết quả] ${String(row.resultDescription)}`);
+      if (row.entitlementText) parts.push(`[Quyền lợi] ${String(row.entitlementText)}`);
+      if (row.claimGuidance) parts.push(`[Hướng dẫn] ${String(row.claimGuidance)}`);
+      const conds = condMap.get(vid);
+      if (conds?.length) parts.push(...conds);
+      if (row.warningSigns) parts.push(`[Dấu hiệu] ${String(row.warningSigns)}`);
+      if (row.immediateActions) parts.push(`[Xử lý ngay] ${String(row.immediateActions)}`);
+      if (row.reportingGuidance) parts.push(`[Nơi trình báo] ${String(row.reportingGuidance)}`);
+      result.set(vid, parts.filter(Boolean).join('\n'));
+    }
     return result;
   }
 

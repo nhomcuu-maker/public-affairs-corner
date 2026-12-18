@@ -110,14 +110,33 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
     ? ` Mã thủ tục được ghi trong dữ liệu tham khảo: ${code}.`
     : '';
 
+  const lines = String(first?.excerpt || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+  const extractedSteps = lines
+    .filter(l => /^\[Bước \d+\]/i.test(l) || /^\[Hướng dẫn\]/i.test(l) || /^\[Xử lý ngay\]/i.test(l) || /^\[Nơi trình báo\]/i.test(l))
+    .map(l => l.replace(/^\[(Bước \d+|Hướng dẫn|Xử lý ngay|Nơi trình báo)\]\s*/i, (_, tag) => /^Bước/i.test(tag) ? `${tag}: ` : ''));
+  const timeInfo = lines.find(l => /^\[Thời hạn\]/i.test(l))?.replace(/^\[Thời hạn\]\s*/i, 'Thời hạn giải quyết: ');
+  const entitlementInfo = lines.find(l => /^\[Quyền lợi\]/i.test(l))?.replace(/^\[Quyền lợi\]\s*/i, '');
+  const extractedConds = lines
+    .filter(l => /^\[Điều kiện\]/i.test(l) || /^\[Dấu hiệu\]/i.test(l))
+    .map(l => l.replace(/^\[(Điều kiện|Dấu hiệu)\]\s*/i, ''));
+
+  const detailSummary = [
+    first?.summary ? String(first.summary).trim() : '',
+    entitlementInfo || '',
+    timeInfo || '',
+  ].filter(Boolean).join(' ');
+
   const summary = items.length
     ? staff
-      ? `Bản xem trước nội bộ tìm được nội dung liên quan: ${title}.${procedureInfo} Chưa đủ điều kiện xác minh để coi đây là kết luận pháp lý chính thức.`
+      ? `Bản xem trước nội bộ tìm được nội dung liên quan: ${title}.${procedureInfo} ${detailSummary || 'Chưa đủ điều kiện xác minh để coi đây là kết luận pháp lý chính thức.'}`
       : externalOnly
         ? `Tìm thấy thủ tục hoặc tài liệu tham khảo liên quan: ${title}.${procedureInfo} Nguồn bên ngoài chưa được kiểm duyệt trong SQL; hãy mở nguồn để kiểm tra nội dung và hiệu lực.`
-        : `Tài liệu đã kiểm chứng có liên quan: ${title}.${procedureInfo} Vui lòng mở nguồn và đối chiếu điều kiện áp dụng.`
+        : `${title}${procedureInfo}${detailSummary ? ' — ' + detailSummary : '. Vui lòng mở nguồn để đối chiếu chi tiết.'}`
     : 'Chưa tìm thấy căn cứ đã đủ điều kiện để đưa ra kết luận cho câu hỏi này.';
-  const conditions = profile.missingInformation.slice(0, 4);
+  const conditions = extractedConds.length ? extractedConds.slice(0, 4) : profile.missingInformation.slice(0, 4);
   const q = fold(question);
   const procedure = /(?:thu tuc|ho so|giay to|ho chieu|cccd|can cuoc|khai sinh|cu tru|dang ky|nop don|chung thuc|cong chung)/.test(q);
   const dispute = /(?:no luong|khong tra luong|khieu nai|khieu kien|to cao|tranh chap|bi sa thai|bi tu choi|qua han)/.test(q);
@@ -138,8 +157,10 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
     'Xem văn bản gốc trên kho nguồn chính thức, kiểm tra tình trạng hiệu lực và đối tượng áp dụng trước khi đưa ra quyết định.',
   ];
   const nextSteps = items.length
-    ? ['Mở và kiểm tra tài liệu nguồn, thời điểm áp dụng, đối tượng và điều kiện liên quan.',
-      ...(staff ? ['Yêu cầu người có trách nhiệm kiểm chứng nguồn và duyệt nội dung trước khi công bố.'] : [])]
+    ? (extractedSteps.length
+        ? [...extractedSteps.slice(0, 5), ...(staff ? ['Yêu cầu người có trách nhiệm kiểm chứng nguồn và duyệt nội dung trước khi công bố.'] : [])]
+        : ['Mở và kiểm tra tài liệu nguồn, thời điểm áp dụng, đối tượng và điều kiện liên quan.',
+          ...(staff ? ['Yêu cầu người có trách nhiệm kiểm chứng nguồn và duyệt nội dung trước khi công bố.'] : [])])
     : guidance;
   const warnings = profile.urgentSafety
     ? ['Nếu có người lạ đòi chuyển tiền, OTP hay mật khẩu: không cung cấp hoặc chuyển tiền; xác minh qua kênh chính thức. Nếu đã chuyển tiền, liên hệ ngân hàng ngay.']
