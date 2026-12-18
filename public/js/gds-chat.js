@@ -9,11 +9,21 @@
   const wrap=el('section',full?'gds-chat gds-chat-full':'gds-chat gds-chat-popup',undefined,root);
   wrap.setAttribute('aria-label','Trợ lý Dân Sinh');
   if(!full){wrap.id='gds-chat-panel';wrap.hidden=true;}
-  const header=el('header','gds-chat-header',undefined,wrap);
+  const sidebar=el('aside','gds-chat-sidebar',undefined,wrap);
+  sidebar.setAttribute('aria-label','Lịch sử hội thoại');
+  sidebar.hidden=!full || (typeof window!=='undefined' && window.innerWidth<=760);
+  const newChatSideBtn=el('button','gds-chat-new-btn','+ Cuộc trò chuyện mới',sidebar);
+  newChatSideBtn.type='button';
+  const sidebarHead=el('div','gds-chat-sidebar-head',undefined,sidebar);
+  el('span','','Gần đây',sidebarHead);
+  const delAllSideBtn=el('button','','Xóa tất cả',sidebarHead);delAllSideBtn.type='button';delAllSideBtn.hidden=true;
+  const historyDrawer=el('div','gds-chat-history',undefined,sidebar);
+  const mainCol=el('div','gds-chat-main',undefined,wrap);
+  const header=el('header','gds-chat-header',undefined,mainCol);
   const title=el('div','gds-chat-title',undefined,header);
   el('span','gds-chat-symbol','✦',title);el('span','', 'Trợ lý Dân Sinh',title);
   const actions=el('div','gds-chat-actions',undefined,header);
-  const historyBtn=el('button','gds-chat-clear','Lịch sử',actions);historyBtn.type='button';historyBtn.hidden=true;historyBtn.title='Xem các đoạn hội thoại đã lưu';
+  const historyBtn=el('button','gds-chat-clear',full?'☰ Lịch sử':'Lịch sử',actions);historyBtn.type='button';historyBtn.hidden=!full;historyBtn.title='Mở thanh lịch sử hội thoại';
   const clear=el('button','gds-chat-clear',full?'Cuộc trò chuyện mới':'Đoạn mới',actions);clear.type='button';clear.title='Bắt đầu một đoạn hội thoại mới';clear.setAttribute('aria-label','Cuộc trò chuyện mới');
   let toggle;let expandLink=null;
   if(!full){
@@ -25,12 +35,9 @@
     toggle=el('button','gds-chat-launch','✦ Hỏi trợ lý',document.body);toggle.type='button';toggle.setAttribute('aria-controls','gds-chat-panel');toggle.setAttribute('aria-expanded','false');
     toggle.addEventListener('click',()=>setOpen(wrap.hidden));
   }
-  const historyDrawer=el('div','gds-chat-history',undefined,wrap);
-  historyDrawer.hidden=true;
-  historyDrawer.style.cssText='max-height:190px;overflow-y:auto;background:#f8fafc;border-bottom:1px solid #cbd5e0;padding:8px 12px;font-size:13px;';
-  const feed=el('div','gds-chat-messages',undefined,wrap);
+  const feed=el('div','gds-chat-messages',undefined,mainCol);
   feed.setAttribute('role','log');feed.setAttribute('aria-live','polite');feed.setAttribute('aria-relevant','additions');feed.setAttribute('aria-label','Nội dung trò chuyện');
-  const foot=el('div','gds-chat-bottom',undefined,wrap);
+  const foot=el('div','gds-chat-bottom',undefined,mainCol);
   el('p','gds-chat-hint','Phạm vi hỗ trợ: chỉ tra cứu pháp luật, thủ tục hành chính, quyền lợi dân sinh và phòng chống lừa đảo. Không gửi OTP, mật khẩu hoặc thông tin cá nhân; câu trả lời chỉ để tham khảo.',foot);
   const isStaticHost=typeof location!=='undefined' && location.hostname.endsWith('.github.io');
   const consentRow=el('div','gds-chat-consent',undefined,foot);
@@ -60,37 +67,35 @@
   let savedConversationId=null;
   let isLoggedIn=false;
   let savedConversations=[];
+  delAllSideBtn.addEventListener('click',async()=>{
+    delAllSideBtn.disabled=true;
+    try{
+      const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({})});
+      if(r.ok){savedConversations=[];renderHistoryList();clearChat();notice.textContent='Đã xóa toàn bộ lịch sử chat.';}
+    }finally{delAllSideBtn.disabled=false;}
+  });
   function renderHistoryList(){
     historyDrawer.replaceChildren();
-    const topBar=el('div','',undefined,historyDrawer);
-    topBar.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;';
-    el('strong','','Các đoạn hội thoại đã lưu',topBar);
-    const delAll=el('button','','Xóa tất cả',topBar);delAll.type='button';
-    delAll.style.cssText='border:0;background:none;color:#b91c1c;font-size:12px;font-weight:700;cursor:pointer;text-decoration:underline;';
-    delAll.addEventListener('click',async()=>{
-      delAll.disabled=true;
-      try{
-        const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({})});
-        if(r.ok){savedConversations=[];historyDrawer.hidden=true;clearChat();notice.textContent='Đã xóa toàn bộ lịch sử chat.';}
-      }finally{delAll.disabled=false;}
-    });
-    if(!savedConversations.length){el('p','','Chưa có hội thoại nào được lưu.',historyDrawer);return;}
+    delAllSideBtn.hidden=!isLoggedIn || !savedConversations.length;
+    if(!isLoggedIn){
+      const p=el('p','gds-chat-history-empty','Đăng nhập để lưu và xem lại các đoạn hội thoại ở thanh bên. ',historyDrawer);
+      if(!isStaticHost){const a=el('a','','Đăng nhập',p);a.href='./login.html';}
+      return;
+    }
+    if(!savedConversations.length){el('p','gds-chat-history-empty','Chưa có đoạn hội thoại nào được lưu.',historyDrawer);return;}
     for(const c of savedConversations){
-      const row=el('div','',undefined,historyDrawer);
-      row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;margin-bottom:4px;background:'+(c.id===savedConversationId?'#e0f2fe':'#fff')+';border:1px solid #e2e8f0;';
-      const pick=el('button','',c.title||'Cuộc trò chuyện',row);pick.type='button';
-      pick.style.cssText='flex:1;text-align:left;border:0;background:none;color:#1e293b;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-      pick.addEventListener('click',()=>{historyDrawer.hidden=true;void loadUserHistory(c.id);});
-      const dStr=c.startedAt?new Date(c.startedAt).toLocaleDateString('vi-VN'):'';
-      if(dStr){const tm=el('span','',dStr,row);tm.style.cssText='font-size:11px;color:#64748b;flex-shrink:0;';}
-      const delOne=el('button','','×',row);delOne.type='button';delOne.title='Xóa đoạn hội thoại này';
-      delOne.style.cssText='border:0;background:none;color:#b91c1c;font-weight:700;cursor:pointer;padding:0 4px;';
+      const row=el('div','gds-chat-history-item'+(c.id===savedConversationId?' is-active':''),undefined,historyDrawer);
+      const pick=el('button','gds-chat-history-pick',c.title||'Cuộc trò chuyện',row);pick.type='button';
+      pick.title=c.title||'Cuộc trò chuyện';
+      pick.addEventListener('click',()=>{if(!full || (typeof window!=='undefined' && window.innerWidth<=760))sidebar.hidden=true;void loadUserHistory(c.id);});
+      const delOne=el('button','gds-chat-history-del','×',row);delOne.type='button';delOne.title='Xóa đoạn hội thoại này';
       delOne.addEventListener('click',async()=>{
         const r=await fetch('/api/assistant/conversation/delete',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({conversationId:c.id})});
         if(r.ok){if(c.id===savedConversationId)clearChat();void loadUserHistory(c.id===savedConversationId?null:savedConversationId);}
       });
     }
   }
+  renderHistoryList();
   async function loadUserHistory(targetCid){
     if(isStaticHost||staff)return;
     try{
@@ -119,7 +124,8 @@
       }
     }catch{}
   }
-  historyBtn.addEventListener('click',()=>{historyDrawer.hidden=!historyDrawer.hidden;if(!historyDrawer.hidden)renderHistoryList();});
+  historyBtn.addEventListener('click',()=>{sidebar.hidden=!sidebar.hidden;if(!sidebar.hidden)renderHistoryList();});
+  newChatSideBtn.addEventListener('click',()=>{clearChat();if(!full || (typeof window!=='undefined' && window.innerWidth<=760))sidebar.hidden=true;});
   function makeClientToken(){const b=new Uint8Array(16);(window.crypto||globalThis.crypto).getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
   let clientToken=makeClientToken();
   function scroll(){feed.scrollTop=feed.scrollHeight;}
