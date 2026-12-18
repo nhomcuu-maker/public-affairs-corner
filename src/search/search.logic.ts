@@ -262,9 +262,20 @@ export function rank(row: SearchRow, terms: string[], intent: Intent): { score: 
   return { score, hits };
 }
 
+const CORE_COMPOUNDS = [
+  'ly hon', 'ket hon', 'tam tru', 'thuong tru', 'ho chieu', 'khai sinh', 'khai tu',
+  'can cuoc', 'so do', 'dat dai', 'that nghiep', 'thai san', 'huu tri', 'no luong',
+  'lai xe', 'bang lai', 'tu phap', 'nha o',
+];
+
 function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
   if (!specificWords.length) return true;
   const full = padFolded([row.title, row.summary, row.category, row.sample].map(fold).filter(Boolean).join(' '));
+  for (const comp of CORE_COMPOUNDS) {
+    if (specificBigrams.includes(comp) && !hasWordOrPhrase(full, comp)) {
+      return false;
+    }
+  }
   if (specificBigrams.some(bg => hasWordOrPhrase(full, bg))) return true;
   const hitSet = new Set(hits);
   const matchedSpecific = specificWords.filter(w => hitSet.has(w)).length;

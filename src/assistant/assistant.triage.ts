@@ -333,7 +333,7 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
     [/(?:mat (?:the )?(?:bao hiem y te|bhyt)|cap lai (?:the )?(?:bao hiem y te|bhyt))/, /(?:cap lai|mat the|su dung the|thay the the)/],
     [/(?:\bbhyt\b|bao hiem y te)/, /(?:\bbhyt\b|bao hiem y te)/],
     [/(?:ban sao|trich luc).*(?:ket hon|dang ky ket hon)/, /(?:ban sao|trich luc|cap ban sao)/],
-    [/(?:ly hon|don phuong ly hon|thuan tinh ly hon|chia tai san khi ly hon|gianh quyen nuoi con)/, /(?:ly hon|hon nhan va gia dinh)/],
+    [/(?:ly hon|don phuong ly hon|thuan tinh ly hon|chia tai san khi ly hon|gianh quyen nuoi con)/, /(?:ly hon)/],
     [/(?:ho chieu|passport)/, /(?:ho chieu|xuat nhap canh)/],
     [/(?:bang lai|giay phep lai xe|gplx)/, /(?:giay phep lai xe|gplx|lai xe)/],
     [/(?:dang ky xe|bien so xe)/, /(?:dang ky xe|phuong tien|bien so)/],
@@ -403,10 +403,25 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   if (/(?:ban sao|trich luc)/.test(q) && /(?:ket hon|dang ky ket hon)/.test(q)) return answer(
     'Xin bản sao hoặc trích lục đăng ký kết hôn khác với đăng ký kết hôn lần đầu. Mình chưa có nguồn được duyệt để xác nhận hồ sơ cụ thể.',
     ['Tra cứu thủ tục cấp bản sao/trích lục hộ tịch tại cơ quan có thẩm quyền.', 'Chuẩn bị thông tin về việc đã đăng ký kết hôn để hỏi nơi lưu trữ hồ sơ.']);
-  if (/(?:ly hon|don phuong ly hon|thuan tinh ly hon)/.test(q)) return answer(
-    'Bạn đang hỏi về thủ tục ly hôn (thuận tình hoặc đơn phương). Kho dữ liệu đã kiểm chứng hiện chưa có bài hướng dẫn chi tiết cho thủ tục ly hôn nên chưa thể khẳng định danh mục giấy tờ, án phí hoặc thời hạn cụ thể.',
+  if (/(?:don phuong ly hon|ly hon don phuong)/.test(q)) return answer(
+    'Ly hôn đơn phương là trường hợp một bên vợ hoặc chồng yêu cầu Tòa án giải quyết ly hôn khi không có sự đồng thuận của bên còn lại. Thẩm quyền giải quyết sơ thẩm thông thường thuộc Tòa án nhân dân có thẩm quyền (khu vực/cấp có thẩm quyền). Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
     [
-      'Xác định trường hợp là thuận tình ly hôn hay ly hôn đơn phương.',
+      'Chuẩn bị đơn khởi kiện ly hôn và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh của con nếu có, tài liệu về tài sản chung nếu yêu cầu Tòa án giải quyết).',
+      'Nộp đơn tại Tòa án nhân dân có thẩm quyền (thông thường là nơi bị đơn cư trú hoặc làm việc).',
+      'Theo dõi thông báo xem xét đơn, thực hiện nghĩa vụ tạm ứng án phí và tham gia thủ tục tố tụng theo giấy triệu tập.',
+    ],
+    ['Có tranh chấp về quyền nuôi con, cấp dưỡng, tài sản chung hoặc yếu tố nước ngoài hay không?']);
+  if (/(?:thuan tinh ly hon|ly hon thuan tinh)/.test(q)) return answer(
+    'Thuận tình ly hôn là trường hợp cả hai vợ chồng cùng tự nguyện yêu cầu Tòa án công nhận việc ly hôn và đã thỏa thuận được về con chung, tài sản chung. Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
+    [
+      'Chuẩn bị đơn yêu cầu công nhận thuận tình ly hôn có chữ ký của cả hai vợ chồng và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh con chung, thỏa thuận tài sản nếu có).',
+      'Nộp đơn tại Tòa án nhân dân có thẩm quyền nơi một trong hai bên cư trú hoặc làm việc.',
+      'Tham gia phiên hòa giải và thực hiện lệ phí giải quyết việc dân sự theo thông báo của Tòa án.',
+    ]);
+  if (/(?:ly hon)/.test(q)) return answer(
+    'Thủ tục ly hôn gồm hai hình thức chính là thuận tình ly hôn (hai bên tự nguyện và đã thỏa thuận về con chung, tài sản) và ly hôn đơn phương (một bên yêu cầu Tòa án giải quyết khi không đạt được sự đồng thuận). Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết nên chưa thể khẳng định danh mục hồ sơ, án phí hoặc thời hạn cụ thể.',
+    [
+      'Xác định trường hợp là thuận tình ly hôn hay ly hôn đơn phương vì trình tự tố tụng khác nhau.',
       'Tra cứu thủ tục giải quyết việc dân sự/ly hôn trên Cổng Dịch vụ công Quốc gia hoặc liên hệ Tòa án nhân dân có thẩm quyền nơi cư trú để kiểm tra hồ sơ và án phí hiện hành.',
       'Chuẩn bị thông tin đăng ký kết hôn, giấy tờ tùy thân, giấy khai sinh con chung và tài liệu tài sản chung (nếu có) để đối chiếu yêu cầu thực tế.',
     ],

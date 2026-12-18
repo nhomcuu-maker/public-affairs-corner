@@ -59,9 +59,9 @@ BEGIN
     INSERT INTO procedure_detail(version_id, procedure_code, eligibility_note, result_description, processing_time_text)
     VALUES (v_ver, '1.009945', 'Công dân sinh sống ngoài nơi thường trú từ 30 ngày trở lên.', 'Thông báo kết quả cập nhật thông tin tạm trú trên Cơ sở dữ liệu quốc gia về dân cư.', '03 ngày làm việc kể từ ngày nhận hồ sơ đầy đủ.');
     INSERT INTO procedure_step(version_id, step_no, step_title, instruction) VALUES
-      (v_ver, 1, 'Chuẩn bị hồ sơ và giấy tờ chứng minh chỗ ở hợp pháp', 'Chuẩn bị Tờ khai thay đổi thông tin cư trú (mẫu CT01) và giấy tờ chứng minh chỗ ở hợp pháp (hợp đồng thuê nhà, sổ hồng...) hoặc văn bản đồng ý của chủ hộ.'),
-      (v_ver, 2, 'Nộp hồ sơ trực tuyến qua VNeID hoặc Cổng Dịch vụ công', 'Đăng nhập Cổng Dịch vụ công Quốc gia / VNeID bằng tài khoản định danh mức 2, chọn Đăng ký tạm trú, điền thông tin và tải lên giấy tờ đính kèm.'),
-      (v_ver, 3, 'Theo dõi và nhận kết quả (03 ngày làm việc)', 'Công an cấp xã kiểm tra, xác minh và cập nhật thông tin tạm trú vào Cơ sở dữ liệu về cư trú; nhận thông báo kết quả trực tuyến trên VNeID hoặc tại Công an cấp xã.');
+      (v_ver, 1, 'Chuẩn bị tờ khai CT01 và thông tin chỗ ở hợp pháp', 'Chuẩn bị Tờ khai thay đổi thông tin cư trú (mẫu CT01, đối chiếu mẫu hiện hành theo Thông tư 53/2025/TT-BCA). Cơ quan đăng ký cư trú có thể khai thác giấy tờ chứng minh chỗ ở hợp pháp từ dữ liệu điện tử; trường hợp về ở với hộ gia đình và được chủ hộ/chủ sở hữu đồng ý theo quy định có thể không phải xuất trình giấy tờ chỗ ở.'),
+      (v_ver, 2, 'Nộp hồ sơ trực tuyến hoặc tại Công an cấp xã', 'Nộp trực tuyến qua Cổng Dịch vụ công Quốc gia / ứng dụng VNeID (theo mức định danh áp dụng cho từng phương thức) hoặc nộp trực tiếp tại Công an cấp xã nơi dự kiến tạm trú.'),
+      (v_ver, 3, 'Theo dõi và nhận kết quả (03 ngày làm việc)', 'Công an cấp xã kiểm tra, xác minh và cập nhật thông tin tạm trú vào Cơ sở dữ liệu về cư trú; nhận kết quả theo phương thức trả kết quả đã đăng ký (qua Cổng Dịch vụ công/VNeID hoặc tại cơ quan đăng ký cư trú).');
     INSERT INTO procedure_office(version_id, organization_id, office_role, submission_channel, instructions)
     VALUES (v_ver, v_org_bca, 'receiving', 'online', 'Nộp trực tuyến qua VNeID / Cổng Dịch vụ công Quốc gia hoặc tại Công an cấp xã.');
     INSERT INTO knowledge_version_source(version_id, snapshot_id, evidence_role) VALUES (v_ver, v_snap, 'supporting');
@@ -87,13 +87,13 @@ BEGIN
     SELECT * FROM (VALUES
       ('GDS-ADMIN-07-KET-HON', 'HO_CHIEU_HO_TICH', v_org_cp,
        'Thủ tục đăng ký kết hôn trong nước',
-       'Hai bên nam, nữ đủ điều kiện kết hôn nộp tờ khai và giấy tờ tùy thân tại UBND cấp xã nơi cư trú của một trong hai bên hoặc qua Cổng Dịch vụ công.',
-       'Theo CSDL Thủ tục hành chính trên Cổng Dịch vụ công Quốc gia (mã thủ tục 1.000894), hai bên nam, nữ nộp hồ sơ đăng ký kết hôn tại UBND cấp xã nơi cư trú.',
+       'Hai bên nam, nữ đủ điều kiện kết hôn nộp tờ khai và xuất trình giấy tờ tùy thân qua Cổng Dịch vụ công hoặc tại Trung tâm Phục vụ hành chính công có thẩm quyền để UBND cấp xã giải quyết.',
+       'Theo CSDL Thủ tục hành chính trên Cổng Dịch vụ công Quốc gia (mã thủ tục 1.000894), từ ngày 09/01/2025 công dân Việt Nam đăng ký kết hôn với nhau trong nước không phải nộp Giấy xác nhận tình trạng hôn nhân (cơ quan giải quyết tự tra cứu, xác minh).',
        'https://dichvucong.gov.vn/p/home/dvc-trang-chu-cong-dan.html',
-       '1.000894', 'Nam từ đủ 20 tuổi trở lên, nữ từ đủ 18 tuổi trở lên, tự nguyện kết hôn và không vi phạm điều cấm.', 'Giấy chứng nhận kết hôn (02 bản chính).', 'Giải quyết ngay trong ngày (trường hợp cần xác minh thêm thì không quá 05 ngày làm việc).',
-       'Chuẩn bị Căn cước công dân/hộ chiếu, Giấy xác nhận tình trạng hôn nhân (nếu cư trú khác địa phương) và Tờ khai đăng ký kết hôn.',
-       'Nộp trực tuyến trên Cổng Dịch vụ công Quốc gia hoặc trực tiếp tại Bộ phận Một cửa UBND cấp xã nơi cư trú của một trong hai bên.',
-       'Hai bên nam, nữ cùng có mặt tại UBND cấp xã để kiểm tra thông tin, ký vào Sổ hộ tịch và Giấy chứng nhận kết hôn.'),
+       '1.000894', 'Nam từ đủ 20 tuổi trở lên, nữ từ đủ 18 tuổi trở lên, tự nguyện kết hôn và không vi phạm điều cấm.', 'Giấy chứng nhận kết hôn (02 bản chính).', 'Giải quyết ngay trong ngày (trường hợp cần xác minh thêm thì không quá 05 ngày làm việc, tùy mã thủ tục cụ thể).',
+       'Chuẩn bị Tờ khai đăng ký kết hôn và xuất trình Căn cước công dân/hộ chiếu. Công dân Việt Nam đăng ký kết hôn trong nước không phải nộp Giấy xác nhận tình trạng hôn nhân (áp dụng từ 09/01/2025).',
+       'Nộp trực tuyến trên Cổng Dịch vụ công Quốc gia hoặc trực tiếp tại Trung tâm Phục vụ hành chính công / Bộ phận Một cửa có thẩm quyền để UBND cấp xã nơi cư trú của một trong hai bên giải quyết.',
+       'Hai bên nam, nữ cùng có mặt để kiểm tra thông tin, ký vào Sổ hộ tịch và Giấy chứng nhận kết hôn.'),
 
       ('GDS-ADMIN-08-THUONG-TRU', 'CU_TRU_GIAY_TO', v_org_bca,
        'Thủ tục đăng ký thường trú',

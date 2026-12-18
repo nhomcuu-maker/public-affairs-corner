@@ -44,6 +44,18 @@ const check=(title,fn)=>{fn();console.log('PASS '+(++done)+' '+title);};
   assert.match(res.answer.summary,/ly hôn/);
   assert.equal(res.answer.citationIds.length,0);
  });
+ check('Unilateral divorce query must NOT match marriage registration and must NOT ask which divorce type',async()=>{
+  const r=searchLogic.searchGraph([
+   {itemId:2,versionId:2,businessCode:'1.000894',domain:'ADMIN',category:'Hôn nhân và gia đình',title:'Thủ tục đăng ký kết hôn trong nước',summary:'Nộp tại UBND cấp xã hoặc địa phương',sample:'Giấy xác nhận tình trạng hôn nhân nếu cư trú khác địa phương',editorialStatus:'published'},
+  ],[],{question:'đơn phương ly hôn',domain:'ALL',limit:5});
+  assert.equal(r.primary.length,0);
+  assert.equal(triage.gdsEvidenceFits('đơn phương ly hôn',{title:'Thủ tục đăng ký kết hôn',summary:'Hôn nhân và gia đình'}),false);
+  const res=await service.ask({question:'đơn phương ly hôn'},false);
+  assert.equal(res.evidence.length,0);
+  assert.equal(res.answer.citationIds.length,0);
+  assert.match(res.answer.summary,/đơn phương/i);
+  assert.ok(!res.answer.conditions.some(c=>/thuận tình hay ly hôn đơn phương/i.test(c)));
+ });
  check('BHYT lost versus infant coverage blocked',()=>assert.equal(triage.gdsEvidenceFits('Mất thẻ BHYT cần cấp lại',{title:'Khai sinh và cấp thẻ bảo hiểm y tế',summary:'Trẻ em dưới 6 tuổi'}),false));
  check('Proper unemployment source allowed',()=>assert.equal(triage.gdsEvidenceFits('Tôi thất nghiệp',{title:'Giải quyết hưởng trợ cấp thất nghiệp',summary:'BHTN'}),true));
  check('External references are never SQL verified',()=>assert.equal(triage.gdsTrustedEvidence({sourceStatus:'reference_not_verified_in_sql',editorialStatus:'published',excerpt:'x'.repeat(50)}),false));

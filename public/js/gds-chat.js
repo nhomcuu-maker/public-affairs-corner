@@ -200,7 +200,7 @@
     if(sources.length){const box=el('div','gds-chat-sources',undefined,target);el('strong','', 'Căn cứ',box);
       for(const s of sources){const a=el('a','',s.title+' ↗',box);a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';}
     }
-    if(!staff && reviewLabel){
+    if(!staff && reviewLabel && sources.length > 0 && d && d.status === 'AI_GENERATED'){
       const badge=el('p','gds-chat-review-badge',reviewLabel,target);
       badge.style.cssText='display:inline-block;margin:6px 0;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534';
     }

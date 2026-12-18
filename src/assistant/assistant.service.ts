@@ -135,7 +135,7 @@ export class AssistantService {
     if (!staff && gdsVerified.length === 0 && process.env.AI_ALLOW_UNVERIFIED_GENERAL !== '1') {
       const focused = gdsSafeGuidance(contextualQuestion);
       const guardedAnswer = focused || fallback;
-      return { ...base, status: 'RETRIEVAL_ONLY', modelActive: false,
+      return { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
         answer: { ...guardedAnswer, citationIds: [] },
         notice: 'Thiếu căn cứ: chưa có đoạn nguồn SQL đã công bố và được xác minh cho câu hỏi; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
     }
