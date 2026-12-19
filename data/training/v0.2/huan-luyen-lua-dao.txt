@@ -1,0 +1,175 @@
+# SCAM — nghi lừa đảo, bị đòi tiền/mã/thông tin, hoặc đã sập bẫy.
+
+@ SCAM GIA_DANH_CO_QUAN | Giả công an, thuế, phường, điện lực, bảo hiểm
+Có người xưng công an gọi nói tôi liên quan vụ án ma túy
+Người tự xưng viện kiểm sát gửi lệnh bắt qua zalo
+Cán bộ thuế nhắn link bảo cài ứng dụng để hoàn thuế
+Bên bảo hiểm gọi nói tôi trục lợi, đòi chuyển tiền chứng minh
+Số máy bàn gọi báo tôi có giấy triệu tập của tòa
+Nhân viên điện lực giả nói cắt điện nếu không chuyển khoản liền
+Gọi video mặc đồ công an bắt tôi không được kể với ai
+có người kêu ra ngân hàng rút hết tiền để phục vụ điều tra
+Tự xưng cán bộ phường xin số tài khoản để gửi tiền hỗ trợ
+Họ bảo sim của tôi sắp bị khóa, bấm phím 1 để gặp tổng đài
+nguoi la goi noi can cuoc cua toi bi dung de vay tien
+Người ta bảo tôi nợ phạt nguội, gửi link nộp phạt
+Cán bộ phường gọi hẹn cập nhật định danh qua điện thoại, có phải thật không
+Giáo viên gọi nói con bị tai nạn phải đóng tiền mổ ngay
+
+@ SCAM GIA_DANH_NGAN_HANG_VI | Ngân hàng, ví, thẻ, mã QR
+Tin nhắn từ ngân hàng kêu đăng nhập link để mở khóa tài khoản
+Nhân viên ngân hàng gọi đọc đúng tên tôi rồi xin mã xác nhận
+Mời nâng hạn mức thẻ tín dụng, đòi chụp hai mặt thẻ
+Quét mã QR dán ở quán xong tài khoản bị trừ lạ
+Có mail báo tài khoản ví bị đăng nhập lạ kêu đổi mật khẩu
+nhan duoc tin nhan trung brandname ngan hang co link
+Người lạ chuyển khoản nhầm cho tôi rồi bắt tôi trả vào số khác
+App ngân hàng tải từ đường dẫn người ta gửi có an toàn không
+Bên cho vay nói sai số tài khoản, phải đóng tiền để sửa
+
+@ SCAM GIA_DANH_NGUOI_QUEN | Người thân, bạn bè bị chiếm tài khoản
+Bạn cũ nhắn tin hỏi vay gấp nhưng không chịu nghe máy
+Gọi video thấy mặt em tôi nhưng hình giật giật rồi xin tiền
+zalo của mẹ bị người khác dùng để mượn tiền mọi người
+Sếp nhắn zalo kêu chuyển tiền cho đối tác mà số lạ
+Cháu gọi nói bị bắt cần tiền chuộc, không biết thật hay giả
+Facebook tôi bị hack, họ nhắn mượn tiền bạn tôi
+
+@ SCAM VIEC_LAM_NHIEM_VU | Việc nhẹ lương cao, cộng tác viên
+Tuyển cộng tác viên chốt đơn, phải ứng tiền trước rồi hoàn lại
+Làm nhiệm vụ đánh giá khách sạn nhận hoa hồng mà giờ không rút được
+Xin việc phải đóng tiền đồng phục với giữ chỗ trước
+Nhóm telegram cho kiếm tiền tại nhà, nạp càng nhiều lời càng cao
+Đi làm bên Campuchia lương ngàn đô không cần bằng cấp
+gõ văn bản tại nhà phải đóng phí bảo hiểm hợp đồng
+Công ty tuyển người mẫu nhí bắt mua gói chụp hình
+Xuất khẩu lao động đóng cọc 30 triệu mà không có hợp đồng
+viec nhe luong cao tuyen gap khong can kinh nghiem co tin duoc khong
+
+@ SCAM DAU_TU_TIEN_AO | Đầu tư, sàn, đa cấp
+Sàn forex cam kết lãi 20% một tháng có đáng tin không
+Chuyên gia lùa vào nhóm chứng khoán, nạp tiền xong bị khóa tài khoản
+Góp vốn tiền ảo muốn rút phải đóng thêm thuế
+Bạn rủ vào hệ thống kiếm tiền, mời thêm người thì được hoa hồng
+Mua vàng online giá rẻ trên app lạ
+Dự án đầu tư trồng sâm trả lãi hàng tuần
+san bao phai nap them moi cho rut von
+Thầy dạy chứng khoán miễn phí dụ chuyển tiền vào quỹ
+
+@ SCAM MUA_BAN | Mua hàng, đặt cọc, shipper, vé, nhà trọ ma
+Chuyển cọc mua điện thoại trên facebook rồi người bán biến mất
+Shipper gọi nói giao hàng rồi, kêu chuyển khoản trước mà tôi không có đặt
+Đặt phòng villa trên fanpage, chuyển tiền xong bị block
+Mua vé máy bay giá rẻ trên mạng mà không có mã đặt chỗ
+Thấy phòng trọ đẹp giá rẻ, họ đòi cọc giữ chỗ trước khi xem
+Người mua gửi link nhận tiền bắt nhập thông tin thẻ
+Nhận được gói hàng COD không phải của mình
+nguoi ban keu chuyen them tien vi ghi sai noi dung chuyen khoan
+Mua đồ thanh lý của người xưng bộ đội, chuyển cọc xong mất hút
+
+@ SCAM TRUNG_THUONG_QUA_TANG | Trúng thưởng, quà, từ thiện
+Gọi báo trúng tivi nhưng phải trả phí vận chuyển
+Tin nhắn nói tôi trúng 100 triệu bấm link nhận
+Được tặng quà tri ân, kêu đọc mã gửi về máy
+Kêu gọi quyên góp cho bé bệnh tim mà số tài khoản cá nhân lạ
+Bạn trai ngoại quốc gửi thùng đô la về, hải quan đòi tiền
+Quen trên app hẹn hò rồi rủ đầu tư chung
+gui qua sinh nhat tu my ve bat nop phi san bay
+Rút thăm may mắn ngoài chợ rồi ép mua nồi
+
+@ SCAM VAY_TIN_DUNG_DEN | Vay app, khủng bố đòi nợ giả
+Vay online giải ngân treo, bắt nộp thêm tiền xác minh
+App vay tự chuyển tiền cho tôi rồi đòi lãi cắt cổ
+Tôi không vay mà bị gọi đòi nợ suốt
+Cho vay nhanh không thẩm định, chỉ cần đóng trước 2 triệu
+Bên đòi nợ ghép hình tôi gửi cho bạn bè
+vay tien qua zalo bao dong phi lam ho so
+Bị lấy thông tin đi vay tiền mà mình không biết
+
+@ SCAM LAY_LAI_TIEN_DICH_VU_GIA | Dịch vụ lấy lại tiền, giấy tờ giả
+Fanpage luật sư hứa thu hồi tiền bị lừa, bắt đóng phí trước
+Có nhóm hacker nhận lấy lại tiền treo trên sàn
+Dịch vụ bao đậu bằng lái không cần thi
+Nhận làm căn cước giả, bằng cấp giả giá rẻ có sao không
+Có người hứa chạy suất nhà ở xã hội lấy 50 triệu
+co nguoi nhan lam giay to nhanh khong can len phuong
+
+@ SCAM DA_BI_LUA | Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền
+Tôi lỡ chuyển tiền cho kẻ gian rồi, giờ báo ai
+Đã nhập mật khẩu ngân hàng vào trang giả thì làm gì trước
+Cài phải app lạ xong điện thoại tự chạy
+Điện thoại bị điều khiển từ xa, tiền bay hết
+Mẹ tôi đọc mã số cho người gọi điện mất sạch tiền tiết kiệm
+bị lừa mà số tiền ít thì công an có nhận đơn không
+Bị gài quay clip rồi bắt chuyển tiền nếu không sẽ gửi cho người nhà
+Lỡ gửi ảnh căn cước cho người lạ có bị lợi dụng không
+Trình báo bị lừa tiền qua mạng ở đâu
+lo nhap thong tin the vao web la
+Số này gọi hoài đòi tiền, làm sao biết có phải lừa không
+Làm sao kiểm tra một trang web có phải giả mạo không
+Ngân hàng có hoàn lại tiền khi tôi bị gạt không
+Cách nhận biết tin nhắn giả ngân hàng
+Con bị dụ nạp tiền chơi game cho người lạ
+
+# --- Bổ sung sau kiểm định chéo lần 1 ---
+@ SCAM DE_NHAM | Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo
+Làm bằng lái trọn gói không cần thi, đưa trước 3 triệu
+Bán giấy khám sức khỏe không cần đi khám
+Người lạ hứa lo lý lịch tư pháp trong ngày, đòi chuyển khoản
+Đi xuất khẩu lao động mà môi giới bắt nộp tiền mặt không biên lai
+Có người nhận lo hồ sơ hưởng trợ cấp, lấy một nửa tiền
+Cò đất kêu đóng tiền giữ suất mà không cho xem sổ
+Bạn bè nhắn vay tiền mà cách xưng hô lạ hoắc
+Tài khoản của ba tôi bị chiếm, nó đi mượn tiền khắp nơi
+Gửi hình giấy tờ tùy thân cho người không quen có nguy hiểm không
+Cam kết lãi cao trồng cây, nuôi heo từ xa
+Lương nghìn đô ở casino nước ngoài, bao ăn ở
+người yêu quen qua mạng xin tiền mua vé máy bay
+Họ bắt giữ bí mật, tắt máy, chuyển tiền rồi mới tha
+đăng nhập vào trang lạ giống trang ngân hàng
+
+# --- Bổ sung lần 2: bỏ sót nạn nhân nguy hiểm hơn cảnh báo thừa, nên nhóm này cần nhiều cách nói nhất ---
+@ SCAM VUA_MAT_TIEN | Vừa gửi tiền cho kẻ gian, muốn lấy lại
+Vừa bị gạt mất 8 triệu, giờ tôi gọi cho ai
+Em mới gửi tiền cho kẻ xấu cách đây 10 phút
+Tiền đã đi rồi mới biết là lừa, còn kịp chặn không
+Ba tôi bị dụ chuyển hết lương hưu
+Mất 50 triệu vì tin người trên mạng
+toi bi gat tien qua mang thi trinh bao sao
+Chuyển nhầm cho kẻ lừa, ngân hàng có phong tỏa được không
+Lỡ tin nó nên mất trắng, có cách nào đòi không
+Bị lừa từ năm ngoái giờ báo công an còn được không
+Mới chuyển đợt hai thì nó bắt chuyển thêm đợt ba
+
+@ SCAM LO_THONG_TIN | Lỡ bấm, lỡ cài, lỡ gửi giấy tờ
+Nhấn nhầm đường dẫn trong tin nhắn có sao không
+Bấm vào link rồi mà chưa nhập gì, có bị mất tiền không
+Lỡ tải tệp lạ về máy
+lo cho nguoi ta quyen dieu khien dien thoai
+Gửi mặt trước mặt sau căn cước để xin việc, giờ thấy nghi nghi
+Quay video khuôn mặt gửi cho người lạ theo yêu cầu
+Đã đọc số thẻ với ba số sau lưng cho họ
+Đưa số tài khoản cho người ta có bị rút tiền không
+Cho thuê tài khoản ngân hàng kiếm tiền có nguy hiểm không
+Bỏ sim vô máy thấy tin nhắn lạ rồi mất sóng luôn
+
+@ SCAM TONG_TIEN | Dọa tung ảnh, dọa bắt, dọa người thân
+Người yêu cũ dọa đăng ảnh nóng nếu không đưa tiền
+Nó có clip của em, kêu đưa tiền mới xóa
+Chat sex bị quay màn hình giờ nó tống tiền
+Bị ghép mặt vô ảnh khiêu dâm rồi đòi chuyển khoản
+bi nguoi la de doa gui hinh cho ba me
+Nhắn tin dọa giết nếu không trả nợ mà tôi không hề nợ
+
+@ SCAM SAN_AO_SHOP_MA | Sàn treo tiền, shop chặn, hẹn hò
+Tiền lời hiện trên app mà bấm rút thì báo lỗi
+Lúc đầu rút được vài trăm, nạp nhiều thì nó khóa
+Đặt cọc xong nhắn không thấy trả lời, trang cũng mất
+Người bán nhận tiền rồi xóa tài khoản
+Shop online lấy tiền mà không giao hàng
+Quen bạn nước ngoài qua mạng, nói gửi quà về rồi kêu đóng thuế
+Hải quan gọi nói có kiện hàng quý, phải đóng tiền mới nhận
+Xem video kiếm tiền có phải bẫy không
+Thả tim bài viết trả công 30 ngàn một lần có thật không
+Vay tiền trên mạng mà kêu nạp trước tiền bảo hiểm khoản vay
+Họ dụ chơi cá cược bảo đảm thắng

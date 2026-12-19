@@ -786,6 +786,7 @@
         if (intentM.metrics) {
           const m = intentM.metrics;
           p.append(el('p', `Train: ${m.train?.accuracy}% · Validation: ${m.validation?.accuracy}% · Test Core: ${m.testCore?.accuracy}% · Test Adversarial: ${m.testAdversarial3Class?.accuracy}%`));
+          if (m.testMuLan2) p.append(el('p', `Câu hỏi đời thường: bộ độc lập ${m.testDocLap?.accuracy}% · bộ mù ${m.testMuLan2.accuracy}%`));
         }
         evalOut.append(p);
       }

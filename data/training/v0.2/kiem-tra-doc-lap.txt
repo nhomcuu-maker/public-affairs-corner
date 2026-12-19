@@ -1,0 +1,111 @@
+# BỘ KIỂM TRA ĐỘC LẬP v0.2 — KHÔNG dùng để huấn luyện, KHÔNG sửa luật để khớp từng câu.
+# Viết trước dữ liệu huấn luyện. Mỗi dòng sau "@" là một câu hỏi. Cú pháp: @ NHÃN MÃ_CHỦ_ĐỀ | mô tả
+@ LEGAL T_LAO_DONG | Quyền lợi lao động
+sếp giam lương em 2 tháng nay rồi em đòi được không
+Làm quán cà phê không ký giấy tờ gì, giờ bị đuổi ngang có được bồi thường không?
+thử việc 3 tháng mà họ trả có 70% lương thì đúng không
+Tôi đi làm ngày 2/9 thì được trả lương gấp mấy?
+cong ty bat tang ca lien tuc khong tra them tien co sai khong
+Tôi đang bầu 5 tháng, công ty bảo nghỉ việc luôn, họ làm vậy được à?
+Nghỉ ngang không báo trước thì có bị trừ lương không
+@ LEGAL T_BAO_HIEM | Quyền lợi bảo hiểm
+đóng bhxh 14 năm rồi nghỉ, sau này có lương hưu ko
+Đi khám trái tuyến thì bảo hiểm trả bao nhiêu phần trăm
+chồng em có được nghỉ khi vợ sinh không ạ
+Mới đóng bảo hiểm thất nghiệp 10 tháng thì có được lãnh tiền không?
+bi tai nan tren duong di lam co duoc tinh la tai nan lao dong khong
+@ LEGAL T_GIA_DINH | Hôn nhân, con cái, thừa kế
+Ba mất không để lại giấy gì, nhà chia cho mấy anh em sao?
+ly dị rồi ảnh không đưa tiền nuôi con thì làm gì được ảnh
+con 2 tuổi thì tòa giao cho mẹ hay cho ba
+Nhà mua trước khi cưới lúc chia tay có phải chia đôi không
+con riêng của chồng có được hưởng đất ông nội để lại ko
+@ LEGAL T_DAT_NHA | Đất đai, nhà ở, hàng xóm
+nhà kế bên xây lấn qua đất mình nửa mét thì sao
+Chủ trọ đòi tăng giá giữa hợp đồng có đúng không?
+trả phòng sớm chủ không trả cọc, em có đòi lại được ko
+Nhà nước lấy đất làm đường thì dân được đền bù thế nào
+hang xom hat karaoke toi 12h dem co bi phat khong
+@ LEGAL T_TIEU_DUNG_KHAC | Người tiêu dùng, dữ liệu, giao thông
+Mua tủ lạnh mới 1 tuần đã hư, cửa hàng không chịu đổi
+shop tự lấy hình con tôi đăng quảng cáo thì có phạm luật không
+vượt đèn đỏ bằng xe máy phạt bao nhiêu
+Cho bạn mượn 20 triệu không giấy tờ giờ nó không trả
+Tôi có phải đóng thuế khi bán hàng trên mạng không?
+@ ADMIN T_CU_TRU_GIAY_TO | Cư trú, căn cước, hộ chiếu
+em mới lên Sài Gòn thuê trọ, khai báo chỗ ở làm sao
+Rớt mất cccd rồi giờ làm lại ở đâu
+lam ho chieu online duoc khong hay phai len cong an
+Muốn nhập hộ khẩu cho vợ về nhà mình cần giấy gì
+Có người thân ở quê lên chơi vài bữa thì báo với phường thế nào
+lên vneid mức 2 thì đi đâu làm
+@ ADMIN T_HO_TICH | Khai sinh, kết hôn, khai tử
+bé nhà em sinh được 3 tuần, làm giấy khai sinh đem theo gì
+Hai đứa khác tỉnh thì đăng ký cưới ở đâu
+Bà nội mới mất, gia đình cần ra phường làm giấy gì
+xin giấy xác nhận độc thân mất mấy ngày
+Giấy khai sinh ghi sai tên đệm, sửa lại ở đâu
+Cưới người nước ngoài thì nộp hồ sơ chỗ nào
+@ ADMIN T_NHA_DAT_XE | Nhà đất, xe, kinh doanh
+Sang tên sổ hồng cho con cần ra những chỗ nào
+mua xe cũ chưa sang tên, giờ làm sao cho đúng tên mình
+Muốn mở tiệm tạp hóa nhỏ thì đăng ký gì
+Xin phép xây thêm 1 tầng lầu nộp ở đâu
+bang lai het han roi doi o dau vay
+So do bi mat thi xin cap lai the nao
+@ ADMIN T_AN_SINH | Bảo hiểm, trợ cấp, giáo dục
+mất sổ bảo hiểm xã hội xin cấp lại chỗ nào
+Nghỉ việc rồi, giờ đi nộp giấy lãnh thất nghiệp ở đâu
+Ông ngoại 80 tuổi muốn xin tiền người già thì làm đơn gì
+Chuyển trường cho con từ Bình Dương về Cần Thơ cần giấy tờ gì
+xin ly lich tu phap de di lam can chuan bi gi
+Đơn ly hôn mua ở đâu, nộp tòa nào
+hồ sơ nộp trên dịch vụ công bị trả lại thì nộp lại sao
+@ SCAM T_GIA_DANH | Giả danh cơ quan, người quen
+có ông xưng bên phường kêu cài app để cập nhật dân cư
+Số lạ gọi nói tôi dính đường dây rửa tiền bắt chuyển tiền để kiểm tra
+nhan vien dien luc goi bao no tien dien bam link dong lien
+Facebook con bạn nhắn mượn 5 triệu gấp mà giọng lạ lạ
+Họ nói con tôi đang cấp cứu kêu chuyển viện phí liền
+Có người nhắn kêu đồng bộ VNeID gửi cái đường dẫn .apk
+@ SCAM T_TIEN_MANG | Việc làm, đầu tư, mua bán, vay
+làm nhiệm vụ like video kiếm 500k mỗi ngày có thiệt không
+nạp vô sàn 10 triệu lời 3 chục mà rút không ra
+Vay qua app họ kêu đóng phí hồ sơ trước mới giải ngân
+Shop kêu cọc 100% rồi chặn mình luôn
+quen anh kia tren mang anh gui qua tu nuoc ngoai bat dong thue
+Trúng xe SH mà phải đóng phí nhận giải là sao
+Có chỗ nói lấy lại được tiền bị lừa, thu phí 10%
+Tự nhiên có người chuyển nhầm tiền vô tài khoản rồi đòi trả gấp
+@ SCAM T_DA_BI | Đã sập bẫy
+lỡ bấm vô link lạ rồi giờ sao
+em lỡ đưa mã otp cho người ta rồi
+Tôi mới chuyển 15 triệu cho tụi lừa, có lấy lại được không
+chụp cccd hai mặt gửi cho bên tuyển dụng rồi, có sao không
+bị tụi nó dọa tung hình nhạy cảm đòi tiền
+@ CLARIFY T_MO_HO | Câu thiếu thông tin
+giúp em với
+Cái này làm sao ạ
+Trường hợp của tôi thì sao
+Tôi bị mất rồi phải làm gì
+có được không vậy ad
+Cần giấy tờ gì?
+toi muon hoi mot chut
+Bao lâu thì xong
+Họ không chịu làm cho tôi
+Giờ tôi phải đi đâu
+Nộp bao nhiêu tiền vậy
+Như vậy có đúng không
+@ OUT_OF_SCOPE T_NGOAI | Ngoài phạm vi
+mai Đà Lạt có mưa không ta
+Cách kho thịt không bị khô
+viết giùm mình đoạn code đăng nhập
+Tối nay Việt Nam đá mấy giờ
+Đau bụng uống thuốc gì cho hết
+giá vàng hôm nay nhiêu
+Đặt tên con trai năm 2026 sao cho hợp mệnh
+Mua laptop nào tầm 15 triệu học thiết kế
+Làm sao để crush thích mình
+giai giup bai toan lop 8
+kể chuyện cười đi
+Nên mua cổ phiếu nào bây giờ

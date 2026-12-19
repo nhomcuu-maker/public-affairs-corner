@@ -1,10 +1,11 @@
 'use strict';
+// Bộ huấn luyện v0.1, giữ để đối chiếu. Mô hình đang dùng do train-intent-model-v0.2.cjs tạo ra.
 
 const fs = require('fs');
 const path = require('path');
 
 const DATASET_PATH = path.resolve(__dirname, '../../data/training/intent-dataset-v0.1.json');
-const MODEL_PATH = path.resolve(__dirname, '../../data/training/intent-model.json');
+const MODEL_PATH = path.resolve(__dirname, '../../data/training/intent-model-v0.1.json');
 
 const LABELS = ['LEGAL', 'ADMIN', 'SCAM'];
 

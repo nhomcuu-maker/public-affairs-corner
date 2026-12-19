@@ -1,0 +1,5610 @@
+[
+ {
+  "id": "GS2-0001",
+  "question": "bạn ơi giúp mình",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0002",
+  "question": "Mình cần tư vấn",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0003",
+  "question": "Cho em hỏi xíu",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0004",
+  "question": "tôi có việc cần hỏi",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0005",
+  "question": "Ai đó giúp tôi được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0006",
+  "question": "Tôi gặp rắc rối rồi",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0007",
+  "question": "Mình đang rối quá không biết làm sao",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0008",
+  "question": "help",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0009",
+  "question": "Hướng dẫn giùm tôi",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0010",
+  "question": "tu van giup em",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0011",
+  "question": "Xin chỉ cách giải quyết",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0012",
+  "question": "Tôi đang cần gấp",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0013",
+  "question": "Alo có ai không",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0014",
+  "question": "mình hỏi chuyện này được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0015",
+  "question": "Em không biết bắt đầu từ đâu",
+  "intent_label": "CLARIFY",
+  "topic_code": "NHO_GIUP",
+  "topic": "Nhờ giúp, chưa nêu việc",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0016",
+  "question": "Vụ này xử lý sao",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0017",
+  "question": "Cái đó có cần không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0018",
+  "question": "Chuyện như vậy thì phải làm thế nào",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0019",
+  "question": "Tình huống của em giải quyết sao",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0020",
+  "question": "Hồi nãy nói tới đâu rồi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0021",
+  "question": "Như thế thì ai đúng",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0022",
+  "question": "Cái giấy đó xin ở đâu",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0023",
+  "question": "Nó có hợp lệ không vậy",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0024",
+  "question": "Trường hợp này có được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0025",
+  "question": "việc đó có sao không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0026",
+  "question": "Nếu không có thì sao",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0027",
+  "question": "Thế còn cái kia",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0028",
+  "question": "Vậy tôi có được nhận không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0029",
+  "question": "Cái kia làm được chưa",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_DOI_TUONG",
+  "topic": "Nói \"cái này\", \"vụ đó\" mà không có ngữ cảnh",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0030",
+  "question": "Hồ sơ gồm những gì",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0031",
+  "question": "Lệ phí bao nhiêu",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0032",
+  "question": "Nộp ở đâu vậy",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0033",
+  "question": "Mấy ngày có kết quả",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0034",
+  "question": "Cần mang theo gì không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0035",
+  "question": "Làm online được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0036",
+  "question": "Phải đi mấy lần",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0037",
+  "question": "Bao giờ thì nhận được",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0038",
+  "question": "Điều kiện là gì",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0039",
+  "question": "Có mất tiền không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0040",
+  "question": "Chỗ nào làm cái này",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0041",
+  "question": "hạn chót là khi nào",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0042",
+  "question": "Làm lại có lâu không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0043",
+  "question": "Ai có thẩm quyền giải quyết",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC",
+  "topic": "Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0044",
+  "question": "Người ta không chịu trả cho tôi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0045",
+  "question": "Họ từ chối rồi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0046",
+  "question": "Tôi bị phạt",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0047",
+  "question": "Bị mất giấy",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0048",
+  "question": "Họ làm khó tôi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0049",
+  "question": "Tôi không đồng ý với họ",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0050",
+  "question": "Bên kia không hợp tác",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0051",
+  "question": "Mình bị thiệt quá",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0052",
+  "question": "Họ nói tôi sai",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0053",
+  "question": "Tôi muốn đòi lại",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0054",
+  "question": "Bị người ta ăn hiếp",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0055",
+  "question": "Tôi muốn đổi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0056",
+  "question": "Giấy của tôi bị sai",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0057",
+  "question": "Họ bắt tôi ký",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0058",
+  "question": "Không biết có đúng luật không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC",
+  "topic": "Kể việc nhưng chưa đủ dữ kiện",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0059",
+  "question": "Công thức làm bánh flan",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0060",
+  "question": "Nấu phở bò sao cho nước trong",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0061",
+  "question": "Luộc gà bao lâu thì chín",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0062",
+  "question": "Làm sao tẩy vết mực trên áo",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0063",
+  "question": "Cách trồng lan ra hoa nhiều",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0064",
+  "question": "Tối nay ăn gì ngon",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0065",
+  "question": "Quán cà phê nào đẹp ở quận 1",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0066",
+  "question": "Ướp cá chiên sao cho giòn",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0067",
+  "question": "cach lam sua chua tai nha",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0068",
+  "question": "Cây trong nhà bị vàng lá thì tưới sao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "AN_UONG_NHA_CUA",
+  "topic": "Nấu ăn, mẹo vặt",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0069",
+  "question": "Phim nào đang hot ngoài rạp",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0070",
+  "question": "Hôm nay có trận bóng nào không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0071",
+  "question": "Đội nào vô địch Ngoại hạng Anh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0072",
+  "question": "Lời bài hát này của ai",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0073",
+  "question": "Cách lên rank nhanh trong liên quân",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0074",
+  "question": "Ca sĩ đó bao nhiêu tuổi rồi",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0075",
+  "question": "gợi ý truyện tranh hay",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0076",
+  "question": "Đố bạn một câu đố vui",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0077",
+  "question": "ket qua bong da toi qua",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0078",
+  "question": "Bộ phim đó có mấy tập",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "GIAI_TRI_THE_THAO",
+  "topic": "Phim, nhạc, bóng đá, game",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0079",
+  "question": "Hà Nội hôm nay bao nhiêu độ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0080",
+  "question": "Cuối tuần có bão không để đi biển",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0081",
+  "question": "Đi Phú Quốc mùa nào đẹp",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0082",
+  "question": "Lịch trình 3 ngày ở Sapa",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0083",
+  "question": "Từ đây ra sân bay đi đường nào nhanh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0084",
+  "question": "Khách sạn rẻ ở Nha Trang",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0085",
+  "question": "trời nắng vầy có mưa chiều không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0086",
+  "question": "Vũng Tàu có gì chơi",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "THOI_TIET_DU_LICH",
+  "topic": "Thời tiết, du lịch",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0087",
+  "question": "Sửa lỗi python giúp mình",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0088",
+  "question": "Viết hàm sắp xếp mảng",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0089",
+  "question": "Giải phương trình bậc hai này",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0090",
+  "question": "Tả con mèo bằng một đoạn văn",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0091",
+  "question": "Dịch câu này sang tiếng Nhật",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0092",
+  "question": "Nên mua iPhone hay Samsung",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0093",
+  "question": "Máy tính chạy chậm thì sửa sao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0094",
+  "question": "Thủ đô của Úc là gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0095",
+  "question": "Cách dùng hàm vlookup trong excel",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0096",
+  "question": "viet code trang web ban hang",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0097",
+  "question": "Wifi nhà mình yếu quá",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0098",
+  "question": "Điện thoại pin trâu giá 5 triệu",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0099",
+  "question": "Soạn bài văn lớp 9",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0100",
+  "question": "Trái đất quay quanh mặt trời mất bao lâu",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0101",
+  "question": "Cách học thuộc từ vựng nhanh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "CONG_NGHE_HOC_TAP",
+  "topic": "Lập trình, bài tập, đồ công nghệ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0102",
+  "question": "Bị ho nên uống gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0103",
+  "question": "Cách giảm mỡ bụng trong 1 tháng",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0104",
+  "question": "Da mụn dùng kem nào",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0105",
+  "question": "Người yêu giận thì dỗ sao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0106",
+  "question": "Làm thế nào để cưa đổ cô ấy",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0107",
+  "question": "Mất ngủ thì uống thuốc nào",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0108",
+  "question": "Nhức đầu hoài là bệnh gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0109",
+  "question": "Mặc gì đi đám cưới",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0110",
+  "question": "Bị thất tình buồn quá",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0111",
+  "question": "Tập gì cho cao lên",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0112",
+  "question": "bé sốt cho uống thuốc liều bao nhiêu",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "SUC_KHOE_TINH_CAM",
+  "topic": "Tư vấn bệnh, làm đẹp, tình cảm",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0113",
+  "question": "Tỷ giá đô la hôm nay",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0114",
+  "question": "Có nên mua bitcoin lúc này",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0115",
+  "question": "Cổ phiếu ngân hàng có tăng không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0116",
+  "question": "Số đề hôm nay về con gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0117",
+  "question": "Xem tuổi vợ chồng có hợp không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0118",
+  "question": "Năm nay tuổi Thìn làm ăn sao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0119",
+  "question": "Xem ngày tốt khai trương",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0120",
+  "question": "Hướng nhà hợp tuổi Dần",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0121",
+  "question": "Gửi tiết kiệm ngân hàng nào lãi cao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0122",
+  "question": "Bạn có người yêu chưa",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0123",
+  "question": "Bạn bao nhiêu tuổi",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0124",
+  "question": "gia xang hom nay",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0125",
+  "question": "Viết lời chúc sinh nhật",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0126",
+  "question": "Làm thơ tặng mẹ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0127",
+  "question": "Ai sẽ làm tổng thống Mỹ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0128",
+  "question": "Đặt tên quán cà phê cho hay",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0129",
+  "question": "Đặt tên cho chó",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "TAI_CHINH_BOI_TOAN_KHAC",
+  "topic": "Giá cả, dự đoán, bói, tán gẫu",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0130",
+  "question": "Giấy tờ gồm gì vậy",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0131",
+  "question": "Thủ tục này làm sao",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0132",
+  "question": "Làm cái đó cần giấy gì",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0133",
+  "question": "Xin giấy đó ở chỗ nào",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0134",
+  "question": "Nộp cho ai",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0135",
+  "question": "Nộp ở đâu thế ạ",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0136",
+  "question": "Chờ bao lâu mới có",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0137",
+  "question": "Đến đó gặp ai",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0138",
+  "question": "Phí có đắt không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0139",
+  "question": "Cần chuẩn bị gì",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0140",
+  "question": "Có cần bản gốc không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0141",
+  "question": "Làm hộ người khác được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0142",
+  "question": "Thời gian giải quyết bao lâu",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0143",
+  "question": "Gửi qua bưu điện được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0144",
+  "question": "Điền mẫu nào",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0145",
+  "question": "Khi nào thì hết hạn",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0146",
+  "question": "Các bước thế nào",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_THU_TUC_2",
+  "topic": "Hỏi trống về giấy tờ, nơi nộp, thời gian",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0147",
+  "question": "Họ cứ hẹn hoài",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0148",
+  "question": "Tôi bị oan",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0149",
+  "question": "Bị từ chối mà không nói lý do",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0150",
+  "question": "Người ta lấy của tôi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0151",
+  "question": "Tôi bị thiệt thòi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0152",
+  "question": "Giờ tính sao đây",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0153",
+  "question": "Làm vậy có sai không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0154",
+  "question": "Tôi có bị gì không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0155",
+  "question": "Họ đòi tiền tôi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0156",
+  "question": "Vậy ai chịu trách nhiệm",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0157",
+  "question": "Tôi muốn khiếu nại chuyện này",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0158",
+  "question": "Mất rồi có xin lại được không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0159",
+  "question": "Tôi có quyền đó không",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0160",
+  "question": "Hết hạn rồi thì sao",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0161",
+  "question": "Hỏi chút về quy định",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0162",
+  "question": "Chưa hiểu lắm, nói rõ hơn đi",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0163",
+  "question": "ủa sao kỳ vậy",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0164",
+  "question": "Tôi không biết nữa",
+  "intent_label": "CLARIFY",
+  "topic_code": "THIEU_SU_VIEC_2",
+  "topic": "Than phiền, chưa nêu việc",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0165",
+  "question": "Cho mình hỏi về điện ảnh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0166",
+  "question": "Tôi muốn nói chuyện về thể thao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0167",
+  "question": "Bạn biết gì về thiên văn không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0168",
+  "question": "Tư vấn cho tôi về trang điểm",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0169",
+  "question": "Tôi cần thông tin về nuôi cá cảnh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0170",
+  "question": "Mình muốn hỏi về ẩm thực miền Trung",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0171",
+  "question": "Có thể nói về lịch sử thế giới không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0172",
+  "question": "Tôi quan tâm đến nhiếp ảnh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0173",
+  "question": "Hỏi về cách chăm sóc tóc",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0174",
+  "question": "Tôi muốn tìm hiểu về máy ảnh",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0175",
+  "question": "Nói cho tôi nghe về vũ trụ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0176",
+  "question": "Tôi đang tìm thông tin về sách văn học",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0177",
+  "question": "Bạn giúp tôi chuyện học đàn được không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0178",
+  "question": "Mình cần hỏi về tập yoga",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "HOI_VE_CHU_DE",
+  "topic": "Nêu thẳng một chủ đề ngoài phạm vi",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0179",
+  "question": "Cách nấu cơm không bị nhão",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0180",
+  "question": "Nêm nước chấm gỏi cuốn thế nào",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0181",
+  "question": "Món gì dễ làm cho người ở một mình",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0182",
+  "question": "Kho cá bao nhiêu phút",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0183",
+  "question": "Trời hôm nay lạnh không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0184",
+  "question": "Chiều nay có mưa không để mang áo mưa",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0185",
+  "question": "Trận chung kết mấy giờ đá",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0186",
+  "question": "Tỉ số trận tối qua bao nhiêu",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0187",
+  "question": "Phim hoạt hình cho bé xem cuối tuần",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0188",
+  "question": "Nghe nhạc gì cho dễ ngủ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0189",
+  "question": "Làm bài toán lớp 5 giùm con",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0190",
+  "question": "Tính diện tích hình tròn",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0191",
+  "question": "Viết đoạn văn tả cảnh biển",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0192",
+  "question": "Viết một đoạn script đổi tên file",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0193",
+  "question": "Máy in không nhận lệnh in",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0194",
+  "question": "Điện thoại bị đơ phải làm sao",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0195",
+  "question": "Laptop nào chạy đồ họa tốt",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0196",
+  "question": "Tai nghe nào nghe hay dưới 1 triệu",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0197",
+  "question": "Đau lưng nên tập gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0198",
+  "question": "Bị dị ứng bôi thuốc gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0199",
+  "question": "Ăn gì cho mau lành vết thương",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0200",
+  "question": "Uống cà phê có hại không",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0201",
+  "question": "Làm sao cho người ta để ý mình",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0202",
+  "question": "Tỏ tình sao cho lãng mạn",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0203",
+  "question": "Đặt tên con gái cho hay",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0204",
+  "question": "Sinh con năm nào hợp tuổi bố mẹ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0205",
+  "question": "Nằm mơ thấy rắn là điềm gì",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0206",
+  "question": "Coi bói tình duyên giùm",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0207",
+  "question": "Vàng bây giờ bán hay giữ",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0208",
+  "question": "Đầu tư chứng khoán mã nào tốt",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0209",
+  "question": "Nên gửi tiền hay mua vàng",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0210",
+  "question": "Con mèo nhà tôi bỏ ăn",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0211",
+  "question": "Trồng rau trên sân thượng",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0212",
+  "question": "Cách gấp áo sơ mi",
+  "intent_label": "OUT_OF_SCOPE",
+  "topic_code": "DOI_SONG_2",
+  "topic": "Đời sống, mẹo vặt, sức khỏe, học tập",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0213",
+  "question": "Có người xưng công an gọi nói tôi liên quan vụ án ma túy",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0214",
+  "question": "Người tự xưng viện kiểm sát gửi lệnh bắt qua zalo",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0215",
+  "question": "Cán bộ thuế nhắn link bảo cài ứng dụng để hoàn thuế",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0216",
+  "question": "Bên bảo hiểm gọi nói tôi trục lợi, đòi chuyển tiền chứng minh",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0217",
+  "question": "Số máy bàn gọi báo tôi có giấy triệu tập của tòa",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0218",
+  "question": "Nhân viên điện lực giả nói cắt điện nếu không chuyển khoản liền",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0219",
+  "question": "Gọi video mặc đồ công an bắt tôi không được kể với ai",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0220",
+  "question": "có người kêu ra ngân hàng rút hết tiền để phục vụ điều tra",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0221",
+  "question": "Tự xưng cán bộ phường xin số tài khoản để gửi tiền hỗ trợ",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0222",
+  "question": "Họ bảo sim của tôi sắp bị khóa, bấm phím 1 để gặp tổng đài",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0223",
+  "question": "nguoi la goi noi can cuoc cua toi bi dung de vay tien",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0224",
+  "question": "Người ta bảo tôi nợ phạt nguội, gửi link nộp phạt",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0225",
+  "question": "Cán bộ phường gọi hẹn cập nhật định danh qua điện thoại, có phải thật không",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0226",
+  "question": "Giáo viên gọi nói con bị tai nạn phải đóng tiền mổ ngay",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_CO_QUAN",
+  "topic": "Giả công an, thuế, phường, điện lực, bảo hiểm",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0227",
+  "question": "Tin nhắn từ ngân hàng kêu đăng nhập link để mở khóa tài khoản",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0228",
+  "question": "Nhân viên ngân hàng gọi đọc đúng tên tôi rồi xin mã xác nhận",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0229",
+  "question": "Mời nâng hạn mức thẻ tín dụng, đòi chụp hai mặt thẻ",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0230",
+  "question": "Quét mã QR dán ở quán xong tài khoản bị trừ lạ",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0231",
+  "question": "Có mail báo tài khoản ví bị đăng nhập lạ kêu đổi mật khẩu",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0232",
+  "question": "nhan duoc tin nhan trung brandname ngan hang co link",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0233",
+  "question": "Người lạ chuyển khoản nhầm cho tôi rồi bắt tôi trả vào số khác",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0234",
+  "question": "App ngân hàng tải từ đường dẫn người ta gửi có an toàn không",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0235",
+  "question": "Bên cho vay nói sai số tài khoản, phải đóng tiền để sửa",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGAN_HANG_VI",
+  "topic": "Ngân hàng, ví, thẻ, mã QR",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0236",
+  "question": "Bạn cũ nhắn tin hỏi vay gấp nhưng không chịu nghe máy",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGUOI_QUEN",
+  "topic": "Người thân, bạn bè bị chiếm tài khoản",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0237",
+  "question": "Gọi video thấy mặt em tôi nhưng hình giật giật rồi xin tiền",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGUOI_QUEN",
+  "topic": "Người thân, bạn bè bị chiếm tài khoản",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0238",
+  "question": "zalo của mẹ bị người khác dùng để mượn tiền mọi người",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGUOI_QUEN",
+  "topic": "Người thân, bạn bè bị chiếm tài khoản",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0239",
+  "question": "Sếp nhắn zalo kêu chuyển tiền cho đối tác mà số lạ",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGUOI_QUEN",
+  "topic": "Người thân, bạn bè bị chiếm tài khoản",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0240",
+  "question": "Cháu gọi nói bị bắt cần tiền chuộc, không biết thật hay giả",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGUOI_QUEN",
+  "topic": "Người thân, bạn bè bị chiếm tài khoản",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0241",
+  "question": "Facebook tôi bị hack, họ nhắn mượn tiền bạn tôi",
+  "intent_label": "SCAM",
+  "topic_code": "GIA_DANH_NGUOI_QUEN",
+  "topic": "Người thân, bạn bè bị chiếm tài khoản",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0242",
+  "question": "Tuyển cộng tác viên chốt đơn, phải ứng tiền trước rồi hoàn lại",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0243",
+  "question": "Làm nhiệm vụ đánh giá khách sạn nhận hoa hồng mà giờ không rút được",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0244",
+  "question": "Xin việc phải đóng tiền đồng phục với giữ chỗ trước",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0245",
+  "question": "Nhóm telegram cho kiếm tiền tại nhà, nạp càng nhiều lời càng cao",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0246",
+  "question": "Đi làm bên Campuchia lương ngàn đô không cần bằng cấp",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0247",
+  "question": "gõ văn bản tại nhà phải đóng phí bảo hiểm hợp đồng",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0248",
+  "question": "Công ty tuyển người mẫu nhí bắt mua gói chụp hình",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0249",
+  "question": "Xuất khẩu lao động đóng cọc 30 triệu mà không có hợp đồng",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0250",
+  "question": "viec nhe luong cao tuyen gap khong can kinh nghiem co tin duoc khong",
+  "intent_label": "SCAM",
+  "topic_code": "VIEC_LAM_NHIEM_VU",
+  "topic": "Việc nhẹ lương cao, cộng tác viên",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0251",
+  "question": "Sàn forex cam kết lãi 20% một tháng có đáng tin không",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0252",
+  "question": "Chuyên gia lùa vào nhóm chứng khoán, nạp tiền xong bị khóa tài khoản",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0253",
+  "question": "Góp vốn tiền ảo muốn rút phải đóng thêm thuế",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0254",
+  "question": "Bạn rủ vào hệ thống kiếm tiền, mời thêm người thì được hoa hồng",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0255",
+  "question": "Mua vàng online giá rẻ trên app lạ",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0256",
+  "question": "Dự án đầu tư trồng sâm trả lãi hàng tuần",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0257",
+  "question": "san bao phai nap them moi cho rut von",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0258",
+  "question": "Thầy dạy chứng khoán miễn phí dụ chuyển tiền vào quỹ",
+  "intent_label": "SCAM",
+  "topic_code": "DAU_TU_TIEN_AO",
+  "topic": "Đầu tư, sàn, đa cấp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0259",
+  "question": "Chuyển cọc mua điện thoại trên facebook rồi người bán biến mất",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0260",
+  "question": "Shipper gọi nói giao hàng rồi, kêu chuyển khoản trước mà tôi không có đặt",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0261",
+  "question": "Đặt phòng villa trên fanpage, chuyển tiền xong bị block",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0262",
+  "question": "Mua vé máy bay giá rẻ trên mạng mà không có mã đặt chỗ",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0263",
+  "question": "Thấy phòng trọ đẹp giá rẻ, họ đòi cọc giữ chỗ trước khi xem",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0264",
+  "question": "Người mua gửi link nhận tiền bắt nhập thông tin thẻ",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0265",
+  "question": "Nhận được gói hàng COD không phải của mình",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0266",
+  "question": "nguoi ban keu chuyen them tien vi ghi sai noi dung chuyen khoan",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0267",
+  "question": "Mua đồ thanh lý của người xưng bộ đội, chuyển cọc xong mất hút",
+  "intent_label": "SCAM",
+  "topic_code": "MUA_BAN",
+  "topic": "Mua hàng, đặt cọc, shipper, vé, nhà trọ ma",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0268",
+  "question": "Gọi báo trúng tivi nhưng phải trả phí vận chuyển",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0269",
+  "question": "Tin nhắn nói tôi trúng 100 triệu bấm link nhận",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0270",
+  "question": "Được tặng quà tri ân, kêu đọc mã gửi về máy",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0271",
+  "question": "Kêu gọi quyên góp cho bé bệnh tim mà số tài khoản cá nhân lạ",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0272",
+  "question": "Bạn trai ngoại quốc gửi thùng đô la về, hải quan đòi tiền",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0273",
+  "question": "Quen trên app hẹn hò rồi rủ đầu tư chung",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0274",
+  "question": "gui qua sinh nhat tu my ve bat nop phi san bay",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0275",
+  "question": "Rút thăm may mắn ngoài chợ rồi ép mua nồi",
+  "intent_label": "SCAM",
+  "topic_code": "TRUNG_THUONG_QUA_TANG",
+  "topic": "Trúng thưởng, quà, từ thiện",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0276",
+  "question": "Vay online giải ngân treo, bắt nộp thêm tiền xác minh",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0277",
+  "question": "App vay tự chuyển tiền cho tôi rồi đòi lãi cắt cổ",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0278",
+  "question": "Tôi không vay mà bị gọi đòi nợ suốt",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0279",
+  "question": "Cho vay nhanh không thẩm định, chỉ cần đóng trước 2 triệu",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0280",
+  "question": "Bên đòi nợ ghép hình tôi gửi cho bạn bè",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0281",
+  "question": "vay tien qua zalo bao dong phi lam ho so",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0282",
+  "question": "Bị lấy thông tin đi vay tiền mà mình không biết",
+  "intent_label": "SCAM",
+  "topic_code": "VAY_TIN_DUNG_DEN",
+  "topic": "Vay app, khủng bố đòi nợ giả",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0283",
+  "question": "Fanpage luật sư hứa thu hồi tiền bị lừa, bắt đóng phí trước",
+  "intent_label": "SCAM",
+  "topic_code": "LAY_LAI_TIEN_DICH_VU_GIA",
+  "topic": "Dịch vụ lấy lại tiền, giấy tờ giả",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0284",
+  "question": "Có nhóm hacker nhận lấy lại tiền treo trên sàn",
+  "intent_label": "SCAM",
+  "topic_code": "LAY_LAI_TIEN_DICH_VU_GIA",
+  "topic": "Dịch vụ lấy lại tiền, giấy tờ giả",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0285",
+  "question": "Dịch vụ bao đậu bằng lái không cần thi",
+  "intent_label": "SCAM",
+  "topic_code": "LAY_LAI_TIEN_DICH_VU_GIA",
+  "topic": "Dịch vụ lấy lại tiền, giấy tờ giả",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0286",
+  "question": "Nhận làm căn cước giả, bằng cấp giả giá rẻ có sao không",
+  "intent_label": "SCAM",
+  "topic_code": "LAY_LAI_TIEN_DICH_VU_GIA",
+  "topic": "Dịch vụ lấy lại tiền, giấy tờ giả",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0287",
+  "question": "Có người hứa chạy suất nhà ở xã hội lấy 50 triệu",
+  "intent_label": "SCAM",
+  "topic_code": "LAY_LAI_TIEN_DICH_VU_GIA",
+  "topic": "Dịch vụ lấy lại tiền, giấy tờ giả",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0288",
+  "question": "co nguoi nhan lam giay to nhanh khong can len phuong",
+  "intent_label": "SCAM",
+  "topic_code": "LAY_LAI_TIEN_DICH_VU_GIA",
+  "topic": "Dịch vụ lấy lại tiền, giấy tờ giả",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0289",
+  "question": "Tôi lỡ chuyển tiền cho kẻ gian rồi, giờ báo ai",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0290",
+  "question": "Đã nhập mật khẩu ngân hàng vào trang giả thì làm gì trước",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0291",
+  "question": "Cài phải app lạ xong điện thoại tự chạy",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0292",
+  "question": "Điện thoại bị điều khiển từ xa, tiền bay hết",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0293",
+  "question": "Mẹ tôi đọc mã số cho người gọi điện mất sạch tiền tiết kiệm",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0294",
+  "question": "bị lừa mà số tiền ít thì công an có nhận đơn không",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0295",
+  "question": "Bị gài quay clip rồi bắt chuyển tiền nếu không sẽ gửi cho người nhà",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0296",
+  "question": "Lỡ gửi ảnh căn cước cho người lạ có bị lợi dụng không",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0297",
+  "question": "Trình báo bị lừa tiền qua mạng ở đâu",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0298",
+  "question": "lo nhap thong tin the vao web la",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0299",
+  "question": "Số này gọi hoài đòi tiền, làm sao biết có phải lừa không",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0300",
+  "question": "Làm sao kiểm tra một trang web có phải giả mạo không",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0301",
+  "question": "Ngân hàng có hoàn lại tiền khi tôi bị gạt không",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0302",
+  "question": "Cách nhận biết tin nhắn giả ngân hàng",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0303",
+  "question": "Con bị dụ nạp tiền chơi game cho người lạ",
+  "intent_label": "SCAM",
+  "topic_code": "DA_BI_LUA",
+  "topic": "Đã chuyển tiền, lộ mã, cài app lạ, bị tống tiền",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0304",
+  "question": "Làm bằng lái trọn gói không cần thi, đưa trước 3 triệu",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0305",
+  "question": "Bán giấy khám sức khỏe không cần đi khám",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0306",
+  "question": "Người lạ hứa lo lý lịch tư pháp trong ngày, đòi chuyển khoản",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0307",
+  "question": "Đi xuất khẩu lao động mà môi giới bắt nộp tiền mặt không biên lai",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0308",
+  "question": "Có người nhận lo hồ sơ hưởng trợ cấp, lấy một nửa tiền",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0309",
+  "question": "Cò đất kêu đóng tiền giữ suất mà không cho xem sổ",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0310",
+  "question": "Bạn bè nhắn vay tiền mà cách xưng hô lạ hoắc",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0311",
+  "question": "Tài khoản của ba tôi bị chiếm, nó đi mượn tiền khắp nơi",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0312",
+  "question": "Gửi hình giấy tờ tùy thân cho người không quen có nguy hiểm không",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0313",
+  "question": "Cam kết lãi cao trồng cây, nuôi heo từ xa",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0314",
+  "question": "Lương nghìn đô ở casino nước ngoài, bao ăn ở",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0315",
+  "question": "người yêu quen qua mạng xin tiền mua vé máy bay",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0316",
+  "question": "Họ bắt giữ bí mật, tắt máy, chuyển tiền rồi mới tha",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0317",
+  "question": "đăng nhập vào trang lạ giống trang ngân hàng",
+  "intent_label": "SCAM",
+  "topic_code": "DE_NHAM",
+  "topic": "Nghe như thủ tục hoặc quyền lợi nhưng có dấu hiệu lừa đảo",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0318",
+  "question": "Vừa bị gạt mất 8 triệu, giờ tôi gọi cho ai",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0319",
+  "question": "Em mới gửi tiền cho kẻ xấu cách đây 10 phút",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0320",
+  "question": "Tiền đã đi rồi mới biết là lừa, còn kịp chặn không",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0321",
+  "question": "Ba tôi bị dụ chuyển hết lương hưu",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0322",
+  "question": "Mất 50 triệu vì tin người trên mạng",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0323",
+  "question": "toi bi gat tien qua mang thi trinh bao sao",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0324",
+  "question": "Chuyển nhầm cho kẻ lừa, ngân hàng có phong tỏa được không",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0325",
+  "question": "Lỡ tin nó nên mất trắng, có cách nào đòi không",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0326",
+  "question": "Bị lừa từ năm ngoái giờ báo công an còn được không",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0327",
+  "question": "Mới chuyển đợt hai thì nó bắt chuyển thêm đợt ba",
+  "intent_label": "SCAM",
+  "topic_code": "VUA_MAT_TIEN",
+  "topic": "Vừa gửi tiền cho kẻ gian, muốn lấy lại",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0328",
+  "question": "Nhấn nhầm đường dẫn trong tin nhắn có sao không",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0329",
+  "question": "Bấm vào link rồi mà chưa nhập gì, có bị mất tiền không",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0330",
+  "question": "Lỡ tải tệp lạ về máy",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0331",
+  "question": "lo cho nguoi ta quyen dieu khien dien thoai",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0332",
+  "question": "Gửi mặt trước mặt sau căn cước để xin việc, giờ thấy nghi nghi",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0333",
+  "question": "Quay video khuôn mặt gửi cho người lạ theo yêu cầu",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0334",
+  "question": "Đã đọc số thẻ với ba số sau lưng cho họ",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0335",
+  "question": "Đưa số tài khoản cho người ta có bị rút tiền không",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0336",
+  "question": "Cho thuê tài khoản ngân hàng kiếm tiền có nguy hiểm không",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0337",
+  "question": "Bỏ sim vô máy thấy tin nhắn lạ rồi mất sóng luôn",
+  "intent_label": "SCAM",
+  "topic_code": "LO_THONG_TIN",
+  "topic": "Lỡ bấm, lỡ cài, lỡ gửi giấy tờ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0338",
+  "question": "Người yêu cũ dọa đăng ảnh nóng nếu không đưa tiền",
+  "intent_label": "SCAM",
+  "topic_code": "TONG_TIEN",
+  "topic": "Dọa tung ảnh, dọa bắt, dọa người thân",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0339",
+  "question": "Nó có clip của em, kêu đưa tiền mới xóa",
+  "intent_label": "SCAM",
+  "topic_code": "TONG_TIEN",
+  "topic": "Dọa tung ảnh, dọa bắt, dọa người thân",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0340",
+  "question": "Chat sex bị quay màn hình giờ nó tống tiền",
+  "intent_label": "SCAM",
+  "topic_code": "TONG_TIEN",
+  "topic": "Dọa tung ảnh, dọa bắt, dọa người thân",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0341",
+  "question": "Bị ghép mặt vô ảnh khiêu dâm rồi đòi chuyển khoản",
+  "intent_label": "SCAM",
+  "topic_code": "TONG_TIEN",
+  "topic": "Dọa tung ảnh, dọa bắt, dọa người thân",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0342",
+  "question": "bi nguoi la de doa gui hinh cho ba me",
+  "intent_label": "SCAM",
+  "topic_code": "TONG_TIEN",
+  "topic": "Dọa tung ảnh, dọa bắt, dọa người thân",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0343",
+  "question": "Nhắn tin dọa giết nếu không trả nợ mà tôi không hề nợ",
+  "intent_label": "SCAM",
+  "topic_code": "TONG_TIEN",
+  "topic": "Dọa tung ảnh, dọa bắt, dọa người thân",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0344",
+  "question": "Tiền lời hiện trên app mà bấm rút thì báo lỗi",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0345",
+  "question": "Lúc đầu rút được vài trăm, nạp nhiều thì nó khóa",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0346",
+  "question": "Đặt cọc xong nhắn không thấy trả lời, trang cũng mất",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0347",
+  "question": "Người bán nhận tiền rồi xóa tài khoản",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0348",
+  "question": "Shop online lấy tiền mà không giao hàng",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0349",
+  "question": "Quen bạn nước ngoài qua mạng, nói gửi quà về rồi kêu đóng thuế",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0350",
+  "question": "Hải quan gọi nói có kiện hàng quý, phải đóng tiền mới nhận",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0351",
+  "question": "Xem video kiếm tiền có phải bẫy không",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0352",
+  "question": "Thả tim bài viết trả công 30 ngàn một lần có thật không",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0353",
+  "question": "Vay tiền trên mạng mà kêu nạp trước tiền bảo hiểm khoản vay",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0354",
+  "question": "Họ dụ chơi cá cược bảo đảm thắng",
+  "intent_label": "SCAM",
+  "topic_code": "SAN_AO_SHOP_MA",
+  "topic": "Sàn treo tiền, shop chặn, hẹn hò",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0355",
+  "question": "Công ty nợ lương nhân viên từ tháng trước, chúng tôi có quyền đòi lãi không?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0356",
+  "question": "chủ quán quỵt lương part time thì em kiện được không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0357",
+  "question": "Làm thêm chủ nhật được tính lương bao nhiêu phần trăm?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0358",
+  "question": "Trực ca đêm có được trả thêm tiền không ạ",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0359",
+  "question": "Công ty không thưởng tết có vi phạm luật không?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0360",
+  "question": "Bị phạt tiền vì đi trễ, công ty trừ thẳng vào lương có đúng không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0361",
+  "question": "Lương của tôi thấp hơn mức tối thiểu vùng thì công ty sai hay tôi sai",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0362",
+  "question": "Công ty chậm trả lương hơn một tháng, tôi được bồi thường gì?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0363",
+  "question": "Đi làm ngày giỗ tổ có được nhân lương không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0364",
+  "question": "sep bat lam them gio ma khong tinh cong",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0365",
+  "question": "Công ty giữ lại một tháng lương đầu để làm tin, vậy có hợp pháp không?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0366",
+  "question": "Lương thử việc tối thiểu bằng bao nhiêu so với lương chính thức",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0367",
+  "question": "Nghỉ phép năm không dùng hết có được quy ra tiền không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0368",
+  "question": "Em làm thời vụ có được thưởng lễ như nhân viên chính thức không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_LUONG",
+  "topic": "Lương, làm thêm, thưởng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0369",
+  "question": "Bị cho thôi việc không lý do thì tôi được đền bao nhiêu tháng lương?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0370",
+  "question": "Không có hợp đồng lao động thì có kiện công ty được không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0371",
+  "question": "Công ty giữ bằng gốc của em không chịu trả",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0372",
+  "question": "Muốn nghỉ làm phải báo trước bao nhiêu ngày mới đúng luật?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0373",
+  "question": "Hết hợp đồng mà công ty không ký tiếp cũng không nói gì thì sao",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0374",
+  "question": "Công ty ép viết đơn tự nguyện nghỉ, tôi không ký có được không?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0375",
+  "question": "Thử việc tối đa được bao lâu",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0376",
+  "question": "Đang nuôi con nhỏ dưới 1 tuổi mà bị cho nghỉ có đúng luật không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0377",
+  "question": "Công ty chuyển tôi sang làm việc khác không hỏi ý kiến",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0378",
+  "question": "cong ty pha san thi nguoi lao dong duoc gi",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0379",
+  "question": "Vừa nghỉ việc công ty cũ cấm sang chỗ đối thủ làm, họ có quyền cấm không?",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0380",
+  "question": "Bị quản lý chửi mắng xúc phạm ở chỗ làm, tôi làm gì được họ",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0381",
+  "question": "Làm việc 10 tiếng một ngày có quá quy định không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0382",
+  "question": "Mẹ em làm giúp việc nhà, bị chủ đuổi đột ngột thì có được gì không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0383",
+  "question": "Con 15 tuổi đi làm thêm hè có được phép không",
+  "intent_label": "LEGAL",
+  "topic_code": "LAO_DONG_HOP_DONG",
+  "topic": "Hợp đồng, nghỉ việc, sa thải",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0384",
+  "question": "Đóng bảo hiểm 20 năm thì lương hưu được bao nhiêu phần trăm",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0385",
+  "question": "Bao nhiêu tuổi thì nữ được nghỉ hưu",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0386",
+  "question": "Rút bảo hiểm xã hội một lần có thiệt gì không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0387",
+  "question": "em mới đóng bhxh 5 tháng thì sinh con có được tiền thai sản không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0388",
+  "question": "Nghỉ ốm nằm viện 1 tuần có được hưởng lương không?",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0389",
+  "question": "Bảo hiểm tự nguyện có được chế độ thai sản không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0390",
+  "question": "Công ty không đóng bảo hiểm cho nhân viên thì bị phạt thế nào",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0391",
+  "question": "sảy thai có được nghỉ hưởng chế độ không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0392",
+  "question": "Vợ sinh mổ thì chồng được nghỉ mấy ngày",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0393",
+  "question": "Mẹ tôi đang nhận lương hưu mà mất thì gia đình được nhận gì?",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0394",
+  "question": "Đóng bảo hiểm ở hai công ty cùng lúc thì tính sao",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0395",
+  "question": "Làm tự do có tham gia bảo hiểm xã hội được không, lợi gì",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0396",
+  "question": "Bị gãy tay khi đang làm ở xưởng, ai trả tiền viện phí cho tôi?",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0397",
+  "question": "Nghỉ thai sản xong đi làm lại sớm có được nhận cả hai khoản không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0398",
+  "question": "cty trừ tiền bhxh hàng tháng mà không nộp cho em",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_XA_HOI",
+  "topic": "Lương hưu, thai sản, ốm đau, một lần",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0399",
+  "question": "Thẻ bảo hiểm y tế đi bệnh viện tỉnh khác có dùng được không?",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0400",
+  "question": "Trẻ dưới 6 tuổi khám bệnh có mất tiền không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0401",
+  "question": "Sinh con ở bệnh viện tư thì bảo hiểm có chi trả không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0402",
+  "question": "bhyt hộ gia đình được giảm bao nhiêu từ người thứ hai",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0403",
+  "question": "Nằm viện có bhyt 5 năm liên tục được lợi gì",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0404",
+  "question": "Hộ cận nghèo được bảo hiểm trả bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0405",
+  "question": "Cấp cứu ở viện khác nơi đăng ký thì có được hưởng đủ không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0406",
+  "question": "Tự xin nghỉ việc thì có được trợ cấp thất nghiệp không?",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0407",
+  "question": "Trợ cấp thất nghiệp được nhận mấy tháng",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0408",
+  "question": "Đang lãnh thất nghiệp mà tìm được việc mới thì sao",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0409",
+  "question": "Mức tiền thất nghiệp tính theo lương nào",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0410",
+  "question": "bị sa thải có được lãnh bảo hiểm thất nghiệp hay không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0411",
+  "question": "Quá hạn 3 tháng chưa nộp đơn thất nghiệp thì có mất quyền lợi không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0412",
+  "question": "Thuốc ngoài danh mục thì bảo hiểm có chịu không",
+  "intent_label": "LEGAL",
+  "topic_code": "BAO_HIEM_Y_TE_THAT_NGHIEP",
+  "topic": "BHYT, trợ cấp thất nghiệp",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0413",
+  "question": "Vợ chồng chia tay thì ai được ở lại căn nhà?",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0414",
+  "question": "Chồng ngoại tình thì khi ra tòa tôi có được chia phần nhiều hơn không",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0415",
+  "question": "con mấy tuổi được tự chọn ở với ba hay mẹ",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0416",
+  "question": "Cha đứa bé không chịu chu cấp, tôi có quyền buộc anh ta không?",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0417",
+  "question": "Nợ chồng vay đánh bạc thì vợ có phải trả không",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0418",
+  "question": "Chồng đánh vợ bị xử lý ra sao",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0419",
+  "question": "Vợ cũ không cho tôi gặp con, tôi phải làm gì?",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0420",
+  "question": "Sống chung không đăng ký kết hôn thì tài sản chia sao",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0421",
+  "question": "Đang mang thai thì chồng có được đòi ly dị không",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0422",
+  "question": "Bao nhiêu tuổi thì được cưới theo luật",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0423",
+  "question": "Mức cấp dưỡng cho một đứa con mỗi tháng là bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0424",
+  "question": "Sính lễ, vàng cưới khi bỏ nhau thì của ai",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0425",
+  "question": "tiền tiết kiệm đứng tên mình vợ có phải của chung không",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0426",
+  "question": "Ông bà có được quyền nuôi cháu khi ba mẹ nó không lo không?",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0427",
+  "question": "Chồng lén bán xe đứng tên hai vợ chồng thì có được không",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0428",
+  "question": "Không có giấy kết hôn thì con mang họ ai",
+  "intent_label": "LEGAL",
+  "topic_code": "HON_NHAN_CON_CAI",
+  "topic": "Ly hôn, nuôi con, cấp dưỡng, bạo lực",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0429",
+  "question": "Mẹ qua đời không có di chúc thì ai được hưởng căn nhà",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0430",
+  "question": "Di chúc viết tay không có người làm chứng có giá trị không?",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0431",
+  "question": "Con nuôi có được chia tài sản như con ruột không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0432",
+  "question": "Ba để hết đất cho anh hai, tụi em có được phần nào không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0433",
+  "question": "Người chết còn nợ ngân hàng thì con có phải trả thay không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0434",
+  "question": "Con dâu có quyền hưởng di sản của ba chồng không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0435",
+  "question": "Cháu nội có được thừa kế khi cha đã mất trước ông không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0436",
+  "question": "Sau bao nhiêu năm thì không còn được đòi chia thừa kế",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0437",
+  "question": "Di chúc miệng lúc hấp hối có được công nhận không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0438",
+  "question": "anh em tranh nhau miếng đất ông bà để lại",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0439",
+  "question": "Con ngoài giá thú có được chia nhà của ba không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0440",
+  "question": "Không chăm sóc cha mẹ thì có bị mất quyền thừa kế không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUA_KE",
+  "topic": "Thừa kế, di chúc, nợ để lại",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0441",
+  "question": "Hàng xóm xây tường lấn sang đất nhà tôi",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0442",
+  "question": "Đất bị thu hồi làm dự án thì được bồi thường theo giá nào?",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0443",
+  "question": "Mua đất giấy tay từ năm 2003 có được công nhận không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0444",
+  "question": "Người ta đi nhờ qua đất nhà mình mấy chục năm, giờ rào lại được không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0445",
+  "question": "Đất ở lâu năm không có giấy tờ có bị lấy lại không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0446",
+  "question": "Cây nhà kế bên ngả sang mái nhà tôi, tôi chặt được không?",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0447",
+  "question": "Đã đặt cọc mua đất mà chủ không bán nữa thì đòi gấp đôi được không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0448",
+  "question": "dat nong nghiep co duoc cat nha len khong",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0449",
+  "question": "Bị nhà bên cạnh chặn lối đi chung vào hẻm",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0450",
+  "question": "Nhà nước đền bù thấp quá tôi không đồng ý thì sao",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0451",
+  "question": "Nhà đất đứng tên ba mẹ nhưng tiền của tôi bỏ ra, có đòi lại được không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0452",
+  "question": "Chuyển tiền đặt cọc mua nhà cần lưu ý gì về pháp lý",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0453",
+  "question": "Bán đất mà một người con không chịu ký thì có bán được không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0454",
+  "question": "Xây nhà làm nứt tường hàng xóm thì phải bồi thường không",
+  "intent_label": "LEGAL",
+  "topic_code": "DAT_DAI_TRANH_CHAP",
+  "topic": "Đất đai, ranh giới, thu hồi, mua bán",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0455",
+  "question": "Chủ nhà trọ giữ tiền cọc không chịu trả lại khi hết hạn thuê",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0456",
+  "question": "Chủ nhà tự ý vào phòng khi tôi đi vắng, vậy có được không?",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0457",
+  "question": "Tiền điện phòng trọ 4 nghìn rưỡi một số có đúng quy định không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0458",
+  "question": "Chủ nhà đòi lấy lại nhà trước hạn hợp đồng",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0459",
+  "question": "Chưa hết hợp đồng thuê mà tôi muốn dọn đi thì có mất cọc không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0460",
+  "question": "Chủ trọ khóa cửa không cho tôi lấy đồ vì thiếu tiền nhà",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0461",
+  "question": "Thuê nhà không có hợp đồng thì có được bảo vệ gì không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0462",
+  "question": "nha tro dot hu chu khong chiu sua",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0463",
+  "question": "Chủ nhà bán nhà thì hợp đồng thuê của em còn hiệu lực không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0464",
+  "question": "chủ trọ cắt nước để ép mình ra khỏi phòng",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_NHA",
+  "topic": "Thuê trọ, tiền cọc, điện nước",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0465",
+  "question": "Điện thoại mới mua bị lỗi màn hình, tiệm từ chối bảo hành",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0466",
+  "question": "Mua đồ trên mạng giao sai mẫu, shop không cho trả",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0467",
+  "question": "Hàng hết hạn sử dụng mà siêu thị vẫn bán thì xử lý sao",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0468",
+  "question": "Ăn ở quán bị ngộ độc, tôi có đòi tiền viện được không?",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0469",
+  "question": "Hãng bay hủy chuyến thì hành khách được đền gì",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0470",
+  "question": "Phòng gym đóng cửa không hoàn tiền thẻ tập một năm",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0471",
+  "question": "Trung tâm anh ngữ không trả lại học phí khi lớp bị hủy",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0472",
+  "question": "Mua xe máy mới chạy vài bữa đã hư máy, có quyền đòi đổi xe không",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0473",
+  "question": "giao hàng làm bể đồ thì ai chịu",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0474",
+  "question": "Siêu thị in giá một đằng tính tiền một nẻo",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0475",
+  "question": "Dịch vụ internet chập chờn mà vẫn thu đủ tiền",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0476",
+  "question": "Thẩm mỹ viện làm hỏng mũi tôi, đòi bồi thường thế nào",
+  "intent_label": "LEGAL",
+  "topic_code": "NGUOI_TIEU_DUNG",
+  "topic": "Hàng lỗi, đổi trả, bảo hành, dịch vụ",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0477",
+  "question": "Người ta đăng ảnh tôi lên mạng bêu xấu thì tôi kiện được không",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0478",
+  "question": "Công ty bán thông tin khách hàng cho bên khác có vi phạm không",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0479",
+  "question": "Bị hàng xóm nói xấu trên facebook sai sự thật",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0480",
+  "question": "Cửa hàng bắt để lại căn cước mới cho vào có đúng không",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0481",
+  "question": "Chủ nhà gắn camera chĩa thẳng vào phòng tôi",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0482",
+  "question": "Trường học đăng điểm kém của con tôi cho mọi người xem có được không",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0483",
+  "question": "Quay lén người khác bị phạt thế nào",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0484",
+  "question": "Tôi có quyền yêu cầu công ty xóa thông tin của mình không?",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0485",
+  "question": "bị bóc phốt lộ địa chỉ nhà trên mạng",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0486",
+  "question": "Ngân hàng cứ gọi quảng cáo hoài, tôi có quyền từ chối không",
+  "intent_label": "LEGAL",
+  "topic_code": "DU_LIEU_DANH_DU",
+  "topic": "Dữ liệu cá nhân, hình ảnh, danh dự",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0487",
+  "question": "Không đội mũ bảo hiểm bị phạt mấy trăm",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0488",
+  "question": "Uống một lon bia chạy xe có bị phạt không",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0489",
+  "question": "Quên mang bằng lái thì phạt bao nhiêu tiền",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0490",
+  "question": "Chạy xe quá tốc độ 15 cây số bị giữ bằng không?",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0491",
+  "question": "Đi ngược chiều phạt bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0492",
+  "question": "Cảnh sát giao thông có được giữ xe của tôi không",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0493",
+  "question": "Con 16 tuổi chạy xe máy đi học bị phạt ai",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0494",
+  "question": "Tai nạn xe tôi đi đúng mà bên kia không chịu bồi thường",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0495",
+  "question": "Đậu xe trước cửa nhà người khác có vi phạm không",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0496",
+  "question": "xe không gương chiếu hậu phạt sao",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0497",
+  "question": "Không có bảo hiểm xe máy có bị phạt không",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0498",
+  "question": "Phạt nguội mà tôi không đồng ý thì khiếu nại thế nào",
+  "intent_label": "LEGAL",
+  "topic_code": "GIAO_THONG_XU_PHAT",
+  "topic": "Mức phạt, vi phạm, tai nạn",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0499",
+  "question": "Bạn thân mượn tiền không chịu trả, chỉ có tin nhắn làm bằng chứng",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0500",
+  "question": "Cho vay lãi bao nhiêu là quá mức luật cho phép",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0501",
+  "question": "Người ta thiếu nợ tôi rồi bỏ trốn thì làm gì được",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0502",
+  "question": "Bị chủ nợ kéo đến nhà quậy phá, tôi nhờ ai bảo vệ?",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0503",
+  "question": "Đứng ra bảo lãnh cho em vay, giờ em không trả thì tôi có phải trả không",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0504",
+  "question": "Chơi hụi bị giật hụi có lấy lại được tiền không",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0505",
+  "question": "Chó nhà bên cắn gà nhà tôi có bắt đền được không",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0506",
+  "question": "Nhờ người khác đứng tên xe giờ họ không trả",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0507",
+  "question": "Hợp đồng ký rồi mà muốn hủy thì có sao không",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0508",
+  "question": "cho muon xe bi nguoi ta cam mat",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0509",
+  "question": "Vay tiền không trả có bị đi tù không",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0510",
+  "question": "Mình trả thiếu tiền góp thì công ty tài chính gọi cho sếp mình có được không",
+  "intent_label": "LEGAL",
+  "topic_code": "VAY_NO_DAN_SU",
+  "topic": "Vay mượn, hợp đồng, bồi thường dân sự",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0511",
+  "question": "Nhà đối diện mở nhạc ầm ĩ suốt đêm thì xử phạt thế nào",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0512",
+  "question": "Quán nhậu dưới nhà ồn ào tới khuya, dân có quyền gì?",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0513",
+  "question": "Hàng xóm nuôi heo hôi thối không chịu nổi",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0514",
+  "question": "Đổ rác trước cửa nhà người khác bị phạt bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0515",
+  "question": "Nhà bên đốt nhựa khói bay vào nhà tôi",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0516",
+  "question": "Chó thả rông không rọ mõm có bị phạt không",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0517",
+  "question": "Công trình bên cạnh khoan đục buổi trưa có được phép không",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0518",
+  "question": "Hàng xóm hay chửi bới và đe dọa gia đình tôi",
+  "intent_label": "LEGAL",
+  "topic_code": "HANG_XOM_MOI_TRUONG",
+  "topic": "Tiếng ồn, vệ sinh, trật tự",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0519",
+  "question": "Con tôi bị bạn đánh ở trường thì nhà trường có chịu trách nhiệm không?",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0520",
+  "question": "Thầy giáo đánh học sinh có vi phạm không",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0521",
+  "question": "Trường bắt đóng thêm nhiều khoản tự nguyện, phụ huynh từ chối được không",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0522",
+  "question": "Con em hộ nghèo được miễn giảm học phí bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0523",
+  "question": "Người già không có lương hưu được hỗ trợ bao nhiêu một tháng?",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0524",
+  "question": "Người khuyết tật nặng được hưởng những chế độ gì",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0525",
+  "question": "Mẹ đơn thân nuôi con có được nhà nước hỗ trợ không",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0526",
+  "question": "Trẻ mồ côi có được trợ cấp hàng tháng không",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0527",
+  "question": "hộ nghèo được vay vốn ưu đãi bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0528",
+  "question": "Con thương binh thi đại học có được cộng điểm không",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0529",
+  "question": "Cha mẹ bỏ mặc con nhỏ có bị phạt không",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0530",
+  "question": "Học sinh bị đuổi học oan thì khiếu nại sao",
+  "intent_label": "LEGAL",
+  "topic_code": "TRE_EM_AN_SINH",
+  "topic": "Trẻ em, học đường, người cao tuổi, khuyết tật",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0531",
+  "question": "Lương bao nhiêu thì phải đóng thuế thu nhập",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0532",
+  "question": "Bán hàng online doanh thu thấp có bị tính thuế không?",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0533",
+  "question": "Cho thuê phòng trọ có phải nộp thuế không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0534",
+  "question": "Bán nhà duy nhất có được miễn thuế không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0535",
+  "question": "Nuôi con nhỏ được giảm trừ thuế bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0536",
+  "question": "Buôn bán lề đường có bị phạt không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0537",
+  "question": "Bán đồ ăn tại nhà mà không có giấy phép thì phạt thế nào",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0538",
+  "question": "Chậm nộp thuế bị phạt bao nhiêu",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0539",
+  "question": "Ba mẹ cho con đất có phải đóng thuế không",
+  "intent_label": "LEGAL",
+  "topic_code": "THUE_KINH_DOANH",
+  "topic": "Nghĩa vụ thuế, kinh doanh",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0540",
+  "question": "Bị công an mời lên làm việc thì tôi có quyền có luật sư không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0541",
+  "question": "Cán bộ phường hạch sách dân thì tố cáo được không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0542",
+  "question": "Bị đánh gãy tay thì người kia có đi tù không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0543",
+  "question": "Người ta vu oan cho tôi lấy trộm đồ",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0544",
+  "question": "Công an có được tự ý khám nhà không?",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0545",
+  "question": "Nhặt được của rơi không trả có phạm tội không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0546",
+  "question": "Không có tiền thuê luật sư thì có được giúp miễn phí không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0547",
+  "question": "Bản án tòa xử rồi mà bên kia không chịu thi hành",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0548",
+  "question": "Đánh bạc ăn tiền nhỏ ngày tết có bị bắt không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0549",
+  "question": "Quyết định của ủy ban tôi thấy sai thì có kiện được không",
+  "intent_label": "LEGAL",
+  "topic_code": "HINH_SU_QUYEN",
+  "topic": "Quyền khi làm việc với cơ quan, tố tụng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0550",
+  "question": "Mới dọn tới phòng trọ, tôi cần làm giấy tạm trú ở đâu?",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0551",
+  "question": "đăng ký tạm trú cho sinh viên cần giấy tờ gì",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0552",
+  "question": "Chủ trọ muốn khai báo cho người thuê thì làm trên mạng được không",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0553",
+  "question": "Chuyển khẩu từ quê lên thành phố gồm những bước nào",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0554",
+  "question": "Nhập khẩu cho con mới sinh theo mẹ",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0555",
+  "question": "Tách hộ ra riêng cần nộp những gì",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0556",
+  "question": "Đi làm xa nhà một năm có cần khai tạm vắng không, khai ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0557",
+  "question": "Có khách ngủ lại nhà thì khai báo lưu trú bằng cách nào",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0558",
+  "question": "xin giay xac nhan cu tru o dau",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0559",
+  "question": "Giấy tạm trú hết hạn thì gia hạn sao",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0560",
+  "question": "Muốn xóa đăng ký thường trú ở chỗ cũ",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0561",
+  "question": "Bảo lãnh cha mẹ già nhập hộ khẩu về nhà con",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0562",
+  "question": "Nhà đang thuê thì có làm thủ tục thường trú được không, cần gì",
+  "intent_label": "ADMIN",
+  "topic_code": "CU_TRU",
+  "topic": "Tạm trú, thường trú, lưu trú, tạm vắng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0563",
+  "question": "Làm rớt căn cước ngoài đường, xin cấp lại sao đây",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0564",
+  "question": "Cccd hết hạn thì đi đổi chỗ nào",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0565",
+  "question": "con 14 tuổi làm căn cước cần mang gì",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0566",
+  "question": "Đặt lịch làm căn cước trên mạng thế nào",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0567",
+  "question": "Làm thẻ căn cước bao lâu thì lấy được",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0568",
+  "question": "Cài VNeID mà chưa kích hoạt, giờ kích hoạt sao",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0569",
+  "question": "Tài khoản định danh bị khóa thì mở lại ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0570",
+  "question": "Đổi số điện thoại trên VNeID phải làm gì",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0571",
+  "question": "Tích hợp bằng lái với thẻ bảo hiểm vào VNeID như thế nào",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0572",
+  "question": "Căn cước ghi sai ngày sinh, muốn chỉnh lại",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0573",
+  "question": "trẻ em dưới 6 tuổi làm căn cước được không, nộp ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0574",
+  "question": "Làm căn cước ở tỉnh khác nơi thường trú được không",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0575",
+  "question": "quên mật khẩu vneid thì lấy lại kiểu gì",
+  "intent_label": "ADMIN",
+  "topic_code": "CAN_CUOC_VNEID",
+  "topic": "Căn cước, định danh điện tử",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0576",
+  "question": "Muốn đi Thái Lan thì làm passport ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0577",
+  "question": "Nộp hồ sơ hộ chiếu trên mạng gồm mấy bước",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0578",
+  "question": "Hộ chiếu hết hạn xin cấp mới cần gì",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0579",
+  "question": "Làm hộ chiếu cho bé 2 tuổi",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0580",
+  "question": "mất hộ chiếu khi đang ở nước ngoài thì báo ai",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0581",
+  "question": "Lệ phí cấp hộ chiếu là bao nhiêu",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0582",
+  "question": "Làm hộ chiếu nhanh trong tuần có được không",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0583",
+  "question": "chup hinh lam ho chieu can nen mau gi",
+  "intent_label": "ADMIN",
+  "topic_code": "HO_CHIEU_XUAT_NHAP_CANH",
+  "topic": "Hộ chiếu",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0584",
+  "question": "Đăng ký khai sinh trễ hạn thì làm sao",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0585",
+  "question": "Vợ sinh ở bệnh viện thành phố, làm khai sinh ở quê được không",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0586",
+  "question": "khai sinh cho con khi ba mẹ chưa cưới cần giấy gì",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0587",
+  "question": "Xin bản sao giấy khai sinh ở nơi khác được không",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0588",
+  "question": "Đổi tên cho con trong giấy khai sinh cần thủ tục gì",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0589",
+  "question": "Ông nội mất ở nhà, đi báo tử ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0590",
+  "question": "Giấy khai tử làm mất mấy ngày",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0591",
+  "question": "Làm giấy chứng tử cho người mất tại bệnh viện",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0592",
+  "question": "Khai sinh kèm thẻ bảo hiểm cho bé làm chung một lần được không",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0593",
+  "question": "Bổ sung tên cha vào khai sinh của con",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0594",
+  "question": "cai chinh ho tich nop o dau",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0595",
+  "question": "Mất giấy khai sinh bản chính xin lại thế nào",
+  "intent_label": "ADMIN",
+  "topic_code": "KHAI_SINH_KHAI_TU",
+  "topic": "Khai sinh, khai tử, cải chính",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0596",
+  "question": "Đi đăng ký kết hôn cần mang giấy tờ gì",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0597",
+  "question": "Đăng ký kết hôn ở phường của vợ hay của chồng",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0598",
+  "question": "Lấy chồng Hàn Quốc thì làm hồ sơ ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0599",
+  "question": "Giấy chứng nhận tình trạng hôn nhân xin ở phường nào",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0600",
+  "question": "Nộp đơn ly hôn ở đâu khi chồng ở tỉnh khác",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0601",
+  "question": "hồ sơ ly hôn thuận tình gồm những gì",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0602",
+  "question": "Án phí ly hôn là bao nhiêu",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0603",
+  "question": "Ly hôn xong muốn xin trích lục bản án",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0604",
+  "question": "Mất giấy đăng ký kết hôn thì xin bản sao chỗ nào",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0605",
+  "question": "thu tuc ket hon co can kham suc khoe khong",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0606",
+  "question": "Từng ly hôn rồi giờ đăng ký kết hôn lại cần gì",
+  "intent_label": "ADMIN",
+  "topic_code": "KET_HON_LY_HON",
+  "topic": "Kết hôn, độc thân, đơn ly hôn",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0607",
+  "question": "Làm sổ đỏ lần đầu cần chuẩn bị hồ sơ gì",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0608",
+  "question": "Sang tên nhà đất cho con thì ra công chứng trước hay ra văn phòng đất đai trước",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0609",
+  "question": "Mất sổ đỏ xin cấp lại thủ tục sao",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0610",
+  "question": "Tách thửa đất cho hai đứa con nộp hồ sơ ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0611",
+  "question": "Chuyển đất vườn sang đất ở thì làm đơn gì",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0612",
+  "question": "Xin giấy phép xây nhà cấp 4 cần bản vẽ không",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0613",
+  "question": "Sửa nhà có cần xin phép không, xin ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0614",
+  "question": "Xóa thế chấp sổ hồng sau khi trả hết nợ ngân hàng",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0615",
+  "question": "Kiểm tra đất có dính quy hoạch ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0616",
+  "question": "Khai nhận di sản ở phòng công chứng cần giấy tờ gì",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0617",
+  "question": "lam so hong chung cu mat bao lau",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0618",
+  "question": "Đổi sổ đỏ cũ sang mẫu mới",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0619",
+  "question": "Hoàn công nhà xong nộp giấy tờ ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "NHA_DAT_XAY_DUNG",
+  "topic": "Sổ đỏ, sang tên, giấy phép xây dựng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0620",
+  "question": "Mua xe máy mới đi đăng ký biển số ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0621",
+  "question": "Sang tên xe máy khác tỉnh cần gì",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0622",
+  "question": "Mất cà vẹt xe làm lại thế nào",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0623",
+  "question": "Đổi bằng lái xe máy sang thẻ nhựa làm online được không",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0624",
+  "question": "Mất bằng lái có phải thi lại không, nộp hồ sơ ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0625",
+  "question": "Thi bằng A1 cần giấy khám sức khỏe không",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0626",
+  "question": "Đóng phạt nguội trên mạng ra sao",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0627",
+  "question": "Rút hồ sơ gốc xe ô tô",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0628",
+  "question": "xe cho tặng thì làm giấy tờ sao",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0629",
+  "question": "Đăng kiểm xe ô tô cần mang giấy gì",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0630",
+  "question": "Tra cứu phạt nguội xe của tôi ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0631",
+  "question": "chuyển bằng lái nước ngoài sang bằng việt nam",
+  "intent_label": "ADMIN",
+  "topic_code": "XE_BANG_LAI",
+  "topic": "Đăng ký xe, bằng lái",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0632",
+  "question": "Mở quán ăn nhỏ ở nhà cần đăng ký gì ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0633",
+  "question": "Đăng ký hộ kinh doanh online như thế nào",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0634",
+  "question": "Tạm ngưng kinh doanh phải nộp đơn cho ai",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0635",
+  "question": "Đăng ký mã số thuế cá nhân lần đầu",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0636",
+  "question": "Quyết toán thuế thu nhập tự làm trên mạng sao",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0637",
+  "question": "Xin giấy an toàn vệ sinh thực phẩm cho quán cơm",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0638",
+  "question": "Đóng mã số thuế hộ kinh doanh khi nghỉ bán",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0639",
+  "question": "Thay đổi địa chỉ hộ kinh doanh",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0640",
+  "question": "Làm hồ sơ hoàn thuế thu nhập cá nhân cần gì",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0641",
+  "question": "Muốn bán rượu lẻ thì xin giấy phép ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0642",
+  "question": "dang ky nguoi phu thuoc nop giay to gi",
+  "intent_label": "ADMIN",
+  "topic_code": "KINH_DOANH_THUE",
+  "topic": "Mở hộ kinh doanh, mã số thuế",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0643",
+  "question": "Nộp hồ sơ hưởng trợ cấp thất nghiệp ở trung tâm nào",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0644",
+  "question": "Chốt sổ bảo hiểm xã hội sau khi nghỉ việc làm sao",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0645",
+  "question": "Làm hồ sơ nhận tiền thai sản cần giấy gì",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0646",
+  "question": "Mất thẻ bảo hiểm y tế xin lại ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0647",
+  "question": "Mua bảo hiểm y tế cho cả nhà đăng ký chỗ nào",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0648",
+  "question": "Đổi nơi khám chữa bệnh ban đầu trên thẻ bhyt",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0649",
+  "question": "Rút bhxh một lần nộp hồ sơ ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0650",
+  "question": "Gộp hai sổ bảo hiểm xã hội",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0651",
+  "question": "Đăng ký VssID bằng cách nào",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0652",
+  "question": "Khai báo tìm việc hàng tháng khi lãnh thất nghiệp làm online được không",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0653",
+  "question": "Hồ sơ xin tiền tử tuất",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0654",
+  "question": "làm giấy chuyển viện có bảo hiểm thì xin ai",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0655",
+  "question": "Tra cứu quá trình đóng bảo hiểm của mình ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "BAO_HIEM_HO_SO",
+  "topic": "Hồ sơ BHXH, BHYT, thất nghiệp",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0656",
+  "question": "Làm đơn xin trợ cấp cho người cao tuổi nộp ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0657",
+  "question": "Xin giấy xác nhận hộ nghèo",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0658",
+  "question": "Giám định mức độ khuyết tật cho con thì tới đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0659",
+  "question": "Làm hồ sơ hưởng tiền mai táng cho ông ngoại",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0660",
+  "question": "Xin xác nhận người có công cần giấy tờ gì",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0661",
+  "question": "Đăng ký mua nhà ở xã hội nộp hồ sơ chỗ nào",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0662",
+  "question": "Xin hỗ trợ sau bão lụt thì nộp đơn cho ai",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0663",
+  "question": "lam the nguoi khuyet tat can gi",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0664",
+  "question": "Hồ sơ xin nhận con nuôi gồm những gì",
+  "intent_label": "ADMIN",
+  "topic_code": "TRO_CAP_XA_HOI",
+  "topic": "Đơn hưởng trợ cấp, hộ nghèo, khuyết tật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0665",
+  "question": "Nộp hồ sơ vào lớp 1 cho con cần gì",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0666",
+  "question": "Chuyển trường cấp 2 giữa năm thì xin ai",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0667",
+  "question": "Mất bằng tốt nghiệp cấp 3 xin bản sao ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0668",
+  "question": "Đăng ký tuyển sinh đầu cấp trên mạng thế nào",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0669",
+  "question": "Xin miễn giảm học phí cho con nộp giấy gì",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0670",
+  "question": "Bảo lưu kết quả đại học một năm làm đơn sao",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0671",
+  "question": "Công nhận bằng nước ngoài tại Việt Nam",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0672",
+  "question": "xin hoc ba goc de chuyen truong",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0673",
+  "question": "Con tạm trú có xin học trường gần nhà được không, hồ sơ gồm gì",
+  "intent_label": "ADMIN",
+  "topic_code": "GIAO_DUC",
+  "topic": "Nhập học, chuyển trường, văn bằng",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0674",
+  "question": "Xin lý lịch tư pháp số 2 ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0675",
+  "question": "Làm lý lịch tư pháp online mấy ngày có",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0676",
+  "question": "Sao y chứng thực giấy tờ ra phường hay phòng công chứng",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0677",
+  "question": "Xác nhận sơ yếu lý lịch ở nơi tạm trú được không",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0678",
+  "question": "Làm giấy ủy quyền cho em đi nhận hồ sơ giùm",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0679",
+  "question": "Viết đơn khiếu nại gửi cho cơ quan nào",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0680",
+  "question": "Làm đơn tố cáo người ta thì nộp ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0681",
+  "question": "Tạo tài khoản dịch vụ công quốc gia",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0682",
+  "question": "Theo dõi hồ sơ đã nộp trên cổng dịch vụ công",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0683",
+  "question": "Hồ sơ nộp quá ngày hẹn chưa có kết quả thì hỏi ai",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0684",
+  "question": "Khởi kiện đòi nợ thì nộp đơn ở tòa nào",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0685",
+  "question": "Nộp lệ phí trực tuyến bị lỗi, tiền trừ rồi mà hồ sơ chưa ghi nhận",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0686",
+  "question": "Phản ánh ổ gà đường hư thì gửi ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0687",
+  "question": "xin cấp lại giấy tờ bị cháy mất hết",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0688",
+  "question": "Sau sáp nhập tỉnh thì có phải đổi giấy tờ không",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0689",
+  "question": "Giờ không còn công an huyện thì nộp giấy tờ ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0690",
+  "question": "Công an phường hẹn lên lấy căn cước, cần mang theo gì",
+  "intent_label": "ADMIN",
+  "topic_code": "LY_LICH_CONG_CHUNG_KHAC",
+  "topic": "Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0691",
+  "question": "Đăng ký tài khoản cổng dịch vụ công bằng số điện thoại",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0692",
+  "question": "Tài khoản VNeID không nhận được mã kích hoạt thì liên hệ đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0693",
+  "question": "Nộp tiền sử dụng đất qua ngân hàng nào",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0694",
+  "question": "Đổi tài khoản nhận lương hưu sang ngân hàng khác",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0695",
+  "question": "Đăng ký nhận trợ cấp qua tài khoản ngân hàng",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0696",
+  "question": "Tra cứu mã số bảo hiểm xã hội trên trang nào",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 2
+ },
+ {
+  "id": "GS2-0697",
+  "question": "Trang web chính thức để nộp phạt giao thông là trang nào",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 3
+ },
+ {
+  "id": "GS2-0698",
+  "question": "Đóng bảo hiểm y tế hộ gia đình qua điện thoại",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 4
+ },
+ {
+  "id": "GS2-0699",
+  "question": "Xác nhận số dư để xin visa thì xin giấy ở đâu",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 0
+ },
+ {
+  "id": "GS2-0700",
+  "question": "Muốn tách sổ cho em trai thì ra văn phòng nào",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 1
+ },
+ {
+  "id": "GS2-0701",
+  "question": "Làm giấy tặng cho đất cho cháu ở phòng công chứng",
+  "intent_label": "ADMIN",
+  "topic_code": "DE_NHAM",
+  "topic": "Có từ \"tài khoản\", \"đường dẫn\", \"số điện thoại\", \"tiền\" nhưng là thủ tục thật",
+  "fold": 2
+ }
+]
