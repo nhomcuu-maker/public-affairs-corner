@@ -38,8 +38,61 @@
     return catalogPromise;
   }
 
+  const ABBREV = [
+    ['bhyt', 'bao hiem y te'],
+    ['bhxh', 'bao hiem xa hoi'],
+    ['bhtn', 'bao hiem that nghiep'],
+    ['cccd', 'can cuoc cong dan'],
+    ['cmnd', 'chung minh nhan dan'],
+    ['vneid', 'dinh danh dien tu'],
+  ];
+
+  function expandQuery(raw) {
+    let q = normalize(raw);
+    for (const [shortForm, fullForm] of ABBREV) {
+      if (q === shortForm || q.split(/\s+/).includes(shortForm)) {
+        q = q + ' ' + fullForm;
+      } else if (q.includes(fullForm)) {
+        q = q + ' ' + shortForm;
+      }
+    }
+    return q.trim();
+  }
+
+  async function loadDbSearch(query) {
+    try {
+      const res = await fetch('/api/search?q=' + encodeURIComponent(query) + '&limit=8', { cache: 'no-store' });
+      if (!res.ok) return [];
+      const data = await res.json().catch(() => null);
+      const list = [...(data?.results || []), ...(data?.related || [])];
+      return list.map(r => {
+        const page = r.domainCode === 'SCAM'
+          ? './canh-bao-lua-dao.html?bai=' + encodeURIComponent(r.businessCode || '')
+          : r.domainCode === 'ADMIN'
+            ? './thu-tuc-hanh-chinh.html?q=' + encodeURIComponent(r.businessCode || r.title || '')
+            : './phap-luat-quyen-loi.html?q=' + encodeURIComponent(r.businessCode || r.title || '');
+        return {
+          title: r.title,
+          topic: r.domainCode === 'SCAM' ? 'Cảnh báo lừa đảo' : r.domainCode === 'ADMIN' ? 'Thủ tục hành chính' : 'Pháp luật & quyền lợi',
+          description: r.summary || '',
+          documentCode: r.businessCode || '',
+          url: page,
+          origin: 'published_db',
+          domainCode: r.domainCode,
+          _score: 500,
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
   function safeUrl(value) {
     const url = String(value || '');
+
+    if (/^\.\/(?:phap-luat-quyen-loi|thu-tuc-hanh-chinh|canh-bao-lua-dao)\.html\?/.test(url)) {
+      return url;
+    }
 
     if (/^\/library-files\/[A-Za-z0-9_-]+\.pdf$/.test(url)) {
       return url;
@@ -99,32 +152,32 @@
     more.href = '/thu-vien.html?q=' + encodeURIComponent(query);
 
     try {
-      const items = await loadCatalog();
+      const [dbMatches, items] = await Promise.all([loadDbSearch(query), loadCatalog()]);
       if (current !== serial) return;
 
-      const words = normalize(query).split(/\s+/).filter(Boolean);
+      const phrase = normalize(query);
+      const expanded = expandQuery(query);
+      const words = expanded.split(/\s+/).filter(Boolean);
       const unique = new Set();
 
-      const matches = items
+      const catalogMatches = items
         .map(item => {
           const url = safeUrl(item.url);
           if (!url) return null;
 
           const title = normalize(item.title);
           const topic = normalize(item.topic);
-          const description = normalize(item.description || item.excerpt);
+          const description = normalize(item.description || item.excerpt || item.searchText);
           const code = normalize(item.documentCode);
-
-          const phrase = normalize(query);
-          const words = phrase.split(/\s+/).filter(Boolean);
 
           let score = 0;
 
           if (title.includes(phrase)) score += 100;
           if (title.includes('bo luat lao dong') && phrase === 'luat lao dong') score += 100;
-          if (words.every(w => title.includes(w))) score += 60;
+          if (words.length && words.every(w => title.includes(w))) score += 60;
           if (topic.includes(phrase)) score += 30;
-          if (description.includes(phrase)) score += 10;
+          if (description.includes(phrase)) score += 20;
+          if (words.length && words.every(w => (title + ' ' + description).includes(w))) score += 15;
           if (code.includes(phrase)) score += 80;
 
           if (score === 0) return null;
@@ -132,7 +185,9 @@
           return { ...item, _score: score };
         })
         .filter(Boolean)
-        .sort((a, b) => b._score - a._score)
+        .sort((a, b) => b._score - a._score);
+
+      const matches = [...dbMatches, ...catalogMatches]
         .filter(item => {
           const key = item.documentCode
             ? normalize(item.documentCode)
@@ -142,7 +197,7 @@
           unique.add(key);
           return true;
         });
-      status.textContent = `Tìm thấy ${matches.length} văn bản tham khảo phù hợp.`;
+      status.textContent = `Tìm thấy ${matches.length} tài liệu & nội dung phù hợp.`;
 
       if (!matches.length) {
         list.append(create('p', 'gds-muted',
@@ -163,23 +218,29 @@
           '',
           (item.topic || 'Chưa phân loại') +
           ' · ' +
-          (item.origin === 'official_rss'
-            ? 'Nguồn Công báo'
-            : 'Tài liệu tham khảo')
+          (item.origin === 'published_db'
+            ? 'Nội dung đã công bố'
+            : item.origin === 'official_rss'
+              ? 'Nguồn Công báo'
+              : 'Tài liệu tham khảo')
         );
 
         const link = create(
           'a',
           'gds-dev-link',
-          item.origin === 'official_rss'
-            ? 'Xem nguồn Công báo ↗'
-            : 'Xem tài liệu ↗'
+          item.origin === 'published_db'
+            ? 'Xem bài viết đã công bố →'
+            : item.origin === 'official_rss'
+              ? 'Xem nguồn Công báo ↗'
+              : 'Xem tài liệu ↗'
         );
 
         link.href = safeUrl(item.url);
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.referrerPolicy = 'no-referrer';
+        if (item.origin !== 'published_db') {
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.referrerPolicy = 'no-referrer';
+        }
 
         card.append(meta, link);
         list.append(card);
