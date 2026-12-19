@@ -26,5 +26,38 @@ let searchCalls=0;const svc=new service.AssistantService({search:async()=>{searc
  const unrelated=triage.financialEmergencyFirstAid('tôi đi làm hộ chiếu',h);
  assert.equal(unrelated,null);
  assert.equal(searchCalls,0,'Time critical first-aid must not wait for SQL');
+ // Đã chuyển tiền cho kẻ gian: gọi ngân hàng phải là bước đầu tiên, rồi bằng chứng, rồi công an.
+ for(const [q,history] of [
+  ['Tôi vừa chuyển 20 triệu cho kẻ giả danh công an, giờ làm gì?',[]],
+  ['lỡ chuyển khoản cho lừa đảo',[]],
+  ['Mẹ tôi đã gửi tiền cho bọn lừa đảo hôm qua',[]],
+  ['Người ta gọi nói con tôi cấp cứu, tôi đã chuyển 20 triệu rồi',[]],
+  ['tôi vừa chuyển 5 triệu rồi',['Có người giả danh công an gọi cho tôi']],
+ ]){
+  const r=await svc.ask({question:q,history},false);
+  assert.equal(r.status,'SAFETY_GUIDANCE',q);assert.equal(r.urgentSafety,true,q);
+  assert.match(r.answer.nextSteps[0],/^GỌI NGAY tổng đài chính thức/,q);
+  assert.match(r.answer.nextSteps[0],/tra soát/,q);assert.match(r.answer.nextSteps[0],/phong tỏa/,q);
+  assert.match(r.answer.nextSteps[1],/biên lai/,q);assert.match(r.answer.nextSteps[2],/công an/i,q);
+  assert.match(r.answer.summary,/không chắc/i,q);
+ }
+ // Chưa chuyển tiền: khuyên đừng chuyển và tự gọi xác minh, không nói như đã mất tiền.
+ for(const q of ['Có người gọi bảo con tôi cấp cứu cần chuyển tiền gấp','số lạ nhắn tin nói ba tôi bị tai nạn kêu chuyển khoản viện phí','Có người gọi bảo con tôi cấp cứu cần chuyển tiền, tôi chưa chuyển']){
+  const r=await svc.ask({question:q},false);
+  assert.equal(r.status,'SAFETY_GUIDANCE',q);
+  const text=JSON.stringify(r.answer);
+  assert.doesNotMatch(text,/đã mất|tra soát/i,q);
+  assert.match(r.answer.nextSteps[0],/^Đừng chuyển tiền/,q);assert.match(text,/nhà trường|bệnh viện/,q);
+ }
+ // Giao dịch bình thường, chưa chuyển, hoặc tiền đi chiều ngược lại: không phải khẩn cấp.
+ for(const q of ['chuyển tiền đặt cọc mua nhà cần lưu ý gì','Kẻ giả danh công an đòi 20 triệu nhưng tôi chưa chuyển','Tôi vừa chuyển nhà, có người giả danh công an tới hỏi','Con tôi cấp cứu ở bệnh viện thì bảo hiểm trả bao nhiêu','Tôi vừa chuyển khoản tiền học phí cho trường'])
+  assert.equal(triage.financialEmergencyFirstAid(q),null,q);
+ assert.equal(triage.shouldClarifyScam('chuyển tiền đặt cọc mua nhà cần lưu ý gì'),null);
+ assert.equal(search.analyze('chuyển tiền đặt cọc mua nhà cần lưu ý gì').urgentSafety,false);
+ // Có dấu hiệu ép hoặc lừa thì vẫn phải cảnh báo dù có từ "đặt cọc".
+ assert.equal(search.analyze('Họ yêu cầu chuyển tiền đặt cọc mua nhà gấp cần lưu ý gì').urgentSafety,true);
+ assert.equal(triage.shouldClarifyScam('tôi bị lừa chuyển tiền đặt cọc mua nhà'),'scam');
+ assert.doesNotMatch(triage.scamClarification('người lạ bảo chuyển tiền','scam',false).summary,/đã mất/);
+ assert.equal(searchCalls,0,'Time critical first-aid must not wait for SQL');
  console.log('FINANCIAL EMERGENCY: PASS (wallet lost money, OTP follow-up, account lock, no false citations)');
 })().catch(e=>{console.error(e);process.exitCode=1});
