@@ -29,11 +29,11 @@ async function main() {
     const user = userRes.rows[0];
     await pool.query(
       `INSERT INTO user_role (user_id, role_id, assigned_at)
-       SELECT $1, r.id, NOW() FROM role r WHERE r.role_code IN ('admin', 'reviewer', 'editor', 'publisher')
+       SELECT $1, r.id, NOW() FROM role r WHERE r.role_code IN ('admin', 'author', 'editor', 'reviewer', 'publisher')
        ON CONFLICT (user_id, role_id) DO NOTHING;`,
       [user.id]
     );
-    console.log(`Đã cấp quyền admin (admin, reviewer, editor, publisher) cho ${user.email} (id=${user.id}).`);
+    console.log(`Đã cấp full quyền admin (admin, author, editor, reviewer, publisher) cho ${user.email} (id=${user.id}).`);
   } finally {
     await pool.end();
   }
