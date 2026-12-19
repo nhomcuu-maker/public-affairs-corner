@@ -28,7 +28,7 @@ async function main() {
     }
     const user = userRes.rows[0];
     await pool.query(
-      `INSERT INTO user_role (user_id, role_id, assigned_at)
+      `INSERT INTO user_role (user_id, role_id, granted_at)
        SELECT $1, r.id, NOW() FROM role r WHERE r.role_code IN ('admin', 'author', 'editor', 'reviewer', 'publisher')
        ON CONFLICT (user_id, role_id) DO NOTHING;`,
       [user.id]

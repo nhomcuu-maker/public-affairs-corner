@@ -3,7 +3,7 @@ INSERT INTO role (role_code, role_name)
 VALUES ('admin', 'Quản trị viên hệ thống')
 ON CONFLICT (role_code) DO NOTHING;
 
-INSERT INTO user_role (user_id, role_id, assigned_at)
+INSERT INTO user_role (user_id, role_id, granted_at)
 SELECT u.id, r.id, NOW()
 FROM app_user u
 JOIN role r ON r.role_code IN ('admin', 'author', 'editor', 'reviewer', 'publisher')
