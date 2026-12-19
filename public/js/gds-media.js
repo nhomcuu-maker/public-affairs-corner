@@ -522,12 +522,15 @@
 
     figure.appendChild(img);
 
-    if (opts.badgeText !== false) {
+    if (typeof opts.badgeText === 'string' && opts.badgeText) {
       const badge = document.createElement('span');
       badge.className = 'gds-media-badge' + (media?.isIllustration === false ? ' is-original' : '');
-      badge.textContent = typeof opts.badgeText === 'string'
-        ? opts.badgeText
-        : (media?.isIllustration === false ? 'Ảnh tài liệu' : 'Ảnh minh họa');
+      badge.textContent = opts.badgeText;
+      figure.appendChild(badge);
+    } else if (opts.badgeText !== false && media?.isIllustration === false) {
+      const badge = document.createElement('span');
+      badge.className = 'gds-media-badge is-original';
+      badge.textContent = 'Ảnh tài liệu';
       figure.appendChild(badge);
     }
 
