@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Phản hồi và góp ý | Góc Dân Sinh</title>
 <meta name="description" content="Gửi góp ý, báo nội dung sai và tra cứu kết quả phản hồi trên Góc Dân Sinh.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/ho-tro.css">
   <script defer src="./js/gds-i18n.js?v=20261219"></script>
-    <link rel="stylesheet" href="./css/gds-fonts.css">
+  <meta property="og:title" content="Phản hồi & Góp ý — Góc Dân Sinh">
+  <meta property="og:description" content="Gửi phản ánh nội dung sai, báo thủ đoạn lừa đảo mới hoặc đề xuất chủ đề qua mã theo dõi ẩn danh.">
 </head>
 <body>
 <a class="skip" href="#noi-dung">Bỏ qua, tới nội dung chính</a>
@@ -34,17 +38,17 @@
   </select>
 
   <label for="subject">Tiêu đề <small>(3–150 ký tự)</small></label>
-  <input type="text" id="subject" name="subject" maxlength="150" required autocomplete="off">
+  <input type="text" id="subject" name="subject" maxlength="150" required autocomplete="off" aria-label="subject">
 
   <label for="message">Nội dung <small>(10–2000 ký tự)</small></label>
   <textarea id="message" name="message" maxlength="2000" required aria-describedby="dem"></textarea>
   <span class="count" id="dem">0 / 2000</span>
 
   <label for="email">Email nhận phản hồi <small>(không bắt buộc)</small></label>
-  <input type="email" id="email" name="email" maxlength="254" autocomplete="email" inputmode="email">
+  <input type="email" id="email" name="email" maxlength="254" autocomplete="email" inputmode="email" aria-label="email">
 
   <p id="bai-lien-quan" hidden></p>
-  <div class="hp" aria-hidden="true"><label for="website">Để trống</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+  <div class="hp" aria-hidden="true"><label for="website">Để trống</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-label="website"></div>
 
   <button type="submit" id="nut-gui">Gửi góp ý</button>
   <div class="msg" id="kq-gui" role="status" aria-live="polite" tabindex="-1"></div>
@@ -53,7 +57,7 @@
 <h2 id="tra-cuu">Tra cứu kết quả góp ý</h2>
 <form id="form-tra" novalidate>
   <label for="ma">Mã theo dõi <small>(ví dụ PH-ABCD-EFGH-JKMN)</small></label>
-  <input type="text" id="ma" name="ma" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+  <input type="text" id="ma" name="ma" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-label="ma">
   <button type="submit" id="nut-tra">Tra cứu</button>
   <div class="msg" id="kq-tra" role="status" aria-live="polite" tabindex="-1"></div>
 </form>
@@ -64,7 +68,7 @@
 <footer><div class="foot-in">
   <span>© Góc Dân Sinh. Cập nhật lần cuối: 18/12/2026.</span>
   <nav aria-label="Liên kết chân trang"><a href="gioi-thieu.html">Giới thiệu</a><a href="ho-tro.html">Hỗ trợ</a><a href="phan-hoi.html">Phản hồi và góp ý</a><a href="dieu-khoan-su-dung.html">Điều khoản</a><a href="chinh-sach-bao-mat.html">Bảo mật</a></nav>
-</div></footer>
+</div><p style="margin:6px 0 0;font-size:12px;opacity:.85;">Thông tin chỉ để tham khảo, không thay thế tư vấn pháp lý hoặc cơ quan có thẩm quyền.</p></footer>
 <script>
 /* ĐỔI 2 ĐƯỜNG DẪN NÀY cho khớp backend của bạn (xem README, mục "Hợp đồng API"). */
 var API = { gui: "/api/feedback", tra: "/api/feedback/track" };

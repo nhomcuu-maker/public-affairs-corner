@@ -107,9 +107,13 @@ export class AssistantService {
     const all = [...result.results, ...result.related];
     const excerpts = await this.search.excerptsForAssistant(all, staff);
     const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
-    for (const item of all as Array<{ businessCode?: string; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
-      if (item.businessCode && Array.isArray(item.amendments) && item.amendments.length) {
-        amendByCode.set(item.businessCode, item.amendments);
+    const metaByCode = new Map<string, { reviewTrack?: string | null; approvedByEmail?: string | null }>();
+    for (const item of all as Array<{ businessCode?: string; reviewTrack?: string | null; approvedByEmail?: string | null; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
+      if (item.businessCode) {
+        metaByCode.set(item.businessCode, { reviewTrack: item.reviewTrack, approvedByEmail: item.approvedByEmail });
+        if (Array.isArray(item.amendments) && item.amendments.length) {
+          amendByCode.set(item.businessCode, item.amendments);
+        }
       }
     }
     const sqlEvidence = evidenceFromSearch(result, excerpts, staff)
@@ -118,7 +122,16 @@ export class AssistantService {
       .filter(e => !rescued || evidenceMatchesQuestion(contextualQuestion, { ...e, sourceStatus: 'reference_not_verified_in_sql' }))
       .map(e => {
         const ams = amendByCode.get(e.businessCode);
-        const reviewLabel: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' = e.domain === 'ADMIN' ? 'Phê duyệt nhanh' : 'Đã kiểm duyệt';
+        const meta = metaByCode.get(e.businessCode);
+        const isSeedApprover = Boolean(meta?.approvedByEmail && /^seed-.*@gocdansinh\.local$/i.test(meta.approvedByEmail));
+        const reviewLabel: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' | 'Nguồn chính thống – chưa có người đối chiếu' =
+          isSeedApprover
+            ? 'Nguồn chính thống – chưa có người đối chiếu'
+            : (meta?.reviewTrack === 'nhanh' || meta?.reviewTrack === 'fast_track')
+              ? 'Phê duyệt nhanh'
+              : (meta?.reviewTrack === 'xac_minh' || meta?.reviewTrack === 'verify_track')
+                ? 'Đã kiểm duyệt'
+                : (e.domain === 'ADMIN' ? 'Phê duyệt nhanh' : 'Đã kiểm duyệt');
         if (!ams?.length) return { ...e, reviewLabel };
         const note = ' [Đã sửa đổi một phần — trích kèm: ' + ams.map(a => `${a.documentNumber} (${a.relationKind})`).join('; ') + ']';
         return { ...e, reviewLabel, amendments: ams, summary: e.summary + note, excerpt: (e.excerpt || e.summary) + note };
