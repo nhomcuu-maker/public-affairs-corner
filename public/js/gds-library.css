@@ -1,5 +1,5 @@
 /* Organized document browser, accessible and consistent on all three pages */
-.gds-lib-organized{max-width:1160px;margin:0 auto;padding:0;background:transparent;border:0;box-shadow:none;color:#193249;font:14px/1.5 system-ui,-apple-system,sans-serif}
+.gds-lib-organized{max-width:1160px;margin:0 auto;padding:0;background:transparent;border:0;box-shadow:none;color:#193249;font:14px/1.5 'Geist',system-ui,-apple-system,sans-serif}
 .gds-lib-header{margin-bottom:18px}.gds-lib-header h2{margin:0 0 7px;font-size:clamp(19px,2vw,23px);font-weight:800;color:#1b3659}
 .gds-lib-subtitle{margin:0;color:#5e7188}.gds-lib-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:14px;margin-bottom:16px}
 .gds-lib-controls label{display:block;font-size:12px;font-weight:750;color:#29435f;margin-bottom:7px}
