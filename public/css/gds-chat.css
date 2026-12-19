@@ -1,5 +1,5 @@
 /* Góc Dân Sinh — shared chat UI. Scoped to avoid changing legacy page styles. */
-.gds-chat,.gds-chat-launch{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;box-sizing:border-box}
+.gds-chat,.gds-chat-launch{font-family:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box}
 .gds-chat *,.gds-chat *::before,.gds-chat *::after{box-sizing:border-box}
 .gds-chat{color:#19354a;background:#fff;border:1px solid #d8e5eb;border-radius:20px;box-shadow:0 16px 44px #17374a22;display:flex;flex-direction:column;overflow:hidden;text-align:left;min-width:0}
 .gds-chat[hidden]{display:none!important}
@@ -61,7 +61,7 @@
 .gds-chat-launch:hover{background:#0d5754}
 .gds-chat-launch[aria-expanded="true"]{display:none}
 .gds-chat button:focus-visible,.gds-chat textarea:focus-visible,.gds-chat-launch:focus-visible{outline:3px solid #83c9e4!important;outline-offset:2px!important}
-.gds-chat-page{margin:0;background:#f4f7fa;color:#19354a;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
+.gds-chat-page{margin:0;background:#f4f7fa;color:#19354a;font-family:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif}
 .gds-chat-page-header{background:#126c68;color:#fff;padding:18px clamp(18px,6vw,65px);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;align-items:center}
 .gds-chat-page-header a{color:#fff;text-decoration:none;font-weight:650}
 .gds-chat-page-main{max-width:940px;margin:26px auto 60px;padding:0 17px}

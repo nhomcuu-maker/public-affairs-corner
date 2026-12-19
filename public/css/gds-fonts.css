@@ -1,0 +1,56 @@
+/* Goc Dan Sinh — Local Geist font (v1.10.0) */
+
+@font-face {
+  font-family: 'Geist';
+  src: url('../geist-font-v1.10.0/geist-font/Geist/webfonts/Geist%5Bwght%5D.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('../geist-font-v1.10.0/geist-font/Geist/webfonts/Geist-Italic%5Bwght%5D.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../geist-font-v1.10.0/geist-font/GeistMono/webfonts/GeistMono%5Bwght%5D.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../geist-font-v1.10.0/geist-font/GeistMono/webfonts/GeistMono-Italic%5Bwght%5D.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea,
+optgroup {
+  font-family: var(--font-sans);
+}
+
+code,
+pre,
+kbd,
+samp,
+.mono {
+  font-family: var(--font-mono);
+}
