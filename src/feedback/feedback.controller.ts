@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, HttpStatus, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, HttpStatus, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request,Response } from 'express';
 import { AdminGuard } from '../admin/admin.guard';
 import { AuthService } from '../auth/auth.service';
@@ -25,6 +25,21 @@ export class FeedbackController {
   @Post('feedback')
   submit(@Body() body:unknown,@Req() req:Request,@Res({passthrough:true}) res:Response){security(req,res);limit(req);return this.service.submit(body);}
 }
+@Controller('api/feedback')
+export class PublicFeedbackController {
+  constructor(private readonly service: FeedbackService) {}
+  @Post()
+  submit(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    security(req, res); limit(req);
+    return this.service.submitPublicFeedback(body);
+  }
+  @Post('track')
+  track(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    security(req, res); limit(req);
+    return this.service.trackPublicFeedback(body);
+  }
+}
+
 @Controller('api/admin/feedback')
 @UseGuards(AdminGuard)
 export class FeedbackAdminController {
@@ -35,6 +50,18 @@ export class FeedbackAdminController {
     const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
     if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem phản hồi.');
     return this.service.overview();
+  }
+  @Get('public')
+  listPublic(@Query('status') status: string | undefined, @Query('kind') kind: string | undefined, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    const actor = (req as Request & { gdsActor?: { roles?: string[] } }).gdsActor;
+    if (actor && !actor.roles?.some(r => r === 'reviewer' || r === 'admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem góp ý người dùng.');
+    return this.service.listPublicFeedback(status, kind);
+  }
+  @Post('public/:id/reply')
+  async replyPublic(@Param('id') id: string, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    security(req, res);
+    return this.service.replyPublicFeedback(id, body, await this.auth.profile(token(req)));
   }
   @Post(':id/review')
   async review(@Param('id') id:string,@Req() req:Request,@Res({passthrough:true}) res:Response){
