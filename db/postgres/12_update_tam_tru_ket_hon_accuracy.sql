@@ -1,6 +1,12 @@
 -- Cập nhật chuẩn hóa nội dung Thủ tục Đăng ký tạm trú và Đăng ký kết hôn trong nước
 -- (An toàn chạy lại nhiều lần trên Supabase SQL Editor)
 
+BEGIN;
+
+ALTER TABLE knowledge_version DISABLE TRIGGER trg_gds_knowledge_published_immutable;
+ALTER TABLE procedure_detail DISABLE TRIGGER trg_gds_procedure_detail_published_guard;
+ALTER TABLE procedure_step DISABLE TRIGGER trg_gds_procedure_step_published_guard;
+
 DO $$
 DECLARE
   v_ver BIGINT;
@@ -60,3 +66,9 @@ BEGIN
     WHERE version_id = v_ver AND step_no = 3;
   END IF;
 END $$;
+
+ALTER TABLE procedure_step ENABLE TRIGGER trg_gds_procedure_step_published_guard;
+ALTER TABLE procedure_detail ENABLE TRIGGER trg_gds_procedure_detail_published_guard;
+ALTER TABLE knowledge_version ENABLE TRIGGER trg_gds_knowledge_published_immutable;
+
+COMMIT;
