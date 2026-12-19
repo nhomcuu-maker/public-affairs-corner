@@ -999,9 +999,13 @@
     <link rel="stylesheet" href="./css/gds-scam-categories.css">
     <link rel="stylesheet" href="./css/gds-chat.css">
     <script defer src="./js/gds-i18n.js?v=20261219"></script>
+  <meta name="description" content="Nhận diện thủ đoạn lừa đảo phổ biến và hướng dẫn xử lý khẩn cấp khi lộ OTP hoặc chuyển nhầm tiền.">
+  <meta property="og:title" content="Cảnh báo lừa đảo — Góc Dân Sinh">
+  <meta property="og:description" content="Nhận diện thủ đoạn lừa đảo phổ biến và hướng dẫn xử lý khẩn cấp khi lộ OTP hoặc chuyển nhầm tiền.">
 </head>
 
 <body>
+<h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Cảnh báo lừa đảo</h1>
 
     <!-- KHU VỰC HERO BANNER MỜ PHỦ TRÀN HEADER & TASKBAR -->
     <div class="hero-section">
@@ -1163,7 +1167,7 @@
         <div class="search-box-wrapper">
             <div class="search-box-scam">
                 <input type="text" id="scamSearch" placeholder="Nhập từ khóa tìm kiếm..."
-                    onkeyup="if(event.key === 'Enter') handleSearch()">
+                    onkeyup="if(event.key === 'Enter') handleSearch()" aria-label="Nhập từ khóa tìm kiếm...">
                 <button onclick="handleSearch()" title="Tìm kiếm">
                     <i class="fa-solid fa-magnifying-glass"></i>
                 </button>

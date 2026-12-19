@@ -20,7 +20,7 @@ export interface AssistantEvidence {
   publishedAt: string | null;
   sourceVerifiedAt: string | null;
   sourceValidUntil: string | null;
-  reviewLabel?: 'Đã kiểm duyệt' | 'Phê duyệt nhanh';
+  reviewLabel?: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' | 'Nguồn chính thống – chưa có người đối chiếu';
 }
 export interface AssistantAnswer {
   summary: string;

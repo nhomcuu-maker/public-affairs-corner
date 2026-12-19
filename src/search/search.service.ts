@@ -49,16 +49,18 @@ export class SearchService {
                kv.editorial_status AS "editorialStatus",
                kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
                kv.published_at AS "publishedAt",
+               kv.review_track AS "reviewTrack", ap.email AS "approvedByEmail",
                ROW_NUMBER() OVER(PARTITION BY i.id ORDER BY kv.version_no DESC, kv.id DESC) AS rn,
                kv.created_at AS "createdAt"
         FROM ${d.tbl('knowledge_item')} i
         JOIN ${d.tbl('domain')} d ON d.id=i.domain_id AND d.is_active=${d.boolTrue}
         JOIN ${d.tbl('knowledge_version')} kv ON kv.item_id=i.id
+        LEFT JOIN ${d.tbl('app_user')} ap ON ap.id=kv.approved_by
         WHERE i.deleted_at IS NULL AND d.code IN ('LEGAL','ADMIN','SCAM')
           ${visibility}
       )
       SELECT ${d.topHead(MAX_CANDIDATES)} "itemId","versionId","businessCode",domain,category,title,
-             summary,sample,"editorialStatus","effectiveFrom","effectiveTo","publishedAt"
+             summary,sample,"editorialStatus","effectiveFrom","effectiveTo","publishedAt","reviewTrack","approvedByEmail"
       FROM eligible WHERE rn=1 ORDER BY "createdAt" DESC,"versionId" DESC
       ${d.limitTail(MAX_CANDIDATES)};
     `);

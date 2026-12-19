@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /phan-hoi-noi-bo.html
+Disallow: /nguon-cong-bao-noi-bo.html
+Disallow: /kiem-tra-he-thong.html
+Disallow: /kiem-tra-ban-nhap.html
+Disallow: /demo.html
+Disallow: /mvp-noi-bo.html
+Disallow: /api/
+
+Sitemap: https://goc-dan-sinh.onrender.com/sitemap.xml

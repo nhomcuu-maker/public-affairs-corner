@@ -82,6 +82,20 @@ export function scamClarification(question: string, kind: 'scam' | 'correction' 
 
 /** Require an actual named context in the question to use a SCAM source.
  * Do not treat generic shared words like "lừa", "tiền", "OTP" as a match on actors. */
+const TRIAGE_GENERIC_WORDS = new Set(
+  'toi ban minh co the nao lam gi can muon hoi xin la duoc khong nhu o tai dau khi cho ve tren truoc sau hay phai va cua nhung cac thu tuc ho so giay to dang ky tim hieu thong tin quan trong lien quan tien nha muc hien nay bao nhieu cu moi quy trinh huong dan co quan ngan hang luat van ban nghi dinh thong tu quyet dinh quy dinh nguoi bi tra'.split(' '),
+);
+
+function hasCoreKeywordOverlap(q: string, targetText: string): boolean {
+  const tokens = [...new Set(q.split(/\s+/).filter((w) => w.length >= 2 && !TRIAGE_GENERIC_WORDS.has(w)))];
+  if (!tokens.length) return false;
+  const words = new Set(targetText.split(/\s+/));
+  const matched = tokens.filter((t) => words.has(t));
+  if (tokens.length === 1) return matched.length === 1;
+  if (tokens.length === 2) return matched.length === 2 || (matched.length === 1 && targetText.includes(tokens.join(' ')));
+  return matched.length >= 2 && matched.length / tokens.length >= 0.35;
+}
+
 export function evidenceMatchesQuestion(question: string, evidence: AssistantEvidence): boolean {
   // GDS_QUICKFIX_20261027: external catalog must match the user's real topic, not just common words.
   const q = fold(question);
@@ -90,7 +104,6 @@ export function evidenceMatchesQuestion(question: string, evidence: AssistantEvi
     return false;
   }
   if (evidence.domain !== 'SCAM') {
-    if (evidence.sourceStatus !== 'reference_not_verified_in_sql') return true;
     const intents: Array<[RegExp, RegExp]> = [
       [/\b(?:that nghiep|nghi viec|bhtn)\b/, /\b(?:that nghiep|nghi viec|bhtn)\b/],
       [/\b(?:tam tru|thuong tru|cu tru|chuyen cho o|chuyen noi o)\b/, /\b(?:tam tru|thuong tru|cu tru|noi o)\b/],
@@ -100,18 +113,22 @@ export function evidenceMatchesQuestion(question: string, evidence: AssistantEvi
       [/\b(?:bao hiem y te|bhyt)\b/, /\b(?:bao hiem y te|bhyt)\b/],
       [/\b(?:dat dai|quyen su dung dat|so do|nha dat)\b/, /\b(?:dat dai|quyen su dung dat|so do|nha dat)\b/],
       [/\b(?:mai tang|khai tu|tu tuat)\b/, /\b(?:mai tang|khai tu|tu tuat)\b/],
+      [/\b(?:tien coc|dat coc|nha tro|chu tro|thue tro)\b/, /\b(?:tien coc|dat coc|nha tro|thue nha|hop dong thue)\b/],
+      [/\b(?:sang ten xe|xe may cu|dang ky xe)\b/, /\b(?:sang ten|dang ky xe|xe may|phuong tien)\b/],
+      [/\b(?:nong do con|phat.*xe|vi pham giao thong)\b/, /\b(?:nong do con|giao thong|xu phat|nghi dinh 168)\b/],
     ];
     for (const [questionTopic, sourceTopic] of intents) {
-      if (questionTopic.test(q) && !sourceTopic.test(about)) return false;
+      if (questionTopic.test(q)) {
+        return sourceTopic.test(about);
+      }
+    }
+    if (evidence.sourceStatus !== 'reference_not_verified_in_sql') {
+      return hasCoreKeywordOverlap(q, fold([evidence.title, evidence.summary, evidence.excerpt || ''].join(' ')));
     }
     // Protect against a linked but irrelevant sub-procedure.
     if (/\b(?:mat the|mat bao hiem|cap lai)\b/.test(q) && /\btre em duoi 6 tuoi\b/.test(about)) return false;
     if (/\b(?:ban sao|trich luc)\b/.test(q) && /\bket hon\b/.test(about) && !/\b(?:ban sao|trich luc)\b/.test(about)) return false;
-    const stop = new Set('toi ban minh co the nao lam gi can muon hoi xin la duoc khong nhu the o tai o dau khi cho ve tren truoc sau hay phai va cua nhung cac thu tuc ho so giay to dang ky tim hieu thong tin quan trong lien quan'.split(' '));
-    const tokens = [...new Set(q.split(/\s+/).filter(w => w.length >= 3 && !stop.has(w)))];
-    const words = new Set(about.split(/\s+/));
-    const matched = tokens.filter(t => words.has(t));
-    return matched.length >= 2 && matched.length / Math.max(tokens.length, 1) >= 0.4;
+    return hasCoreKeywordOverlap(q, about);
   }
   const subjects = SUBJECTS.filter(s => s.query.test(q));
   if (subjects.length > 0) return subjects.some(s => s.evidence.test(about));
@@ -389,6 +406,9 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
     [/(?:nha o xa hoi)/, /(?:nha o xa hoi)/],
     [/(?:so do|dat dai|mua nha|mua dat|tranh chap dat|quy hoach dat)/, /(?:dat dai|quyen su dung dat|quy hoach|so do)/],
     [/(?:tuyen sinh|nhap hoc|hoc phi|lop mot|lop 1)/, /(?:giao duc|tuyen sinh|nhap hoc|hoc phi|hoc sinh)/],
+    [/(?:tien coc|dat coc|nha tro|chu tro|thue tro)/, /(?:tien coc|dat coc|nha tro|thue nha|hop dong thue)/],
+    [/(?:sang ten xe|xe may cu)/, /(?:sang ten|dang ky xe|xe may|phuong tien)/],
+    [/(?:nong do con|vi pham giao thong)/, /(?:nong do con|giao thong|xu phat|nghi dinh 168)/],
   ];
   // Specific cases take precedence over broad shared-category matching.
   for (const [asked, required] of tests) {
@@ -401,7 +421,7 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
       !/(?:mang thai|thai san|lao dong nu)/.test(s)) return false;
     return true;
   }
-  return true;
+  return hasCoreKeywordOverlap(q, s);
 }
 
 export function gdsTrustedEvidence(evidence: AssistantEvidence): boolean {

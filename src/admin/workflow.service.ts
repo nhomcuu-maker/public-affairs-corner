@@ -633,6 +633,43 @@ export class WorkflowService {
         INSERT INTO ${d.tbl('item_scope')}(version_id, scope_kind, admin_unit_id, scope_note)
         SELECT @newId, scope_kind, admin_unit_id, scope_note FROM ${d.tbl('item_scope')} WHERE version_id=@oldId;
       `);
+      // Copy domain-specific detail tables so updating a version preserves full structured metadata.
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('procedure_detail')}(version_id, procedure_code, eligibility_note, processing_time_text, result_description)
+        SELECT @newId, procedure_code, eligibility_note, processing_time_text, result_description FROM ${d.tbl('procedure_detail')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('procedure_step')}(version_id, step_no, step_title, instruction)
+        SELECT @newId, step_no, step_title, instruction FROM ${d.tbl('procedure_step')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('procedure_requirement')}(version_id, requirement_no, document_type_id, quantity, is_required, condition_note)
+        SELECT @newId, requirement_no, document_type_id, quantity, is_required, condition_note FROM ${d.tbl('procedure_requirement')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('procedure_fee')}(version_id, fee_kind, amount, currency_code, pricing_rule)
+        SELECT @newId, fee_kind, amount, currency_code, pricing_rule FROM ${d.tbl('procedure_fee')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('procedure_office')}(version_id, organization_id, office_role, submission_channel, instructions)
+        SELECT @newId, organization_id, office_role, submission_channel, instructions FROM ${d.tbl('procedure_office')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('benefit_detail')}(version_id, beneficiary_group, entitlement_text, claim_guidance)
+        SELECT @newId, beneficiary_group, entitlement_text, claim_guidance FROM ${d.tbl('benefit_detail')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('benefit_condition')}(version_id, condition_no, condition_text, condition_type)
+        SELECT @newId, condition_no, condition_text, condition_type FROM ${d.tbl('benefit_condition')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('scam_detail')}(version_id, severity, mechanism, warning_signs, immediate_actions, reporting_guidance)
+        SELECT @newId, severity, mechanism, warning_signs, immediate_actions, reporting_guidance FROM ${d.tbl('scam_detail')} WHERE version_id=@oldId;
+      `);
+      await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
+        INSERT INTO ${d.tbl('scam_indicator')}(version_id, indicator_no, indicator_kind, description)
+        SELECT @newId, indicator_no, indicator_kind, description FROM ${d.tbl('scam_indicator')} WHERE version_id=@oldId;
+      `);
       await req()
         .input('ver', sql.BigInt, newVersionId)
         .input('actor', sql.BigInt, actor.id)

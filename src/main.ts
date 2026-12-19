@@ -17,7 +17,12 @@ async function bootstrap(): Promise<void> {
     if (process.env.NODE_ENV === 'production') {
       res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     }
-    if (req.path === '/kiem-tra-he-thong.html' || req.path === '/kiem-tra-ban-nhap.html') {
+    if (
+      req.path === '/kiem-tra-he-thong.html' ||
+      req.path === '/kiem-tra-ban-nhap.html' ||
+      req.path === '/demo.html' ||
+      req.path === '/mvp-noi-bo.html'
+    ) {
       const ip = req.socket.remoteAddress ?? '';
       if (process.env.NODE_ENV !== 'development' ||
           !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) {

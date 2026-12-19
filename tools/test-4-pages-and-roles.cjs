@@ -175,13 +175,13 @@ async function run() {
   const adminHtml = fs.readFileSync(path.join(ROOT, 'public/admin.html'), 'utf8');
   const adminJs = fs.readFileSync(path.join(ROOT, 'public/js/gds-admin.js'), 'utf8');
   assert.ok(adminHtml.includes('name="reviewTrack"'));
-  assert.ok(adminHtml.includes('fast_track'));
-  assert.ok(adminHtml.includes('verify_track'));
-  assert.ok(adminHtml.includes('postReviewSection'));
+  assert.ok(adminHtml.includes('nhanh'));
+  assert.ok(adminHtml.includes('xac_minh'));
+  assert.ok(adminHtml.includes('postReviewList'));
   assert.ok(adminJs.includes('/api/admin/post-review-report'));
-  assert.ok(adminJs.includes("'viewer'"));
-  assert.ok(adminJs.includes("['author','editor','admin']"));
-  assert.ok(adminJs.includes("['reviewer','publisher','admin','viewer']"));
+  assert.ok(adminJs.includes("hasAnyRole('author', 'editor', 'admin')"));
+  assert.ok(adminJs.includes("hasAnyRole('reviewer', 'admin')"));
+  assert.ok(adminJs.includes("hasAnyRole('publisher', 'admin')"));
   console.log('4. ADMIN PAGE (TRACK QUEUES + POST-REVIEW + ROLES): PASS');
 }
 

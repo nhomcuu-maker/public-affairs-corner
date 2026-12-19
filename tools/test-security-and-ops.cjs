@@ -154,6 +154,7 @@ async function run() {
   });
   const { PublicAssistantController } = loadTsModule('src/assistant/assistant.controller.ts', {
     '../admin/admin.guard': { AdminGuard: class {} },
+    '../auth/auth.service': { AuthService: class {} },
     './assistant.service': { AssistantService: class {} },
     './conversation-insights.service': { ConversationInsightsService: class {} },
     '../feedback/feedback.service': { FeedbackService: class {} },
