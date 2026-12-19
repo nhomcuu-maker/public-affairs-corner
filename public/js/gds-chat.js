@@ -287,7 +287,7 @@
     waiting = true; input.disabled = true; submit.disabled = true; cancelBtn.hidden = false;
     const ticket = ++sequence; aborter = new AbortController();
     try {
-      const payload = { question: q, domain, history, saveConversation: wantSave, consentGiven: wantSave, consentVersion: 'v1-180d' };
+      const payload={question:q,domain,history,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
       if (wantSave) { payload.clientToken = clientToken; if (savedConversationId) payload.conversationId = savedConversationId; }
       const r = await fetch(staff ? '/api/admin/assistant/ask' : '/api/assistant/ask', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
