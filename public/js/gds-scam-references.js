@@ -30,7 +30,7 @@ function render(q='',cat='',shouldScroll=false){
   }
   if(result.length)list.append(grid);
   if(!result.length)list.append(h('p','Không tìm thấy cảnh báo phù hợp từ cơ quan chức năng.'));
-  if(shouldScroll)mount.scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(shouldScroll)mount.scrollIntoView({behavior:'smooth',block:'start'});
 }
 fetch('./scam-official-references.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(d=>{items=Array.isArray(d.items)?d.items:[];render('', '', false);}).catch(err=>{console.warn('scam-official-references:',err);list.textContent='Không tải được nguồn cảnh báo tham khảo.';});
 const search=document.getElementById('scamSearch');if(search){window.handleSearch=()=>render(search.value,'',true);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();render(search.value,'',true);}},true);}
