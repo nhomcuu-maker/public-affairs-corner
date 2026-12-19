@@ -96,8 +96,21 @@ blockquote {
   text-justify: inter-word;
 }
 
-/* Keep section subtitles and page-level notes centered */
+/* Center section/page headings across the site */
+h1:not(header h1),
+.law-main-heading,
+.section-title,
+.gds-topic-media-section > h2,
+.gds-admin-documents > h2,
+.gds-live h2,
+.gds-lib-header h2,
 .gds-section-subtitle,
 .gds-media-note {
   text-align: center !important;
+}
+
+.gds-lib-subtitle,
+.gds-topic-media-section > p {
+  text-align: justify;
+  text-justify: inter-word;
 }
