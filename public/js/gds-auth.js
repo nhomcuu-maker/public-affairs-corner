@@ -91,8 +91,14 @@
     status(login,'Đang xác thực...');
     try{
       await api('login',{email:login.elements.namedItem('email').value.trim(),password:login.elements.namedItem('password').value});
+      let target='index.html';
+      try{
+        const me=await api('me');
+        const roles=me?.user?.roles||[];
+        if(roles.some(r=>['admin','author','editor','reviewer','publisher'].includes(r))) target='admin.html';
+      }catch{}
       status(login,'Đăng nhập thành công. Đang chuyển trang...');
-      location.assign('index.html');
+      location.assign(target);
     }catch(err){status(login,err.message,true);}finally{submit.disabled=false;}
   });
   const register=document.querySelector('#registerForm');
