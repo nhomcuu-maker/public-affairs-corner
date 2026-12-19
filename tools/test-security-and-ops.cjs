@@ -218,8 +218,13 @@ async function run() {
   for (const hdr of ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) {
     assert.ok(mainTs.includes(hdr), `Missing security header: ${hdr}`);
   }
-  execFileSync('powershell', ['-NoProfile', '-File', 'tools/db/backup-demo.ps1', '-DryRun'], { cwd: ROOT });
-  console.log('3. HEALTH (DB/OLLAMA/INDEX) + SECURITY HEADERS + BACKUP DRY-RUN: PASS');
+  if (process.platform === 'win32') {
+    execFileSync('powershell', ['-NoProfile', '-File', 'tools/db/backup-demo.ps1', '-DryRun'], { cwd: ROOT });
+    console.log('3. HEALTH (DB/OLLAMA/INDEX) + SECURITY HEADERS + BACKUP DRY-RUN: PASS');
+  } else {
+    assert.ok(fs.existsSync(path.join(ROOT, 'tools/db/backup-demo.ps1')), 'Missing backup-demo.ps1');
+    console.log('3. HEALTH (DB/OLLAMA/INDEX) + SECURITY HEADERS: PASS (BACKUP DRY-RUN skipped on non-Windows)');
+  }
 
   // 4. Benchmark: 50 search queries (median <= 3000ms) + 30 Q&A queries (median <= 20000ms)
   const sampleCorpus = [
