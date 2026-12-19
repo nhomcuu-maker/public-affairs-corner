@@ -57,10 +57,10 @@ samp,
 
 /* Justify body/content text across all pages without breaking nav, buttons, or centered banners */
 main p:not(.gds-section-subtitle):not(.gds-media-note),
-article p,
+article p:not(.gds-section-subtitle):not(.gds-media-note),
 section p:not(.gds-section-subtitle):not(.gds-media-note),
-.main-container p,
-.law-content-area p,
+.main-container p:not(.gds-section-subtitle):not(.gds-media-note),
+.law-content-area p:not(.gds-section-subtitle):not(.gds-media-note),
 .law-document-body,
 .law-document-body p,
 .gds-page-intro,
@@ -94,4 +94,10 @@ dd,
 blockquote {
   text-align: justify;
   text-justify: inter-word;
+}
+
+/* Keep section subtitles and page-level notes centered */
+.gds-section-subtitle,
+.gds-media-note {
+  text-align: center !important;
 }
