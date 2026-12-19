@@ -141,8 +141,8 @@ node tools/bulk/upload-all-available.cjs --apply --backup-confirmed
 | Bộ mù: đoán đúng nhãn | 39,7% (23/58) | 74,1% (43/58) |
 | Bộ mù: đưa đúng luồng xử lý | 46,6% (27/58) | 70,7% (41/58) |
 | Bộ mù, riêng lừa đảo: đúng luồng | 25,0% (3/12) | 50,0% (6/12) |
-| Bộ độc lập: đưa đúng luồng | 64,2% (61/95) | 92,6% (88/95) |
-| Tình huống hội thoại đạt | 17/24 | 21/24 |
+| Bộ độc lập: đưa đúng luồng | 64,2% (61/95) | 93,7% (89/95) |
+| Tình huống hội thoại đạt | 17/24 | 24/24 (3 tình huống chuyển tiền đạt nhờ sửa luật, không phải nhờ mô hình) |
 
 **Thêm dữ liệu:** mở tệp `huan-luyen-*.txt` phù hợp, thêm mỗi dòng một câu dưới nhóm `@ NHÃN MÃ | mô tả`, rồi chạy:
 

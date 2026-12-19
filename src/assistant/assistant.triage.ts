@@ -3,11 +3,22 @@
  * This is not a classifier of guilt, a legal conclusion, or a medical diagnosis.
  * A named scam pattern must NOT be inferred merely from the only published article.
  */
-import { fold } from '../search/search.logic';
+import { fold, isOrdinaryTransfer } from '../search/search.logic';
 import type { AssistantAnswer, AssistantEvidence } from './assistant.logic';
 
 const SCAM = /(?:lua dao|bi lua|lua chuyen|chiem doat|chuyen khoan|mat tien|chuyen tien|giat tien|bay tien|lua mat)/;
 const MONEY_SENT = /(?:da chuyen|vua chuyen|chuyen khoan|chuyen tien|bi mat|mat\s+\d|bi lua\s+\d)/;
+// Người dân nói rõ tiền đã đi hoặc đã mất, khác với mới bị yêu cầu chuyển.
+const MONEY_LOST = /(?:bi lua|bi gat|lua mat|lua chuyen|da chuyen|vua chuyen|moi chuyen|lo chuyen|mat tien|bi mat|mat\s+\d|chiem doat)/;
+const BAD_ACTOR = /(?:\blua\b(?! chon)|\bgat\b|gia danh|mao danh|ke gian|ke xau)/;
+const MONEY = '(?:tien|khoan|coc|phi|\\d+)';
+const SENT_TO_SOMEONE = new RegExp(
+  `\\b(?:da|vua|moi|lo|lo tay|trot)\\s+(?:chuyen|gui|dong|nap|nop|dua)(?:\\s+\\w+){0,2}?\\s+${MONEY}\\b`
+  + `|\\b(?:chuyen|gui|dong|nap|nop|dua)\\s+(?:\\w+\\s+){0,2}?${MONEY}\\b(?:\\s+\\w+){0,6}\\s+roi\\b`);
+const NOT_SENT = /\b(?:chua|khong)\s+(?:\w+\s+)?(?:chuyen|gui|dong|nap|nop|dua)\b|(?:chuyen|gui)(?:\s+\w+){0,3}\s+(?:cho|vao tai khoan)\s+(?:toi|minh|em)\b/;
+const CALLER = /(?:\bgoi\b(?! cap cuu)|nhan tin|nguoi la|so la)/;
+const FAMILY_EMERGENCY = /(?:cap cuu|tai nan|nhap vien|vien phi|mo gap|bi bat)/;
+const ASKED_TRANSFER = /\bchuyen\s+(?:\w+\s+)?(?:tien|khoan|vien phi|\d+)/;
 // A context is specific only when the user mentions HOW/WHO, not simply a loss amount.
 const SPECIFIC = /(?:bhxh|bao hiem xa hoi|bao hiem y te|cong an|canh sat|co quan thue|vien kiem sat|toa an|ngan hang gia mao|gia danh ngan hang|tuyen dung|xin viec|viec lam online|viec nhe|dau tu|chung khoan|tien ao|crypto|facebook|zalo|tiktok|telegram|mang xa hoi|mua hang|ban hang|dat hang|shipper|giao hang|san thuong mai|link la|duong link|phishing|otp|ma xac minh|mat khau|app gia|website gia|web gia|viec lam tai nha|nguoi yeu qua mang|hen ho)/;
 const DENIAL = /(?:toi co noi gi|toi da noi dau|toi khong noi|khong lien quan|chua tung noi|sao lai noi|tai sao lai nhac|khong phai bhxh|khong phai bao hiem)/;
@@ -30,6 +41,7 @@ export function readRecentQuestions(raw: unknown): string[] {
 export function shouldClarifyScam(question: string, priorQuestions: string[] = []): 'scam' | 'correction' | 'details' | null {
   const q = fold(question);
   if (DENIAL.test(q)) return 'correction';
+  if (isOrdinaryTransfer(question)) return null;
   if (SCAM.test(q) && !SPECIFIC.test(q)) return 'scam';
   // A short follow-up like "qua chuyển khoản" after a scam report is STILL not a scenario.
   const recentScam = priorQuestions.slice(-2).some(x => SCAM.test(fold(x)));
@@ -40,13 +52,15 @@ export function shouldClarifyScam(question: string, priorQuestions: string[] = [
 
 export function scamClarification(question: string, kind: 'scam' | 'correction' | 'details', staff: boolean): AssistantAnswer {
   const q = fold(question);
-  const paid = MONEY_SENT.test(q);
+  const lost = MONEY_LOST.test(q);
+  const paid = lost && MONEY_SENT.test(q);
   const context = /facebook/.test(q) ? 'qua Facebook' : /zalo/.test(q) ? 'qua Zalo'
     : /telegram/.test(q) ? 'qua Telegram' : /tiktok/.test(q) ? 'qua TikTok' : null;
   const summary = kind === 'correction'
     ? 'Bạn nói đúng: tôi không có căn cứ để gắn trường hợp của bạn với BHXH hay bất kỳ thủ đoạn cụ thể nào. Bạn có thể kể lại mình đã bị lừa như thế nào không?'
     : kind === 'details'
       ? (context ? `Bạn nói vụ việc xảy ra ${context}. Bạn có thể kể rõ người đó đã liên hệ và yêu cầu bạn làm gì không?` : 'Bạn có thể kể rõ người đó đã liên hệ và yêu cầu bạn làm gì không?')
+      : !lost ? 'Mình chưa đủ thông tin để biết đây có phải lừa đảo hay không. Bạn có thể kể lại ai đã liên hệ và họ yêu cầu bạn làm gì không? Trong lúc chưa rõ, bạn đừng chuyển tiền.'
       : 'Mình chưa biết bạn bị lừa bằng hình thức nào chỉ từ số tiền đã mất. Bạn có thể kể lại từ lúc người kia liên hệ đến khi bạn chuyển tiền không?';
   const nextSteps = [
     'Nếu đã chuyển tiền, hãy liên hệ ngay ngân hàng qua số tổng đài hoặc ứng dụng chính thức để báo giao dịch nghi lừa đảo và yêu cầu hướng dẫn tra soát.',
@@ -224,6 +238,33 @@ export function financialEmergencyFirstAid(question: string, priorQuestions: str
   const q = fold(question);
   const history = priorQuestions.slice(-3).map(fold);
   const context = [q, ...history].join(' ');
+  const familyPretext = CALLER.test(context) && FAMILY_EMERGENCY.test(context);
+  if (SENT_TO_SOMEONE.test(q) && !NOT_SENT.test(q) && (BAD_ACTOR.test(context) || familyPretext)) return {
+    summary: 'Bạn cho biết đã chuyển tiền cho người có dấu hiệu lừa đảo. Hãy gọi ngân hàng ngay bây giờ, trước khi làm việc khác: báo càng sớm thì càng có cơ hội giữ lại tiền, nhưng không chắc sẽ lấy lại được.',
+    warnings: [
+      'Không chuyển thêm bất kỳ khoản nào, kể cả “phí lấy lại tiền”, “phí xác minh” hay “tiền bảo đảm”.',
+      'Không cung cấp OTP, mật khẩu, mã PIN; không cài ứng dụng hoặc bấm liên kết họ gửi.',
+    ],
+    nextSteps: [
+      'GỌI NGAY tổng đài chính thức của ngân hàng hoặc ví bạn đã dùng để chuyển (số in sau thẻ hoặc trong ứng dụng): báo giao dịch nghi lừa đảo, yêu cầu tra soát và đề nghị phong tỏa số tiền ở tài khoản nhận nếu còn kịp. Xin mã tiếp nhận.',
+      'Giữ bằng chứng: biên lai chuyển khoản, số tài khoản nhận, số điện thoại, tin nhắn và đường liên kết. Không xóa cuộc trò chuyện.',
+      'Trình báo cơ quan công an nơi gần nhất, mang theo bằng chứng và mã tiếp nhận của ngân hàng.',
+      'Nếu đã đưa OTP, mật khẩu hoặc cài ứng dụng lạ, yêu cầu ngân hàng khóa tài khoản và đổi mật khẩu từ thiết bị khác.',
+    ],
+    conditions: ['Bạn đã gọi được ngân hàng chưa? Ngoài tiền, bạn có đưa OTP, mật khẩu hoặc cài ứng dụng nào không? (Không gửi các mã này vào đây.)'],
+    citationIds: [],
+  };
+  if (CALLER.test(q) && FAMILY_EMERGENCY.test(q) && ASKED_TRANSFER.test(q)) return {
+    summary: 'Gọi báo người thân gặp nạn rồi giục chuyển tiền là chiêu lừa đảo thường gặp. Chưa thể biết chắc cuộc gọi này là thật hay giả, nên hãy tự xác minh trước khi chuyển.',
+    warnings: ['Không để họ giữ máy hoặc giục bạn chuyển ngay. Không cung cấp OTP, mật khẩu hay thông tin thẻ.'],
+    nextSteps: [
+      'Đừng chuyển tiền. Dừng cuộc gọi và tự gọi cho người thân bằng số bạn đã lưu.',
+      'Nếu không liên lạc được, gọi nhà trường, nơi làm việc hoặc bệnh viện theo số chính thức bạn tự tra, không dùng số người gọi đưa.',
+      'Nếu xác minh là giả, lưu số điện thoại, tin nhắn và số tài khoản họ đưa, rồi báo cơ quan công an.',
+    ],
+    conditions: ['Bạn đã liên lạc được với người thân chưa? Nếu lỡ chuyển tiền rồi, hãy nói ngay để mình hướng dẫn gọi ngân hàng.'],
+    citationIds: [],
+  };
   const financial = /(?:vi dien tu|ngan hang|tai khoan|chuyen khoan|giao dich|so du|mat tien|rut tien)/.test(context);
   const incident = /(?:tru het tien|tru sach tien|bi tru tien|tru tien|rut het tien|rut sach|mat het tien|mat sach tien|het tien trong|mat tien|bi chuyen het tien|giao dich la|giao dich khong phai|tien trong vi.*bien mat|so du.*ve 0)/.test(q);
   const locked = /(?:khong con truy cap|khong truy cap duoc|khong dang nhap duoc|khong the dang nhap|bi khoa|mat quyen truy cap)/.test(q);
