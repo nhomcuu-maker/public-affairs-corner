@@ -1,0 +1,378 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as sql from '../database/db-types';
+import { DatabaseService } from '../database/database.service';
+import type { Identity } from '../auth/auth.service';
+
+const ALLOWED_ROLES = new Set(['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']);
+const ALLOWED_USER_STATUS = new Set(['active', 'locked']);
+
+function ensureId(raw: string, label = 'ID'): number {
+  if (!/^[1-9]\d{0,14}$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+    throw new BadRequestException(`${label} không hợp lệ`);
+  }
+  return Number(raw);
+}
+
+function readJsonSafe(filePath: string): unknown | null {
+  try {
+    if (fs.existsSync(filePath)) {
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    }
+  } catch {
+    // Ignore malformed optional report files.
+  }
+  return null;
+}
+
+@Injectable()
+export class AdminManagementService {
+  constructor(private readonly db: DatabaseService) {}
+
+  // --- 5.5 Hiệu lực & hậu kiểm ---
+  async submitValidityReview(actor: Identity, body: Record<string, unknown>) {
+    if (!actor.roles.some((r) => ['reviewer', 'publisher', 'admin'].includes(r))) {
+      throw new ForbiddenException('Chỉ Reviewer, Publisher hoặc Admin mới được lập phiếu rà soát hiệu lực');
+    }
+    const versionId = ensureId(String(body.versionId ?? ''), 'Mã phiên bản');
+    const conclusion = String(body.conclusion ?? '').trim();
+    const note = String(body.note ?? '').trim().slice(0, 900);
+    if (!['con_hieu_luc', 'het_hieu_luc_mot_phan', 'het_hieu_luc', 'can_cap_nhat'].includes(conclusion)) {
+      throw new BadRequestException('Kết luận rà soát hiệu lực không hợp lệ');
+    }
+
+    const effectiveFrom = body.effectiveFrom ? String(body.effectiveFrom).trim() : null;
+    const effectiveTo = body.effectiveTo ? String(body.effectiveTo).trim() : null;
+    for (const dt of [effectiveFrom, effectiveTo]) {
+      if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+        throw new BadRequestException('Ngày hiệu lực phải theo định dạng YYYY-MM-DD');
+      }
+    }
+
+    const d = this.db.dialect;
+    return this.db.transaction(async (req) => {
+      const verRes = await req().input('id', sql.BigInt, versionId).query(`
+        SELECT ${d.top1Head} id, editorial_status AS status FROM ${d.tbl('knowledge_version')} WHERE id=@id ${d.limit1Tail};
+      `);
+      if (!verRes.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      const status = String(verRes.recordset[0].status ?? 'published');
+
+      if (effectiveFrom || effectiveTo) {
+        await req()
+          .input('id', sql.BigInt, versionId)
+          .input('effFrom', sql.Date, effectiveFrom)
+          .input('effTo', sql.Date, effectiveTo)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')}
+            SET effective_from = COALESCE(@effFrom, effective_from),
+                effective_to = COALESCE(@effTo, effective_to)
+            WHERE id=@id;
+          `);
+      }
+
+      const fullNote = `[Rà soát hiệu lực: ${conclusion}] ${note}`.trim().slice(0, 1000);
+      await req()
+        .input('ver', sql.BigInt, versionId)
+        .input('actor', sql.BigInt, actor.id)
+        .input('st', sql.NVarChar(20), status)
+        .input('note', sql.NVarChar(1000), fullNote)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@ver, @actor, 'content_check', @st, @st, @note, ${d.now});
+        `);
+
+      return { ok: true, versionId, conclusion, reviewedBy: actor.displayName, reviewedAt: new Date().toISOString() };
+    });
+  }
+
+  async resolvePostReviewReport(rawId: string, actor: Identity, body: Record<string, unknown>) {
+    if (!actor.roles.some((r) => ['reviewer', 'publisher', 'admin'].includes(r))) {
+      throw new ForbiddenException('Chỉ Reviewer, Publisher hoặc Admin mới được đóng công việc hậu kiểm');
+    }
+    const id = ensureId(rawId, 'Mã báo cáo');
+    const resolutionStatus = String(body.status ?? 'resolved').trim();
+    if (!['resolved', 'dismissed', 'reviewing'].includes(resolutionStatus)) {
+      throw new BadRequestException('Trạng thái xử lý hậu kiểm không hợp lệ');
+    }
+    const d = this.db.dialect;
+    const res = await this.db.request()
+      .input('id', sql.BigInt, id)
+      .input('st', sql.NVarChar(20), resolutionStatus)
+      .query(`UPDATE ${d.tbl('content_report')} SET report_status=@st WHERE id=@id;`);
+    if (Number(res.rowsAffected[0]) !== 1) throw new NotFoundException('Không tìm thấy báo cáo hậu kiểm');
+    return { ok: true, id, status: resolutionStatus };
+  }
+
+  // --- 5.8 Tài khoản & phân quyền ---
+  private requireAdmin(actor: Identity) {
+    if (!actor.roles.includes('admin')) {
+      throw new ForbiddenException('Chỉ Quản trị viên (Admin) mới được thực hiện thao tác quản lý tài khoản & phân quyền');
+    }
+  }
+
+  async listUsers(query: { q?: string; role?: string; status?: string }) {
+    const q = (query.q ?? '').trim();
+    const role = (query.role ?? '').trim().toLowerCase();
+    const status = (query.status ?? '').trim().toLowerCase();
+    if (role && !ALLOWED_ROLES.has(role)) throw new BadRequestException('Vai trò lọc không hợp lệ');
+    if (status && !ALLOWED_USER_STATUS.has(status)) throw new BadRequestException('Trạng thái tài khoản lọc không hợp lệ');
+
+    const d = this.db.dialect;
+    const pattern = '%' + q.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
+
+    const [usersRes, rolesRes, allRolesRes] = await Promise.all([
+      this.db.request()
+        .input('needle', sql.NVarChar(220), pattern)
+        .input('status', sql.NVarChar(20), status)
+        .query(`
+          SELECT ${d.topHead(100)} u.id, u.display_name AS "displayName", u.email,
+                 u.account_status AS "accountStatus", u.created_at AS "createdAt"
+          FROM ${d.tbl('app_user')} u
+          WHERE (@status='' OR u.account_status=@status)
+            AND (@needle='%%' OR u.email ${d.like} @needle ESCAPE '~' OR u.display_name ${d.like} @needle ESCAPE '~')
+          ORDER BY u.id DESC ${d.limitTail(100)};
+        `),
+      this.db.request().query(`
+        SELECT ur.user_id AS "userId", r.role_code AS "roleCode", ur.granted_at AS "grantedAt"
+        FROM ${d.tbl('user_role')} ur
+        JOIN ${d.tbl('role')} r ON r.id = ur.role_id;
+      `),
+      this.db.request().query(`SELECT id, role_code AS "roleCode", role_name AS "roleName" FROM ${d.tbl('role')} ORDER BY id;`),
+    ]);
+
+    const rolesByUser = new Map<number, string[]>();
+    for (const r of rolesRes.recordset as Array<{ userId: number; roleCode: string }>) {
+      const uid = Number(r.userId);
+      const list = rolesByUser.get(uid) ?? [];
+      list.push(r.roleCode);
+      rolesByUser.set(uid, list);
+    }
+
+    let items = (usersRes.recordset as Array<{ id: number; displayName: string; email: string; accountStatus: string; createdAt: string }>)
+      .map((u) => ({
+        ...u,
+        roles: rolesByUser.get(Number(u.id)) ?? [],
+      }));
+
+    if (role) {
+      items = items.filter((u) => u.roles.includes(role));
+    }
+
+    return { items, availableRoles: allRolesRes.recordset };
+  }
+
+  async updateUserRoles(rawUserId: string, actor: Identity, body: Record<string, unknown>) {
+    this.requireAdmin(actor);
+    const targetId = ensureId(rawUserId, 'Mã tài khoản');
+    const rolesRaw = Array.isArray(body.roles) ? body.roles.map((r) => String(r).trim().toLowerCase()) : null;
+    if (!rolesRaw) throw new BadRequestException('Danh sách vai trò không hợp lệ');
+    const uniqueRoles = Array.from(new Set(rolesRaw));
+    for (const r of uniqueRoles) {
+      if (!ALLOWED_ROLES.has(r)) throw new BadRequestException(`Vai trò "${r}" không hợp lệ`);
+    }
+    if (targetId === actor.id && !uniqueRoles.includes('admin')) {
+      throw new ForbiddenException('Không được tự thu hồi quyền Admin của chính mình');
+    }
+
+    const d = this.db.dialect;
+    return this.db.transaction(async (req) => {
+      const userRes = await req().input('id', sql.BigInt, targetId).query(`
+        SELECT ${d.top1Head} id, email FROM ${d.tbl('app_user')} WHERE id=@id ${d.limit1Tail};
+      `);
+      if (!userRes.recordset.length) throw new NotFoundException('Không tìm thấy tài khoản');
+
+      // Ensure at least one active admin remains
+      if (!uniqueRoles.includes('admin')) {
+        const otherAdmins = await req().input('id', sql.BigInt, targetId).query(`
+          SELECT COUNT(DISTINCT u.id) AS total
+          FROM ${d.tbl('app_user')} u
+          JOIN ${d.tbl('user_role')} ur ON ur.user_id=u.id
+          JOIN ${d.tbl('role')} r ON r.id=ur.role_id AND r.role_code='admin'
+          WHERE u.id <> @id AND u.account_status='active';
+        `);
+        if (Number(otherAdmins.recordset[0]?.total ?? 0) === 0) {
+          throw new ConflictException('Không thể gỡ quyền Admin cuối cùng đang hoạt động trong hệ thống');
+        }
+      }
+
+      if (uniqueRoles.includes('admin')) {
+        await req().query(
+          d.isPg
+            ? `INSERT INTO role(role_code, role_name) VALUES ('admin','Quản trị viên hệ thống') ON CONFLICT (role_code) DO NOTHING;`
+            : `IF NOT EXISTS (SELECT 1 FROM dbo.role WHERE role_code='admin') INSERT INTO dbo.role(role_code, role_name) VALUES ('admin', N'Quản trị viên hệ thống');`
+        );
+      }
+
+      await req().input('id', sql.BigInt, targetId).query(`DELETE FROM ${d.tbl('user_role')} WHERE user_id=@id;`);
+      for (const rc of uniqueRoles) {
+        await req().input('uid', sql.BigInt, targetId).input('rc', sql.NVarChar(40), rc).query(`
+          INSERT INTO ${d.tbl('user_role')}(user_id, role_id, granted_at)
+          SELECT @uid, id, ${d.now} FROM ${d.tbl('role')} WHERE role_code=@rc;
+        `);
+      }
+
+      return { ok: true, userId: targetId, roles: uniqueRoles };
+    });
+  }
+
+  async updateUserStatus(rawUserId: string, actor: Identity, body: Record<string, unknown>) {
+    this.requireAdmin(actor);
+    const targetId = ensureId(rawUserId, 'Mã tài khoản');
+    const status = String(body.status ?? '').trim().toLowerCase();
+    if (!ALLOWED_USER_STATUS.has(status)) throw new BadRequestException('Trạng thái phải là active hoặc locked');
+    if (targetId === actor.id && status === 'locked') {
+      throw new ForbiddenException('Không thể tự khóa tài khoản của chính mình');
+    }
+    const d = this.db.dialect;
+    return this.db.transaction(async (req) => {
+      if (status === 'locked') {
+        const otherAdmins = await req().input('id', sql.BigInt, targetId).query(`
+          SELECT COUNT(DISTINCT u.id) AS total
+          FROM ${d.tbl('app_user')} u
+          JOIN ${d.tbl('user_role')} ur ON ur.user_id=u.id
+          JOIN ${d.tbl('role')} r ON r.id=ur.role_id AND r.role_code='admin'
+          WHERE u.id <> @id AND u.account_status='active';
+        `);
+        const isTargetAdmin = await req().input('id', sql.BigInt, targetId).query(`
+          SELECT COUNT(*) AS total FROM ${d.tbl('user_role')} ur
+          JOIN ${d.tbl('role')} r ON r.id=ur.role_id AND r.role_code='admin' WHERE ur.user_id=@id;
+        `);
+        if (Number(isTargetAdmin.recordset[0]?.total ?? 0) > 0 && Number(otherAdmins.recordset[0]?.total ?? 0) === 0) {
+          throw new ConflictException('Không thể khóa tài khoản Admin cuối cùng đang hoạt động');
+        }
+      }
+      const res = await req().input('id', sql.BigInt, targetId).input('st', sql.NVarChar(20), status).query(`
+        UPDATE ${d.tbl('app_user')} SET account_status=@st WHERE id=@id;
+      `);
+      if (Number(res.rowsAffected[0]) !== 1) throw new NotFoundException('Không tìm thấy tài khoản');
+      if (status === 'locked') {
+        await req().input('id', sql.BigInt, targetId).query(`
+          UPDATE ${d.tbl('auth_session')} SET revoked_at=${d.now} WHERE user_id=@id AND revoked_at IS NULL;
+        `).catch(() => {});
+      }
+      return { ok: true, userId: targetId, accountStatus: status };
+    });
+  }
+
+  async revokeUserSessions(rawUserId: string, actor: Identity) {
+    this.requireAdmin(actor);
+    const targetId = ensureId(rawUserId, 'Mã tài khoản');
+    const d = this.db.dialect;
+    await this.db.request().input('id', sql.BigInt, targetId).query(`
+      UPDATE ${d.tbl('auth_session')} SET revoked_at=${d.now} WHERE user_id=@id AND revoked_at IS NULL;
+    `);
+    return { ok: true, userId: targetId, message: 'Đã thu hồi toàn bộ phiên đăng nhập' };
+  }
+
+  // --- 5.9 Quản lý hệ thống ---
+  async systemOverview() {
+    const d = this.db.dialect;
+    const [categories, adminUnits, organizations, logs] = await Promise.all([
+      this.db.request().query(`
+        SELECT c.id, d.code AS "domainCode", c.code, c.name, c.is_active AS "isActive"
+        FROM ${d.tbl('category')} c
+        JOIN ${d.tbl('domain')} d ON d.id=c.domain_id
+        ORDER BY d.code, c.id;
+      `),
+      this.db.request().query(`
+        SELECT id, official_code AS "officialCode", name, unit_level AS "unitLevel"
+        FROM ${d.tbl('admin_unit')}
+        WHERE parent_id IS NULL
+        ORDER BY name;
+      `),
+      this.db.request().query(`
+        SELECT id, name, org_kind AS "orgKind"
+        FROM ${d.tbl('organization')}
+        ORDER BY id;
+      `),
+      this.db.request().query(`
+        SELECT ${d.topHead(40)} me.id, me.version_id AS "versionId", ki.business_code AS "businessCode",
+               me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
+               me.reason_note AS "reasonNote", me.occurred_at AS "occurredAt", au.display_name AS "actorName"
+        FROM ${d.tbl('moderation_event')} me
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.id=me.version_id
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
+        LEFT JOIN ${d.tbl('app_user')} au ON au.id=me.actor_id
+        ORDER BY me.occurred_at DESC, me.id DESC ${d.limitTail(40)};
+      `),
+    ]);
+    return {
+      database: { engine: this.db.engine, connected: true },
+      aiConfigured: Boolean(process.env.AI_MODEL?.trim()),
+      aiProvider: process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 'ollama-local' : (process.env.AI_PROVIDER || 'none'),
+      categories: categories.recordset,
+      adminUnits: adminUnits.recordset,
+      organizations: organizations.recordset,
+      logs: logs.recordset,
+    };
+  }
+
+  async toggleCategory(rawId: string, actor: Identity, isActive: boolean) {
+    this.requireAdmin(actor);
+    const id = ensureId(rawId, 'Mã danh mục');
+    const d = this.db.dialect;
+    const val = d.isPg ? (isActive ? 'TRUE' : 'FALSE') : (isActive ? '1' : '0');
+    const res = await this.db.request().input('id', sql.BigInt, id).query(`UPDATE ${d.tbl('category')} SET is_active=${val} WHERE id=@id;`);
+    if (Number(res.rowsAffected[0]) !== 1) throw new NotFoundException('Không tìm thấy danh mục');
+    return { ok: true, id, isActive };
+  }
+
+  // --- 5.6 Quản lý RAG ---
+  async ragOverview() {
+    const d = this.db.dialect;
+    const [indexStatsRes, docsRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT
+          COUNT(*) FILTER (WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL) AS "publishedVersions",
+          COUNT(*) FILTER (WHERE kv.editorial_status IN ('draft','review','rejected','approved')) AS "nonPublicVersions",
+          COUNT(*) FILTER (WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL AND (kv.effective_to IS NULL OR kv.effective_to >= CURRENT_DATE)) AS "eligiblePublicIndex"
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL;
+      `).catch(() => ({ recordset: [{ publishedVersions: 0, nonPublicVersions: 0, eligiblePublicIndex: 0 }] })),
+      this.db.request().query(`
+        SELECT ${d.topHead(50)} kv.id AS "versionId", ki.business_code AS "businessCode", d.code AS "domainCode",
+               kv.title, kv.editorial_status AS "editorialStatus", kv.effective_from AS "effectiveFrom",
+               kv.effective_to AS "effectiveTo", kv.published_at AS "publishedAt"
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+        ORDER BY kv.published_at DESC NULLS LAST, kv.id DESC ${d.limitTail(50)};
+      `).catch(() => ({ recordset: [] })),
+    ]);
+
+    const root = process.cwd();
+    const evalSummary = readJsonSafe(path.join(root, 'data/eval100/experiment_eval_summary.json'));
+    const devSummary = readJsonSafe(path.join(root, 'data/eval100/experiment_dev_summary.json'));
+    const intentModel = readJsonSafe(path.join(root, 'data/training/intent-model.json')) as Record<string, unknown> | null;
+
+    let lawRagFiles: string[] = [];
+    const processedDir = path.join(root, 'data/law_rag/processed');
+    try {
+      if (fs.existsSync(processedDir)) {
+        lawRagFiles = fs.readdirSync(processedDir).slice(0, 50);
+      }
+    } catch { /* ignore */ }
+
+    return {
+      indexStats: indexStatsRes.recordset[0] ?? { publishedVersions: 0, nonPublicVersions: 0, eligiblePublicIndex: 0 },
+      documents: docsRes.recordset,
+      lawRagFiles,
+      intentModelMetrics: intentModel ? {
+        version: intentModel.version,
+        trainedAt: intentModel.trainedAt,
+        vocabSize: intentModel.vocabSize,
+        trainDocs: intentModel.trainDocs,
+        metrics: intentModel.metrics,
+      } : null,
+      evalSummary,
+      devSummary,
+    };
+  }
+}

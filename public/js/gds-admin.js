@@ -1,435 +1,1298 @@
 (() => {
   'use strict';
-  const ROLES = new Set(['author','editor','reviewer','publisher','admin','viewer']);
-  const el = id => document.getElementById(id);
-  const state = { page:1, total:0, loading:false, actor:null, current:null, intakeOptions:null };
-  function txt(value) { return value === null || value === undefined ? '' : String(value); }
-  function element(tag, text, cls) {
+
+  const byId = (id) => document.getElementById(id);
+  const el = (tag, text, cls) => {
     const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = txt(text);
+    if (text !== undefined && text !== null) node.textContent = String(text);
     if (cls) node.className = cls;
     return node;
+  };
+  const fmtDate = (v) => {
+    if (!v) return '';
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? String(v).slice(0, 10) : d.toLocaleString('vi-VN');
+  };
+  const fmtShortDate = (v) => (v ? String(v).slice(0, 10) : '—');
+
+  const SECTION_NAMES = {
+    dashboard: 'Tổng quan',
+    knowledge: 'Quản lý kho tri thức',
+    intake: 'Tiếp nhận & nguồn tài liệu',
+    workflow: 'Kiểm duyệt & công bố',
+    validity: 'Hiệu lực & hậu kiểm',
+    rag: 'Quản lý RAG',
+    feedback: 'Phản hồi người dùng',
+    users: 'Tài khoản & phân quyền',
+    system: 'Quản lý hệ thống',
+  };
+
+  const STATUS_LABEL = {
+    draft: 'Bản nháp',
+    review: 'Chờ duyệt',
+    rejected: 'Cần sửa',
+    approved: 'Đã duyệt',
+    published: 'Đã công bố',
+    archived: 'Lưu trữ',
+  };
+
+  const state = {
+    user: null,
+    section: 'dashboard',
+    kmDomain: '',
+    kmPage: 1,
+    wfStatus: 'review',
+    intakeOptions: null,
+    selectedVersionId: null,
+  };
+
+  function hasAnyRole(...roles) {
+    const userRoles = state.user?.roles || [];
+    return roles.some((r) => userRoles.includes(r));
   }
-  function add(parent, tag, value, cls) { const node=element(tag,value,cls);parent.append(node);return node; }
-  async function call(path, init) {
-    const res = await fetch(path, { credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},...init });
-    const data = await res.json().catch(()=>({}));
+
+  function showAlert(msg, kind = 'info') {
+    const box = byId('globalAlert');
+    if (!msg) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.className = kind === 'error' ? 'notice error' : kind === 'ok' ? 'notice ok' : kind === 'warn' ? 'notice warn' : 'notice';
+    box.textContent = msg;
+  }
+
+  async function api(url, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options, headers });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const message = Array.isArray(data.message)?data.message.join('; '):data.message;
-      const error = new Error(message || `HTTP ${res.status}`); error.status=res.status; throw error;
+      const msg = res.status === 401
+        ? 'Phiên đăng nhập hết hạn hoặc chưa đăng nhập.'
+        : res.status === 403
+          ? (data.message || 'Tài khoản không có quyền thực hiện thao tác này.')
+          : (data.message || 'HTTP ' + res.status);
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
     }
     return data;
   }
-  function showError(node,error) { node.replaceChildren(element('div',error.message||String(error),'error')); }
-  function section(container,title,value) {
-    if (value===undefined || value===null || value==='') return;
-    add(container,'h3',title);
-    add(container,'p',value);
-  }
-  function entries(container,title,items,render) {
-    add(container,'h3',title + ' (' + items.length + ')');
-    if (!items.length) { add(container,'p','Chưa có dữ liệu liên kết.','muted'); return; }
-    const list=add(container,'div',undefined,'detail-list');
-    items.forEach(item => {const entry=add(list,'div',undefined,'detail-entry');render(entry,item);});
-  }
-  function link(parent,url,label) {
-    if (!/^https?:\/\//i.test(txt(url))) return;
-    const a=add(parent,'a',label);a.href=url;a.rel='noopener noreferrer';a.target='_blank';
-  }
-  function renderDetails(d) {
-    state.current=d; renderWorkflow(d);
-    const root=el('details');root.replaceChildren();
-    el('detailId').textContent='#'+d.versionId;
-    section(root,'Tên nội dung',d.title);
-    const meta=add(root,'p');meta.append(element('strong','Mã nghiệp vụ: '),element('span',d.businessCode+' · '+d.domainCode+' · '+d.editorialStatus));
-    section(root,'Tóm tắt',d.summary);
-    if (d.bodyMarkdown) {add(root,'h3','Nội dung gốc (Markdown)');add(root,'pre',d.bodyMarkdown);}
-    if(d.procedure){
-      section(root,'Mã thủ tục',d.procedure.procedureCode);
-      section(root,'Đối tượng',d.procedure.eligibilityNote);
-      section(root,'Thời gian',d.procedure.processingTime);
-      section(root,'Kết quả',d.procedure.resultDescription);
-      entries(root,'Các bước',d.steps??[],(e,x)=>{add(e,'strong',`Bước ${x.stepNo}: ${x.title}`);add(e,'p',x.instruction);});
-      entries(root,'Thành phần hồ sơ',d.requirements??[],(e,x)=>{add(e,'strong',`${x.requirementNo}. ${x.documentName}`);add(e,'p',`Số lượng: ${x.quantity} · Bắt buộc: ${x.isRequired?'Có':'Không'}`);add(e,'p',x.conditionNote);});
-      entries(root,'Lệ phí',d.fees??[],(e,x)=>{add(e,'strong',`${x.feeKind}: ${x.amount} ${x.currency}`);add(e,'p',x.pricingRule);});
-      entries(root,'Nơi tiếp nhận',d.offices??[],(e,x)=>{add(e,'strong',x.organizationName);add(e,'p',[x.officeRole,x.submissionChannel,x.instructions].filter(Boolean).join(' · '));});
-    }
-    if(d.benefit){section(root,'Đối tượng thụ hưởng',d.benefit.beneficiaryGroup);section(root,'Quyền lợi',d.benefit.entitlementText);section(root,'Cách thực hiện',d.benefit.claimGuidance);}
-    if(d.conditions)entries(root,'Điều kiện',d.conditions,(e,x)=>{add(e,'strong',`Điều kiện ${x.conditionNo}`);add(e,'p',x.conditionText);});
-    if(d.scam){section(root,'Mức cảnh báo',d.scam.severity);section(root,'Thủ đoạn',d.scam.mechanism);section(root,'Dấu hiệu',d.scam.warningSigns);section(root,'Xử lý ngay',d.scam.immediateActions);section(root,'Cách báo cáo',d.scam.reportingGuidance);}
-    if(d.indicators)entries(root,'Chỉ dấu',d.indicators,(e,x)=>{add(e,'strong',`Dấu hiệu ${x.indicatorNo}`);add(e,'p',x.description);});
-    entries(root,'Căn cứ pháp lý',d.legalBases??[],(e,x)=>{add(e,'strong',x.documentNumber+' — '+x.title);add(e,'p',[x.basisRole,x.statusNote].filter(Boolean).join(' · '));});
-    entries(root,'Chứng cứ và nguồn',d.evidence??[],(e,x)=>{add(e,'strong',x.sourceTitle+' · Snapshot #'+x.snapshotId);add(e,'p',[x.evidenceRole,x.locator,x.storageKey].filter(Boolean).join(' · '));if(x.snapshotSha256)add(e,'p','SHA-256: '+x.snapshotSha256,'muted');add(e,'p',(x.isVerified===true||x.isVerified===1)?'ĐÃ CÓ XÁC MINH HIỆU LỰC trong CSDL':'CHƯA CÓ XÁC MINH HỢP LỆ trong CSDL (không được coi là nguồn đã kiểm chứng)',(x.isVerified===true||x.isVerified===1)?'verified-note':'error');link(e,x.sourceUrl,'Mở nguồn chính thức ↗');});
-    entries(root,'Lịch sử kiểm duyệt',d.history??[],(e,x)=>{add(e,'strong',x.action+' · '+x.fromStatus+' → '+x.toStatus);add(e,'p',[x.actorName,x.reasonNote,x.occurredAt].filter(Boolean).join(' · '));});
-    const histLink=add(root,'a','Xem đầy đủ lịch sử & các phiên bản cũ của văn bản này ↗');
-    histLink.href='./lich-su-van-ban.html?versionId='+encodeURIComponent(d.versionId);
-    histLink.target='_blank';histLink.rel='noopener noreferrer';
-    section(root,'Cảnh báo',d.notice);
-  }
-  async function detail(id){
-    const panel=el('detailPanel');panel.hidden=false;el('detailId').textContent='#'+id;
-    el('details').textContent='Đang tải chi tiết...';panel.scrollIntoView({behavior:'smooth',block:'start'});
-    try {renderDetails(await call('/api/admin/content/'+encodeURIComponent(id)));}
-    catch(err){showError(el('details'),err);}
-  }
-  async function overview(){
-    const box=el('overview');box.textContent='Đang tải...';
-    try{
-      const data=await call('/api/admin/overview');box.replaceChildren();
-      ['LEGAL','ADMIN','SCAM'].forEach(domain=>{
-        const rows=data.rows.filter(r=>r.domainCode===domain);
-        const sum=rows.reduce((n,x)=>n+Number(x.itemCount),0);
-        const card=add(box,'div',undefined,'metric');
-        add(card,'div',domain);add(card,'strong',sum);
-        add(card,'div',rows.length?rows.map(r=>r.editorialStatus+': '+r.itemCount).join(' · '):'Chưa có phiên bản','sub');
-      });
-    }catch(err){showError(box,err);}
-  }
-  async function list(){
-    if(state.loading)return;state.loading=true;
-    const body=el('items');body.replaceChildren();
-    el('total').textContent='Đang tải...';
-    const values=new FormData(el('filters'));
-    const query=new URLSearchParams({domain:txt(values.get('domain')),status:txt(values.get('status')),reviewTrack:txt(values.get('reviewTrack')),q:txt(values.get('q')),page:String(state.page)});
-    try{
-      const data=await call('/api/admin/content?'+query);
-      state.total=data.total;
-      el('total').textContent=data.total+' phiên bản';
-      if(!data.items.length){const tr=add(body,'tr');const td=add(tr,'td','Không có nội dung khớp bộ lọc.');td.colSpan=5;}
-      for(const item of data.items){
-        const tr=add(body,'tr');
-        add(tr,'td','#'+item.versionId+' · v'+item.versionNo);
-        add(tr,'td',item.domainCode);
-        const name=add(tr,'td');add(name,'span',item.businessCode,'muted');add(name,'span',item.title,'item-title');
-        const status=add(tr,'td');add(status,'span',item.editorialStatus,'status '+item.editorialStatus);
-        if(item.reviewTrack){add(status,'span',item.reviewTrack==='fast_track'?'Luồng nhanh':'Cần xác minh','muted');}
-        const actions=add(tr,'td');const b=add(actions,'button','Xem');b.type='button';b.addEventListener('click',()=>detail(item.versionId));
+
+  // Custom modal confirmation (no browser prompt/confirm, no HTML string injection)
+  function askConfirm({ title, message, requireText, placeholder }) {
+    return new Promise((resolve) => {
+      const modal = byId('confirmModal');
+      const titleEl = byId('confirmTitle');
+      const msgEl = byId('confirmMessage');
+      const wrap = byId('confirmInputWrap');
+      const input = byId('confirmInput');
+      const okBtn = byId('confirmOk');
+      const cancelBtn = byId('confirmCancel');
+
+      titleEl.textContent = title || 'Xác nhận thao tác';
+      msgEl.textContent = message || '';
+      if (requireText !== undefined) {
+        wrap.hidden = false;
+        input.value = '';
+        input.placeholder = placeholder || '';
+      } else {
+        wrap.hidden = true;
+        input.value = '';
       }
-      el('pageInfo').textContent='Trang '+state.page;
-      el('previous').disabled=state.page<=1;
-      el('next').disabled=state.page*data.pageSize>=state.total;
-    }catch(err){const tr=add(body,'tr');const td=add(tr,'td');td.colSpan=5;showError(td,err);el('total').textContent='Lỗi tải dữ liệu';}
-    finally{state.loading=false;}
-  }
-  function controls(container,label,nodeType,placeholder,initial) {
-    const labelEl=add(container,'label',label,'workflow-label');
-    const input=document.createElement(nodeType);
-    input.className='workflow-field';
-    if(placeholder) input.placeholder=placeholder;
-    if(nodeType==='textarea') input.rows=4;
-    if(initial!==undefined) input.value=txt(initial);
-    labelEl.append(input);
-    return input;
-  }
-  function allowed(role){return !!state.actor?.roles?.some(r=>role.includes(r));}
-  function appendButton(parent,title,fn,variant){
-    const button=add(parent,'button',title,variant||'');button.type='button';
-    button.addEventListener('click',fn);return button;
-  }
-  async function runAction(id,method,action,payload,success){
-    const box=el('workflowMessage');
-    try{
-      box.textContent='Đang xử lý...';
-      await call('/api/admin/content/'+encodeURIComponent(id)+'/'+action,{
-        method, headers:{'Accept':'application/json','Content-Type':'application/json'},
-        body:JSON.stringify(payload)
-      });
-      box.textContent=success;
-      await Promise.all([overview(),list()]);
-      await detail(id);
-      el('workflowMessage').textContent=success;
-    }catch(error){showError(box,error);}
-  }
-  async function renderEvidenceTools(d, fields) {
-    if (!state.actor || d.editorialStatus==='published') return;
-    const box=add(fields,'div',undefined,'evidence-box');
-    add(box,'h3','Chứng cứ gốc — tiếp nhận và đối chiếu độc lập');
-    add(box,'p','Chỉ dùng file đã lưu thủ công tại evidence/review trên máy chủ. Đăng ký file KHÔNG đồng nghĩa nguồn đã được xác minh hoặc bài được công bố.','muted');
-    const own=Number(d.createdBy)===Number(state.actor.id);
-    const submitted=Number(d.submittedBy)===Number(state.actor.id);
-    const canAttach=['draft','rejected'].includes(d.editorialStatus) &&
-      (allowed(['editor','admin'])||(own&&allowed(['author'])));
-    const canVerify=d.editorialStatus==='review' && allowed(['reviewer','admin']) && !own && !submitted;
-    if (canAttach) {
-      try {
-        const candidates=await call('/api/admin/content/'+encodeURIComponent(d.versionId)+'/evidence-candidates');
-        if (state.current?.versionId!==d.versionId)return;
-        if(!candidates.items?.length){add(box,'p','Chưa có nguồn tham khảo đề xuất trong SQL. Không tự thêm nguồn giả.','error');return;}
-        const form=add(box,'div',undefined,'evidence-form');
-        const sourceLabel=add(form,'label','Chọn nguồn chính thức đã đề xuất','workflow-label');
-        const selector=document.createElement('select');selector.className='workflow-field';sourceLabel.append(selector);
-        for(const item of candidates.items){const o=document.createElement('option');o.value=String(item.sourceId);o.textContent=item.title+' · '+item.url;selector.append(o);}
-        const filename=controls(form,'Tên file đã lưu trong evidence/review (ví dụ canh_bao_mao_danh_bhxh_2025_v2.pdf)','input','ten_chung_cu.pdf','');
-        const locator=controls(form,'Vị trí trích dẫn / thông tin được đối chiếu','input','Phần cảnh báo chuyển tiền và OTP','');
-        const note=controls(form,'Biên bản tiếp nhận: cách lưu bản, nguồn, ngày và những phần chưa đầy đủ','textarea','Ít nhất 30 ký tự; chỉ ghi những gì đã thực sự kiểm tra','');
-        const status=add(form,'div','','muted');
-        appendButton(form,'Đăng ký snapshot — vẫn CHỜ xác minh',async()=>{
-          if(!window.confirm('Chỉ tiếp nhận metadata file, KHÔNG xác minh nguồn. Tiếp tục?'))return;
-          status.textContent='Đang kiểm tra hash và đăng ký...';
-          try {
-            const result=await call('/api/admin/content/'+encodeURIComponent(d.versionId)+'/evidence-attach',{
-              method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-              body:JSON.stringify({sourceId:Number(selector.value),fileName:filename.value,
-                locator:locator.value,reason:note.value})});
-            await detail(d.versionId);
-            el('workflowMessage').textContent='Đã tiếp nhận snapshot #'+result.snapshotId+'; SHA-256: '+result.sha256+'. CHƯA được xác minh.';
-          }catch(e){status.textContent=e.message||String(e);status.className='error';}
-        },'primary');
-      }catch(error){showError(box,error);}
-    }
-    if(canVerify && Array.isArray(d.evidence) && d.evidence.length){
-      add(box,'p','Người xác minh phải khác người tạo, gửi duyệt và tiếp nhận file. Mở file gốc trên máy và URL chính thức để so sánh trước khi ký xác nhận.','muted');
-      for(const source of d.evidence){
-        if(source.isVerified===true||source.isVerified===1)continue;
-        if (!source.snapshotId || !source.storageKey)continue;
-        const form=add(box,'div',undefined,'evidence-form');
-        add(form,'strong',source.sourceTitle+' · snapshot #'+source.snapshotId);
-        add(form,'p','File: '+source.storageKey+' · SHA-256: '+source.snapshotSha256,'muted');
-        link(form,source.sourceUrl,'Mở trang chính thức để đối chiếu ↗');
-        const checks=[];
-        for(const label of ['Đã mở URL chính thức và xác nhận đúng văn bản/tác giả/nguồn',
-          'Đã mở tệp gốc trên máy chủ và đối chiếu mã SHA-256',
-          'Đã so sánh nội dung bài với thông báo chính thức',
-          'Đã kiểm tra tài liệu có đầy đủ phần cần làm căn cứ; không dùng hình/phụ lục thiếu']){
-          const row=add(form,'label',undefined,'tick-label');const cb=document.createElement('input');cb.type='checkbox';row.append(cb,document.createTextNode(' '+label));checks.push(cb);
-        }
-        const decisionLabel=add(form,'label','Kết quả xác minh (không tự phê duyệt bài viết)','workflow-label');
-        const sel=document.createElement('select');sel.className='workflow-field';decisionLabel.append(sel);
-        [['needs_review','Cần kiểm tra thêm'],['rejected','Không đạt'],['accepted','Xác minh hợp lệ — sau đối chiếu thực tế']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o);});
-        const until=controls(form,'Hạn cần kiểm tra lại (YYYY-MM-DD, trong 366 ngày)','input','2026-12-31','');
-        const note=controls(form,'Biên bản xác minh: URL, nội dung đối chiếu, phần thiếu, ngày kiểm tra','textarea','Ít nhất 80 ký tự, chỉ xác nhận những gì đã kiểm chứng','');
-        const msg=add(form,'p','','muted');
-        appendButton(form,'Lưu kết quả xác minh độc lập',async()=>{
-          if(!checks.every(x=>x.checked)){alert('Chưa đủ bốn xác nhận kiểm chứng.');return;}
-          if(!window.confirm('Đây là kết luận của người kiểm duyệt, được ghi vĩnh viễn vào lịch sử nguồn. Tiếp tục?'))return;
-          try {
-            await call('/api/admin/content/'+encodeURIComponent(d.versionId)+'/evidence-verify',{
-              method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-              body:JSON.stringify({snapshotId:Number(source.snapshotId),decision:sel.value,validUntil:until.value,
-                reason:note.value,checkedOriginal:checks[0].checked,checkedHash:checks[1].checked,
-                checkedContent:checks[2].checked,checkedCompleteness:checks[3].checked})});
-            await detail(d.versionId);
-            el('workflowMessage').textContent='Đã ghi quyết định xác minh. Chưa phê duyệt hoặc công bố bài.';
-          }catch(e){msg.textContent=e.message||String(e);msg.className='error';}
-        },'primary');
-      }
-    }
-  }
-  function renderWorkflow(d){
-    const root=el('workflowActions');root.replaceChildren();
-    if(!state.actor)return;
-    const id=d.versionId;
-    const own=Number(d.createdBy)===Number(state.actor.id);
-    const submitted=Number(d.submittedBy)===Number(state.actor.id);
-    const approved=Number(d.approvedBy)===Number(state.actor.id);
-    const writer=allowed(['admin','editor'])||(own&&allowed(['author']));
-    const reviewer=allowed(['admin','reviewer'])&&!own&&!submitted;
-    const publisher=allowed(['admin','publisher'])&&!own&&!submitted&&!approved;
-    add(root,'h3','Thao tác biên tập / kiểm duyệt');
-    const msg=add(root,'div','','workflow-message');msg.id='workflowMessage';
-    add(root,'p','Dữ liệu pháp lý phải được xác minh độc lập trước khi phê duyệt. Hành động được ghi lại trong lịch sử.','muted');
-    const sources=Array.isArray(d.evidence)?d.evidence:[];
-    const verified=sources.filter(source=>source.isVerified===true||source.isVerified===1).length;
-    const allVerified=sources.length>0&&verified===sources.length;
-    add(root,'p',`Đối chiếu trạng thái nguồn trong SQL: ${verified}/${sources.length} snapshot có xác minh hợp lệ. `+
-      (allVerified?'Vẫn cần kiểm tra nội dung pháp lý và phạm vi áp dụng.':'Chưa đủ điều kiện phê duyệt / công bố.'),
-      allVerified?'verified-note':'error');
-    const fields=add(root,'div',undefined,'workflow-fields');
-    void renderEvidenceTools(d,fields);
-    if(['draft','rejected'].includes(d.editorialStatus)&&writer){
-      const editor=add(fields,'details',undefined,'workflow-editor');
-      const summary=add(editor,'summary','Mở biểu mẫu chỉnh sửa bản nháp');
-      summary.tabIndex=0;
-      const title=controls(editor,'Tiêu đề','input','',d.title);
-      title.maxLength=300;
-      const short=controls(editor,'Tóm tắt','textarea','',d.summary);
-      short.maxLength=1600;
-      const body=controls(editor,'Nội dung (Markdown)','textarea','',d.bodyMarkdown);
-      body.maxLength=50000;body.rows=8;
-      const from=controls(editor,d.domainCode==='SCAM'?'Ngày bắt đầu áp dụng bài cảnh báo (YYYY-MM-DD; không phải hiệu lực luật)':'Ngày có hiệu lực (YYYY-MM-DD, để trống nếu chưa xác nhận)','input','YYYY-MM-DD',d.effectiveFrom?String(d.effectiveFrom).slice(0,10):'');
-      appendButton(editor,'Lưu bản nháp',()=>runAction(id,'PUT','draft',{
-        title:title.value,summary:short.value,bodyMarkdown:body.value,effectiveFrom:from.value.trim()
-      },'Đã lưu bản nháp. Hãy kiểm tra lại nội dung trước khi gửi duyệt.'),'primary');
-    }
-    const canSubmit=d.editorialStatus==='draft'&&writer;
-    const canReject=d.editorialStatus==='review'&&reviewer;
-    const canApprove=d.editorialStatus==='review'&&reviewer&&allVerified;
-    const canPublish=d.editorialStatus==='approved'&&publisher&&allVerified;
-    const canWithdraw=d.editorialStatus==='published'&&publisher;
-    if(canSubmit||canReject||canApprove||canPublish||canWithdraw){
-      const note=controls(fields,'Lý do / biên bản đối chiếu (bắt buộc)','textarea','Mô tả kết quả kiểm tra, điều khoản, tài liệu nguồn...','');
-      note.maxLength=1000;
-      const confirmation=add(fields,'div',undefined,'workflow-confirm');
-      let legal=null,evidence=null,typed=null;
-      if(canApprove||canPublish){
-        const a=add(confirmation,'label',undefined,'tick-label');legal=document.createElement('input');legal.type='checkbox';a.append(legal,document.createTextNode(d.domainCode==='SCAM'?' Tôi đã đối chiếu nội dung cảnh báo với thông báo chính thức, không khẳng định hành vi của cá nhân cụ thể.':' Tôi đã đối chiếu mã thủ tục, hiệu lực, mức phí với văn bản gốc.'));
-        const b=add(confirmation,'label',undefined,'tick-label');evidence=document.createElement('input');evidence.type='checkbox';b.append(evidence,document.createTextNode(' Tôi đã kiểm tra tài liệu chứng cứ và tình trạng xác minh nguồn.'));
-      }
-      if(canPublish){typed=controls(confirmation,'Gõ CONG_BO để xác nhận phát hành','input','CONG_BO','');}
-      const actions=add(fields,'div',undefined,'workflow-buttons');
-      const action=(verb,minimum,warning)=>{
-        if(note.value.trim().length<minimum){alert('Hãy ghi rõ lý do/biên bản ít nhất '+minimum+' ký tự.');return;}
-        if((verb==='approve'||verb==='publish')&&(!legal?.checked||!evidence?.checked)){
-          alert('Bạn phải xác nhận cả hai mục kiểm chứng nguồn và pháp lý.');return;
-        }
-        if(verb==='publish'&&typed?.value!=='CONG_BO'){
-          alert('Bạn phải gõ chính xác CONG_BO trước khi phát hành.');return;
-        }
-        if(!window.confirm(warning))return;
-        runAction(id,'POST',verb,{
-          reason:note.value.trim(),
-          verifiedLegal:!!legal?.checked, verifiedEvidence:!!evidence?.checked,
-          publishConfirm:typed?.value||''
-        },'Đã thực hiện: '+verb+'. Hãy đối chiếu lịch sử kiểm duyệt.');
+      modal.hidden = false;
+
+      const cleanup = (val) => {
+        modal.hidden = true;
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        resolve(val);
       };
-      if(canSubmit) appendButton(actions,'Gửi duyệt',()=>action('submit',15,'Gửi phiên bản vào hàng chờ kiểm duyệt? Không thể tự phê duyệt nội dung mình gửi.'),'primary');
-      if(canReject) appendButton(actions,'Trả lại chỉnh sửa',()=>action('reject',20,'Trả lại phiên bản này để chỉnh sửa?'));
-      if(canApprove) appendButton(actions,'Phê duyệt',()=>action('approve',30,'Xác nhận đã đối chiếu chứng cứ và quy định pháp luật? SQL có thể từ chối nếu nguồn chưa được xác minh.'),'primary');
-      if(canPublish) appendButton(actions,'CÔNG BỐ',()=>action('publish',30,'XÁC NHẬN CÔNG BỐ NỘI DUNG RA WEBSITE CÔNG KHAI? Hành động này không thể hoàn tác bằng cách sửa trực tiếp.'),'primary danger');
-      if(canWithdraw) appendButton(actions,'GỠ CÔNG BỐ',()=>action('withdraw',15,'XÁC NHẬN GỠ CÔNG BỐ NỘI DUNG NÀY? Trợ lý AI và tìm kiếm công khai sẽ ngừng sử dụng ngay.'),'danger');
-    } else {
-      add(fields,'p',d.editorialStatus==='published'
-          ?'Đã công bố. Không được sửa trực tiếp; muốn cập nhật phải tạo phiên bản mới hoặc gỡ công bố.'
-          :'Không có thao tác chuyển trạng thái nào phù hợp với tài khoản và phiên bản này. Người tạo/gửi duyệt phải khác người kiểm duyệt; người công bố phải độc lập với người phê duyệt.','muted');
+      cancelBtn.onclick = () => cleanup(null);
+      okBtn.onclick = () => {
+        if (requireText === 'CONG_BO' && input.value.trim() !== 'CONG_BO') {
+          input.focus();
+          return;
+        }
+        cleanup(requireText !== undefined ? input.value.trim() : true);
+      };
+    });
+  }
+
+  // Navigation
+  function switchSection(sec) {
+    state.section = sec;
+    byId('detailPanel').hidden = true;
+    for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
+      btn.classList.toggle('active', btn.dataset.section === sec);
     }
-    if((d.editorialStatus==='published'||d.editorialStatus==='archived')&&writer){
-      const nvBtn=appendButton(fields,'TẠO PHIÊN BẢN MỚI ĐỂ SỬA',async()=>{
-        if(!window.confirm('Tạo phiên bản nháp mới từ phiên bản #'+id+' để cập nhật nội dung?'))return;
-        try{
-          const res=await call('/api/admin/content/'+encodeURIComponent(id)+'/new-version',{method:'POST'});
-          await Promise.all([overview(),list()]);
-          await detail(res.versionId);
-        }catch(err){alert(err.message);}
-      });
-      nvBtn.style.marginTop='8px';
+    for (const panel of document.querySelectorAll('.admin-sec')) {
+      panel.hidden = panel.id !== 'sec-' + sec;
+    }
+    const bc = byId('breadcrumb');
+    bc.replaceChildren(el('span', 'Quản trị / '), el('strong', SECTION_NAMES[sec] || sec));
+    byId('sidebar').classList.remove('open');
+    showAlert('');
+
+    if (sec === 'dashboard') void loadOverview();
+    else if (sec === 'knowledge') void loadKnowledge();
+    else if (sec === 'intake') void initIntake();
+    else if (sec === 'workflow') void loadWorkflowQueue();
+    else if (sec === 'validity') void loadValidity();
+    else if (sec === 'rag') void loadRagOverview();
+    else if (sec === 'feedback') void loadFeedbackAll();
+    else if (sec === 'users') void loadUsers();
+    else if (sec === 'system') void loadSystem();
+  }
+
+  // 1. TỔNG QUAN
+  async function loadOverview() {
+    const stats = byId('overviewStats');
+    const charts = byId('overviewCharts');
+    const tasks = byId('overviewTasks');
+    const actBody = byId('recentActivityBody');
+    stats.replaceChildren(el('div', 'Đang tải số liệu thực tế...', 'notice'));
+
+    try {
+      const data = await api('/api/admin/overview');
+      const bySt = data.byStatus || {};
+      const byDom = data.byDomainItems || {};
+      const pend = data.pendingCounts || {};
+
+      const cards = [
+        { label: 'Tổng mục tri thức', value: data.totalItems ?? 0, sub: 'Khái niệm / bài viết gốc' },
+        { label: 'Tổng phiên bản', value: data.totalVersions ?? 0, sub: 'Tất cả trạng thái biên tập' },
+        { label: 'Đã công bố', value: bySt.published ?? 0, sub: 'Đủ điều kiện phục vụ công khai' },
+        { label: 'Chờ kiểm duyệt', value: bySt.review ?? 0, sub: 'Đang trong hàng chờ Reviewer' },
+        { label: 'Đã phê duyệt', value: bySt.approved ?? 0, sub: 'Chờ Publisher công bố' },
+        { label: 'Bản nháp / Cần sửa', value: (bySt.draft ?? 0) + (bySt.rejected ?? 0), sub: `${bySt.draft ?? 0} nháp · ${bySt.rejected ?? 0} trả lại` },
+        { label: 'Nguồn chưa xác minh', value: pend.unverifiedSources ?? 0, sub: 'Cần đối chiếu minh chứng' },
+        { label: 'Đến hạn hậu kiểm', value: pend.duePostReview ?? 0, sub: 'Cần rà soát hiệu lực' },
+      ];
+      stats.replaceChildren();
+      for (const c of cards) {
+        const card = el('div', undefined, 'stat-card');
+        card.append(el('div', c.label, 'label'), el('div', c.value, 'value'), el('div', c.sub, 'sub'));
+        stats.append(card);
+      }
+
+      // Badges
+      const wfPend = (bySt.review ?? 0) + (bySt.approved ?? 0);
+      const fbPend = (pend.openPublicFeedback ?? 0) + (pend.openAssistantFeedback ?? 0);
+      const valPend = pend.duePostReview ?? 0;
+      const setBadge = (id, count) => {
+        const b = byId(id);
+        b.textContent = String(count);
+        b.hidden = count <= 0;
+      };
+      setBadge('badgeWorkflow', wfPend);
+      setBadge('badgeValidity', valPend);
+      setBadge('badgeFeedback', fbPend);
+      const totalPend = wfPend + valPend + fbPend;
+      const pill = byId('pendingSummary');
+      pill.textContent = `${totalPend} việc cần xử lý`;
+      pill.hidden = totalPend <= 0;
+
+      // Charts (Domain + Status bars)
+      charts.replaceChildren();
+      const maxDom = Math.max(1, byDom.LEGAL || 0, byDom.ADMIN || 0, byDom.SCAM || 0);
+      const domLabels = [
+        ['LEGAL — Pháp luật & Quyền lợi', byDom.LEGAL || 0],
+        ['ADMIN — Thủ tục hành chính', byDom.ADMIN || 0],
+        ['SCAM — Cảnh báo lừa đảo', byDom.SCAM || 0],
+      ];
+      for (const [label, val] of domLabels) {
+        const row = el('div', undefined, 'bar-row');
+        const meta = el('div', undefined, 'bar-meta');
+        meta.append(el('span', label), el('strong', `${val} mục`));
+        const track = el('div', undefined, 'bar-track');
+        const fill = el('div', undefined, 'bar-fill');
+        fill.style.width = `${Math.round((val / maxDom) * 100)}%`;
+        track.append(fill);
+        row.append(meta, track);
+        charts.append(row);
+      }
+
+      // Tasks list
+      tasks.replaceChildren();
+      const taskItems = [
+        [`${bySt.review ?? 0} phiên bản chờ kiểm duyệt`, 'workflow'],
+        [`${bySt.approved ?? 0} phiên bản đã duyệt chờ công bố`, 'workflow'],
+        [`${pend.duePostReview ?? 0} văn bản đến hạn hậu kiểm`, 'validity'],
+        [`${pend.openPublicFeedback ?? 0} ý kiến người dùng chờ phản hồi`, 'feedback'],
+        [`${pend.openAssistantFeedback ?? 0} đánh giá trợ lý AI chưa xem xét`, 'feedback'],
+      ];
+      for (const [text, target] of taskItems) {
+        const row = el('div', undefined, 'wf-row');
+        row.style.justifyContent = 'space-between';
+        row.style.padding = '6px 0';
+        row.style.borderBottom = '1px solid var(--line)';
+        const btn = el('button', 'Xử lý →');
+        btn.type = 'button';
+        btn.onclick = () => switchSection(target);
+        row.append(el('span', text), btn);
+        tasks.append(row);
+      }
+
+      // Recent activity
+      actBody.replaceChildren();
+      const acts = data.recentActivity || [];
+      if (!acts.length) {
+        const tr = el('tr');
+        const td = el('td', 'Chưa có hoạt động quản trị nào.');
+        td.colSpan = 5;
+        tr.append(td);
+        actBody.append(tr);
+      } else {
+        for (const a of acts) {
+          const tr = el('tr');
+          tr.append(
+            el('td', fmtDate(a.occurredAt)),
+            el('td', a.actorName || 'Hệ thống'),
+            el('td', `${a.businessCode || ''} — ${a.title || ''}`),
+            el('td', a.action),
+            el('td', `${a.fromStatus} → ${a.toStatus}`),
+          );
+          actBody.append(tr);
+        }
+      }
+    } catch (err) {
+      stats.replaceChildren();
+      showAlert(err.message, 'error');
     }
   }
-  function filterCategories(){
-    const catSel=el('intakeCategory');if(!catSel||!state.intakeOptions)return;
-    const dom=el('intakeDomain').value;
-    const cats=state.intakeOptions.categories.filter(c=>c.domainCode===dom);
-    catSel.replaceChildren();
-    for(const c of cats){const opt=document.createElement('option');opt.value=String(c.id);opt.textContent=c.name;catSel.append(opt);}
+
+  // 2. KHO TRI THỨC
+  async function loadKnowledge() {
+    const tbody = byId('items');
+    const totalBox = byId('total');
+    tbody.replaceChildren();
+    const form = byId('filters');
+    const fd = new FormData(form);
+    const qs = new URLSearchParams({
+      domain: state.kmDomain,
+      status: String(fd.get('status') || ''),
+      reviewTrack: String(fd.get('reviewTrack') || ''),
+      q: String(fd.get('q') || ''),
+      page: String(state.kmPage),
+    });
+
+    try {
+      const data = await api('/api/admin/content?' + qs.toString());
+      const rows = data.items || [];
+      totalBox.hidden = false;
+      totalBox.textContent = `Tìm thấy ${data.total ?? rows.length} phiên bản (Trang ${state.kmPage}).`;
+      byId('pageInfo').textContent = `Trang ${state.kmPage}`;
+      byId('previous').disabled = state.kmPage <= 1;
+      byId('next').disabled = rows.length < 20;
+
+      if (!rows.length) {
+        const tr = el('tr');
+        const td = el('td', 'Không có nội dung phù hợp bộ lọc.');
+        td.colSpan = 6;
+        tr.append(td);
+        tbody.append(tr);
+        return;
+      }
+
+      for (const r of rows) {
+        const tr = el('tr');
+        const stBadge = el('span', STATUS_LABEL[r.editorialStatus] || r.editorialStatus, 'badge ' + r.editorialStatus);
+        const domBadge = el('span', r.domainCode, 'badge ' + r.domainCode);
+        const btnDetail = el('button', 'Chi tiết & Xử lý');
+        btnDetail.type = 'button';
+        btnDetail.onclick = () => void openDetail(r.versionId);
+        const tdAct = el('td');
+        tdAct.append(btnDetail);
+
+        const tdTitle = el('td');
+        tdTitle.append(el('strong', r.businessCode), el('div', r.title));
+
+        const tdTrack = el('td', `${r.reviewTrack || 'chưa phân luồng'} · rủi ro ${r.riskLevel || '—'}`);
+        tr.append(el('td', `#${r.versionId} (v${r.versionNo})`), el('td'), tdTitle, el('td'), tdTrack, tdAct);
+        tr.children[1].append(domBadge);
+        tr.children[3].append(stBadge);
+        tbody.append(tr);
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
   }
-  async function loadIntakeOptions(){
-    if(!el('intakeForm'))return;
-    const data=await call('/api/admin/intake-options');
-    state.intakeOptions=data;
-    const orgSel=el('intakeOrg');orgSel.replaceChildren();
-    for(const o of data.organizations){const opt=document.createElement('option');opt.value=String(o.id);opt.textContent=o.name;orgSel.append(opt);}
-    const docSel=el('intakeTargetDoc');docSel.replaceChildren();
-    const blank=document.createElement('option');blank.value='';blank.textContent='-- Chọn văn bản bị ảnh hưởng --';docSel.append(blank);
-    for(const doc of data.documents){const opt=document.createElement('option');opt.value=String(doc.id);opt.textContent=`${doc.documentNumber} — ${doc.title}`;docSel.append(opt);}
-    filterCategories();
+
+  // 3. TIẾP NHẬN & NGUỒN
+  function updateIntakeDomainFields() {
+    const dom = byId('intakeDomain').value;
+    for (const node of document.querySelectorAll('#intakeForm [data-for]')) {
+      const allowed = node.getAttribute('data-for').split(/\s+/);
+      const show = allowed.includes(dom);
+      node.hidden = !show;
+      for (const inp of node.querySelectorAll('input, select, textarea')) {
+        if (!show) inp.removeAttribute('required');
+      }
+    }
+    if (state.intakeOptions) {
+      const catSel = byId('intakeCategory');
+      catSel.replaceChildren();
+      const cats = (state.intakeOptions.categories || []).filter((c) => c.domainCode === dom);
+      for (const c of cats) {
+        const opt = el('option', c.name);
+        opt.value = c.id;
+        catSel.append(opt);
+      }
+    }
   }
-  function collectIntakePayload(){
-    const form=el('intakeForm');const fd=new FormData(form);
-    return {
-      domainCode:txt(fd.get('domainCode')),
-      categoryId:txt(fd.get('categoryId')),
-      businessCode:txt(fd.get('businessCode')),
-      documentNumber:txt(fd.get('documentNumber')),
-      issuingOrganizationId:txt(fd.get('issuingOrganizationId')),
-      documentKind:txt(fd.get('documentKind')),
-      issuedOn:txt(fd.get('issuedOn')),
-      effectiveFrom:txt(fd.get('effectiveFrom')),
-      effectiveTo:txt(fd.get('effectiveTo'))||null,
-      sourceUrl:txt(fd.get('sourceUrl')),
-      title:txt(fd.get('title')),
-      summary:txt(fd.get('summary')),
-      bodyMarkdown:txt(fd.get('bodyMarkdown')),
-      relationKind:txt(fd.get('relationKind')).trim(),
-      targetDocumentId:txt(fd.get('targetDocumentId')).trim()||null,
-      relationNote:txt(fd.get('relationNote')),
-      crossChecked:!!el('intakeCrossChecked')?.checked,
+
+  async function initIntake() {
+    if (!state.intakeOptions) {
+      try {
+        const opts = await api('/api/admin/intake-options');
+        state.intakeOptions = opts;
+        const orgSel = byId('intakeOrg');
+        orgSel.replaceChildren();
+        for (const o of opts.organizations || []) {
+          const opt = el('option', o.name);
+          opt.value = o.id;
+          orgSel.append(opt);
+        }
+        const docSel = byId('intakeTargetDoc');
+        docSel.replaceChildren(el('option', '-- Chọn văn bản bị ảnh hưởng --'));
+        for (const d of opts.documents || []) {
+          const opt = el('option', `${d.documentNumber} — ${d.title}`);
+          opt.value = d.id;
+          docSel.append(opt);
+        }
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+    updateIntakeDomainFields();
+  }
+
+  async function loadRssEntries() {
+    const sum = byId('rssSummary');
+    const tbody = byId('rssBody');
+    sum.replaceChildren();
+    tbody.replaceChildren();
+    try {
+      const [ov, ent] = await Promise.all([
+        api('/api/admin/official-feed/overview'),
+        api('/api/admin/official-feed/entries?size=30'),
+      ]);
+      for (const s of ov.sources || []) {
+        const card = el('div', undefined, 'stat-card');
+        card.append(el('div', s.sourceName || s.sourceKey, 'label'), el('div', s.entryCount ?? 0, 'value'), el('div', 'Bản ghi đã đồng bộ', 'sub'));
+        sum.append(card);
+      }
+      for (const e of ent.items || []) {
+        const tr = el('tr');
+        const link = el('a', e.title);
+        link.href = e.url || '#';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const tdTitle = el('td');
+        tdTitle.append(link);
+        tr.append(el('td', e.sourceKey || e.sourceName), tdTitle, el('td', fmtShortDate(e.publishedAt)), el('td', e.reviewStatus || 'pending'));
+        tbody.append(tr);
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  // 4. KIỂM DUYỆT & CÔNG BỐ
+  async function loadWorkflowQueue() {
+    const tbody = byId('wfBody');
+    tbody.replaceChildren();
+    try {
+      const data = await api('/api/admin/content?status=' + encodeURIComponent(state.wfStatus));
+      const rows = data.items || [];
+      if (!rows.length) {
+        const tr = el('tr');
+        const td = el('td', `Không có phiên bản nào ở trạng thái "${state.wfStatus}".`);
+        td.colSpan = 5;
+        tr.append(td);
+        tbody.append(tr);
+        return;
+      }
+      for (const r of rows) {
+        const tr = el('tr');
+        const btn = el('button', 'Mở kiểm duyệt', 'primary');
+        btn.type = 'button';
+        btn.onclick = () => void openDetail(r.versionId);
+        const tdAct = el('td');
+        tdAct.append(btn);
+        tr.append(
+          el('td', `#${r.versionId} (v${r.versionNo})`),
+          el('td', r.domainCode),
+          el('td', `${r.businessCode} — ${r.title}`),
+          el('td', `${r.reviewTrack || '—'} · ${r.riskLevel || '—'}`),
+          tdAct,
+        );
+        tbody.append(tr);
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  // Chi tiết phiên bản & renderWorkflow(d)
+  async function openDetail(versionId) {
+    state.selectedVersionId = versionId;
+    const panel = byId('detailPanel');
+    const details = byId('details');
+    panel.hidden = false;
+    byId('detailId').textContent = `#${versionId}`;
+    details.replaceChildren(el('p', 'Đang tải chi tiết...'));
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    try {
+      const d = await api('/api/admin/content/' + encodeURIComponent(versionId));
+      renderWorkflow(d);
+
+      details.replaceChildren();
+      const grid = el('div', undefined, 'detail-grid');
+      const boxes = [
+        ['Mã nghiệp vụ', d.businessCode],
+        ['Lĩnh vực', d.domainCode],
+        ['Trạng thái duyệt', STATUS_LABEL[d.editorialStatus] || d.editorialStatus],
+        ['Luồng / Rủi ro', `${d.reviewTrack || '—'} / ${d.riskLevel || '—'}`],
+        ['Hiệu lực', `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
+        ['Người tạo / Duyệt', `${d.createdByName || d.createdBy || '—'} / ${d.approvedByName || d.approvedBy || '—'}`],
+      ];
+      for (const [k, v] of boxes) {
+        const b = el('div', undefined, 'detail-box');
+        b.append(el('div', k, 'k'), el('div', v, 'v'));
+        grid.append(b);
+      }
+      details.append(grid);
+
+      const summaryBox = el('div', undefined, 'detail-box');
+      summaryBox.style.marginTop = '10px';
+      summaryBox.append(el('div', 'Tiêu đề & Tóm tắt', 'k'), el('div', `${d.title}\n\n${d.summary || ''}`, 'v'));
+      details.append(summaryBox);
+
+      const bodyBox = el('div', undefined, 'detail-box');
+      bodyBox.style.marginTop = '10px';
+      bodyBox.append(el('div', 'Nội dung chi tiết', 'k'), el('div', d.bodyMarkdown || '', 'v'));
+      details.append(bodyBox);
+
+      if (Array.isArray(d.history) && d.history.length) {
+        const histBox = el('div', undefined, 'detail-box');
+        histBox.style.marginTop = '10px';
+        histBox.append(el('div', 'Nhật ký kiểm duyệt gần đây', 'k'));
+        for (const h of d.history.slice(0, 8)) {
+          histBox.append(el('div', `${fmtDate(h.occurredAt)} · ${h.actorName || 'Hệ thống'} · ${h.action} (${h.fromStatus}→${h.toStatus}) ${h.reasonNote || ''}`, 'v'));
+        }
+        details.append(histBox);
+      }
+    } catch (err) {
+      details.replaceChildren();
+      showAlert(err.message, 'error');
+    }
+  }
+
+  function renderWorkflow(d) {
+    const box = byId('workflowActions');
+    box.replaceChildren();
+    const uid = Number(state.user?.id || 0);
+    const st = d.editorialStatus;
+    const isWriter = hasAnyRole('author', 'editor', 'admin');
+    const isReviewer = hasAnyRole('reviewer', 'admin');
+    const isPublisher = hasAnyRole('publisher', 'admin');
+
+    const info = el('div', `Trạng thái hiện tại: ${STATUS_LABEL[st] || st} · ${d.notice || ''}`);
+    box.append(info);
+
+    const row = el('div', undefined, 'wf-row');
+
+    if ((st === 'draft' || st === 'rejected') && isWriter) {
+      const btnCheck = el('button', 'Kiểm tra tự động & Lưu rủi ro');
+      btnCheck.type = 'button';
+      btnCheck.onclick = async () => {
+        try {
+          const res = await api(`/api/admin/content/${d.versionId}/auto-check`, {
+            method: 'POST',
+            body: JSON.stringify({
+              title: d.title,
+              summary: d.summary,
+              bodyMarkdown: d.bodyMarkdown,
+              domainCode: d.domainCode,
+              documentNumber: d.legalBases?.[0]?.documentNumber || d.businessCode,
+              effectiveFrom: d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : '',
+            }),
+          });
+          showAlert(`Đã lưu kết quả tự động: rủi ro=${res.saved.riskLevel}, luồng=${res.saved.reviewTrack}`, 'ok');
+          await openDetail(d.versionId);
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+      };
+      row.append(btnCheck);
+
+      const btnSubmit = el('button', 'Gửi kiểm duyệt', 'primary');
+      btnSubmit.type = 'button';
+      btnSubmit.onclick = async () => {
+        const ok = await askConfirm({ title: 'Gửi kiểm duyệt', message: `Gửi phiên bản #${d.versionId} sang hàng chờ Reviewer?` });
+        if (!ok) return;
+        try {
+          await api(`/api/admin/content/${d.versionId}/submit`, { method: 'POST', body: JSON.stringify({ note: 'Gửi duyệt từ Admin Console' }) });
+          showAlert('Đã gửi kiểm duyệt thành công.', 'ok');
+          await openDetail(d.versionId);
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+      };
+      row.append(btnSubmit);
+    }
+
+    if (st === 'review' && isReviewer) {
+      const selfBlocked = uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy);
+      if (selfBlocked) {
+        row.append(el('span', 'Bị chặn tự kiểm duyệt (người tạo/gửi duyệt phải độc lập với người duyệt).', 'badge rejected'));
+      } else {
+        const btnApprove = el('button', 'Phê duyệt (Reviewer)', 'primary');
+        btnApprove.type = 'button';
+        btnApprove.onclick = async () => {
+          const ok = await askConfirm({
+            title: 'Phê duyệt phiên bản',
+            message: 'Xác nhận đã đối chiếu căn cứ pháp lý và minh chứng nguồn gốc?',
+          });
+          if (!ok) return;
+          try {
+            await api(`/api/admin/content/${d.versionId}/approve`, {
+              method: 'POST',
+              body: JSON.stringify({ verifiedLegal: true, verifiedEvidence: true, note: 'Đã kiểm chứng nguồn' }),
+            });
+            showAlert('Đã phê duyệt phiên bản.', 'ok');
+            await openDetail(d.versionId);
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        const btnReject = el('button', 'Trả lại chỉnh sửa', 'danger');
+        btnReject.type = 'button';
+        btnReject.onclick = async () => {
+          const reason = await askConfirm({
+            title: 'Từ chối / Trả lại chỉnh sửa',
+            message: 'Nhập lý do trả lại (bắt buộc):',
+            requireText: '',
+            placeholder: 'VD: Thiếu trích dẫn điều khoản hoặc chưa khớp bản gốc...',
+          });
+          if (!reason) return;
+          try {
+            await api(`/api/admin/content/${d.versionId}/reject`, { method: 'POST', body: JSON.stringify({ reason }) });
+            showAlert('Đã trả lại bản nháp kèm lý do.', 'ok');
+            await openDetail(d.versionId);
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        row.append(btnApprove, btnReject);
+      }
+    }
+
+    if (st === 'approved' && isPublisher) {
+      const pubBlocked = uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.approvedBy);
+      if (pubBlocked) {
+        row.append(el('span', 'Bị chặn tự công bố (Publisher phải độc lập với người tạo/gửi/phê duyệt).', 'badge rejected'));
+      } else {
+        const btnPub = el('button', 'Công bố chính thức (CONG_BO)', 'primary');
+        btnPub.type = 'button';
+        btnPub.onclick = async () => {
+          const conf = await askConfirm({
+            title: 'Xác nhận công bố công khai',
+            message: 'Nhập chính xác CONG_BO để phát hành phiên bản này lên hệ thống công khai & chỉ mục RAG:',
+            requireText: 'CONG_BO',
+            placeholder: 'CONG_BO',
+          });
+          if (conf !== 'CONG_BO') return;
+          try {
+            await api(`/api/admin/content/${d.versionId}/publish`, {
+              method: 'POST',
+              body: JSON.stringify({ publishConfirm: 'CONG_BO', note: 'Công bố từ Admin Console' }),
+            });
+            showAlert('Đã công bố nội dung thành công.', 'ok');
+            await openDetail(d.versionId);
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        row.append(btnPub);
+      }
+    }
+
+    if (st === 'published') {
+      if (isWriter) {
+        const btnNew = el('button', 'Tạo phiên bản cập nhật (v+)');
+        btnNew.type = 'button';
+        btnNew.onclick = async () => {
+          const ok = await askConfirm({ title: 'Tạo phiên bản mới', message: 'Tạo bản nháp mới kế thừa nội dung này để cập nhật?' });
+          if (!ok) return;
+          try {
+            const res = await api(`/api/admin/content/${d.versionId}/new-version`, { method: 'POST' });
+            showAlert(`Đã tạo phiên bản mới #${res.versionId}`, 'ok');
+            await openDetail(res.versionId);
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        row.append(btnNew);
+      }
+      if (isPublisher) {
+        const btnWd = el('button', 'Gỡ công bố', 'danger');
+        btnWd.type = 'button';
+        btnWd.onclick = async () => {
+          const reason = await askConfirm({
+            title: 'Gỡ công bố nội dung',
+            message: 'Nhập lý do gỡ công bố (hết hiệu lực / sai sót):',
+            requireText: '',
+            placeholder: 'Lý do gỡ công bố...',
+          });
+          if (!reason) return;
+          try {
+            await api(`/api/admin/content/${d.versionId}/withdraw`, { method: 'POST', body: JSON.stringify({ reason }) });
+            showAlert('Đã gỡ công bố và loại khỏi chỉ mục công khai.', 'ok');
+            await openDetail(d.versionId);
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        row.append(btnWd);
+      }
+    }
+
+    box.append(row);
+  }
+
+  // 5. HIỆU LỰC & HẬU KIỂM
+  async function loadValidity() {
+    const stats = byId('validityStats');
+    const tbody = byId('validityBody');
+    const postList = byId('postReviewList');
+    stats.replaceChildren();
+    tbody.replaceChildren();
+    postList.replaceChildren();
+    try {
+      const [valData, postData] = await Promise.all([
+        api('/api/admin/validity-review'),
+        api('/api/admin/post-review-report'),
+      ]);
+      const sum = valData.summary || {};
+      for (const [label, val] of [
+        ['Tổng đã công bố', sum.total ?? 0],
+        ['Còn hiệu lực', sum.active ?? 0],
+        ['Sửa đổi một phần', sum.partial ?? 0],
+        ['Hết / Ngừng hiệu lực', sum.expired ?? 0],
+      ]) {
+        const card = el('div', undefined, 'stat-card');
+        card.append(el('div', label, 'label'), el('div', val, 'value'));
+        stats.append(card);
+      }
+      for (const r of valData.items || []) {
+        const tr = el('tr');
+        const btnFill = el('button', 'Rà soát');
+        btnFill.type = 'button';
+        btnFill.onclick = () => {
+          byId('validityForm').querySelector('[name="versionId"]').value = r.versionId;
+        };
+        const tdAct = el('td');
+        tdAct.append(btnFill);
+        tr.append(
+          el('td', r.businessCode),
+          el('td', r.title),
+          el('td', r.documentNumber || '—'),
+          el('td', `${fmtShortDate(r.effectiveFrom)} → ${fmtShortDate(r.effectiveTo)}`),
+          el('td', r.conclusion),
+          tdAct,
+        );
+        tbody.append(tr);
+      }
+      const due = postData.dueItems || [];
+      const reps = postData.pendingReports || [];
+      if (!due.length && !reps.length) {
+        postList.append(el('p', 'Không có văn bản đến hạn hậu kiểm hoặc báo cáo sai sót tồn đọng.'));
+      }
+      for (const d of due) {
+        const box = el('div', undefined, 'detail-box');
+        box.style.marginBottom = '8px';
+        box.append(el('strong', d.targetTitle), el('div', `Hạn: ${fmtShortDate(d.dueOn)} · Thông báo mở: ${d.openNotices}`, 'sub'));
+        postList.append(box);
+      }
+      for (const rep of reps) {
+        const box = el('div', undefined, 'detail-box');
+        box.style.marginBottom = '8px';
+        box.append(el('strong', `Báo cáo #${rep.id} (${rep.reasonKind})`), el('div', rep.reportText));
+        if (hasAnyRole('reviewer', 'publisher', 'admin')) {
+          const btnClose = el('button', 'Đóng công việc hậu kiểm');
+          btnClose.type = 'button';
+          btnClose.onclick = async () => {
+            try {
+              await api(`/api/admin/post-review-report/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'resolved' }) });
+              showAlert(`Đã đóng báo cáo hậu kiểm #${rep.id}`, 'ok');
+              await loadValidity();
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          box.append(btnClose);
+        }
+        postList.append(box);
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  // 6. QUẢN LÝ RAG
+  async function loadRagOverview() {
+    const stats = byId('ragStats');
+    const tbody = byId('ragDocsBody');
+    const evalOut = byId('ragEvalOutput');
+    stats.replaceChildren();
+    tbody.replaceChildren();
+    evalOut.replaceChildren();
+    try {
+      const data = await api('/api/admin/rag/overview');
+      const idx = data.indexStats || {};
+      const intentM = data.intentModelMetrics;
+      const cards = [
+        ['Chỉ mục công khai hợp lệ', idx.eligiblePublicIndex ?? 0, 'Published & còn hiệu lực'],
+        ['Phiên bản đã công bố', idx.publishedVersions ?? 0, 'Tổng bản published'],
+        ['Loại khỏi RAG công khai', idx.nonPublicVersions ?? 0, 'Draft / Review / Rejected / Approved'],
+        ['Tệp law_rag đã xử lý', (data.lawRagFiles || []).length, 'Thư mục data/law_rag/processed'],
+      ];
+      for (const [l, v, s] of cards) {
+        const card = el('div', undefined, 'stat-card');
+        card.append(el('div', l, 'label'), el('div', v, 'value'), el('div', s, 'sub'));
+        stats.append(card);
+      }
+      for (const doc of data.documents || []) {
+        const tr = el('tr');
+        tr.append(
+          el('td', `#${doc.versionId}`),
+          el('td', `${doc.businessCode} — ${doc.title}`),
+          el('td', doc.domainCode),
+          el('td', STATUS_LABEL[doc.editorialStatus] || doc.editorialStatus),
+          el('td', `${fmtShortDate(doc.effectiveFrom)} → ${fmtShortDate(doc.effectiveTo)}`),
+        );
+        tbody.append(tr);
+      }
+
+      // Eval report
+      if (intentM) {
+        const p = el('div', undefined, 'panel');
+        p.append(el('h3', `Mô hình phân loại ý định (${intentM.version})`), el('p', `Từ vựng: ${intentM.vocabSize} · Tập huấn luyện: ${intentM.trainDocs} mẫu`));
+        if (intentM.metrics) {
+          const m = intentM.metrics;
+          p.append(el('p', `Train: ${m.train?.accuracy}% · Validation: ${m.validation?.accuracy}% · Test Core: ${m.testCore?.accuracy}% · Test Adversarial: ${m.testAdversarial3Class?.accuracy}%`));
+        }
+        evalOut.append(p);
+      }
+      if (data.evalSummary) {
+        const p = el('div', undefined, 'panel');
+        p.append(el('h3', 'Kết quả thực nghiệm RAG (experiment_eval_summary.json)'));
+        const pre = el('pre', JSON.stringify(data.evalSummary, null, 2));
+        pre.style.overflowX = 'auto';
+        p.append(pre);
+        evalOut.append(p);
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  // 7. PHẢN HỒI NGƯỜI DÙNG
+  async function loadFeedbackAll() {
+    await Promise.all([loadPublicFeedback(), loadAiFeedback(), loadInsights()]);
+  }
+
+  async function loadPublicFeedback() {
+    const list = byId('pubFeedbackList');
+    list.replaceChildren();
+    const qs = new URLSearchParams();
+    const st = byId('pubFilterStatus').value;
+    const kd = byId('pubFilterKind').value;
+    if (st) qs.set('status', st);
+    if (kd) qs.set('kind', kd);
+    try {
+      const data = await api('/api/admin/feedback/public?' + qs.toString());
+      const items = data.items || [];
+      if (!items.length) {
+        list.append(el('p', 'Chưa có ý kiến phản ánh nào từ người dùng.'));
+        return;
+      }
+      for (const item of items) {
+        const card = el('div', undefined, 'panel');
+        card.append(
+          el('strong', `${item.trackingCode} · ${item.kind} · [${item.status}]`),
+          el('p', `Tiêu đề: ${item.subject}`),
+          el('p', item.message),
+          el('p', `Gửi lúc ${fmtDate(item.createdAt)}${item.relatedCode ? ' · Bài: ' + item.relatedCode : ''}`, 'sub'),
+        );
+        if (hasAnyRole('reviewer', 'admin')) {
+          const sel = el('select');
+          for (const [k, lb] of [['received', 'Đã tiếp nhận'], ['in_review', 'Đang xem xét'], ['resolved', 'Đã xử lý'], ['rejected', 'Không thể thực hiện']]) {
+            const opt = el('option', lb);
+            opt.value = k;
+            if (k === item.status) opt.selected = true;
+            sel.append(opt);
+          }
+          const txt = el('textarea');
+          txt.rows = 2;
+          txt.value = item.reply || '';
+          txt.placeholder = 'Nhập phản hồi chính thức để người dân tra cứu bằng mã...';
+          const btn = el('button', 'Lưu phản hồi', 'primary');
+          btn.type = 'button';
+          btn.onclick = async () => {
+            try {
+              await api(`/api/admin/feedback/public/${item.id}/reply`, {
+                method: 'POST',
+                body: JSON.stringify({ status: sel.value, reply: txt.value }),
+              });
+              showAlert(`Đã lưu phản hồi cho ${item.trackingCode}`, 'ok');
+              await loadPublicFeedback();
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          const box = el('div', undefined, 'wf-row');
+          box.style.marginTop = '8px';
+          box.append(sel, txt, btn);
+          card.append(box);
+        }
+        list.append(card);
+      }
+    } catch (err) {
+      list.append(el('p', err.message));
+    }
+  }
+
+  async function loadAiFeedback() {
+    const stats = byId('aiFeedbackStats');
+    const list = byId('aiFeedbackList');
+    stats.replaceChildren();
+    list.replaceChildren();
+    try {
+      const data = await api('/api/admin/feedback');
+      for (const s of data.stats || []) {
+        const card = el('div', undefined, 'stat-card');
+        card.append(el('div', `${s.vote === 'helpful' ? 'Hữu ích' : 'Chưa hữu ích'} · ${s.reason}`, 'label'), el('div', s.total, 'value'));
+        stats.append(card);
+      }
+      for (const item of data.items || []) {
+        const card = el('div', undefined, 'panel');
+        card.append(
+          el('strong', `#${item.id} · ${item.vote === 'helpful' ? 'Hữu ích' : 'Chưa hữu ích'} · ${item.reason}`),
+          el('p', `${item.scope} · ${item.intent} · ${item.answerStatus} · ${item.sourceCount} nguồn · ${item.reviewStatus}`),
+        );
+        if (item.reviewStatus === 'pending' && hasAnyRole('reviewer', 'admin')) {
+          const btn = el('button', 'Đánh dấu đã xem xét');
+          btn.type = 'button';
+          btn.onclick = async () => {
+            await api(`/api/admin/feedback/${item.id}/review`, { method: 'POST', body: '{}' });
+            await loadAiFeedback();
+          };
+          card.append(btn);
+        }
+        list.append(card);
+      }
+    } catch (err) {
+      list.append(el('p', err.message));
+    }
+  }
+
+  async function loadInsights() {
+    const box = byId('insightsContent');
+    box.replaceChildren();
+    try {
+      const data = await api('/api/admin/assistant/insights');
+      const p = el('div', undefined, 'panel');
+      p.append(el('h3', 'Câu hỏi chưa trả lời được & Gợi ý FAQ'));
+      const unans = data.unansweredQuestions || [];
+      if (!unans.length) p.append(el('p', 'Chưa có câu hỏi tồn đọng chưa trả lời được.'));
+      for (const q of unans.slice(0, 15)) {
+        p.append(el('p', `• ${q.question || q.topic || JSON.stringify(q)}`));
+      }
+      const faqs = data.faqSuggestions || [];
+      if (faqs.length) {
+        p.append(el('h3', 'Chủ đề thường gặp (FAQ)'));
+        for (const f of faqs.slice(0, 10)) p.append(el('p', `• ${f.question || f.topic || JSON.stringify(f)}`));
+      }
+      box.append(p);
+    } catch (err) {
+      box.append(el('p', err.message));
+    }
+  }
+
+  // 8. TÀI KHOẢN & PHÂN QUYỀN
+  async function loadUsers() {
+    const tbody = byId('usersBody');
+    tbody.replaceChildren();
+    const fd = new FormData(byId('userFilters'));
+    const qs = new URLSearchParams({
+      q: String(fd.get('q') || ''),
+      role: String(fd.get('role') || ''),
+      status: String(fd.get('status') || ''),
+    });
+    const isAdmin = hasAnyRole('admin');
+    try {
+      const data = await api('/api/admin/users?' + qs.toString());
+      for (const u of data.items || []) {
+        const tr = el('tr');
+        const tdUser = el('td');
+        tdUser.append(el('strong', u.displayName || '—'), el('div', u.email));
+        const stBadge = el('span', u.accountStatus, 'badge ' + u.accountStatus);
+        const tdSt = el('td');
+        tdSt.append(stBadge);
+        const tdRoles = el('td', (u.roles || []).join(', ') || 'user');
+        const tdAct = el('td');
+
+        if (isAdmin) {
+          const wrap = el('div', undefined, 'wf-row');
+          const checks = [];
+          for (const rc of ['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']) {
+            const lb = el('label', undefined, 'tick-label');
+            lb.style.fontSize = '12px';
+            const cb = el('input');
+            cb.type = 'checkbox';
+            cb.value = rc;
+            cb.checked = (u.roles || []).includes(rc);
+            checks.push(cb);
+            lb.append(cb, el('span', rc));
+            wrap.append(lb);
+          }
+          const btnSaveRoles = el('button', 'Lưu quyền', 'primary');
+          btnSaveRoles.type = 'button';
+          btnSaveRoles.onclick = async () => {
+            const chosen = checks.filter((c) => c.checked).map((c) => c.value);
+            const ok = await askConfirm({ title: 'Cập nhật phân quyền', message: `Cập nhật vai trò cho ${u.email}: ${chosen.join(', ') || 'không có'}?` });
+            if (!ok) return;
+            try {
+              await api(`/api/admin/users/${u.id}/roles`, { method: 'POST', body: JSON.stringify({ roles: chosen }) });
+              showAlert(`Đã cập nhật quyền cho ${u.email}`, 'ok');
+              await loadUsers();
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          const nextSt = u.accountStatus === 'active' ? 'locked' : 'active';
+          const btnLock = el('button', nextSt === 'locked' ? 'Khóa' : 'Mở khóa', nextSt === 'locked' ? 'danger' : '');
+          btnLock.type = 'button';
+          btnLock.onclick = async () => {
+            const ok = await askConfirm({ title: 'Đổi trạng thái tài khoản', message: `${nextSt === 'locked' ? 'Khóa' : 'Mở khóa'} tài khoản ${u.email}?` });
+            if (!ok) return;
+            try {
+              await api(`/api/admin/users/${u.id}/status`, { method: 'POST', body: JSON.stringify({ status: nextSt }) });
+              showAlert(`Đã cập nhật trạng thái ${u.email}`, 'ok');
+              await loadUsers();
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          const btnRevoke = el('button', 'Thu hồi phiên');
+          btnRevoke.type = 'button';
+          btnRevoke.onclick = async () => {
+            try {
+              await api(`/api/admin/users/${u.id}/revoke-sessions`, { method: 'POST', body: '{}' });
+              showAlert(`Đã thu hồi toàn bộ phiên của ${u.email}`, 'ok');
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          wrap.append(btnSaveRoles, btnLock, btnRevoke);
+          tdAct.append(wrap);
+        } else {
+          tdAct.append(el('span', 'Chỉ Admin được phân quyền'));
+        }
+        tr.append(el('td', u.id), tdUser, tdSt, tdRoles, tdAct);
+        tbody.append(tr);
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  // 9. QUẢN LÝ HỆ THỐNG
+  async function loadSystem() {
+    const stats = byId('sysHealthStats');
+    const logsBody = byId('sysLogsBody');
+    const catsBody = byId('sysCatsBody');
+    const unitsList = byId('sysUnitsList');
+    const orgsList = byId('sysOrgsList');
+    stats.replaceChildren();
+    logsBody.replaceChildren();
+    catsBody.replaceChildren();
+    unitsList.replaceChildren();
+    orgsList.replaceChildren();
+
+    try {
+      const data = await api('/api/admin/system/overview');
+      for (const [l, v] of [
+        ['Database Engine', data.database?.engine || '—'],
+        ['Trạng thái DB', data.database?.connected ? 'Đã kết nối' : 'Lỗi'],
+        ['Dịch vụ AI', data.aiConfigured ? data.aiProvider : 'Chưa cấu hình (Grounded-only)'],
+        ['Số danh mục', (data.categories || []).length],
+      ]) {
+        const card = el('div', undefined, 'stat-card');
+        card.append(el('div', l, 'label'), el('div', v, 'value'));
+        stats.append(card);
+      }
+      for (const log of data.logs || []) {
+        const tr = el('tr');
+        tr.append(
+          el('td', fmtDate(log.occurredAt)),
+          el('td', log.actorName || 'Hệ thống'),
+          el('td', log.businessCode || `#${log.versionId}`),
+          el('td', log.action),
+          el('td', `${log.fromStatus} → ${log.toStatus}`),
+          el('td', log.reasonNote || ''),
+        );
+        logsBody.append(tr);
+      }
+      for (const c of data.categories || []) {
+        const tr = el('tr');
+        const tdAct = el('td');
+        if (hasAnyRole('admin')) {
+          const btn = el('button', c.isActive ? 'Tắt' : 'Bật');
+          btn.type = 'button';
+          btn.onclick = async () => {
+            await api(`/api/admin/system/categories/${c.id}/toggle`, {
+              method: 'POST',
+              body: JSON.stringify({ isActive: !c.isActive }),
+            });
+            await loadSystem();
+          };
+          tdAct.append(btn);
+        }
+        tr.append(el('td', c.id), el('td', c.domainCode), el('td', c.code), el('td', c.name), el('td', c.isActive ? 'Hoạt động' : 'Tạm tắt'), tdAct);
+        catsBody.append(tr);
+      }
+      for (const u of data.adminUnits || []) {
+        unitsList.append(el('div', `${u.officialCode || ''} · ${u.name} (${u.unitLevel || ''})`));
+      }
+      for (const o of data.organizations || []) {
+        orgsList.append(el('div', `#${o.id} · ${o.name} (${o.orgKind || ''})`));
+      }
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  // Event bindings
+  function bindEvents() {
+    byId('toggleSidebar').onclick = () => {
+      const sb = byId('sidebar');
+      if (window.innerWidth <= 960) sb.classList.toggle('open');
+      else sb.classList.toggle('collapsed');
+    };
+
+    for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
+      btn.onclick = () => switchSection(btn.dataset.section);
+    }
+
+    byId('refreshOverview').onclick = () => void loadOverview();
+    byId('btnGoIntake').onclick = () => switchSection('intake');
+    byId('closeDetail').onclick = () => { byId('detailPanel').hidden = true; };
+
+    for (const btn of document.querySelectorAll('#kmDomainTabs .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#kmDomainTabs .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        state.kmDomain = btn.dataset.domain || '';
+        state.kmPage = 1;
+        void loadKnowledge();
+      };
+    }
+    byId('filters').onsubmit = (e) => { e.preventDefault(); state.kmPage = 1; void loadKnowledge(); };
+    byId('previous').onclick = () => { if (state.kmPage > 1) { state.kmPage--; void loadKnowledge(); } };
+    byId('next').onclick = () => { state.kmPage++; void loadKnowledge(); };
+
+    // Intake tabs & form
+    for (const btn of document.querySelectorAll('#intakeTabs .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#intakeTabs .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        const sub = btn.dataset.sub;
+        byId('intakeSubForm').hidden = sub !== 'form';
+        byId('intakeSubRss').hidden = sub !== 'rss';
+        if (sub === 'rss') void loadRssEntries();
+      };
+    }
+    byId('refreshRss').onclick = () => void loadRssEntries();
+    byId('intakeDomain').onchange = () => updateIntakeDomainFields();
+    byId('intakeRelKind').onchange = () => {
+      byId('intakeTargetDoc').disabled = !byId('intakeRelKind').value;
+    };
+
+    byId('runAutoCheckBtn').onclick = async () => {
+      const fd = new FormData(byId('intakeForm'));
+      const payload = Object.fromEntries(fd.entries());
+      const box = byId('intakeStatus');
+      box.replaceChildren(el('div', 'Đang kiểm tra tự động...', 'notice'));
+      try {
+        const [chk, risk] = await Promise.all([
+          api('/api/admin/content/auto-check', { method: 'POST', body: JSON.stringify(payload) }),
+          api('/api/admin/content/classify-risk', { method: 'POST', body: JSON.stringify(payload) }),
+        ]);
+        box.replaceChildren(el('div', `Kiểm tra: ${chk.passed ? 'Đạt' : 'Cảnh báo'} · Mức rủi ro: ${risk.riskLevel} · Luồng đề xuất: ${risk.reviewTrack} (${risk.nextStep || ''})`, chk.passed ? 'notice ok' : 'notice warn'));
+      } catch (err) {
+        box.replaceChildren(el('div', err.message, 'notice error'));
+      }
+    };
+
+    byId('intakeForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const form = byId('intakeForm');
+      const fd = new FormData(form);
+      const payload = Object.fromEntries(fd.entries());
+      payload.crossChecked = byId('intakeCrossChecked').checked;
+      const box = byId('intakeStatus');
+      try {
+        const res = await api('/api/admin/content/intake', { method: 'POST', body: JSON.stringify(payload) });
+        box.replaceChildren(el('div', `Đã tiếp nhận & lưu bản nháp thành công (Version #${res.versionId}).`, 'notice ok'));
+        form.reset();
+        updateIntakeDomainFields();
+      } catch (err) {
+        box.replaceChildren(el('div', err.message, 'notice error'));
+      }
+    };
+
+    // Workflow tabs
+    for (const btn of document.querySelectorAll('#wfStatusTabs .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        state.wfStatus = btn.dataset.wf || 'review';
+        void loadWorkflowQueue();
+      };
+    }
+    byId('refreshWorkflow').onclick = () => void loadWorkflowQueue();
+
+    // Validity
+    byId('refreshValidity').onclick = () => void loadValidity();
+    byId('validityForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(byId('validityForm'));
+      const payload = Object.fromEntries(fd.entries());
+      const st = byId('validityFormStatus');
+      try {
+        const res = await api('/api/admin/validity-review', { method: 'POST', body: JSON.stringify(payload) });
+        st.replaceChildren(el('div', `Đã lưu phiếu rà soát cho #${res.versionId} (${res.conclusion}).`, 'notice ok'));
+        await loadValidity();
+      } catch (err) {
+        st.replaceChildren(el('div', err.message, 'notice error'));
+      }
+    };
+
+    // RAG tabs & test
+    for (const btn of document.querySelectorAll('#ragTabs .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#ragTabs .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        const sub = btn.dataset.rag;
+        byId('ragSubIndex').hidden = sub !== 'index';
+        byId('ragSubTest').hidden = sub !== 'test';
+        byId('ragSubEval').hidden = sub !== 'eval';
+      };
+    }
+    byId('refreshRag').onclick = () => void loadRagOverview();
+    byId('ragTestForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const q = byId('ragQuestion').value.trim();
+      const mode = byId('ragMode').value;
+      const dom = byId('ragDomain').value;
+      const out = byId('ragTestOutput');
+      out.replaceChildren(el('div', 'Đang chạy truy xuất & kiểm thử RAG...', 'notice'));
+      try {
+        const searchUrl = (mode === 'staff' ? '/api/admin/search' : '/api/search') + '?q=' + encodeURIComponent(q) + (dom !== 'ALL' ? '&domain=' + encodeURIComponent(dom) : '');
+        const askUrl = mode === 'staff' ? '/api/admin/assistant/ask' : '/api/assistant/ask';
+        const [sr, ar] = await Promise.all([
+          api(searchUrl),
+          api(askUrl, { method: 'POST', body: JSON.stringify({ question: q, domain: dom }) }),
+        ]);
+        out.replaceChildren();
+        const box = el('div', undefined, 'panel');
+        box.append(
+          el('h3', `Kết quả kiểm thử (${mode === 'staff' ? 'Nội bộ' : 'Công khai'})`),
+          el('p', `Intent: ${ar.intent || '—'} · Status: ${ar.status || '—'} · Model Active: ${ar.modelActive ? 'Có' : 'Không'} · Nguồn trích dẫn: ${(ar.evidence || []).length}`),
+          el('div', ar.answer?.summary || ar.notice || '(Không có tóm tắt)', 'detail-box'),
+        );
+        const hits = sr.results || [];
+        box.append(el('h3', `Tài liệu truy xuất (${hits.length} kết quả)`));
+        for (const h of hits) {
+          box.append(el('div', `[${h.domainCode}] ${h.businessCode} — ${h.title} (score: ${h.score ?? '—'})`, 'detail-box'));
+        }
+        out.append(box);
+      } catch (err) {
+        out.replaceChildren(el('div', err.message, 'notice error'));
+      }
+    };
+
+    // Feedback tabs
+    for (const btn of document.querySelectorAll('#fbTabs .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#fbTabs .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        const sub = btn.dataset.fb;
+        byId('fbSubPublic').hidden = sub !== 'public';
+        byId('fbSubAssistant').hidden = sub !== 'assistant';
+        byId('fbSubInsights').hidden = sub !== 'insights';
+      };
+    }
+    byId('refreshFeedbackAll').onclick = () => void loadFeedbackAll();
+    byId('pubFilterStatus').onchange = () => void loadPublicFeedback();
+    byId('pubFilterKind').onchange = () => void loadPublicFeedback();
+
+    // Users
+    byId('refreshUsers').onclick = () => void loadUsers();
+    byId('userFilters').onsubmit = (e) => { e.preventDefault(); void loadUsers(); };
+
+    // System tabs
+    for (const btn of document.querySelectorAll('#sysTabs .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#sysTabs .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        const sub = btn.dataset.sys;
+        byId('sysSubStatus').hidden = sub !== 'status';
+        byId('sysSubCategories').hidden = sub !== 'categories';
+        byId('sysSubUnits').hidden = sub !== 'units';
+      };
+    }
+    byId('refreshSystem').onclick = () => void loadSystem();
+
+    // Logout
+    byId('logout').onclick = async () => {
+      await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+      window.location.href = './login.html';
     };
   }
-  async function runPreAutoCheck(){
-    const box=el('intakeStatus');box.replaceChildren();
-    const payload=collectIntakePayload();
-    // Tính SHA-256 trên trình duyệt từ nội dung để kiểm tra tự động trước khi gửi
-    const enc=new TextEncoder().encode(`${payload.title}\n${payload.summary}\n${payload.bodyMarkdown}`);
-    const hashBuf=await crypto.subtle.digest('SHA-256',enc);
-    payload.sha256=Array.from(new Uint8Array(hashBuf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-    try{
-      const res=await call('/api/admin/content/auto-check',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
-      if(res.passed){
-        const risk=await call('/api/admin/content/classify-risk',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({
-          domainCode:payload.domainCode,sourceUrl:payload.sourceUrl,autoCheckStatus:res.status,
-          relationKind:payload.relationKind,affectedCount:(res.affectedDocuments||[]).length,effectiveFrom:payload.effectiveFrom
-        })});
-        const aff=res.affectedDocuments?.length
-          ? ` | Ảnh hưởng ${res.affectedDocuments.length} văn bản cũ: `+res.affectedDocuments.map(d=>`${d.documentNumber} (${d.reason})`).join('; ')
-          : '';
-        const msg=`Bước 2 ĐẠT · Bước 3: Rủi ro ${risk.riskLevel==='thap'?'THẤP (luồng nhanh → đi thẳng phê duyệt)':'CAO (vào hàng chờ Kiểm duyệt viên)'} — ${risk.reasons.join('; ')}${aff}`;
-        box.replaceChildren(element('p',msg,risk.riskLevel==='thap'?'verified-note':'notice'));
-      }else{
-        box.replaceChildren(element('div','Không đạt kiểm tra tự động: '+res.reasons.join(' | '),'error'));
-      }
-    }catch(err){showError(box,err);}
-  }
-  async function submitIntake(e){
-    e.preventDefault();
-    const form=el('intakeForm');const box=el('intakeStatus');box.replaceChildren();
-    const payload=collectIntakePayload();
-    if(payload.relationKind&&!payload.targetDocumentId){showError(box,new Error('Vui lòng chọn văn bản bị ảnh hưởng.'));return;}
-    try{
-      const res=await call('/api/admin/content/intake',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
-      box.replaceChildren(element('p',`Đã tiếp nhận thành công! Phiên bản #${res.versionId}, văn bản #${res.documentId} (trạng thái: ${res.status}).`,'verified-note'));
-      form.reset();filterCategories();el('intakeTargetDoc').disabled=true;
-      await Promise.all([overview(),list(),loadIntakeOptions()]);
-      await detail(res.versionId);
-    }catch(err){showError(box,err);}
-  }
-  async function init(){
+
+  async function boot() {
+    bindEvents();
+    const gate = byId('gate');
     try {
-      const info=await call('/api/auth/me');
-      if(!info.user?.roles?.some(role=>ROLES.has(role)))throw Object.assign(new Error('Tài khoản này chưa được cấp quyền biên tập hoặc quản trị. Hãy dùng SSMS cấp quyền theo README và sql/04_Phan_Quyen_Quan_Tri.sql rồi tải lại trang.'),{status:403});
-      state.actor=info.user;
-      el('whoami').textContent=info.user.displayName+' · '+info.user.roles.join(', ');
-      el('gate').hidden=true;el('workspace').hidden=false;
-      el('logout').hidden=false;
-      const canWrite=info.user.roles.some(r=>['author','editor','admin'].includes(r));
-      const canPostReview=info.user.roles.some(r=>['reviewer','publisher','admin','viewer'].includes(r));
-      if(canWrite&&el('intakeSection')){
-        el('intakeSection').hidden=false;
-        el('toggleIntake').addEventListener('click',()=>{el('intakeForm').hidden=!el('intakeForm').hidden;});
-        el('intakeDomain').addEventListener('change',filterCategories);
-        el('intakeRelKind').addEventListener('change',()=>{el('intakeTargetDoc').disabled=!el('intakeRelKind').value;});
-        el('intakeForm').addEventListener('submit',submitIntake);
-        if(el('runAutoCheckBtn'))el('runAutoCheckBtn').addEventListener('click',runPreAutoCheck);
+      const me = await api('/api/auth/me');
+      const user = me.user || me;
+      state.user = user;
+      const roles = user.roles || [];
+      if (!roles.some((r) => ['author', 'editor', 'reviewer', 'publisher', 'admin'].includes(r))) {
+        gate.className = 'panel notice error';
+        gate.textContent = 'Tài khoản của bạn chưa được cấp quyền nhân sự / quản trị.';
+        return;
       }
-      async function loadPostReview(){
-        const box=el('postReviewList');if(!box)return;
-        box.textContent='Đang tải danh sách hậu kiểm...';
-        try{
-          const rep=await call('/api/admin/post-review-report');
-          box.replaceChildren();
-          const due=Array.isArray(rep.dueItems)?rep.dueItems:[];
-          if(!due.length){add(box,'p','Hiện không có văn bản nào đến hạn hậu kiểm.','muted');return;}
-          const list=add(box,'div',undefined,'detail-list');
-          due.forEach(d=>{
-            const entry=add(list,'div',undefined,'detail-entry');
-            add(entry,'strong',`${d.targetKind} #${d.targetId} — ${d.targetTitle}`);
-            add(entry,'p',`Hạn hậu kiểm: ${txt(d.dueOn).slice(0,10)} · Cảnh báo mở: ${d.openNotices??0}`,'muted');
-          });
-        }catch(err){showError(box,err);}
-      }
-      if(canPostReview&&el('postReviewSection')){
-        el('postReviewSection').hidden=false;
-        if(el('refreshPostReview'))el('refreshPostReview').addEventListener('click',loadPostReview);
-      }
-      el('logout').addEventListener('click',async()=>{try{await call('/api/auth/logout',{method:'POST'});location.assign('/login.html');}catch(e){alert(e.message);}});
-      el('filters').addEventListener('submit',e=>{e.preventDefault();state.page=1;list();});
-      el('refresh').addEventListener('click',()=>{overview();list();if(canPostReview)loadPostReview();});
-      el('previous').addEventListener('click',()=>{if(state.page>1){state.page--;list();}});
-      el('next').addEventListener('click',()=>{if(state.page*20<state.total){state.page++;list();}});
-      el('closeDetail').addEventListener('click',()=>{el('detailPanel').hidden=true;});
-      await Promise.all([overview(),list(),canWrite?loadIntakeOptions():Promise.resolve(),canPostReview?loadPostReview():Promise.resolve()]);
-    } catch(err) {
-      const gate=el('gate');gate.replaceChildren();showError(gate,err);
-      const a=add(gate,'a',err.status===401?'Đến trang đăng nhập':'Về trang chủ');a.href=err.status===401?'/login.html':'/index.html';
+      gate.hidden = true;
+      byId('workspace').hidden = false;
+      byId('logout').hidden = false;
+      byId('whoami').textContent = `${user.displayName || user.email} (${roles.join(', ')})`;
+      await loadOverview();
+    } catch (err) {
+      gate.className = 'panel notice warn';
+      const link = el('a', 'Đăng nhập tại đây →');
+      link.href = './login.html';
+      gate.replaceChildren(el('span', (err.message || 'Cần đăng nhập tài khoản quản trị.') + ' '), link);
     }
   }
-  init();
+
+  void boot();
 })();

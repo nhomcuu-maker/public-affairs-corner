@@ -90,15 +90,20 @@ export class WorkflowService {
     const kind = DOMAIN_TO_KIND[domainCode];
     if (!kind) throw new BadRequestException('Nhóm phải là LEGAL, ADMIN hoặc SCAM');
 
+    const today = new Date().toISOString().slice(0, 10);
     const businessCode = text(body.businessCode, 60, 'Mã nghiệp vụ', 3);
     const title = text(body.title, 300, 'Tiêu đề', 5);
     const summary = text(body.summary, 2000, 'Tóm tắt', 10);
     const bodyMarkdown = text(body.bodyMarkdown, 20000, 'Nội dung chính', 20);
-    const documentNumber = text(body.documentNumber, 100, 'Số hiệu văn bản', 2);
-    const documentKind = text(body.documentKind, 50, 'Loại văn bản', 2);
-    const issuedOn = date(body.issuedOn);
+    const documentNumber = domainCode === 'SCAM' && !body.documentNumber
+      ? `CB-${businessCode}`.slice(0, 100)
+      : text(body.documentNumber, 100, 'Số hiệu văn bản', 2);
+    const documentKind = domainCode === 'SCAM' && !body.documentKind
+      ? 'canh_bao'
+      : text(body.documentKind, 50, 'Loại văn bản', 2);
+    const issuedOn = domainCode === 'SCAM' && !body.issuedOn ? today : date(body.issuedOn);
     if (!issuedOn) throw new BadRequestException('Ngày ban hành là bắt buộc (YYYY-MM-DD)');
-    const effectiveFrom = date(body.effectiveFrom);
+    const effectiveFrom = domainCode === 'SCAM' && !body.effectiveFrom ? issuedOn : date(body.effectiveFrom);
     if (!effectiveFrom) throw new BadRequestException('Ngày hiệu lực là bắt buộc (YYYY-MM-DD)');
     const effectiveTo = date(body.effectiveTo);
     if (effectiveFrom < issuedOn) {
@@ -263,6 +268,70 @@ export class WorkflowService {
           INSERT INTO ${d.tbl('knowledge_basis_document')}(knowledge_version_id,legal_document_id,basis_role)
           VALUES (@ver,@doc,'primary');
         `);
+
+      // Domain-specific specialized metadata
+      if (domainCode === 'LEGAL') {
+        const beneficiary = typeof body.beneficiaryGroup === 'string' ? body.beneficiaryGroup.trim().slice(0, 1000) : '';
+        const entitlement = typeof body.entitlementText === 'string' ? body.entitlementText.trim().slice(0, 4000) : '';
+        const claimGuidance = typeof body.claimGuidance === 'string' ? body.claimGuidance.trim().slice(0, 4000) : '';
+        if (beneficiary || entitlement || claimGuidance) {
+          await req()
+            .input('ver', sql.BigInt, versionId)
+            .input('ben', sql.NVarChar(1000), beneficiary || 'Công dân đủ điều kiện theo quy định')
+            .input('ent', sql.NVarChar(4000), entitlement || summary)
+            .input('gui', sql.NVarChar(4000), claimGuidance || 'Đối chiếu văn bản gốc trước khi thực hiện')
+            .query(`
+              INSERT INTO ${d.tbl('benefit_detail')}(version_id,beneficiary_group,entitlement_text,claim_guidance)
+              VALUES (@ver,@ben,@ent,@gui);
+            `);
+        }
+      } else if (domainCode === 'ADMIN') {
+        const procCode = typeof body.procedureCode === 'string' && body.procedureCode.trim()
+          ? body.procedureCode.trim().slice(0, 80) : businessCode;
+        const eligNote = typeof body.eligibilityNote === 'string' ? body.eligibilityNote.trim().slice(0, 2000) : '';
+        const procTime = typeof body.processingTime === 'string' ? body.processingTime.trim().slice(0, 300) : '';
+        const resultDesc = typeof body.resultDescription === 'string' ? body.resultDescription.trim().slice(0, 1000) : '';
+        await req()
+          .input('ver', sql.BigInt, versionId)
+          .input('pcode', sql.NVarChar(80), procCode)
+          .input('elig', sql.NVarChar(2000), eligNote || 'Theo quy định hiện hành')
+          .input('ptime', sql.NVarChar(300), procTime || 'Theo công bố của cơ quan tiếp nhận')
+          .input('res', sql.NVarChar(1000), resultDesc || 'Văn bản/kết quả giải quyết thủ tục hành chính')
+          .query(`
+            INSERT INTO ${d.tbl('procedure_detail')}(version_id,procedure_code,eligibility_note,processing_time_text,result_description)
+            VALUES (@ver,@pcode,@elig,@ptime,@res);
+          `);
+      } else if (domainCode === 'SCAM') {
+        const severity = ['low', 'medium', 'high', 'critical'].includes(String(body.severity ?? ''))
+          ? String(body.severity) : 'high';
+        const mechanism = typeof body.mechanism === 'string' ? body.mechanism.trim().slice(0, 2000) : summary;
+        const warningSigns = typeof body.warningSigns === 'string' ? body.warningSigns.trim().slice(0, 2000) : '';
+        const immediateActions = typeof body.immediateActions === 'string' ? body.immediateActions.trim().slice(0, 2000) : '';
+        const reportingGuidance = typeof body.reportingGuidance === 'string' ? body.reportingGuidance.trim().slice(0, 2000) : '';
+        await req()
+          .input('ver', sql.BigInt, versionId)
+          .input('sev', sql.NVarChar(20), severity)
+          .input('mech', sql.NVarChar(2000), mechanism || summary)
+          .input('warn', sql.NVarChar(2000), warningSigns || 'Yêu cầu cung cấp OTP, mật khẩu, chuyển tiền hoặc bấm link lạ')
+          .input('act', sql.NVarChar(2000), immediateActions || 'Ngừng tương tác ngay, khóa tài khoản/thẻ và liên hệ ngân hàng')
+          .input('rep', sql.NVarChar(2000), reportingGuidance || 'Trình báo cơ quan Công an gần nhất và lưu lại bằng chứng')
+          .query(`
+            INSERT INTO ${d.tbl('scam_detail')}(version_id,severity,mechanism,warning_signs,immediate_actions,reporting_guidance)
+            VALUES (@ver,@sev,@mech,@warn,@act,@rep);
+          `);
+      }
+
+      // Persist optional risk classification from auto-check
+      const riskLevel = typeof body.riskLevel === 'string' && ['thap', 'trung_binh', 'cao'].includes(body.riskLevel) ? body.riskLevel : null;
+      const reviewTrack = typeof body.reviewTrack === 'string' && ['nhanh', 'xac_minh'].includes(body.reviewTrack) ? body.reviewTrack : null;
+      if (riskLevel && reviewTrack) {
+        const finalTrack = riskLevel === 'cao' ? 'xac_minh' : reviewTrack;
+        await req()
+          .input('ver', sql.BigInt, versionId)
+          .input('risk', sql.NVarChar(20), riskLevel)
+          .input('track', sql.NVarChar(20), finalTrack)
+          .query(`UPDATE ${d.tbl('knowledge_version')} SET risk_level=@risk, review_track=@track WHERE id=@ver;`);
+      }
 
       if (relationKind && targetDocumentId) {
         if (targetDocumentId === documentId) {
@@ -575,5 +644,46 @@ export class WorkflowService {
 
       return { ok: true, versionId: newVersionId, versionNo: nextNo, status: 'draft', supersedesVersionId: id };
     });
+  }
+
+  async saveRiskAssessment(
+    rawId: string,
+    actor: Identity,
+    body: { riskLevel?: unknown; reviewTrack?: unknown; summaryNote?: unknown },
+  ) {
+    needRole(actor, WRITERS);
+    const id = idOf(rawId);
+    const riskLevel = String(body.riskLevel ?? '').trim();
+    const rawTrack = String(body.reviewTrack ?? '').trim();
+    if (!['thap', 'trung_binh', 'cao'].includes(riskLevel)) {
+      throw new BadRequestException('Mức độ rủi ro phải là thap, trung_binh hoặc cao');
+    }
+    const reviewTrack = riskLevel === 'cao' ? 'xac_minh' : (['nhanh', 'xac_minh'].includes(rawTrack) ? rawTrack : 'xac_minh');
+    const note = typeof body.summaryNote === 'string' && body.summaryNote.trim()
+      ? body.summaryNote.trim().slice(0, 1000)
+      : `Kiểm tra tự động: rủi ro=${riskLevel}, luồng=${reviewTrack}`;
+
+    const m = await this.meta(id);
+    if (!['draft', 'rejected'].includes(m.status)) {
+      throw new ConflictException('Chỉ cập nhật kết quả kiểm tra tự động cho bản nháp hoặc bản bị trả lại');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('risk', sql.NVarChar(20), riskLevel)
+        .input('track', sql.NVarChar(20), reviewTrack)
+        .query(`UPDATE ${d.tbl('knowledge_version')} SET risk_level=@risk, review_track=@track WHERE id=@id;`);
+      await req()
+        .input('ver', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('status', sql.NVarChar(20), m.status)
+        .input('note', sql.NVarChar(1000), note)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@ver, @actor, 'content_check', @status, @status, @note, ${d.now});
+        `);
+    });
+    return { ok: true, versionId: id, riskLevel, reviewTrack };
   }
 }

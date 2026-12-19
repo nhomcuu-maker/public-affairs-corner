@@ -3,75 +3,369 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Quản trị nội dung | Góc Dân Sinh</title>
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
   <link rel="stylesheet" href="./css/gds-admin.css">
   <script defer src="./js/gds-admin.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./index.html"><span class="brand-mark">GDS</span> GÓC DÂN SINH</a>
-    <div class="top-actions"><span id="whoami">Đang kiểm tra quyền...</span><a href="./phan-hoi-noi-bo.html">Ý kiến &amp; Phản hồi</a><a href="./nguon-cong-bao-noi-bo.html">Nguồn RSS</a><a href="./kiem-tra-he-thong.html">Kiểm tra hệ thống</a><a href="./phieu-ra-soat-hieu-luc.html">Phiếu rà soát hiệu lực</a><a href="./index.html">Về trang chủ</a><button id="logout" type="button" hidden>Đăng xuất</button></div>
-  </header>
-  <main class="shell">
-    <div class="heading">
-      <div><p class="eyebrow">KHU VỰC NỘI BỘ · QUẢN TRỊ NỘI DUNG</p><h1>Quản trị nội dung</h1><p>Biên tập và kiểm duyệt các phiên bản nội dung từ SQL Server <strong>GocDanSinh</strong>.</p></div>
-      <span class="pill">BIÊN TẬP · KIỂM DUYỆT · PHÁT HÀNH</span>
+  <div class="admin-app">
+    <aside id="sidebar" class="sidebar" aria-label="Điều hướng quản trị">
+      <div class="sidebar-brand">
+        <span class="brand-mark">GDS</span>
+        <div class="brand-text">
+          Góc Dân Sinh
+          <span class="brand-sub">Quản trị Tri thức &amp; RAG</span>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav">
+        <div class="nav-group-title">Điều hành</div>
+        <button type="button" class="nav-item active" data-section="dashboard"><i class="nav-icon">📊</i><span class="nav-label">Tổng quan</span></button>
+        <div class="nav-group-title">Tri thức &amp; Nghiệp vụ</div>
+        <button type="button" class="nav-item" data-section="knowledge"><i class="nav-icon">📚</i><span class="nav-label">Quản lý kho tri thức</span></button>
+        <button type="button" class="nav-item" data-section="intake"><i class="nav-icon">📥</i><span class="nav-label">Tiếp nhận &amp; nguồn tài liệu</span></button>
+        <button type="button" class="nav-item" data-section="workflow"><i class="nav-icon">✅</i><span class="nav-label">Kiểm duyệt &amp; công bố</span><span id="badgeWorkflow" class="nav-badge" hidden>0</span></button>
+        <button type="button" class="nav-item" data-section="validity"><i class="nav-icon">⚖️</i><span class="nav-label">Hiệu lực &amp; hậu kiểm</span><span id="badgeValidity" class="nav-badge" hidden>0</span></button>
+        <div class="nav-group-title">RAG &amp; Tương tác</div>
+        <button type="button" class="nav-item" data-section="rag"><i class="nav-icon">🤖</i><span class="nav-label">Quản lý RAG</span></button>
+        <button type="button" class="nav-item" data-section="feedback"><i class="nav-icon">💬</i><span class="nav-label">Phản hồi người dùng</span><span id="badgeFeedback" class="nav-badge" hidden>0</span></button>
+        <div class="nav-group-title">Quản trị hệ thống</div>
+        <button type="button" class="nav-item" data-section="users"><i class="nav-icon">👥</i><span class="nav-label">Tài khoản &amp; phân quyền</span></button>
+        <button type="button" class="nav-item" data-section="system"><i class="nav-icon">⚙️</i><span class="nav-label">Quản lý hệ thống</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <div>Kiến trúc KMS + RAG</div>
+        <div>Chỉ công bố sau kiểm duyệt</div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="toggleSidebar" type="button" aria-label="Thu gọn hoặc mở thanh bên">☰</button>
+          <div id="breadcrumb" class="breadcrumb">Quản trị / <strong>Tổng quan</strong></div>
+        </div>
+        <div class="topbar-right">
+          <span id="pendingSummary" class="pending-pill" hidden>0 việc cần xử lý</span>
+          <span id="whoami" class="user-chip">Đang kiểm tra quyền...</span>
+          <a href="./index.html"><button type="button">← Website công khai</button></a>
+          <button id="logout" type="button" hidden>Đăng xuất</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <section id="gate" class="panel" aria-live="polite">Đang kiểm tra phiên đăng nhập và quyền truy cập...</section>
+        <div id="globalAlert" class="notice" hidden aria-live="polite"></div>
+
+        <div id="workspace" hidden>
+          <!-- 1. TỔNG QUAN -->
+          <section id="sec-dashboard" class="admin-sec">
+            <div class="section-head">
+              <h2>Tổng quan hệ thống quản trị tri thức</h2>
+              <button id="refreshOverview" type="button">Tải lại số liệu</button>
+            </div>
+            <div id="overviewStats" class="stats-grid"></div>
+            <div class="two-col">
+              <div class="panel">
+                <div class="section-head"><h3>Phân bố theo lĩnh vực &amp; trạng thái</h3></div>
+                <div id="overviewCharts"></div>
+              </div>
+              <div class="panel">
+                <div class="section-head"><h3>Công việc cần xử lý</h3></div>
+                <div id="overviewTasks"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="section-head"><h3>Hoạt động quản trị gần đây</h3></div>
+              <div class="tablewrap">
+                <table>
+                  <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Mã / Tiêu đề</th><th>Thao tác</th><th>Trạng thái</th></tr></thead>
+                  <tbody id="recentActivityBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. QUẢN LÝ KHO TRI THỨC -->
+          <section id="sec-knowledge" class="admin-sec" hidden>
+            <div class="section-head">
+              <h2>Quản lý kho tri thức</h2>
+              <button id="btnGoIntake" type="button" class="primary">+ Tạo mục tri thức mới</button>
+            </div>
+            <div class="tabs" id="kmDomainTabs">
+              <button type="button" class="tab-btn active" data-domain="">Tất cả nội dung</button>
+              <button type="button" class="tab-btn" data-domain="LEGAL">Pháp luật &amp; quyền lợi</button>
+              <button type="button" class="tab-btn" data-domain="ADMIN">Thủ tục hành chính</button>
+              <button type="button" class="tab-btn" data-domain="SCAM">Cảnh báo lừa đảo</button>
+            </div>
+            <form id="filters" class="filters">
+              <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="draft">Bản nháp (draft)</option><option value="review">Chờ duyệt (review)</option><option value="rejected">Cần sửa (rejected)</option><option value="approved">Đã phê duyệt (approved)</option><option value="published">Đã công bố (published)</option><option value="archived">Đã lưu trữ (archived)</option></select></label>
+              <label>Luồng duyệt<select name="reviewTrack"><option value="">Tất cả luồng</option><option value="nhanh">Luồng nhanh (nhanh)</option><option value="xac_minh">Cần xác minh (xac_minh)</option></select></label>
+              <label>Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
+              <button type="submit" class="primary">Tìm kiếm</button>
+            </form>
+            <div id="total" class="notice" hidden></div>
+            <div class="tablewrap">
+              <table>
+                <thead><tr><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái</th><th>Luồng / Rủi ro</th><th>Thao tác</th></tr></thead>
+                <tbody id="items"></tbody>
+              </table>
+            </div>
+            <nav class="pager" aria-label="Phân trang"><button id="previous" type="button">← Trước</button><span id="pageInfo">Trang 1</span><button id="next" type="button">Tiếp →</button></nav>
+          </section>
+
+          <!-- 3. TIẾP NHẬN & NGUỒN TÀI LIỆU -->
+          <section id="sec-intake" class="admin-sec" hidden>
+            <div class="section-head"><h2>Tiếp nhận &amp; nguồn tài liệu</h2></div>
+            <div class="tabs" id="intakeTabs">
+              <button type="button" class="tab-btn active" data-sub="form">Tiếp nhận tài liệu mới</button>
+              <button type="button" class="tab-btn" data-sub="rss">Nguồn Công báo RSS</button>
+            </div>
+            <div id="intakeSubForm" class="panel">
+              <form id="intakeForm" class="form-grid">
+                <label>Lĩnh vực *
+                  <select name="domainCode" id="intakeDomain" required>
+                    <option value="LEGAL">LEGAL — Pháp luật &amp; Quyền lợi</option>
+                    <option value="ADMIN">ADMIN — Thủ tục hành chính</option>
+                    <option value="SCAM">SCAM — Cảnh báo lừa đảo</option>
+                  </select>
+                </label>
+                <label>Danh mục *<select name="categoryId" id="intakeCategory" required></select></label>
+                <label>Mã nghiệp vụ *<input name="businessCode" maxlength="60" minlength="3" required placeholder="VD: ND-123-2026"></label>
+                <label>Cơ quan ban hành / nguồn *<select name="issuingOrganizationId" id="intakeOrg" required></select></label>
+                <label class="span-full">Tiêu đề *<input name="title" maxlength="300" minlength="5" required placeholder="Tên đầy đủ văn bản / thủ tục / cảnh báo"></label>
+                <label class="span-full">URL nguồn chính thức (https://) *<input type="url" name="sourceUrl" maxlength="500" required placeholder="https://congbao.chinhphu.vn/..."></label>
+                <label class="span-full">Tóm tắt *<textarea name="summary" rows="2" maxlength="2000" minlength="10" required></textarea></label>
+                <label class="span-full">Nội dung chính (Markdown) *<textarea name="bodyMarkdown" rows="4" maxlength="20000" minlength="20" required></textarea></label>
+
+                <!-- Nhóm trường văn bản pháp luật (LEGAL / ADMIN) -->
+                <label data-for="LEGAL ADMIN">Số hiệu văn bản *<input name="documentNumber" maxlength="100" placeholder="VD: 123/2026/NĐ-CP"></label>
+                <label data-for="LEGAL ADMIN">Loại văn bản *
+                  <select name="documentKind"><option value="luat">Luật</option><option value="nghi_dinh">Nghị định</option><option value="thong_tu">Thông tư</option><option value="quyet_dinh">Quyết định</option><option value="nghi_quyet">Nghị quyết</option><option value="cong_van">Công văn</option><option value="khac">Khác</option></select>
+                </label>
+                <label data-for="LEGAL ADMIN">Ngày ban hành *<input type="date" name="issuedOn"></label>
+                <label>Ngày hiệu lực / cập nhật *<input type="date" name="effectiveFrom" required></label>
+                <label data-for="LEGAL ADMIN">Ngày hết hiệu lực<input type="date" name="effectiveTo"></label>
+
+                <!-- Chuyên biệt LEGAL -->
+                <label data-for="LEGAL" class="span-full">Đối tượng thụ hưởng<input name="beneficiaryGroup" maxlength="1000" placeholder="VD: Người lao động tham gia BHTN..."></label>
+                <label data-for="LEGAL" class="span-full">Quyền lợi &amp; điều kiện áp dụng<textarea name="entitlementText" rows="2" maxlength="4000"></textarea></label>
+                <label data-for="LEGAL" class="span-full">Hướng dẫn thực hiện<textarea name="claimGuidance" rows="2" maxlength="4000"></textarea></label>
+
+                <!-- Chuyên biệt ADMIN -->
+                <label data-for="ADMIN">Mã thủ tục<input name="procedureCode" maxlength="80" placeholder="VD: 1.000894"></label>
+                <label data-for="ADMIN">Thời hạn giải quyết<input name="processingTime" maxlength="300" placeholder="VD: 03 ngày làm việc"></label>
+                <label data-for="ADMIN" class="span-full">Điều kiện &amp; thành phần hồ sơ<textarea name="eligibilityNote" rows="2" maxlength="2000"></textarea></label>
+                <label data-for="ADMIN" class="span-full">Kết quả giải quyết<input name="resultDescription" maxlength="1000" placeholder="VD: Giấy xác nhận / Thẻ tạm trú"></label>
+
+                <!-- Chuyên biệt SCAM -->
+                <label data-for="SCAM">Mức độ nguy hiểm
+                  <select name="severity"><option value="high">Cao (High)</option><option value="critical">Rất nghiêm trọng (Critical)</option><option value="medium">Trung bình (Medium)</option><option value="low">Thấp (Low)</option></select>
+                </label>
+                <label data-for="SCAM" class="span-full">Thủ đoạn lừa đảo<textarea name="mechanism" rows="2" maxlength="2000"></textarea></label>
+                <label data-for="SCAM" class="span-full">Dấu hiệu nhận biết<textarea name="warningSigns" rows="2" maxlength="2000"></textarea></label>
+                <label data-for="SCAM" class="span-full">Hướng dẫn xử lý ngay<textarea name="immediateActions" rows="2" maxlength="2000"></textarea></label>
+                <label data-for="SCAM" class="span-full">Hướng dẫn phòng tránh &amp; báo cáo<textarea name="reportingGuidance" rows="2" maxlength="2000"></textarea></label>
+
+                <label data-for="LEGAL ADMIN">Quan hệ văn bản
+                  <select name="relationKind" id="intakeRelKind"><option value="">Không có quan hệ</option><option value="sua_doi">Sửa đổi</option><option value="bo_sung">Bổ sung</option><option value="thay_the">Thay thế</option><option value="thay_the_mot_phan">Thay thế một phần</option><option value="bai_bo">Bãi bỏ</option><option value="bai_bo_mot_phan">Bãi bỏ một phần</option></select>
+                </label>
+                <label data-for="LEGAL ADMIN">Văn bản bị ảnh hưởng<select name="targetDocumentId" id="intakeTargetDoc" disabled><option value="">-- Chọn văn bản --</option></select></label>
+                <label data-for="LEGAL ADMIN">Ghi chú quan hệ<input name="relationNote" maxlength="500"></label>
+
+                <label class="tick-label span-full"><input type="checkbox" name="crossChecked" id="intakeCrossChecked" required> <strong>Đã đối chiếu với bản gốc</strong> (bắt buộc trước khi lưu bản nháp)</label>
+                <div class="span-full wf-row">
+                  <button type="button" id="runAutoCheckBtn">Kiểm tra tự động &amp; phân loại rủi ro</button>
+                  <button type="submit" class="primary">Tiếp nhận &amp; Lưu bản nháp</button>
+                </div>
+                <div id="intakeStatus" class="span-full" aria-live="polite"></div>
+              </form>
+            </div>
+            <div id="intakeSubRss" class="panel" hidden>
+              <div class="section-head"><h3>Nguồn Công báo RSS chính thống</h3><button id="refreshRss" type="button">Tải lại RSS</button></div>
+              <div id="rssSummary" class="stats-grid"></div>
+              <div class="tablewrap">
+                <table><thead><tr><th>Nguồn</th><th>Tiêu đề văn bản</th><th>Ngày công bố</th><th>Trạng thái</th></tr></thead><tbody id="rssBody"></tbody></table>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. KIỂM DUYỆT & CÔNG BỐ -->
+          <section id="sec-workflow" class="admin-sec" hidden>
+            <div class="section-head"><h2>Kiểm duyệt &amp; công bố (Kiểm duyệt độc lập 5 bước)</h2><button id="refreshWorkflow" type="button">Tải lại hàng chờ</button></div>
+            <div class="notice">Nguyên tắc độc lập: Người tạo hoặc gửi duyệt không được tự phê duyệt; Người công bố phải độc lập với người tạo, gửi duyệt và phê duyệt.</div>
+            <div class="tabs" id="wfStatusTabs">
+              <button type="button" class="tab-btn active" data-wf="review">Chờ kiểm duyệt (review)</button>
+              <button type="button" class="tab-btn" data-wf="approved">Chờ công bố (approved)</button>
+              <button type="button" class="tab-btn" data-wf="draft">Bản nháp (draft)</button>
+              <button type="button" class="tab-btn" data-wf="rejected">Cần chỉnh sửa (rejected)</button>
+              <button type="button" class="tab-btn" data-wf="published">Đã công bố (published)</button>
+            </div>
+            <div class="tablewrap">
+              <table><thead><tr><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã / Tiêu đề</th><th>Luồng duyệt</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
+            </div>
+          </section>
+
+          <!-- 5. HIỆU LỰC & HẬU KIỂM -->
+          <section id="sec-validity" class="admin-sec" hidden>
+            <div class="section-head"><h2>Hiệu lực văn bản &amp; hậu kiểm</h2><button id="refreshValidity" type="button">Tải lại rà soát</button></div>
+            <div id="validityStats" class="stats-grid"></div>
+            <div class="two-col">
+              <div class="panel">
+                <div class="section-head"><h3>Lập phiếu rà soát hiệu lực</h3></div>
+                <form id="validityForm" class="form-grid">
+                  <label>ID phiên bản *<input name="versionId" type="number" min="1" required placeholder="VD: 12"></label>
+                  <label>Kết luận rà soát *
+                    <select name="conclusion" required>
+                      <option value="con_hieu_luc">Còn hiệu lực</option>
+                      <option value="het_hieu_luc_mot_phan">Hết hiệu lực một phần / Sửa đổi</option>
+                      <option value="het_hieu_luc">Hết hiệu lực</option>
+                      <option value="can_cap_nhat">Cần tạo phiên bản cập nhật</option>
+                    </select>
+                  </label>
+                  <label>Ngày hiệu lực mới<input name="effectiveFrom" type="date"></label>
+                  <label>Ngày hết hiệu lực mới<input name="effectiveTo" type="date"></label>
+                  <label class="span-full">Ghi chú rà soát<textarea name="note" rows="2" maxlength="900"></textarea></label>
+                  <div class="span-full"><button type="submit" class="primary">Lưu phiếu rà soát</button></div>
+                </form>
+                <div id="validityFormStatus"></div>
+              </div>
+              <div class="panel">
+                <div class="section-head"><h3>Báo cáo sai sót &amp; đến hạn hậu kiểm</h3></div>
+                <div id="postReviewList"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="section-head"><h3>Bảng tình trạng hiệu lực văn bản đã công bố</h3></div>
+              <div class="tablewrap">
+                <table><thead><tr><th>Mã</th><th>Tiêu đề</th><th>Số hiệu</th><th>Hiệu lực</th><th>Kết luận hệ thống</th><th>Thao tác</th></tr></thead><tbody id="validityBody"></tbody></table>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6. QUẢN LÝ RAG -->
+          <section id="sec-rag" class="admin-sec" hidden>
+            <div class="section-head"><h2>Quản lý &amp; Đánh giá RAG</h2><button id="refreshRag" type="button">Tải lại dữ liệu RAG</button></div>
+            <div class="tabs" id="ragTabs">
+              <button type="button" class="tab-btn active" data-rag="index">Dữ liệu &amp; Chỉ mục</button>
+              <button type="button" class="tab-btn" data-rag="test">Kiểm thử truy xuất &amp; trả lời</button>
+              <button type="button" class="tab-btn" data-rag="eval">Báo cáo thực nghiệm</button>
+            </div>
+            <div id="ragSubIndex">
+              <div id="ragStats" class="stats-grid"></div>
+              <div class="panel">
+                <div class="section-head"><h3>Đồng bộ trạng thái tài liệu với chỉ mục công khai</h3></div>
+                <div class="tablewrap">
+                  <table><thead><tr><th>ID</th><th>Mã / Tiêu đề</th><th>Lĩnh vực</th><th>Trạng thái duyệt</th><th>Hiệu lực</th></tr></thead><tbody id="ragDocsBody"></tbody></table>
+                </div>
+              </div>
+            </div>
+            <div id="ragSubTest" hidden>
+              <div class="panel">
+                <form id="ragTestForm" class="filters">
+                  <label class="span-full">Câu hỏi kiểm thử RAG (5–240 ký tự)<input id="ragQuestion" minlength="5" maxlength="240" required placeholder="VD: Tôi muốn ly hôn nhưng chồng không đồng ý thì làm thủ tục gì?"></label>
+                  <label>Môi trường kiểm thử<select id="ragMode"><option value="public">Công khai (chỉ dữ liệu published &amp; còn hiệu lực)</option><option value="staff">Nội bộ (bao gồm draft preview)</option></select></label>
+                  <label>Lĩnh vực<select id="ragDomain"><option value="ALL">Tất cả</option><option value="LEGAL">LEGAL</option><option value="ADMIN">ADMIN</option><option value="SCAM">SCAM</option></select></label>
+                  <button type="submit" class="primary">Chạy kiểm thử RAG</button>
+                </form>
+                <div id="ragTestOutput"></div>
+              </div>
+            </div>
+            <div id="ragSubEval" hidden>
+              <div id="ragEvalOutput"></div>
+            </div>
+          </section>
+
+          <!-- 7. PHẢN HỒI NGƯỜI DÙNG -->
+          <section id="sec-feedback" class="admin-sec" hidden>
+            <div class="section-head"><h2>Phản hồi người dùng &amp; Nhu cầu thông tin</h2><button id="refreshFeedbackAll" type="button">Tải lại</button></div>
+            <div class="tabs" id="fbTabs">
+              <button type="button" class="tab-btn active" data-fb="public">Ý kiến &amp; góp ý người dùng</button>
+              <button type="button" class="tab-btn" data-fb="assistant">Đánh giá trợ lý AI</button>
+              <button type="button" class="tab-btn" data-fb="insights">Nhu cầu thông tin &amp; FAQ</button>
+            </div>
+            <div id="fbSubPublic">
+              <div class="filters">
+                <label>Trạng thái<select id="pubFilterStatus"><option value="">Tất cả</option><option value="received">Đã tiếp nhận</option><option value="in_review">Đang xem xét</option><option value="resolved">Đã xử lý</option><option value="rejected">Không thể thực hiện</option></select></label>
+                <label>Loại góp ý<select id="pubFilterKind"><option value="">Tất cả</option><option value="content_error">Nội dung sai / hết hiệu lực</option><option value="scam_tip">Thủ đoạn lừa đảo mới</option><option value="suggestion">Góp ý, đề xuất</option><option value="question">Câu hỏi</option><option value="other">Khác</option></select></label>
+              </div>
+              <div id="pubFeedbackList"></div>
+            </div>
+            <div id="fbSubAssistant" hidden>
+              <div id="aiFeedbackStats" class="stats-grid"></div>
+              <div id="aiFeedbackList"></div>
+            </div>
+            <div id="fbSubInsights" hidden>
+              <div id="insightsContent"></div>
+            </div>
+          </section>
+
+          <!-- 8. TÀI KHOẢN & PHÂN QUYỀN -->
+          <section id="sec-users" class="admin-sec" hidden>
+            <div class="section-head"><h2>Tài khoản &amp; phân quyền</h2><button id="refreshUsers" type="button">Tải lại danh sách</button></div>
+            <div class="notice">Chỉ Admin được cấp/thu hồi vai trò, khóa/mở khóa hoặc thu hồi phiên đăng nhập. Hệ thống tự chặn thao tác tự hạ quyền hoặc khóa Admin cuối cùng.</div>
+            <form id="userFilters" class="filters">
+              <label>Tìm email / họ tên<input name="q" maxlength="100" placeholder="VD: gocdansinh@gmail.com"></label>
+              <label>Vai trò<select name="role"><option value="">Tất cả</option><option value="admin">admin</option><option value="author">author</option><option value="editor">editor</option><option value="reviewer">reviewer</option><option value="publisher">publisher</option><option value="user">user</option></select></label>
+              <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="locked">Đã khóa</option></select></label>
+              <button type="submit" class="primary">Lọc</button>
+            </form>
+            <div class="tablewrap">
+              <table><thead><tr><th>ID</th><th>Họ tên / Email</th><th>Trạng thái</th><th>Vai trò hiện tại</th><th>Cập nhật quyền &amp; thao tác</th></tr></thead><tbody id="usersBody"></tbody></table>
+            </div>
+          </section>
+
+          <!-- 9. QUẢN LÝ HỆ THỐNG -->
+          <section id="sec-system" class="admin-sec" hidden>
+            <div class="section-head"><h2>Quản lý hệ thống &amp; Danh mục</h2><button id="refreshSystem" type="button">Tải lại</button></div>
+            <div class="tabs" id="sysTabs">
+              <button type="button" class="tab-btn active" data-sys="status">Trạng thái &amp; Nhật ký</button>
+              <button type="button" class="tab-btn" data-sys="categories">Danh mục tri thức</button>
+              <button type="button" class="tab-btn" data-sys="units">Địa phương &amp; Cơ quan</button>
+            </div>
+            <div id="sysSubStatus">
+              <div id="sysHealthStats" class="stats-grid"></div>
+              <div class="panel">
+                <div class="section-head"><h3>Nhật ký hoạt động quản trị gần nhất</h3></div>
+                <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Nhân sự</th><th>Mã</th><th>Hành động</th><th>Chuyển trạng thái</th><th>Ghi chú</th></tr></thead><tbody id="sysLogsBody"></tbody></table></div>
+              </div>
+            </div>
+            <div id="sysSubCategories" hidden>
+              <div class="tablewrap"><table><thead><tr><th>ID</th><th>Lĩnh vực</th><th>Mã</th><th>Tên danh mục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="sysCatsBody"></tbody></table></div>
+            </div>
+            <div id="sysSubUnits" hidden>
+              <div class="two-col">
+                <div class="panel"><h3>Danh mục địa phương</h3><div id="sysUnitsList"></div></div>
+                <div class="panel"><h3>Cơ quan ban hành / tiếp nhận</h3><div id="sysOrgsList"></div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANEL CHI TIẾT PHIÊN BẢN & WORKFLOW DÙNG CHUNG -->
+          <section id="detailPanel" class="panel" hidden>
+            <div class="section-head"><h2>Chi tiết phiên bản <span id="detailId"></span></h2><button type="button" id="closeDetail">Đóng chi tiết</button></div>
+            <div id="workflowActions" class="workflow" aria-live="polite"></div>
+            <div id="details" class="detail"></div>
+          </section>
+        </div>
+      </main>
     </div>
-    <section class="notice" role="note">Đây là khu vực dành cho nhân sự được cấp quyền. Nội dung <strong>DRAFT</strong> chưa đủ điều kiện công bố. Chỉ công bố sau khi đã đối chiếu nguồn và được phê duyệt độc lập; các con số ở đây đếm <strong>phiên bản</strong>, không phải số bài đã phát hành.</section>
-    <section id="gate" class="panel" aria-live="polite">Đang kiểm tra phiên đăng nhập và quyền truy cập...</section>
-    <div id="workspace" hidden>
-      <section class="summary panel">
-        <div class="section-head"><h2>Tổng quan theo module</h2><button id="refresh" type="button">Tải lại</button></div>
-        <div id="overview" class="metrics" aria-live="polite"></div>
-      </section>
-      <section id="intakeSection" class="panel" hidden>
-        <div class="section-head"><h2>Tiếp nhận văn bản mới (Bước 1)</h2><button id="toggleIntake" type="button">Mở / Thu gọn form</button></div>
-        <form id="intakeForm" class="filters" hidden>
-          <label>Nhóm *<select name="domainCode" id="intakeDomain" required><option value="LEGAL">LEGAL — Pháp luật &amp; Quyền lợi</option><option value="ADMIN">ADMIN — Thủ tục hành chính</option><option value="SCAM">SCAM — Cảnh báo lừa đảo</option></select></label>
-          <label>Danh mục *<select name="categoryId" id="intakeCategory" required></select></label>
-          <label>Mã nghiệp vụ *<input name="businessCode" maxlength="60" minlength="3" required placeholder="VD: ND-123-2026"></label>
-          <label>Số hiệu văn bản *<input name="documentNumber" maxlength="100" minlength="2" required placeholder="VD: 123/2026/NĐ-CP"></label>
-          <label>Cơ quan ban hành *<select name="issuingOrganizationId" id="intakeOrg" required></select></label>
-          <label>Loại văn bản *<select name="documentKind" required><option value="luat">Luật</option><option value="nghi_dinh">Nghị định</option><option value="thong_tu">Thông tư</option><option value="quyet_dinh">Quyết định</option><option value="nghi_quyet">Nghị quyết</option><option value="cong_van">Công văn</option><option value="khac">Khác</option></select></label>
-          <label>Ngày ban hành *<input type="date" name="issuedOn" required></label>
-          <label>Ngày hiệu lực *<input type="date" name="effectiveFrom" required></label>
-          <label>Ngày hết hiệu lực<input type="date" name="effectiveTo"></label>
-          <label class="search">URL nguồn (https://) *<input type="url" name="sourceUrl" maxlength="500" required placeholder="https://congbao.chinhphu.vn/..."></label>
-          <label class="search">Tiêu đề văn bản *<input name="title" maxlength="300" minlength="5" required placeholder="Tên đầy đủ của văn bản / nội dung"></label>
-          <label class="search">Tóm tắt *<textarea name="summary" rows="2" maxlength="2000" minlength="10" required placeholder="Tóm tắt ngắn gọn phạm vi, đối tượng áp dụng..."></textarea></label>
-          <label class="search">Nội dung chính (Markdown) *<textarea name="bodyMarkdown" rows="4" maxlength="20000" minlength="20" required placeholder="Nội dung chi tiết đã đối chiếu với văn bản gốc..."></textarea></label>
-          <label>Quan hệ văn bản<select name="relationKind" id="intakeRelKind"><option value="">Không có quan hệ</option><option value="sua_doi">Sửa đổi</option><option value="bo_sung">Bổ sung</option><option value="thay_the">Thay thế</option><option value="thay_the_mot_phan">Thay thế một phần</option><option value="bai_bo">Bãi bỏ</option><option value="bai_bo_mot_phan">Bãi bỏ một phần</option></select></label>
-          <label class="search">Văn bản bị ảnh hưởng<select name="targetDocumentId" id="intakeTargetDoc" disabled><option value="">-- Chọn văn bản bị ảnh hưởng --</option></select></label>
-          <label class="search">Ghi chú quan hệ<input name="relationNote" maxlength="500" placeholder="VD: Sửa đổi Điều 5..."></label>
-          <label class="tick-label search"><input type="checkbox" name="crossChecked" id="intakeCrossChecked" required> <strong>Đã đối chiếu với bản gốc</strong> (bắt buộc)</label>
-          <button type="button" id="runAutoCheckBtn">Kiểm tra tự động (Bước 2)</button>
-          <button type="submit" class="primary">Tiếp nhận &amp; Lưu bản nháp</button>
-          <div id="intakeStatus" class="search" aria-live="polite"></div>
-        </form>
-      </section>
-      <section class="panel">
-        <div class="section-head"><h2>Danh sách phiên bản nội dung</h2><span class="hint" id="total"></span></div>
-        <form id="filters" class="filters">
-          <label>Module<select name="domain"><option value="">Tất cả</option><option value="LEGAL">Pháp luật & Quyền lợi</option><option value="ADMIN">Thủ tục hành chính</option><option value="SCAM">Cảnh báo lừa đảo</option></select></label>
-          <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="draft">Draft</option><option value="review">Review</option><option value="rejected">Rejected</option><option value="approved">Approved</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
-          <label>Luồng duyệt<select name="reviewTrack"><option value="">Tất cả luồng</option><option value="fast_track">Luồng nhanh (rủi ro thấp)</option><option value="verify_track">Cần xác minh (rủi ro cao)</option></select></label>
-          <label class="search">Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
-          <button type="submit" class="primary">Tìm kiếm</button>
-        </form>
-        <div class="tablewrap"><table><thead><tr><th>Phiên bản</th><th>Module</th><th>Mã nghiệp vụ / tiêu đề</th><th>Trạng thái</th><th></th></tr></thead><tbody id="items"></tbody></table></div>
-        <nav class="pager" aria-label="Phân trang"><button id="previous" type="button">← Trước</button><span id="pageInfo">Trang 1</span><button id="next" type="button">Tiếp →</button></nav>
-      </section>
-      <section id="detailPanel" class="panel" hidden>
-        <div class="section-head"><h2>Chi tiết bản ghi <span id="detailId"></span></h2><button type="button" id="closeDetail">Đóng</button></div>
-        <div id="workflowActions" class="workflow" aria-live="polite"></div>
-        <div id="details" class="detail"></div>
-      </section>
-      <section id="postReviewSection" class="panel" hidden>
-        <div class="section-head"><h2>Danh sách văn bản cần hậu kiểm</h2><button type="button" id="refreshPostReview">Tải lại hậu kiểm</button></div>
-        <div id="postReviewList" aria-live="polite"></div>
-      </section>
+  </div>
+
+  <!-- HỘP THOẠI XÁC NHẬN -->
+  <div id="confirmModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card">
+      <h3 id="confirmTitle">Xác nhận thao tác</h3>
+      <p id="confirmMessage"></p>
+      <div id="confirmInputWrap" hidden>
+        <input id="confirmInput" placeholder="">
+      </div>
+      <div class="modal-actions">
+        <button id="confirmCancel" type="button">Hủy</button>
+        <button id="confirmOk" type="button" class="primary">Xác nhận</button>
+      </div>
     </div>
-  </main>
-  <footer>Góc Dân Sinh · Khu vực biên tập nội bộ · Không tự động công bố nội dung pháp lý.</footer>
+  </div>
 </body>
 </html>

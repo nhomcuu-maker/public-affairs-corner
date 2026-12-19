@@ -4,7 +4,8 @@ import { DatabaseService } from '../database/database.service';
 
 const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
 const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived']);
-const REVIEW_TRACKS = new Set(['', 'fast_track', 'verify_track']);
+const REVIEW_TRACKS = new Set(['', 'nhanh', 'xac_minh', 'fast_track', 'verify_track']);
+const TRACK_ALIAS: Record<string, string> = { fast_track: 'nhanh', verify_track: 'xac_minh' };
 
 function ensureVersionId(value: string): number {
   if (!/^[1-9]\d{0,14}$/.test(value)) throw new BadRequestException('Mã phiên bản không hợp lệ');
@@ -19,20 +20,91 @@ export class AdminService {
 
   async overview() {
     const d = this.db.dialect;
-    const result = await this.db.request().query(`
-      SELECT d.code AS "domainCode", kv.editorial_status AS "editorialStatus", COUNT(*) AS "itemCount"
-      FROM ${d.tbl('knowledge_version')} kv
-      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
-      JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
-      GROUP BY d.code, kv.editorial_status
-      ORDER BY d.code, kv.editorial_status;
-    `);
-    return { database: 'GocDanSinh', rows: result.recordset, notice: 'Số phiên bản theo trạng thái; không phải số bài đã công bố' };
+    const [result, itemCountsRes, unverifiedRes, dueRes, assistantFbRes, recentRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT d.code AS "domainCode", kv.editorial_status AS "editorialStatus", COUNT(*) AS "itemCount"
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+        GROUP BY d.code, kv.editorial_status
+        ORDER BY d.code, kv.editorial_status;
+      `),
+      this.db.request().query(`
+        SELECT d.code AS "domainCode", COUNT(DISTINCT ki.id) AS "distinctItems"
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+        WHERE ki.deleted_at IS NULL
+        GROUP BY d.code;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS total FROM ${d.tbl('source_verification')} WHERE verification_status <> 'verified';
+      `).catch(() => ({ recordset: [{ total: 0 }] })),
+      this.db.request().query(`
+        SELECT COUNT(*) AS total FROM ${d.tbl('v_post_review_due')};
+      `).catch(() => ({ recordset: [{ total: 0 }] })),
+      this.db.request().query(`
+        SELECT COUNT(*) AS total FROM ${d.tbl('assistant_feedback')} WHERE review_status='pending';
+      `).catch(() => ({ recordset: [{ total: 0 }] })),
+      this.db.request().query(`
+        SELECT ${d.topHead(12)} me.id, me.version_id AS "versionId", ki.business_code AS "businessCode",
+               kv.title, me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
+               me.occurred_at AS "occurredAt", au.display_name AS "actorName"
+        FROM ${d.tbl('moderation_event')} me
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.id=me.version_id
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        LEFT JOIN ${d.tbl('app_user')} au ON au.id=me.actor_id
+        ORDER BY me.occurred_at DESC, me.id DESC ${d.limitTail(12)};
+      `).catch(() => ({ recordset: [] })),
+    ]);
+
+    let openPublicFeedback = 0;
+    try {
+      const pubFb = await this.db.request().query(
+        `SELECT COUNT(*) AS total FROM ${d.tbl('public_feedback')} WHERE status IN ('received','in_review');`
+      );
+      openPublicFeedback = Number((pubFb.recordset[0] as { total?: number })?.total ?? 0);
+    } catch { /* public_feedback may not exist yet before first submission */ }
+
+    const rows = result.recordset as Array<{ domainCode: string; editorialStatus: string; itemCount: number }>;
+    const byDomainVersions: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
+    const byStatus: Record<string, number> = { draft: 0, review: 0, rejected: 0, approved: 0, published: 0, archived: 0 };
+    let totalVersions = 0;
+    for (const r of rows) {
+      const cnt = Number(r.itemCount || 0);
+      totalVersions += cnt;
+      byDomainVersions[r.domainCode] = (byDomainVersions[r.domainCode] || 0) + cnt;
+      byStatus[r.editorialStatus] = (byStatus[r.editorialStatus] || 0) + cnt;
+    }
+    const byDomainItems: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
+    let totalItems = 0;
+    for (const r of itemCountsRes.recordset as Array<{ domainCode: string; distinctItems: number }>) {
+      const cnt = Number(r.distinctItems || 0);
+      totalItems += cnt;
+      byDomainItems[r.domainCode] = (byDomainItems[r.domainCode] || 0) + cnt;
+    }
+
+    return {
+      database: 'GocDanSinh',
+      rows,
+      totalItems,
+      totalVersions,
+      byDomainItems,
+      byDomainVersions,
+      byStatus,
+      pendingCounts: {
+        unverifiedSources: Number((unverifiedRes.recordset[0] as { total?: number })?.total ?? 0),
+        duePostReview: Number((dueRes.recordset[0] as { total?: number })?.total ?? 0),
+        openPublicFeedback,
+        openAssistantFeedback: Number((assistantFbRes.recordset[0] as { total?: number })?.total ?? 0),
+      },
+      recentActivity: recentRes.recordset,
+      notice: 'Phân biệt rõ số mục tri thức (knowledge_item) và số phiên bản (knowledge_version)',
+    };
   }
 
   async intakeOptions() {
     const d = this.db.dialect;
-    const [orgs, cats, docs] = await Promise.all([
+    const [orgs, cats, docs, units] = await Promise.all([
       this.db.request().query(`SELECT id, name FROM ${d.tbl('organization')} ORDER BY id;`),
       this.db.request().query(`
         SELECT c.id, d.code AS "domainCode", c.code, c.name
@@ -46,11 +118,18 @@ export class AdminService {
         FROM ${d.tbl('legal_document')}
         ORDER BY id DESC;
       `),
+      this.db.request().query(`
+        SELECT id, official_code AS "officialCode", name, unit_level AS "unitLevel"
+        FROM ${d.tbl('admin_unit')}
+        WHERE parent_id IS NULL
+        ORDER BY name;
+      `).catch(() => ({ recordset: [] })),
     ]);
     return {
       organizations: orgs.recordset,
       categories: cats.recordset,
       documents: docs.recordset,
+      adminUnits: units.recordset,
     };
   }
 
@@ -84,10 +163,11 @@ export class AdminService {
   async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string }) {
     const domain = (params.domain ?? '').trim().toUpperCase();
     const status = (params.status ?? '').trim().toLowerCase();
-    const reviewTrack = (params.reviewTrack ?? '').trim().toLowerCase();
+    const rawTrack = (params.reviewTrack ?? '').trim().toLowerCase();
     const query = (params.q ?? '').trim();
     const p = params.page ?? '1';
-    if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status) || !REVIEW_TRACKS.has(reviewTrack)) throw new BadRequestException('Bộ lọc không hợp lệ');
+    if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status) || !REVIEW_TRACKS.has(rawTrack)) throw new BadRequestException('Bộ lọc không hợp lệ');
+    const reviewTrack = TRACK_ALIAS[rawTrack] ?? rawTrack;
     if (query.length > 100) throw new BadRequestException('Từ khóa dài quá 100 ký tự');
     if (!/^[1-9]\d{0,3}$/.test(p)) throw new BadRequestException('Trang không hợp lệ');
     const page = Number(p);

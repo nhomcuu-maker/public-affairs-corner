@@ -139,6 +139,20 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.withdraw(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/auto-check')
+  async saveAutoCheck(@Param('versionId') id: string, @Body() body: Record<string, unknown>,
+                      @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    const actor = await this.auth.profile(getToken(req));
+    const report = await this.autoCheck.evaluate(body ?? {});
+    const risk = this.autoCheck.classifyRisk(body ?? {});
+    const saved = await this.workflow.saveRiskAssessment(id, actor, {
+      riskLevel: risk.riskLevel,
+      reviewTrack: risk.reviewTrack,
+      summaryNote: `Kiểm tra tự động: ${report.passed ? 'Đạt' : 'Cần rà soát'} · Rủi ro=${risk.riskLevel} · Luồng=${risk.reviewTrack}`,
+    });
+    return { report, risk, saved };
+  }
   @Post('content/:versionId/new-version')
   async createNewVersion(@Param('versionId') id:string,
                          @Req() req:Request,@Res({passthrough:true}) res:Response) {
