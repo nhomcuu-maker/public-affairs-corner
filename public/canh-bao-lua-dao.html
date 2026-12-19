@@ -72,12 +72,12 @@
             overflow: hidden;
         }
 
-        .banner-bg img {
+        .banner-bg img,
+        .banner-bg video {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            filter: brightness(0.9) blur(7px);
-            transform: scale(1.08);
+            filter: brightness(0.92);
         }
 
         .banner-overlay {
@@ -1007,7 +1007,9 @@
     <div class="hero-section">
         <!-- Ảnh banner mờ mịn làm nền -->
         <div class="banner-bg">
-            <img src="banner2.jpg" alt="Hero Banner">
+            <video autoplay muted loop playsinline preload="metadata" poster="banner2.jpg" aria-hidden="true">
+                <source src="động.mp4" type="video/mp4">
+            </video>
         </div>
         <!-- Lớp phủ mờ nhẹ -->
         <div class="banner-overlay"></div>
