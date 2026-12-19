@@ -1,16 +1,18 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cảnh Báo Lừa Đảo - Góc Dân Sinh</title>
-    
+
     <!-- Google Fonts & FontAwesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <style>
         :root {
             --primary: #1e3a8a;
@@ -24,8 +26,8 @@
             --text-main: #0f172a;
             --text-muted: #64748b;
             --border-color: #e2e8f0;
-            --shadow-sm: 0 2px 4px rgba(0,0,0,0.04);
-            --shadow-md: 0 10px 25px -5px rgba(0,0,0,0.08);
+            --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.04);
+            --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
             --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
         }
 
@@ -130,7 +132,7 @@
             color: white;
             font-weight: 800;
             font-size: 11px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
         }
 
         .site-title {
@@ -138,7 +140,7 @@
             font-weight: 800;
             color: #1a365d;
             letter-spacing: 1px;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9);
         }
 
         .header-actions {
@@ -161,7 +163,7 @@
         .auth-links a {
             color: #1a365d;
             font-weight: 700;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9);
             transition: color 0.2s;
         }
 
@@ -189,7 +191,7 @@
             padding: 12px 0;
         }
 
-        .nav-item > a {
+        .nav-item>a {
             color: #0f2b48;
             font-weight: 700;
             font-size: 14px;
@@ -197,16 +199,16 @@
             padding: 8px 16px;
             border-radius: 6px;
             transition: all 0.2s;
-            text-shadow: 0 1px 2px rgba(255,255,255,0.8);
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
             display: flex;
             align-items: center;
             gap: 6px;
         }
 
-        .nav-item:hover > a {
+        .nav-item:hover>a {
             color: #000;
             background-color: rgba(255, 255, 255, 0.85);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
 
         .dropdown-menu {
@@ -217,7 +219,7 @@
             background-color: #ffffff;
             min-width: 240px;
             border-radius: 10px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
             padding: 10px 0;
             opacity: 0;
             visibility: hidden;
@@ -344,9 +346,17 @@
         }
 
         @keyframes pulse-ring {
-            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5); }
-            70% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5);
+            }
+
+            70% {
+                box-shadow: 0 0 0 12px rgba(255, 255, 255, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+            }
         }
 
         /* --- SECTION HƯỚNG DẪN KHẨN CẤP --- */
@@ -669,12 +679,16 @@
         }
 
         @keyframes slideBanner {
-            0%, 100% {
+
+            0%,
+            100% {
                 opacity: 0;
                 transform: translateX(20px);
                 visibility: hidden;
             }
-            15%, 85% {
+
+            15%,
+            85% {
                 opacity: 1;
                 transform: translateX(0);
                 visibility: visible;
@@ -730,8 +744,15 @@
         }
 
         @keyframes slideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .ai-chat-header {
@@ -837,39 +858,52 @@
             .scam-grid {
                 grid-template-columns: 1fr;
             }
-            .top-header, .breadcrumb-bar {
+
+            .top-header,
+            .breadcrumb-bar {
                 padding-left: 5%;
                 padding-right: 5%;
             }
+
             .report-banner {
                 font-size: 15px;
                 padding: 14px 16px;
             }
+
             .emergency-title {
                 font-size: 19px;
             }
+
             .emergency-container {
                 padding: 24px 16px;
             }
+
             .ai-assistant-wrapper {
                 right: 16px;
                 bottom: 20px;
             }
+
             .ai-chat-modal {
                 width: calc(100vw - 32px);
                 right: 16px;
             }
+
             .ai-tooltip-banner {
                 display: none;
             }
         }
+
         .banner-overlay {
             background: linear-gradient(rgba(15, 23, 42, 0.56), rgba(15, 23, 42, 0.48)) !important;
         }
-        .site-title, .auth-links, .auth-links a {
+
+        .site-title,
+        .auth-links,
+        .auth-links a {
             color: #ffffff !important;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.65) !important;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65) !important;
         }
+
         .nav-toggle {
             display: none;
             align-items: center;
@@ -885,26 +919,87 @@
             cursor: pointer;
             margin: 6px 0;
         }
+
         @media (max-width: 760px) {
-            .top-header { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
-            .site-title { font-size: 20px; }
-            .header-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; }
-            .navbar { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 16px; }
-            .nav-toggle { display: inline-flex; }
-            .navbar .nav-item { display: none; width: 100%; padding: 4px 0; }
-            .navbar.is-open .nav-item { display: block; }
-            .navbar .nav-item > a { justify-content: space-between; padding: 10px 12px; background: rgba(255,255,255,0.88); }
-            .navbar .dropdown-menu { position: static; transform: none; opacity: 1; visibility: visible; box-shadow: none; margin-top: 4px; min-width: 0; }
-            .search-container { padding: 14px 16px; }
-            .search-box, .search-box-legal, .search-box-procedure { width: 100%; max-width: 100%; }
-            .scam-grid, .news-grid, .categories-grid { grid-template-columns: 1fr; }
+            .top-header {
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 12px 16px;
+            }
+
+            .site-title {
+                font-size: 20px;
+            }
+
+            .header-actions {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                font-size: 13px;
+            }
+
+            .navbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+                padding: 4px 16px;
+            }
+
+            .nav-toggle {
+                display: inline-flex;
+            }
+
+            .navbar .nav-item {
+                display: none;
+                width: 100%;
+                padding: 4px 0;
+            }
+
+            .navbar.is-open .nav-item {
+                display: block;
+            }
+
+            .navbar .nav-item>a {
+                justify-content: space-between;
+                padding: 10px 12px;
+                background: rgba(255, 255, 255, 0.88);
+            }
+
+            .navbar .dropdown-menu {
+                position: static;
+                transform: none;
+                opacity: 1;
+                visibility: visible;
+                box-shadow: none;
+                margin-top: 4px;
+                min-width: 0;
+            }
+
+            .search-container {
+                padding: 14px 16px;
+            }
+
+            .search-box,
+            .search-box-legal,
+            .search-box-procedure {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .scam-grid,
+            .news-grid,
+            .categories-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
     <link rel="stylesheet" href="./css/gds-live.css">
     <link rel="stylesheet" href="./css/gds-media.css">
     <link rel="stylesheet" href="./css/gds-scam-categories.css">
-<link rel="stylesheet" href="./css/gds-chat.css">
+    <link rel="stylesheet" href="./css/gds-chat.css">
 </head>
+
 <body>
 
     <!-- KHU VỰC HERO BANNER MỜ PHỦ TRÀN HEADER & TASKBAR -->
@@ -937,7 +1032,8 @@
 
             <!-- NAVBAR CỐ ĐỊNH TÍCH HỢP DROPDOWN MENU -->
             <nav class="navbar" aria-label="Điều hướng chính">
-                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng" onclick="var n=this.closest('.navbar');this.setAttribute('aria-expanded',String(n.classList.toggle('is-open')))">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng"
+                    onclick="var n=this.closest('.navbar');this.setAttribute('aria-expanded',String(n.classList.toggle('is-open')))">
                     <i class="fa-solid fa-bars"></i> Menu
                 </button>
                 <div class="nav-item">
@@ -946,7 +1042,8 @@
 
                 <!-- MỤC 1: GIỚI THIỆU -->
                 <div class="nav-item">
-                    <a href="gioi-thieu.html">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="gioi-thieu.html">GIỚI THIỆU <i class="fa-solid fa-chevron-down"
+                            style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="gioi-thieu.html">
                             <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
@@ -956,7 +1053,8 @@
 
                 <!-- MỤC 2: THÔNG TIN DÂN SINH -->
                 <div class="nav-item">
-                    <a href="bat-dau.html">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="bat-dau.html">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down"
+                            style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="phap-luat-quyen-loi.html">
                             <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
@@ -972,7 +1070,8 @@
 
                 <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
                 <div class="nav-item">
-                    <a href="phan-hoi.html">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="phan-hoi.html">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down"
+                            style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="phan-hoi.html#gui">
                             <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
@@ -1007,8 +1106,8 @@
 
     <!-- 2. BREADCRUMB THANH ĐIỀU HƯỚNG -->
     <nav class="breadcrumb-bar">
-        <a href="index.html"><i class="fa-solid fa-house"></i> Trang chủ</a> 
-        <i class="fa-solid fa-chevron-right separator"></i> 
+        <a href="index.html"><i class="fa-solid fa-house"></i> Trang chủ</a>
+        <i class="fa-solid fa-chevron-right separator"></i>
         <span>CẢNH BÁO LỪA ĐẢO</span>
     </nav>
 
@@ -1020,43 +1119,48 @@
         <span>GỬI BÁO CÁO / CẢNH BÁO / TÌNH NGHI LỪA ĐẢO</span>
     </a>
 
-    <!-- 4. HƯỚNG DẪN BẠN BỊ LỪA TIỀN - HÃY LÀM CÁC ĐIỀU NÀY -->
+    <!-- 4. HƯỚNG DẪN BẠN BỊ LỪA ĐẢO - HÃY LÀM CÁC ĐIỀU NÀY -->
     <section class="emergency-section">
         <div class="emergency-container">
             <h2 class="emergency-title">
                 <i class="fa-solid fa-triangle-exclamation" style="margin-right: 8px;"></i>
-                BẠN BỊ LỪA TIỀN - HÃY LÀM CÁC ĐIỀU NÀY
+                BẠN BỊ LỪA ĐẢO - HÃY LÀM CÁC ĐIỀU NÀY
             </h2>
             <div class="steps-wrapper">
                 <div class="step-item">
                     <div class="step-number">1</div>
-                    <div class="step-text">Liên hệ ngay Ngân hàng / Cổng thanh toán để yêu cầu phong tỏa tài khoản giao dịch khẩn cấp.</div>
+                    <div class="step-text">Liên hệ ngay Ngân hàng / Cổng thanh toán để yêu cầu phong tỏa tài khoản giao
+                        dịch khẩn cấp.</div>
                 </div>
                 <div class="step-item">
                     <div class="step-number">2</div>
-                    <div class="step-text">Lưu lại toàn bộ bằng chứng: tin nhắn, số điện thoại, STK kẻ lừa đảo & lịch sử giao dịch.</div>
+                    <div class="step-text">Lưu lại toàn bộ bằng chứng: tin nhắn, số điện thoại, STK kẻ lừa đảo & lịch sử
+                        giao dịch.</div>
                 </div>
                 <div class="step-item">
                     <div class="step-number">3</div>
-                    <div class="step-text">Trình báo Cơ quan Công an gần nhất hoặc gửi báo cáo trực tuyến qua Cổng thông tin.</div>
+                    <div class="step-text">Trình báo Cơ quan Công an gần nhất hoặc gửi báo cáo trực tuyến qua Cổng thông
+                        tin.</div>
                 </div>
             </div>
             <a class="btn-download" href="./downloads/cam-nang-phong-chong-lua-dao.pdf"
-               download="cam-nang-phong-chong-lua-dao.pdf" type="application/pdf">
+                download="cam-nang-phong-chong-lua-dao.pdf" type="application/pdf">
                 <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
                 TẢI CẨM NANG PHÒNG TRÁNH LỪA ĐẢO (PDF)
             </a>
-            <p class="gds-handbook-caption">Cẩm nang 3 trang do Góc Dân Sinh biên soạn: các bước xử lý khẩn cấp và nhận diện thủ đoạn phổ biến. Không phải văn bản pháp luật.</p>
+            <p class="gds-handbook-caption">Cẩm nang 3 trang do Góc Dân Sinh biên soạn: các bước xử lý khẩn cấp và nhận
+                diện thủ đoạn phổ biến. Không phải văn bản pháp luật.</p>
         </div>
     </section>
 
     <!-- 5. TÌM KIẾM VÀ CÁC CHIÊU TRÒ LỪA ĐẢO -->
     <main class="main-container">
-        
+
         <!-- Thanh Tìm Kiếm -->
         <div class="search-box-wrapper">
             <div class="search-box-scam">
-                <input type="text" id="scamSearch" placeholder="Nhập từ khóa tìm kiếm..." onkeyup="if(event.key === 'Enter') handleSearch()">
+                <input type="text" id="scamSearch" placeholder="Nhập từ khóa tìm kiếm..."
+                    onkeyup="if(event.key === 'Enter') handleSearch()">
                 <button onclick="handleSearch()" title="Tìm kiếm">
                     <i class="fa-solid fa-magnifying-glass"></i>
                 </button>
@@ -1065,7 +1169,8 @@
 
         <section class="gds-topic-media-section" aria-label="Nhận diện hình thức lừa đảo phổ biến">
             <h2>Nhận diện hình thức lừa đảo phổ biến</h2>
-            <p>Hình ảnh minh họa tuyên truyền và phòng tránh — không phải hình ảnh của một sự kiện cụ thể. Bấm vào từng hình thức để lọc cảnh báo.</p>
+            <p>Hình ảnh minh họa tuyên truyền và phòng tránh — không phải hình ảnh của một sự kiện cụ thể. Bấm vào từng
+                hình thức để lọc cảnh báo.</p>
             <div id="scamTopicGallery"></div>
         </section>
 
@@ -1073,7 +1178,8 @@
         <section class="gds-scam-catalog" aria-labelledby="scamCategoryHeading">
             <div class="section-header">
                 <h2 class="section-title" id="scamCategoryHeading">NHÓM THỦ ĐOẠN LỪA ĐẢO</h2>
-                <p class="scam-category-note">Chọn một nhóm để xem cảnh báo đã công bố. Các nhóm là danh mục tra cứu, không phải bài cảnh báo đã kiểm chứng.</p>
+                <p class="scam-category-note">Chọn một nhóm để xem cảnh báo đã công bố. Các nhóm là danh mục tra cứu,
+                    không phải bài cảnh báo đã kiểm chứng.</p>
             </div>
             <div class="scam-grid" id="scamCategoryGrid">
                 <button type="button" class="scam-card" data-scam-category="impersonation">
@@ -1102,7 +1208,8 @@
                 </button>
             </div>
             <div class="see-more">
-                <button type="button" class="see-more-btn" id="scamCategoryToggle" aria-controls="scamCategoryGrid" aria-expanded="false">XEM THÊM NHÓM THỦ ĐOẠN</button>
+                <button type="button" class="see-more-btn" id="scamCategoryToggle" aria-controls="scamCategoryGrid"
+                    aria-expanded="false">XEM THÊM NHÓM THỦ ĐOẠN</button>
             </div>
         </section>
 
@@ -1111,37 +1218,48 @@
             <div class="gds-guide-heading">
                 <div>
                     <h2 id="gdsGuideHeading">CẨM NANG HƯỚNG DẪN THEO TÌNH HUỐNG</h2>
-                    <p>Hướng dẫn an toàn cơ bản có thể đọc ngay, không phụ thuộc số lượng bài cảnh báo đã công bố trong cơ sở dữ liệu.</p>
+                    <p>Hướng dẫn an toàn cơ bản có thể đọc ngay, không phụ thuộc số lượng bài cảnh báo đã công bố trong
+                        cơ sở dữ liệu.</p>
                 </div>
-                <a href="./downloads/cam-nang-phong-chong-lua-dao.pdf" download="cam-nang-phong-chong-lua-dao.pdf" class="gds-guide-download">Tải cẩm nang PDF ↗</a>
+                <a href="./downloads/cam-nang-phong-chong-lua-dao.pdf" download="cam-nang-phong-chong-lua-dao.pdf"
+                    class="gds-guide-download">Tải cẩm nang PDF ↗</a>
             </div>
             <div class="gds-guide-grid">
                 <details class="gds-guide-card">
                     <summary>Đã lộ OTP, mất quyền vào ví hoặc ngân hàng</summary>
-                    <p>Ngừng chia sẻ mã và không chuyển thêm tiền. Gọi ngay số chính thức của ngân hàng/ví để yêu cầu bảo vệ tài khoản, kiểm tra và tra soát giao dịch; lưu bằng chứng và trình báo nếu nghi bị chiếm đoạt.</p>
+                    <p>Ngừng chia sẻ mã và không chuyển thêm tiền. Gọi ngay số chính thức của ngân hàng/ví để yêu cầu
+                        bảo vệ tài khoản, kiểm tra và tra soát giao dịch; lưu bằng chứng và trình báo nếu nghi bị chiếm
+                        đoạt.</p>
                 </details>
                 <details class="gds-guide-card">
                     <summary>Người gọi giả danh cơ quan, BHXH</summary>
-                    <p>Không tin danh tính chỉ dựa vào lời tự giới thiệu. Tự tìm cổng hoặc số liên hệ chính thức để xác minh; không cung cấp OTP hay truy cập đường dẫn do người gọi gửi.</p>
+                    <p>Không tin danh tính chỉ dựa vào lời tự giới thiệu. Tự tìm cổng hoặc số liên hệ chính thức để xác
+                        minh; không cung cấp OTP hay truy cập đường dẫn do người gọi gửi.</p>
                 </details>
                 <details class="gds-guide-card">
                     <summary>Mua hàng, shipper, đơn hàng đáng ngờ</summary>
-                    <p>Kiểm tra đơn hàng trực tiếp trên ứng dụng chính thức; không chuyển khoản “phí xác nhận” hay làm theo mã QR, đường dẫn không rõ nguồn.</p>
+                    <p>Kiểm tra đơn hàng trực tiếp trên ứng dụng chính thức; không chuyển khoản “phí xác nhận” hay làm
+                        theo mã QR, đường dẫn không rõ nguồn.</p>
                 </details>
                 <details class="gds-guide-card">
                     <summary>Việc làm và cộng tác viên yêu cầu nạp tiền</summary>
-                    <p>Không nộp tiền giữ việc, ứng trước tiền làm nhiệm vụ hay “mua đơn lấy hoa hồng”. Xác minh doanh nghiệp, người tuyển dụng và hợp đồng qua kênh độc lập.</p>
+                    <p>Không nộp tiền giữ việc, ứng trước tiền làm nhiệm vụ hay “mua đơn lấy hoa hồng”. Xác minh doanh
+                        nghiệp, người tuyển dụng và hợp đồng qua kênh độc lập.</p>
                 </details>
                 <details class="gds-guide-card">
                     <summary>Đầu tư, trúng thưởng, “phí rút tiền”</summary>
-                    <p>Không nạp thêm để được rút tiền hoặc nhận thưởng. Ngừng giao dịch, lưu lịch sử chuyển khoản và liên hệ đơn vị liên quan qua kênh chính thức.</p>
+                    <p>Không nạp thêm để được rút tiền hoặc nhận thưởng. Ngừng giao dịch, lưu lịch sử chuyển khoản và
+                        liên hệ đơn vị liên quan qua kênh chính thức.</p>
                 </details>
                 <details class="gds-guide-card">
                     <summary>Đường dẫn giả, ứng dụng điều khiển điện thoại</summary>
-                    <p>Không nhập mật khẩu/OTP vào link lạ; không cài ứng dụng điều khiển từ xa theo hướng dẫn của người không rõ danh tính. Kiểm tra quyền truy cập và bảo vệ các tài khoản có nguy cơ.</p>
+                    <p>Không nhập mật khẩu/OTP vào link lạ; không cài ứng dụng điều khiển từ xa theo hướng dẫn của người
+                        không rõ danh tính. Kiểm tra quyền truy cập và bảo vệ các tài khoản có nguy cơ.</p>
                 </details>
             </div>
-            <p class="gds-guide-disclaimer">Phần này là kiến thức phòng tránh và xử lý ban đầu, không thay thế xác minh pháp lý hoặc thông báo của cơ quan có thẩm quyền. Các bài đã kiểm duyệt được hiển thị riêng bên dưới.</p>
+            <p class="gds-guide-disclaimer">Phần này là kiến thức phòng tránh và xử lý ban đầu, không thay thế xác minh
+                pháp lý hoặc thông báo của cơ quan có thẩm quyền. Các bài đã kiểm duyệt được hiển thị riêng bên dưới.
+            </p>
         </section>
 
         <!-- PUBLISHED RECORDS: separate from the category catalog above -->
@@ -1151,9 +1269,12 @@
             <div class="scam-public-actions">
                 <button type="button" id="scamViewAll" class="scam-view-all">Xem tất cả bài đã công bố</button>
             </div>
-            <p class="scam-how-to-read">Chọn nhóm thủ đoạn để lọc bài phù hợp, hoặc chọn <strong>Xem tất cả</strong>. Mỗi bài đã công bố chỉ xuất hiện một lần trong danh sách; chọn <strong>Xem chi tiết</strong> để đọc nội dung và nguồn tham khảo.</p>
+            <p class="scam-how-to-read">Chọn nhóm thủ đoạn để lọc bài phù hợp, hoặc chọn <strong>Xem tất cả</strong>.
+                Mỗi bài đã công bố chỉ xuất hiện một lần trong danh sách; chọn <strong>Xem chi tiết</strong> để đọc nội
+                dung và nguồn tham khảo.</p>
         </div>
-        <section id="scam-official-references" style="margin:24px 0;padding:20px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px"></section>
+        <section id="scam-official-references"
+            style="margin:24px 0;padding:20px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px"></section>
         <div id="scamPublishedMount" aria-live="polite"></div>
 
     </main>
@@ -1174,7 +1295,8 @@
     </script>
     <script src="./js/gds-media.js"></script>
     <script defer src="./js/gds-live.js"></script>
-<script defer src="./js/gds-chat.js"></script>
-<script defer src="./js/gds-scam-references.js"></script>
+    <script defer src="./js/gds-chat.js"></script>
+    <script defer src="./js/gds-scam-references.js"></script>
 </body>
+
 </html>
