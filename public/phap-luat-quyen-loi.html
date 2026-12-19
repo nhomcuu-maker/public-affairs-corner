@@ -763,6 +763,17 @@
                 </div>
             </header>
 
+
+            <!-- THANH TÌM KIẾM CỐ ĐỊNH TRÊN BANNER -->
+            <div class="search-container">
+                <div class="search-box-legal">
+                    <input type="text" id="legalSearch" placeholder="Nhập từ khóa tìm kiếm...">
+                    <button onclick="handleLegalSearch()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
             <!-- NAVBAR CỐ ĐỊNH TÍCH HỢP DROPDOWN MENU -->
             <nav class="navbar" aria-label="Điều hướng chính">
                 <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng" onclick="var n=this.closest('.navbar');this.setAttribute('aria-expanded',String(n.classList.toggle('is-open')))">
@@ -827,16 +838,6 @@
                     </div>
                 </div>
             </nav>
-
-            <!-- THANH TÌM KIẾM CỐ ĐỊNH TRÊN BANNER -->
-            <div class="search-container">
-                <div class="search-box-legal">
-                    <input type="text" id="legalSearch" placeholder="Nhập từ khóa tìm kiếm...">
-                    <button onclick="handleLegalSearch()"><i class="fa-solid fa-magnifying-glass"></i></button>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- 2. BREADCRUMB THANH ĐIỀU HƯỚNG -->
     <div class="breadcrumb-bar">

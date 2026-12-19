@@ -470,3 +470,41 @@ article:hover .gds-media-img {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Hero banner original colors (no blur / no dark overlay) & taskbar below banner --- */
+.banner-bg img,
+.banner-bg video {
+  filter: none !important;
+  transform: none !important;
+}
+
+.banner-overlay {
+  display: none !important;
+  background: transparent !important;
+}
+
+.navbar {
+  background: linear-gradient(90deg, #1b3b64 0%, #24528a 100%) !important;
+  backdrop-filter: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.14) !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+
+.navbar .nav-item > a {
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+.navbar .nav-item:hover > a {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 760px) {
+  .navbar .nav-item > a {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+}
