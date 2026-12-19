@@ -1,0 +1,181 @@
+# ADMIN — hỏi CÁCH LÀM: giấy tờ, nơi nộp, các bước, thời gian, lệ phí, nộp trực tuyến.
+# Cùng chủ đề với LEGAL nhưng khác ý: "được hưởng không" = LEGAL, "nộp ở đâu, cần gì" = ADMIN.
+
+@ ADMIN CU_TRU | Tạm trú, thường trú, lưu trú, tạm vắng
+Mới dọn tới phòng trọ, tôi cần làm giấy tạm trú ở đâu?
+đăng ký tạm trú cho sinh viên cần giấy tờ gì
+Chủ trọ muốn khai báo cho người thuê thì làm trên mạng được không
+Chuyển khẩu từ quê lên thành phố gồm những bước nào
+Nhập khẩu cho con mới sinh theo mẹ
+Tách hộ ra riêng cần nộp những gì
+Đi làm xa nhà một năm có cần khai tạm vắng không, khai ở đâu
+Có khách ngủ lại nhà thì khai báo lưu trú bằng cách nào
+xin giay xac nhan cu tru o dau
+Giấy tạm trú hết hạn thì gia hạn sao
+Muốn xóa đăng ký thường trú ở chỗ cũ
+Bảo lãnh cha mẹ già nhập hộ khẩu về nhà con
+Nhà đang thuê thì có làm thủ tục thường trú được không, cần gì
+
+@ ADMIN CAN_CUOC_VNEID | Căn cước, định danh điện tử
+Làm rớt căn cước ngoài đường, xin cấp lại sao đây
+Cccd hết hạn thì đi đổi chỗ nào
+con 14 tuổi làm căn cước cần mang gì
+Đặt lịch làm căn cước trên mạng thế nào
+Làm thẻ căn cước bao lâu thì lấy được
+Cài VNeID mà chưa kích hoạt, giờ kích hoạt sao
+Tài khoản định danh bị khóa thì mở lại ở đâu
+Đổi số điện thoại trên VNeID phải làm gì
+Tích hợp bằng lái với thẻ bảo hiểm vào VNeID như thế nào
+Căn cước ghi sai ngày sinh, muốn chỉnh lại
+trẻ em dưới 6 tuổi làm căn cước được không, nộp ở đâu
+Làm căn cước ở tỉnh khác nơi thường trú được không
+quên mật khẩu vneid thì lấy lại kiểu gì
+
+@ ADMIN HO_CHIEU_XUAT_NHAP_CANH | Hộ chiếu
+Muốn đi Thái Lan thì làm passport ở đâu
+Nộp hồ sơ hộ chiếu trên mạng gồm mấy bước
+Hộ chiếu hết hạn xin cấp mới cần gì
+Làm hộ chiếu cho bé 2 tuổi
+mất hộ chiếu khi đang ở nước ngoài thì báo ai
+Lệ phí cấp hộ chiếu là bao nhiêu
+Làm hộ chiếu nhanh trong tuần có được không
+chup hinh lam ho chieu can nen mau gi
+
+@ ADMIN KHAI_SINH_KHAI_TU | Khai sinh, khai tử, cải chính
+Đăng ký khai sinh trễ hạn thì làm sao
+Vợ sinh ở bệnh viện thành phố, làm khai sinh ở quê được không
+khai sinh cho con khi ba mẹ chưa cưới cần giấy gì
+Xin bản sao giấy khai sinh ở nơi khác được không
+Đổi tên cho con trong giấy khai sinh cần thủ tục gì
+Ông nội mất ở nhà, đi báo tử ở đâu
+Giấy khai tử làm mất mấy ngày
+Làm giấy chứng tử cho người mất tại bệnh viện
+Khai sinh kèm thẻ bảo hiểm cho bé làm chung một lần được không
+Bổ sung tên cha vào khai sinh của con
+cai chinh ho tich nop o dau
+Mất giấy khai sinh bản chính xin lại thế nào
+
+@ ADMIN KET_HON_LY_HON | Kết hôn, độc thân, đơn ly hôn
+Đi đăng ký kết hôn cần mang giấy tờ gì
+Đăng ký kết hôn ở phường của vợ hay của chồng
+Lấy chồng Hàn Quốc thì làm hồ sơ ở đâu
+Giấy chứng nhận tình trạng hôn nhân xin ở phường nào
+Nộp đơn ly hôn ở đâu khi chồng ở tỉnh khác
+hồ sơ ly hôn thuận tình gồm những gì
+Án phí ly hôn là bao nhiêu
+Ly hôn xong muốn xin trích lục bản án
+Mất giấy đăng ký kết hôn thì xin bản sao chỗ nào
+thu tuc ket hon co can kham suc khoe khong
+Từng ly hôn rồi giờ đăng ký kết hôn lại cần gì
+
+@ ADMIN NHA_DAT_XAY_DUNG | Sổ đỏ, sang tên, giấy phép xây dựng
+Làm sổ đỏ lần đầu cần chuẩn bị hồ sơ gì
+Sang tên nhà đất cho con thì ra công chứng trước hay ra văn phòng đất đai trước
+Mất sổ đỏ xin cấp lại thủ tục sao
+Tách thửa đất cho hai đứa con nộp hồ sơ ở đâu
+Chuyển đất vườn sang đất ở thì làm đơn gì
+Xin giấy phép xây nhà cấp 4 cần bản vẽ không
+Sửa nhà có cần xin phép không, xin ở đâu
+Xóa thế chấp sổ hồng sau khi trả hết nợ ngân hàng
+Kiểm tra đất có dính quy hoạch ở đâu
+Khai nhận di sản ở phòng công chứng cần giấy tờ gì
+lam so hong chung cu mat bao lau
+Đổi sổ đỏ cũ sang mẫu mới
+Hoàn công nhà xong nộp giấy tờ ở đâu
+
+@ ADMIN XE_BANG_LAI | Đăng ký xe, bằng lái
+Mua xe máy mới đi đăng ký biển số ở đâu
+Sang tên xe máy khác tỉnh cần gì
+Mất cà vẹt xe làm lại thế nào
+Đổi bằng lái xe máy sang thẻ nhựa làm online được không
+Mất bằng lái có phải thi lại không, nộp hồ sơ ở đâu
+Thi bằng A1 cần giấy khám sức khỏe không
+Đóng phạt nguội trên mạng ra sao
+Rút hồ sơ gốc xe ô tô
+xe cho tặng thì làm giấy tờ sao
+Đăng kiểm xe ô tô cần mang giấy gì
+Tra cứu phạt nguội xe của tôi ở đâu
+chuyển bằng lái nước ngoài sang bằng việt nam
+
+@ ADMIN KINH_DOANH_THUE | Mở hộ kinh doanh, mã số thuế
+Mở quán ăn nhỏ ở nhà cần đăng ký gì ở đâu
+Đăng ký hộ kinh doanh online như thế nào
+Tạm ngưng kinh doanh phải nộp đơn cho ai
+Đăng ký mã số thuế cá nhân lần đầu
+Quyết toán thuế thu nhập tự làm trên mạng sao
+Xin giấy an toàn vệ sinh thực phẩm cho quán cơm
+Đóng mã số thuế hộ kinh doanh khi nghỉ bán
+Thay đổi địa chỉ hộ kinh doanh
+Làm hồ sơ hoàn thuế thu nhập cá nhân cần gì
+Muốn bán rượu lẻ thì xin giấy phép ở đâu
+dang ky nguoi phu thuoc nop giay to gi
+
+@ ADMIN BAO_HIEM_HO_SO | Hồ sơ BHXH, BHYT, thất nghiệp
+Nộp hồ sơ hưởng trợ cấp thất nghiệp ở trung tâm nào
+Chốt sổ bảo hiểm xã hội sau khi nghỉ việc làm sao
+Làm hồ sơ nhận tiền thai sản cần giấy gì
+Mất thẻ bảo hiểm y tế xin lại ở đâu
+Mua bảo hiểm y tế cho cả nhà đăng ký chỗ nào
+Đổi nơi khám chữa bệnh ban đầu trên thẻ bhyt
+Rút bhxh một lần nộp hồ sơ ở đâu
+Gộp hai sổ bảo hiểm xã hội
+Đăng ký VssID bằng cách nào
+Khai báo tìm việc hàng tháng khi lãnh thất nghiệp làm online được không
+Hồ sơ xin tiền tử tuất
+làm giấy chuyển viện có bảo hiểm thì xin ai
+Tra cứu quá trình đóng bảo hiểm của mình ở đâu
+
+@ ADMIN TRO_CAP_XA_HOI | Đơn hưởng trợ cấp, hộ nghèo, khuyết tật
+Làm đơn xin trợ cấp cho người cao tuổi nộp ở đâu
+Xin giấy xác nhận hộ nghèo
+Giám định mức độ khuyết tật cho con thì tới đâu
+Làm hồ sơ hưởng tiền mai táng cho ông ngoại
+Xin xác nhận người có công cần giấy tờ gì
+Đăng ký mua nhà ở xã hội nộp hồ sơ chỗ nào
+Xin hỗ trợ sau bão lụt thì nộp đơn cho ai
+lam the nguoi khuyet tat can gi
+Hồ sơ xin nhận con nuôi gồm những gì
+
+@ ADMIN GIAO_DUC | Nhập học, chuyển trường, văn bằng
+Nộp hồ sơ vào lớp 1 cho con cần gì
+Chuyển trường cấp 2 giữa năm thì xin ai
+Mất bằng tốt nghiệp cấp 3 xin bản sao ở đâu
+Đăng ký tuyển sinh đầu cấp trên mạng thế nào
+Xin miễn giảm học phí cho con nộp giấy gì
+Bảo lưu kết quả đại học một năm làm đơn sao
+Công nhận bằng nước ngoài tại Việt Nam
+xin hoc ba goc de chuyen truong
+Con tạm trú có xin học trường gần nhà được không, hồ sơ gồm gì
+
+@ ADMIN LY_LICH_CONG_CHUNG_KHAC | Lý lịch tư pháp, chứng thực, khiếu nại, dịch vụ công
+Xin lý lịch tư pháp số 2 ở đâu
+Làm lý lịch tư pháp online mấy ngày có
+Sao y chứng thực giấy tờ ra phường hay phòng công chứng
+Xác nhận sơ yếu lý lịch ở nơi tạm trú được không
+Làm giấy ủy quyền cho em đi nhận hồ sơ giùm
+Viết đơn khiếu nại gửi cho cơ quan nào
+Làm đơn tố cáo người ta thì nộp ở đâu
+Tạo tài khoản dịch vụ công quốc gia
+Theo dõi hồ sơ đã nộp trên cổng dịch vụ công
+Hồ sơ nộp quá ngày hẹn chưa có kết quả thì hỏi ai
+Khởi kiện đòi nợ thì nộp đơn ở tòa nào
+Nộp lệ phí trực tuyến bị lỗi, tiền trừ rồi mà hồ sơ chưa ghi nhận
+Phản ánh ổ gà đường hư thì gửi ở đâu
+xin cấp lại giấy tờ bị cháy mất hết
+Sau sáp nhập tỉnh thì có phải đổi giấy tờ không
+Giờ không còn công an huyện thì nộp giấy tờ ở đâu
+Công an phường hẹn lên lấy căn cước, cần mang theo gì
+
+# --- Bổ sung sau kiểm định chéo lần 1: cặp câu dễ nhầm với SCAM và LEGAL ---
+@ ADMIN DE_NHAM | Có từ "tài khoản", "đường dẫn", "số điện thoại", "tiền" nhưng là thủ tục thật
+Đăng ký tài khoản cổng dịch vụ công bằng số điện thoại
+Tài khoản VNeID không nhận được mã kích hoạt thì liên hệ đâu
+Nộp tiền sử dụng đất qua ngân hàng nào
+Đổi tài khoản nhận lương hưu sang ngân hàng khác
+Đăng ký nhận trợ cấp qua tài khoản ngân hàng
+Tra cứu mã số bảo hiểm xã hội trên trang nào
+Trang web chính thức để nộp phạt giao thông là trang nào
+Đóng bảo hiểm y tế hộ gia đình qua điện thoại
+Xác nhận số dư để xin visa thì xin giấy ở đâu
+Muốn tách sổ cho em trai thì ra văn phòng nào
+Làm giấy tặng cho đất cho cháu ở phòng công chứng

@@ -1,0 +1,229 @@
+# LEGAL — hỏi về quyền, nghĩa vụ, đúng/sai luật, mức hưởng, mức phạt, tranh chấp.
+# Thêm câu: chép cách người dân hỏi thật, bỏ tên, số điện thoại, địa chỉ. Không thêm câu có trong bộ kiểm tra.
+
+@ LEGAL LAO_DONG_LUONG | Lương, làm thêm, thưởng
+Công ty nợ lương nhân viên từ tháng trước, chúng tôi có quyền đòi lãi không?
+chủ quán quỵt lương part time thì em kiện được không
+Làm thêm chủ nhật được tính lương bao nhiêu phần trăm?
+Trực ca đêm có được trả thêm tiền không ạ
+Công ty không thưởng tết có vi phạm luật không?
+Bị phạt tiền vì đi trễ, công ty trừ thẳng vào lương có đúng không
+Lương của tôi thấp hơn mức tối thiểu vùng thì công ty sai hay tôi sai
+Công ty chậm trả lương hơn một tháng, tôi được bồi thường gì?
+Đi làm ngày giỗ tổ có được nhân lương không
+sep bat lam them gio ma khong tinh cong
+Công ty giữ lại một tháng lương đầu để làm tin, vậy có hợp pháp không?
+Lương thử việc tối thiểu bằng bao nhiêu so với lương chính thức
+Nghỉ phép năm không dùng hết có được quy ra tiền không
+Em làm thời vụ có được thưởng lễ như nhân viên chính thức không
+
+@ LEGAL LAO_DONG_HOP_DONG | Hợp đồng, nghỉ việc, sa thải
+Bị cho thôi việc không lý do thì tôi được đền bao nhiêu tháng lương?
+Không có hợp đồng lao động thì có kiện công ty được không
+Công ty giữ bằng gốc của em không chịu trả
+Muốn nghỉ làm phải báo trước bao nhiêu ngày mới đúng luật?
+Hết hợp đồng mà công ty không ký tiếp cũng không nói gì thì sao
+Công ty ép viết đơn tự nguyện nghỉ, tôi không ký có được không?
+Thử việc tối đa được bao lâu
+Đang nuôi con nhỏ dưới 1 tuổi mà bị cho nghỉ có đúng luật không
+Công ty chuyển tôi sang làm việc khác không hỏi ý kiến
+cong ty pha san thi nguoi lao dong duoc gi
+Vừa nghỉ việc công ty cũ cấm sang chỗ đối thủ làm, họ có quyền cấm không?
+Bị quản lý chửi mắng xúc phạm ở chỗ làm, tôi làm gì được họ
+Làm việc 10 tiếng một ngày có quá quy định không
+Mẹ em làm giúp việc nhà, bị chủ đuổi đột ngột thì có được gì không
+Con 15 tuổi đi làm thêm hè có được phép không
+
+@ LEGAL BAO_HIEM_XA_HOI | Lương hưu, thai sản, ốm đau, một lần
+Đóng bảo hiểm 20 năm thì lương hưu được bao nhiêu phần trăm
+Bao nhiêu tuổi thì nữ được nghỉ hưu
+Rút bảo hiểm xã hội một lần có thiệt gì không
+em mới đóng bhxh 5 tháng thì sinh con có được tiền thai sản không
+Nghỉ ốm nằm viện 1 tuần có được hưởng lương không?
+Bảo hiểm tự nguyện có được chế độ thai sản không
+Công ty không đóng bảo hiểm cho nhân viên thì bị phạt thế nào
+sảy thai có được nghỉ hưởng chế độ không
+Vợ sinh mổ thì chồng được nghỉ mấy ngày
+Mẹ tôi đang nhận lương hưu mà mất thì gia đình được nhận gì?
+Đóng bảo hiểm ở hai công ty cùng lúc thì tính sao
+Làm tự do có tham gia bảo hiểm xã hội được không, lợi gì
+Bị gãy tay khi đang làm ở xưởng, ai trả tiền viện phí cho tôi?
+Nghỉ thai sản xong đi làm lại sớm có được nhận cả hai khoản không
+cty trừ tiền bhxh hàng tháng mà không nộp cho em
+
+@ LEGAL BAO_HIEM_Y_TE_THAT_NGHIEP | BHYT, trợ cấp thất nghiệp
+Thẻ bảo hiểm y tế đi bệnh viện tỉnh khác có dùng được không?
+Trẻ dưới 6 tuổi khám bệnh có mất tiền không
+Sinh con ở bệnh viện tư thì bảo hiểm có chi trả không
+bhyt hộ gia đình được giảm bao nhiêu từ người thứ hai
+Nằm viện có bhyt 5 năm liên tục được lợi gì
+Hộ cận nghèo được bảo hiểm trả bao nhiêu
+Cấp cứu ở viện khác nơi đăng ký thì có được hưởng đủ không
+Tự xin nghỉ việc thì có được trợ cấp thất nghiệp không?
+Trợ cấp thất nghiệp được nhận mấy tháng
+Đang lãnh thất nghiệp mà tìm được việc mới thì sao
+Mức tiền thất nghiệp tính theo lương nào
+bị sa thải có được lãnh bảo hiểm thất nghiệp hay không
+Quá hạn 3 tháng chưa nộp đơn thất nghiệp thì có mất quyền lợi không
+Thuốc ngoài danh mục thì bảo hiểm có chịu không
+
+@ LEGAL HON_NHAN_CON_CAI | Ly hôn, nuôi con, cấp dưỡng, bạo lực
+Vợ chồng chia tay thì ai được ở lại căn nhà?
+Chồng ngoại tình thì khi ra tòa tôi có được chia phần nhiều hơn không
+con mấy tuổi được tự chọn ở với ba hay mẹ
+Cha đứa bé không chịu chu cấp, tôi có quyền buộc anh ta không?
+Nợ chồng vay đánh bạc thì vợ có phải trả không
+Chồng đánh vợ bị xử lý ra sao
+Vợ cũ không cho tôi gặp con, tôi phải làm gì?
+Sống chung không đăng ký kết hôn thì tài sản chia sao
+Đang mang thai thì chồng có được đòi ly dị không
+Bao nhiêu tuổi thì được cưới theo luật
+Mức cấp dưỡng cho một đứa con mỗi tháng là bao nhiêu
+Sính lễ, vàng cưới khi bỏ nhau thì của ai
+tiền tiết kiệm đứng tên mình vợ có phải của chung không
+Ông bà có được quyền nuôi cháu khi ba mẹ nó không lo không?
+Chồng lén bán xe đứng tên hai vợ chồng thì có được không
+Không có giấy kết hôn thì con mang họ ai
+
+@ LEGAL THUA_KE | Thừa kế, di chúc, nợ để lại
+Mẹ qua đời không có di chúc thì ai được hưởng căn nhà
+Di chúc viết tay không có người làm chứng có giá trị không?
+Con nuôi có được chia tài sản như con ruột không
+Ba để hết đất cho anh hai, tụi em có được phần nào không
+Người chết còn nợ ngân hàng thì con có phải trả thay không
+Con dâu có quyền hưởng di sản của ba chồng không
+Cháu nội có được thừa kế khi cha đã mất trước ông không
+Sau bao nhiêu năm thì không còn được đòi chia thừa kế
+Di chúc miệng lúc hấp hối có được công nhận không
+anh em tranh nhau miếng đất ông bà để lại
+Con ngoài giá thú có được chia nhà của ba không
+Không chăm sóc cha mẹ thì có bị mất quyền thừa kế không
+
+@ LEGAL DAT_DAI_TRANH_CHAP | Đất đai, ranh giới, thu hồi, mua bán
+Hàng xóm xây tường lấn sang đất nhà tôi
+Đất bị thu hồi làm dự án thì được bồi thường theo giá nào?
+Mua đất giấy tay từ năm 2003 có được công nhận không
+Người ta đi nhờ qua đất nhà mình mấy chục năm, giờ rào lại được không
+Đất ở lâu năm không có giấy tờ có bị lấy lại không
+Cây nhà kế bên ngả sang mái nhà tôi, tôi chặt được không?
+Đã đặt cọc mua đất mà chủ không bán nữa thì đòi gấp đôi được không
+dat nong nghiep co duoc cat nha len khong
+Bị nhà bên cạnh chặn lối đi chung vào hẻm
+Nhà nước đền bù thấp quá tôi không đồng ý thì sao
+Nhà đất đứng tên ba mẹ nhưng tiền của tôi bỏ ra, có đòi lại được không
+Chuyển tiền đặt cọc mua nhà cần lưu ý gì về pháp lý
+Bán đất mà một người con không chịu ký thì có bán được không
+Xây nhà làm nứt tường hàng xóm thì phải bồi thường không
+
+@ LEGAL THUE_NHA | Thuê trọ, tiền cọc, điện nước
+Chủ nhà trọ giữ tiền cọc không chịu trả lại khi hết hạn thuê
+Chủ nhà tự ý vào phòng khi tôi đi vắng, vậy có được không?
+Tiền điện phòng trọ 4 nghìn rưỡi một số có đúng quy định không
+Chủ nhà đòi lấy lại nhà trước hạn hợp đồng
+Chưa hết hợp đồng thuê mà tôi muốn dọn đi thì có mất cọc không
+Chủ trọ khóa cửa không cho tôi lấy đồ vì thiếu tiền nhà
+Thuê nhà không có hợp đồng thì có được bảo vệ gì không
+nha tro dot hu chu khong chiu sua
+Chủ nhà bán nhà thì hợp đồng thuê của em còn hiệu lực không
+chủ trọ cắt nước để ép mình ra khỏi phòng
+
+@ LEGAL NGUOI_TIEU_DUNG | Hàng lỗi, đổi trả, bảo hành, dịch vụ
+Điện thoại mới mua bị lỗi màn hình, tiệm từ chối bảo hành
+Mua đồ trên mạng giao sai mẫu, shop không cho trả
+Hàng hết hạn sử dụng mà siêu thị vẫn bán thì xử lý sao
+Ăn ở quán bị ngộ độc, tôi có đòi tiền viện được không?
+Hãng bay hủy chuyến thì hành khách được đền gì
+Phòng gym đóng cửa không hoàn tiền thẻ tập một năm
+Trung tâm anh ngữ không trả lại học phí khi lớp bị hủy
+Mua xe máy mới chạy vài bữa đã hư máy, có quyền đòi đổi xe không
+giao hàng làm bể đồ thì ai chịu
+Siêu thị in giá một đằng tính tiền một nẻo
+Dịch vụ internet chập chờn mà vẫn thu đủ tiền
+Thẩm mỹ viện làm hỏng mũi tôi, đòi bồi thường thế nào
+
+@ LEGAL DU_LIEU_DANH_DU | Dữ liệu cá nhân, hình ảnh, danh dự
+Người ta đăng ảnh tôi lên mạng bêu xấu thì tôi kiện được không
+Công ty bán thông tin khách hàng cho bên khác có vi phạm không
+Bị hàng xóm nói xấu trên facebook sai sự thật
+Cửa hàng bắt để lại căn cước mới cho vào có đúng không
+Chủ nhà gắn camera chĩa thẳng vào phòng tôi
+Trường học đăng điểm kém của con tôi cho mọi người xem có được không
+Quay lén người khác bị phạt thế nào
+Tôi có quyền yêu cầu công ty xóa thông tin của mình không?
+bị bóc phốt lộ địa chỉ nhà trên mạng
+Ngân hàng cứ gọi quảng cáo hoài, tôi có quyền từ chối không
+
+@ LEGAL GIAO_THONG_XU_PHAT | Mức phạt, vi phạm, tai nạn
+Không đội mũ bảo hiểm bị phạt mấy trăm
+Uống một lon bia chạy xe có bị phạt không
+Quên mang bằng lái thì phạt bao nhiêu tiền
+Chạy xe quá tốc độ 15 cây số bị giữ bằng không?
+Đi ngược chiều phạt bao nhiêu
+Cảnh sát giao thông có được giữ xe của tôi không
+Con 16 tuổi chạy xe máy đi học bị phạt ai
+Tai nạn xe tôi đi đúng mà bên kia không chịu bồi thường
+Đậu xe trước cửa nhà người khác có vi phạm không
+xe không gương chiếu hậu phạt sao
+Không có bảo hiểm xe máy có bị phạt không
+Phạt nguội mà tôi không đồng ý thì khiếu nại thế nào
+
+@ LEGAL VAY_NO_DAN_SU | Vay mượn, hợp đồng, bồi thường dân sự
+Bạn thân mượn tiền không chịu trả, chỉ có tin nhắn làm bằng chứng
+Cho vay lãi bao nhiêu là quá mức luật cho phép
+Người ta thiếu nợ tôi rồi bỏ trốn thì làm gì được
+Bị chủ nợ kéo đến nhà quậy phá, tôi nhờ ai bảo vệ?
+Đứng ra bảo lãnh cho em vay, giờ em không trả thì tôi có phải trả không
+Chơi hụi bị giật hụi có lấy lại được tiền không
+Chó nhà bên cắn gà nhà tôi có bắt đền được không
+Nhờ người khác đứng tên xe giờ họ không trả
+Hợp đồng ký rồi mà muốn hủy thì có sao không
+cho muon xe bi nguoi ta cam mat
+Vay tiền không trả có bị đi tù không
+Mình trả thiếu tiền góp thì công ty tài chính gọi cho sếp mình có được không
+
+@ LEGAL HANG_XOM_MOI_TRUONG | Tiếng ồn, vệ sinh, trật tự
+Nhà đối diện mở nhạc ầm ĩ suốt đêm thì xử phạt thế nào
+Quán nhậu dưới nhà ồn ào tới khuya, dân có quyền gì?
+Hàng xóm nuôi heo hôi thối không chịu nổi
+Đổ rác trước cửa nhà người khác bị phạt bao nhiêu
+Nhà bên đốt nhựa khói bay vào nhà tôi
+Chó thả rông không rọ mõm có bị phạt không
+Công trình bên cạnh khoan đục buổi trưa có được phép không
+Hàng xóm hay chửi bới và đe dọa gia đình tôi
+
+@ LEGAL TRE_EM_AN_SINH | Trẻ em, học đường, người cao tuổi, khuyết tật
+Con tôi bị bạn đánh ở trường thì nhà trường có chịu trách nhiệm không?
+Thầy giáo đánh học sinh có vi phạm không
+Trường bắt đóng thêm nhiều khoản tự nguyện, phụ huynh từ chối được không
+Con em hộ nghèo được miễn giảm học phí bao nhiêu
+Người già không có lương hưu được hỗ trợ bao nhiêu một tháng?
+Người khuyết tật nặng được hưởng những chế độ gì
+Mẹ đơn thân nuôi con có được nhà nước hỗ trợ không
+Trẻ mồ côi có được trợ cấp hàng tháng không
+hộ nghèo được vay vốn ưu đãi bao nhiêu
+Con thương binh thi đại học có được cộng điểm không
+Cha mẹ bỏ mặc con nhỏ có bị phạt không
+Học sinh bị đuổi học oan thì khiếu nại sao
+
+@ LEGAL THUE_KINH_DOANH | Nghĩa vụ thuế, kinh doanh
+Lương bao nhiêu thì phải đóng thuế thu nhập
+Bán hàng online doanh thu thấp có bị tính thuế không?
+Cho thuê phòng trọ có phải nộp thuế không
+Bán nhà duy nhất có được miễn thuế không
+Nuôi con nhỏ được giảm trừ thuế bao nhiêu
+Buôn bán lề đường có bị phạt không
+Bán đồ ăn tại nhà mà không có giấy phép thì phạt thế nào
+Chậm nộp thuế bị phạt bao nhiêu
+Ba mẹ cho con đất có phải đóng thuế không
+
+@ LEGAL HINH_SU_QUYEN | Quyền khi làm việc với cơ quan, tố tụng
+Bị công an mời lên làm việc thì tôi có quyền có luật sư không
+Cán bộ phường hạch sách dân thì tố cáo được không
+Bị đánh gãy tay thì người kia có đi tù không
+Người ta vu oan cho tôi lấy trộm đồ
+Công an có được tự ý khám nhà không?
+Nhặt được của rơi không trả có phạm tội không
+Không có tiền thuê luật sư thì có được giúp miễn phí không
+Bản án tòa xử rồi mà bên kia không chịu thi hành
+Đánh bạc ăn tiền nhỏ ngày tết có bị bắt không
+Quyết định của ủy ban tôi thấy sai thì có kiện được không

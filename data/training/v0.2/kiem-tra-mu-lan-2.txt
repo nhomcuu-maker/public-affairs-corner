@@ -1,0 +1,64 @@
+# BỘ KIỂM TRA MÙ LẦN 2 — viết sau khi chốt dữ liệu huấn luyện, chấm một lần để có con số không bị thiên lệch.
+@ LEGAL M2_PHAP_LUAT | Quyền lợi, quy định
+Tui làm bảo vệ 12 tiếng mà lãnh lương 8 tiếng, vậy đúng hông
+Công ty dọn đi tỉnh khác, tôi không theo thì có được trợ cấp gì
+Bỏ việc giữa chừng có bị công ty đòi tiền đào tạo không
+Vợ tôi sinh đôi thì được nghỉ thêm bao lâu
+Bố tôi nghỉ hưu sớm thì lương bị trừ mấy phần trăm
+Chồng đi biệt 3 năm không về, tôi có ly hôn được không
+Em gái út nuôi mẹ tới lúc mất thì có được chia nhiều hơn không
+Ông hàng xóm xây nhà đổ nước mưa qua sân nhà mình
+Bạn cùng phòng làm hư máy giặt chủ trọ, ai phải đền
+Quần áo mua về phai màu, tiệm nói hàng giảm giá không đổi
+Chạy xe lên vỉa hè phạt bao nhiêu tiền
+Con tôi bị cô giáo bêu tên trước lớp
+Bán cái xe 2 năm rồi người mua gây tai nạn, tôi có liên quan không
+Mở tiệm cắt tóc tại nhà có phải nộp thuế không
+Thằng em mượn đứng tên vay rồi không trả góp
+@ ADMIN M2_THU_TUC | Thủ tục
+Tôi muốn đưa ba mẹ vào chung hộ khẩu thì làm sao
+Thẻ căn cước bị gãy đôi đổi ở đâu
+Passport còn 3 tháng hết hạn, làm cuốn mới cần gì
+Con sinh ở nhà không có giấy chứng sinh thì làm khai sinh kiểu gì
+Hai vợ chồng thuận tình bỏ nhau thì đem đơn tới đâu
+Xe máy của ba mất rồi, giờ sang qua tên con
+Nhà có hai anh em muốn chia đôi miếng đất ra hai sổ
+Bán cà phê mang đi cần giấy phép gì
+Muốn đổi bệnh viện đăng ký ban đầu trên thẻ bảo hiểm
+Mẹ tôi 75 tuổi muốn làm hồ sơ nhận tiền hàng tháng
+Giấy xác nhận chưa vợ chưa chồng lấy ở đâu
+Xin bản sao học bạ để nhập học lại
+Nộp hồ sơ trên mạng xong rồi theo dõi chỗ nào
+@ SCAM M2_LUA_DAO | Lừa đảo
+Bưu điện gọi nói có bưu phẩm phạm pháp đứng tên tôi
+Mới đặt cọc cái bàn trên mạng giờ gọi không ai bắt máy
+Cháu tôi đi làm nước ngoài bị giữ lại đòi chuộc
+Người ta cho số lô chắc trúng, kêu góp tiền
+Lỡ nhập mã gì đó người ta gửi, giờ zalo bị văng ra
+Đứa bạn mất facebook, nó nhắn tôi xin thẻ cào
+Được rủ góp tiền mua hàng hưởng chênh lệch mỗi ngày
+Gọi báo học bổng cho con mà bắt đóng phí giữ suất
+Có người đòi tiền không thì gửi ảnh riêng tư của tôi cho công ty
+Cô kia xin tiền chữa bệnh mà hình lấy trên mạng
+Điện thoại hiện cảnh báo virus kêu gọi số hỗ trợ
+Chú tôi mất hết tiền vì nghe lời ông xưng thiếu tá
+@ CLARIFY M2_LAM_RO | Thiếu thông tin
+Mình muốn hỏi chuyện gia đình
+Vậy là sao
+Giờ phải làm giấy gì
+Người ta hẹn tôi tuần sau
+Có ai từng bị như tôi chưa
+Nó bảo không được
+Làm cách nào nhanh nhất
+Tôi lo quá
+@ OUT_OF_SCOPE M2_NGOAI | Ngoài phạm vi
+Chiên trứng sao cho phồng
+Đội tuyển nữ đá với ai tuần này
+Sáng mai Cần Thơ có lạnh không
+Mua xe tay ga nào tiết kiệm xăng
+Viết bài thuyết trình về loài voi
+Đi Huế nên ăn món gì
+Tóc rụng nhiều nên gội dầu nào
+Bạn thích màu gì
+Cách hẹn hò lần đầu không bị ngại
+Cây mai mấy tháng thì ra bông

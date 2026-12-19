@@ -1,0 +1,243 @@
+# CLARIFY — câu chưa đủ ý để biết người dân hỏi việc gì, trợ lý phải hỏi lại.
+# OUT_OF_SCOPE — ngoài pháp luật, quyền lợi, thủ tục, lừa đảo.
+
+@ CLARIFY NHO_GIUP | Nhờ giúp, chưa nêu việc
+bạn ơi giúp mình
+Mình cần tư vấn
+Cho em hỏi xíu
+tôi có việc cần hỏi
+Ai đó giúp tôi được không
+Tôi gặp rắc rối rồi
+Mình đang rối quá không biết làm sao
+help
+Hướng dẫn giùm tôi
+tu van giup em
+Xin chỉ cách giải quyết
+Tôi đang cần gấp
+Alo có ai không
+mình hỏi chuyện này được không
+Em không biết bắt đầu từ đâu
+
+@ CLARIFY THIEU_DOI_TUONG | Nói "cái này", "vụ đó" mà không có ngữ cảnh
+Vụ này xử lý sao
+Cái đó có cần không
+Chuyện như vậy thì phải làm thế nào
+Tình huống của em giải quyết sao
+Hồi nãy nói tới đâu rồi
+Như thế thì ai đúng
+Cái giấy đó xin ở đâu
+Nó có hợp lệ không vậy
+Trường hợp này có được không
+việc đó có sao không
+Nếu không có thì sao
+Thế còn cái kia
+Vậy tôi có được nhận không
+Cái kia làm được chưa
+
+@ CLARIFY THIEU_THU_TUC | Hỏi giấy tờ, phí, thời gian nhưng không rõ thủ tục nào
+Hồ sơ gồm những gì
+Lệ phí bao nhiêu
+Nộp ở đâu vậy
+Mấy ngày có kết quả
+Cần mang theo gì không
+Làm online được không
+Phải đi mấy lần
+Bao giờ thì nhận được
+Điều kiện là gì
+Có mất tiền không
+Chỗ nào làm cái này
+hạn chót là khi nào
+Làm lại có lâu không
+Ai có thẩm quyền giải quyết
+
+@ CLARIFY THIEU_SU_VIEC | Kể việc nhưng chưa đủ dữ kiện
+Người ta không chịu trả cho tôi
+Họ từ chối rồi
+Tôi bị phạt
+Bị mất giấy
+Họ làm khó tôi
+Tôi không đồng ý với họ
+Bên kia không hợp tác
+Mình bị thiệt quá
+Họ nói tôi sai
+Tôi muốn đòi lại
+Bị người ta ăn hiếp
+Tôi muốn đổi
+Giấy của tôi bị sai
+Họ bắt tôi ký
+Không biết có đúng luật không
+
+@ OUT_OF_SCOPE AN_UONG_NHA_CUA | Nấu ăn, mẹo vặt
+Công thức làm bánh flan
+Nấu phở bò sao cho nước trong
+Luộc gà bao lâu thì chín
+Làm sao tẩy vết mực trên áo
+Cách trồng lan ra hoa nhiều
+Tối nay ăn gì ngon
+Quán cà phê nào đẹp ở quận 1
+Ướp cá chiên sao cho giòn
+cach lam sua chua tai nha
+Cây trong nhà bị vàng lá thì tưới sao
+
+@ OUT_OF_SCOPE GIAI_TRI_THE_THAO | Phim, nhạc, bóng đá, game
+Phim nào đang hot ngoài rạp
+Hôm nay có trận bóng nào không
+Đội nào vô địch Ngoại hạng Anh
+Lời bài hát này của ai
+Cách lên rank nhanh trong liên quân
+Ca sĩ đó bao nhiêu tuổi rồi
+gợi ý truyện tranh hay
+Đố bạn một câu đố vui
+ket qua bong da toi qua
+Bộ phim đó có mấy tập
+
+@ OUT_OF_SCOPE THOI_TIET_DU_LICH | Thời tiết, du lịch
+Hà Nội hôm nay bao nhiêu độ
+Cuối tuần có bão không để đi biển
+Đi Phú Quốc mùa nào đẹp
+Lịch trình 3 ngày ở Sapa
+Từ đây ra sân bay đi đường nào nhanh
+Khách sạn rẻ ở Nha Trang
+trời nắng vầy có mưa chiều không
+Vũng Tàu có gì chơi
+
+@ OUT_OF_SCOPE CONG_NGHE_HOC_TAP | Lập trình, bài tập, đồ công nghệ
+Sửa lỗi python giúp mình
+Viết hàm sắp xếp mảng
+Giải phương trình bậc hai này
+Tả con mèo bằng một đoạn văn
+Dịch câu này sang tiếng Nhật
+Nên mua iPhone hay Samsung
+Máy tính chạy chậm thì sửa sao
+Thủ đô của Úc là gì
+Cách dùng hàm vlookup trong excel
+viet code trang web ban hang
+Wifi nhà mình yếu quá
+Điện thoại pin trâu giá 5 triệu
+Soạn bài văn lớp 9
+Trái đất quay quanh mặt trời mất bao lâu
+Cách học thuộc từ vựng nhanh
+
+@ OUT_OF_SCOPE SUC_KHOE_TINH_CAM | Tư vấn bệnh, làm đẹp, tình cảm
+Bị ho nên uống gì
+Cách giảm mỡ bụng trong 1 tháng
+Da mụn dùng kem nào
+Người yêu giận thì dỗ sao
+Làm thế nào để cưa đổ cô ấy
+Mất ngủ thì uống thuốc nào
+Nhức đầu hoài là bệnh gì
+Mặc gì đi đám cưới
+Bị thất tình buồn quá
+Tập gì cho cao lên
+bé sốt cho uống thuốc liều bao nhiêu
+
+@ OUT_OF_SCOPE TAI_CHINH_BOI_TOAN_KHAC | Giá cả, dự đoán, bói, tán gẫu
+Tỷ giá đô la hôm nay
+Có nên mua bitcoin lúc này
+Cổ phiếu ngân hàng có tăng không
+Số đề hôm nay về con gì
+Xem tuổi vợ chồng có hợp không
+Năm nay tuổi Thìn làm ăn sao
+Xem ngày tốt khai trương
+Hướng nhà hợp tuổi Dần
+Gửi tiết kiệm ngân hàng nào lãi cao
+Bạn có người yêu chưa
+Bạn bao nhiêu tuổi
+gia xang hom nay
+Viết lời chúc sinh nhật
+Làm thơ tặng mẹ
+Ai sẽ làm tổng thống Mỹ
+Đặt tên quán cà phê cho hay
+Đặt tên cho chó
+
+# --- Bổ sung sau kiểm định chéo lần 1: hai nhãn này còn ít câu nên mô hình hay nhầm ---
+@ CLARIFY THIEU_THU_TUC_2 | Hỏi trống về giấy tờ, nơi nộp, thời gian
+Giấy tờ gồm gì vậy
+Thủ tục này làm sao
+Làm cái đó cần giấy gì
+Xin giấy đó ở chỗ nào
+Nộp cho ai
+Nộp ở đâu thế ạ
+Chờ bao lâu mới có
+Đến đó gặp ai
+Phí có đắt không
+Cần chuẩn bị gì
+Có cần bản gốc không
+Làm hộ người khác được không
+Thời gian giải quyết bao lâu
+Gửi qua bưu điện được không
+Điền mẫu nào
+Khi nào thì hết hạn
+Các bước thế nào
+
+@ CLARIFY THIEU_SU_VIEC_2 | Than phiền, chưa nêu việc
+Họ cứ hẹn hoài
+Tôi bị oan
+Bị từ chối mà không nói lý do
+Người ta lấy của tôi
+Tôi bị thiệt thòi
+Giờ tính sao đây
+Làm vậy có sai không
+Tôi có bị gì không
+Họ đòi tiền tôi
+Vậy ai chịu trách nhiệm
+Tôi muốn khiếu nại chuyện này
+Mất rồi có xin lại được không
+Tôi có quyền đó không
+Hết hạn rồi thì sao
+Hỏi chút về quy định
+Chưa hiểu lắm, nói rõ hơn đi
+ủa sao kỳ vậy
+Tôi không biết nữa
+
+@ OUT_OF_SCOPE HOI_VE_CHU_DE | Nêu thẳng một chủ đề ngoài phạm vi
+Cho mình hỏi về điện ảnh
+Tôi muốn nói chuyện về thể thao
+Bạn biết gì về thiên văn không
+Tư vấn cho tôi về trang điểm
+Tôi cần thông tin về nuôi cá cảnh
+Mình muốn hỏi về ẩm thực miền Trung
+Có thể nói về lịch sử thế giới không
+Tôi quan tâm đến nhiếp ảnh
+Hỏi về cách chăm sóc tóc
+Tôi muốn tìm hiểu về máy ảnh
+Nói cho tôi nghe về vũ trụ
+Tôi đang tìm thông tin về sách văn học
+Bạn giúp tôi chuyện học đàn được không
+Mình cần hỏi về tập yoga
+
+@ OUT_OF_SCOPE DOI_SONG_2 | Đời sống, mẹo vặt, sức khỏe, học tập
+Cách nấu cơm không bị nhão
+Nêm nước chấm gỏi cuốn thế nào
+Món gì dễ làm cho người ở một mình
+Kho cá bao nhiêu phút
+Trời hôm nay lạnh không
+Chiều nay có mưa không để mang áo mưa
+Trận chung kết mấy giờ đá
+Tỉ số trận tối qua bao nhiêu
+Phim hoạt hình cho bé xem cuối tuần
+Nghe nhạc gì cho dễ ngủ
+Làm bài toán lớp 5 giùm con
+Tính diện tích hình tròn
+Viết đoạn văn tả cảnh biển
+Viết một đoạn script đổi tên file
+Máy in không nhận lệnh in
+Điện thoại bị đơ phải làm sao
+Laptop nào chạy đồ họa tốt
+Tai nghe nào nghe hay dưới 1 triệu
+Đau lưng nên tập gì
+Bị dị ứng bôi thuốc gì
+Ăn gì cho mau lành vết thương
+Uống cà phê có hại không
+Làm sao cho người ta để ý mình
+Tỏ tình sao cho lãng mạn
+Đặt tên con gái cho hay
+Sinh con năm nào hợp tuổi bố mẹ
+Nằm mơ thấy rắn là điềm gì
+Coi bói tình duyên giùm
+Vàng bây giờ bán hay giữ
+Đầu tư chứng khoán mã nào tốt
+Nên gửi tiền hay mua vàng
+Con mèo nhà tôi bỏ ăn
+Trồng rau trên sân thượng
+Cách gấp áo sơ mi

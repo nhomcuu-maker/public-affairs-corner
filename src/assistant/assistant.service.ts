@@ -8,7 +8,7 @@ import {
 } from './assistant.logic';
 import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 import { ConversationStoreService } from './conversation-store.service';
-import { classifyIntent } from './intent-classifier';
+import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
 
 @Injectable()
 export class AssistantService {
@@ -70,7 +70,10 @@ export class AssistantService {
       missingInformation: [], evidence: [], links: [], answer: citizenEmergency,
       disclaimer: 'Hướng dẫn an toàn ban đầu, không thay thế cơ quan cứu hộ hoặc nhân viên y tế.',
     };
-    const scope = routeScope(safeQuestion, recent);
+    const ruleScope = routeScope(safeQuestion, recent);
+    // Luật không nhận ra chủ đề: hỏi mô hình trước khi bắt người dân nói lại.
+    const rescued = ruleScope === 'CLARIFY_SCOPE' ? rescueUnclearQuestion(safeQuestion) : null;
+    const scope = !rescued ? ruleScope : rescued === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'IN_SCOPE';
     // Never depend on SQL Server or a live LLM to provide time-critical OTP first aid.
     const otpSafety = financialEmergencyFirstAid(safeQuestion, recent) || otpFirstAid(safeQuestion, recent);
     if (otpSafety) return {
@@ -89,7 +92,7 @@ export class AssistantService {
     const mixed = filterMixedQuestion(safeQuestion);
     const activeQuestion = mixed.hadFilteredPart ? mixed.sanitizedQuestion : safeQuestion;
     const contextualQuestion = resolveFollowUpQuestion(activeQuestion, recent);
-    const clarification = shouldClarifyScam(activeQuestion, recent);
+    const clarification = shouldClarifyScam(activeQuestion, recent) || (rescued === 'SCAM' ? 'details' : null);
     if (clarification) {
       return {
         mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
@@ -111,6 +114,8 @@ export class AssistantService {
     }
     const sqlEvidence = evidenceFromSearch(result, excerpts, staff)
       .filter(e => evidenceMatchesQuestion(contextualQuestion, e))
+      // Câu do mô hình cứu không có từ khóa chủ đề, nên tài liệu phải khớp từ khóa chặt như nguồn tham khảo ngoài.
+      .filter(e => !rescued || evidenceMatchesQuestion(contextualQuestion, { ...e, sourceStatus: 'reference_not_verified_in_sql' }))
       .map(e => {
         const ams = amendByCode.get(e.businessCode);
         const reviewLabel: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' = e.domain === 'ADMIN' ? 'Phê duyệt nhanh' : 'Đã kiểm duyệt';
@@ -123,7 +128,7 @@ export class AssistantService {
       .filter(e => evidenceMatchesQuestion(contextualQuestion, e));
     const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => gdsEvidenceFits(contextualQuestion, e));
     const fallback = retrievalFallback(contextualQuestion, evidence, staff);
-    const resolvedIntent = result.intent === 'GENERAL' && trainedIntent && trainedIntent.confidence >= 0.8
+    const resolvedIntent = result.intent === 'GENERAL' && trainedIntent && isConfidentDomain(trainedIntent)
       ? trainedIntent.intent
       : result.intent;
     const base = {

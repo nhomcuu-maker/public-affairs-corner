@@ -122,6 +122,40 @@ node tools/bulk/upload-all-available.cjs --apply --backup-confirmed
 - Không phải fine-tune/training `llama3.2:3b`: giải pháp là **sửa ý định câu hỏi, lọc nguồn và truy xuất đúng dữ liệu (RAG)**. Chất lượng phải kiểm chứng thêm trên Windows + Ollama + SQL thật.
 - Dữ liệu pháp luật chưa được kiểm chứng chỉ dùng nội bộ có đăng nhập; không tự thay đổi workflow Admin, không sửa dữ liệu nguồn trong SQL.
 
+### Bộ dữ liệu huấn luyện ý định v0.2 (19/12/2026)
+
+**Dùng để làm gì:** dạy mô hình nhỏ nhận ra người dân đang hỏi quyền lợi (LEGAL), thủ tục (ADMIN), lừa đảo (SCAM), chưa rõ ý (CLARIFY) hay ngoài phạm vi (OUT_OF_SCOPE). Mô hình này **không chứa kiến thức pháp luật** và không viết câu trả lời; nội dung trả lời vẫn lấy từ tài liệu đã duyệt.
+
+| Tệp trong `data/training/` | Nội dung |
+|---|---|
+| `v0.2/huan-luyen-*.txt` | 701 câu đời thường, 57 nhóm chủ đề. Đây là nơi thêm câu mới |
+| `v0.2/kiem-tra-doc-lap.txt` | 95 câu kiểm tra, viết trước dữ liệu huấn luyện. Nhóm lỗi đã được xem khi bổ sung dữ liệu |
+| `v0.2/kiem-tra-mu-lan-2.txt` | 58 câu kiểm tra mù, chấm sau khi chốt dữ liệu. Dùng số này khi báo cáo |
+| `v0.2/tinh-huong.json` | 24 tình huống hội thoại, gồm nhiều lượt, khẩn cấp và chèn lệnh |
+| `intent-dataset-v0.2.json`, `intent-model.json` | Tệp sinh tự động, không sửa tay |
+
+**Kết quả** (kho tài liệu rỗng, chỉ đo việc hiểu câu hỏi):
+
+| Chỉ số | Trước (v0.1) | Sau (v0.2) |
+|---|---|---|
+| Bộ mù: đoán đúng nhãn | 39,7% (23/58) | 74,1% (43/58) |
+| Bộ mù: đưa đúng luồng xử lý | 46,6% (27/58) | 70,7% (41/58) |
+| Bộ mù, riêng lừa đảo: đúng luồng | 25,0% (3/12) | 50,0% (6/12) |
+| Bộ độc lập: đưa đúng luồng | 64,2% (61/95) | 92,6% (88/95) |
+| Tình huống hội thoại đạt | 17/24 | 21/24 |
+
+**Thêm dữ liệu:** mở tệp `huan-luyen-*.txt` phù hợp, thêm mỗi dòng một câu dưới nhóm `@ NHÃN MÃ | mô tả`, rồi chạy:
+
+```powershell
+npm run ai:huan-luyen
+npm run ai:danh-gia
+npm run test:tinh-huong
+```
+
+Lệnh đầu tự dừng nếu có câu trùng, câu giống bộ kiểm tra, hoặc câu chứa số điện thoại, số giấy tờ, email. Chỉ dùng câu hỏi thật khi người hỏi đã đồng ý và đã bỏ thông tin cá nhân.
+
+**Giới hạn:** câu huấn luyện và câu kiểm tra đều do AI (Claude) soạn, chưa phải câu hỏi thật của người dân; bộ mù chỉ có 58 câu nên sai số còn lớn. Cần thay dần bằng câu hỏi thật từ khảo sát và có người thật gán nhãn. Muốn có số không thiên lệch cho lần sau thì phải viết bộ mù mới.
+
 ---
 
 ## Phần 4. Đồng bộ RSS Công báo Chính phủ – hàng chờ kiểm duyệt
