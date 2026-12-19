@@ -51,8 +51,8 @@ const { AssistantService } = load('src/assistant/assistant.service.ts', {
   };
 
   assert.equal(await makeCase({ ...base, reviewTrack: 'nhanh', approvedByEmail: 'seed-publisher@gocdansinh.local' }), 'Nguồn chính thống – chưa có người đối chiếu');
-  assert.equal(await makeCase({ ...base, reviewTrack: 'nhanh', approvedByEmail: 'reviewer.real@gmail.com' }), 'Phê duyệt nhanh');
-  assert.equal(await makeCase({ ...base, reviewTrack: 'xac_minh', approvedByEmail: 'reviewer.real@gmail.com' }), 'Đã kiểm duyệt');
+  assert.equal(await makeCase({ ...base, reviewTrack: 'nhanh', approvedByEmail: 'reviewer.real@local.test' }), 'Phê duyệt nhanh');
+  assert.equal(await makeCase({ ...base, reviewTrack: 'xac_minh', approvedByEmail: 'reviewer.real@local.test' }), 'Đã kiểm duyệt');
 
   console.log('PASS REVIEW LABEL VERIFICATION: 3/3 cases (seed, fast-track real, verify-track real).');
 })();
