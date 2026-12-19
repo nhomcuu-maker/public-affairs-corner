@@ -282,16 +282,16 @@ export class AdminManagementService {
         ORDER BY d.code, c.id;
       `),
       this.db.request().query(`
-        SELECT id, official_code AS "officialCode", name, unit_level AS "unitLevel"
+        SELECT id, official_code AS "officialCode", name, level AS "unitLevel"
         FROM ${d.tbl('admin_unit')}
         WHERE parent_id IS NULL
         ORDER BY name;
-      `),
+      `).catch(() => ({ recordset: [] })),
       this.db.request().query(`
-        SELECT id, name, org_kind AS "orgKind"
+        SELECT id, name, organization_type AS "orgKind"
         FROM ${d.tbl('organization')}
         ORDER BY id;
-      `),
+      `).catch(() => ({ recordset: [] })),
       this.db.request().query(`
         SELECT ${d.topHead(40)} me.id, me.version_id AS "versionId", ki.business_code AS "businessCode",
                me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
@@ -301,7 +301,7 @@ export class AdminManagementService {
         JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
         LEFT JOIN ${d.tbl('app_user')} au ON au.id=me.actor_id
         ORDER BY me.occurred_at DESC, me.id DESC ${d.limitTail(40)};
-      `),
+      `).catch(() => ({ recordset: [] })),
     ]);
     return {
       database: { engine: this.db.engine, connected: true },

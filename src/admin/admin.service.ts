@@ -6,6 +6,10 @@ const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
 const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived']);
 const REVIEW_TRACKS = new Set(['', 'nhanh', 'xac_minh', 'fast_track', 'verify_track']);
 const TRACK_ALIAS: Record<string, string> = { fast_track: 'nhanh', verify_track: 'xac_minh' };
+const normalizeTrack = (v: unknown): string => {
+  const s = String(v ?? '').trim().toLowerCase();
+  return TRACK_ALIAS[s] ?? s;
+};
 
 function ensureVersionId(value: string): number {
   if (!/^[1-9]\d{0,14}$/.test(value)) throw new BadRequestException('Mã phiên bản không hợp lệ');
@@ -20,7 +24,7 @@ export class AdminService {
 
   async overview() {
     const d = this.db.dialect;
-    const [result, itemCountsRes, unverifiedRes, dueRes, assistantFbRes, recentRes] = await Promise.all([
+    const [result, activePubRes, withdrawnRes, itemCountsRes, unverifiedRes, dueRes, openIssuesRes, assistantFbRes, recentRes] = await Promise.all([
       this.db.request().query(`
         SELECT d.code AS "domainCode", kv.editorial_status AS "editorialStatus", COUNT(*) AS "itemCount"
         FROM ${d.tbl('knowledge_version')} kv
@@ -30,6 +34,18 @@ export class AdminService {
         ORDER BY d.code, kv.editorial_status;
       `),
       this.db.request().query(`
+        SELECT COUNT(*) AS total
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS total
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.withdrawn_at IS NOT NULL OR kv.editorial_status='archived';
+      `),
+      this.db.request().query(`
         SELECT d.code AS "domainCode", COUNT(DISTINCT ki.id) AS "distinctItems"
         FROM ${d.tbl('knowledge_item')} ki
         JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
@@ -37,10 +53,13 @@ export class AdminService {
         GROUP BY d.code;
       `),
       this.db.request().query(`
-        SELECT COUNT(*) AS total FROM ${d.tbl('source_verification')} WHERE verification_status <> 'verified';
+        SELECT COUNT(*) AS total FROM ${d.tbl('source_verification')} WHERE decision <> 'accepted';
       `).catch(() => ({ recordset: [{ total: 0 }] })),
       this.db.request().query(`
         SELECT COUNT(*) AS total FROM ${d.tbl('v_post_review_due')};
+      `).catch(() => ({ recordset: [{ total: 0 }] })),
+      this.db.request().query(`
+        SELECT COUNT(*) AS total FROM ${d.tbl('content_report')} WHERE report_status IN ('pending','reviewing');
       `).catch(() => ({ recordset: [{ total: 0 }] })),
       this.db.request().query(`
         SELECT COUNT(*) AS total FROM ${d.tbl('assistant_feedback')} WHERE review_status='pending';
@@ -63,7 +82,7 @@ export class AdminService {
         `SELECT COUNT(*) AS total FROM ${d.tbl('public_feedback')} WHERE status IN ('received','in_review');`
       );
       openPublicFeedback = Number((pubFb.recordset[0] as { total?: number })?.total ?? 0);
-    } catch { /* public_feedback may not exist yet before first submission */ }
+    } catch { /* public_feedback may not exist yet */ }
 
     const rows = result.recordset as Array<{ domainCode: string; editorialStatus: string; itemCount: number }>;
     const byDomainVersions: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
@@ -83,22 +102,28 @@ export class AdminService {
       byDomainItems[r.domainCode] = (byDomainItems[r.domainCode] || 0) + cnt;
     }
 
+    const publishedActive = Number((activePubRes.recordset[0] as { total?: number })?.total ?? 0);
+    const withdrawnCount = Number((withdrawnRes.recordset[0] as { total?: number })?.total ?? 0);
+
     return {
       database: 'GocDanSinh',
       rows,
       totalItems,
       totalVersions,
+      publishedActive,
+      withdrawnCount,
       byDomainItems,
       byDomainVersions,
       byStatus,
       pendingCounts: {
         unverifiedSources: Number((unverifiedRes.recordset[0] as { total?: number })?.total ?? 0),
         duePostReview: Number((dueRes.recordset[0] as { total?: number })?.total ?? 0),
+        openContentReports: Number((openIssuesRes.recordset[0] as { total?: number })?.total ?? 0),
         openPublicFeedback,
         openAssistantFeedback: Number((assistantFbRes.recordset[0] as { total?: number })?.total ?? 0),
       },
       recentActivity: recentRes.recordset,
-      notice: 'Phân biệt rõ số mục tri thức (knowledge_item) và số phiên bản (knowledge_version)',
+      notice: 'Số "Đang công bố" chỉ tính phiên bản editorial_status=published và chưa bị gỡ (withdrawn_at IS NULL), khớp 100% với Quản lý RAG.',
     };
   }
 
@@ -119,7 +144,7 @@ export class AdminService {
         ORDER BY id DESC;
       `),
       this.db.request().query(`
-        SELECT id, official_code AS "officialCode", name, unit_level AS "unitLevel"
+        SELECT id, official_code AS "officialCode", name, level AS "unitLevel"
         FROM ${d.tbl('admin_unit')}
         WHERE parent_id IS NULL
         ORDER BY name;
@@ -137,13 +162,16 @@ export class AdminService {
     const d = this.db.dialect;
     await this.db.request().query(
       d.isPg ? `SELECT usp_refresh_legal_validity(NULL);` : `EXEC dbo.usp_refresh_legal_validity @as_of=NULL;`
-    );
+    ).catch(() => {});
     const [dueRes, repRes] = await Promise.all([
       this.db.request().query(`
-        SELECT target_kind AS "targetKind", target_id AS "targetId", target_title AS "targetTitle",
-               due_on AS "dueOn", open_notices AS "openNotices"
-        FROM ${d.tbl('v_post_review_due')}
-        ORDER BY due_on ASC;
+        SELECT v.target_kind AS "targetKind", v.target_id AS "targetId", v.target_title AS "targetTitle",
+               v.due_on AS "dueOn", v.open_notices AS "openNotices",
+               CASE WHEN v.target_kind='knowledge_version' THEN v.target_id
+                    ELSE (SELECT ${d.top1Head} kbd.knowledge_version_id FROM ${d.tbl('knowledge_basis_document')} kbd WHERE kbd.legal_document_id=v.target_id ORDER BY kbd.knowledge_version_id DESC ${d.limit1Tail})
+               END AS "versionId"
+        FROM ${d.tbl('v_post_review_due')} v
+        ORDER BY v.due_on ASC;
       `),
       this.db.request().query(`
         SELECT cr.id, cr.version_id AS "versionId", cr.reason_kind AS "reasonKind",
@@ -155,6 +183,7 @@ export class AdminService {
     ]);
     return {
       generatedAt: new Date().toISOString(),
+      totalDue: dueRes.recordset.length,
       dueItems: dueRes.recordset,
       pendingReports: repRes.recordset,
     };
@@ -204,7 +233,10 @@ export class AdminService {
     return {
       page, pageSize: size,
       total: Number(result.recordset[0]?.totalCount ?? 0),
-      items: result.recordset.map(({totalCount, ...record}) => record),
+      items: result.recordset.map(({ totalCount, ...record }) => ({
+        ...record,
+        reviewTrack: normalizeTrack(record.reviewTrack),
+      })),
     };
   }
 
@@ -212,11 +244,16 @@ export class AdminService {
     const d = this.db.dialect;
     const versionId = ensureVersionId(id);
     const mainResult = await this.db.request().input('id', sql.BigInt, versionId).query(`
-      SELECT ${d.top1Head} kv.id AS "versionId", kv.version_no AS "versionNo",
+      SELECT ${d.top1Head} kv.id AS "versionId", kv.item_id AS "itemId", kv.version_no AS "versionNo",
           kv.editorial_status AS "editorialStatus", kv.title, kv.summary,
           kv.body_markdown AS "bodyMarkdown", kv.effective_from AS "effectiveFrom",
           kv.effective_to AS "effectiveTo", kv.created_at AS "createdAt",
+          kv.published_at AS "publishedAt", kv.withdrawn_at AS "withdrawnAt",
+          kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
+          kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote",
+          kv.next_review_at AS "nextReviewAt", ${d.hex64('kv.content_sha256')} AS "contentSha256",
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
+          ki.category_id AS "categoryId", c.code AS "categoryCode", c.name AS "categoryName",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
           (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
@@ -225,6 +262,7 @@ export class AdminService {
       FROM ${d.tbl('knowledge_version')} kv
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+      LEFT JOIN ${d.tbl('category')} c ON c.id=ki.category_id
       LEFT JOIN ${d.tbl('app_user')} au ON au.id=kv.created_by
       WHERE kv.id=@id
       ${d.limit1Tail};
@@ -336,7 +374,7 @@ export class AdminService {
       ]);
       specific = { scam: details.recordset[0] ?? null, indicators: indicators.recordset };
     }
-    return { ...main, ...specific, legalBases:legal.recordset,
+    return { ...main, reviewTrack: normalizeTrack(main.reviewTrack), ...specific, legalBases:legal.recordset,
       evidence:evidence.recordset, history: history.recordset,
       notice: main.editorialStatus === 'published' ? 'NỘI DUNG ĐÃ CÔNG BỐ — KHÔNG SỬA TRỰC TIẾP' : 'DỮ LIỆU NỘI BỘ — CHỈ CÔNG BỐ SAU KHI KIỂM CHỨNG' };
   }

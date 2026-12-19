@@ -161,18 +161,31 @@
       const pend = data.pendingCounts || {};
 
       const cards = [
-        { label: 'Tổng mục tri thức', value: data.totalItems ?? 0, sub: 'Khái niệm / bài viết gốc' },
-        { label: 'Tổng phiên bản', value: data.totalVersions ?? 0, sub: 'Tất cả trạng thái biên tập' },
-        { label: 'Đã công bố', value: bySt.published ?? 0, sub: 'Đủ điều kiện phục vụ công khai' },
-        { label: 'Chờ kiểm duyệt', value: bySt.review ?? 0, sub: 'Đang trong hàng chờ Reviewer' },
-        { label: 'Đã phê duyệt', value: bySt.approved ?? 0, sub: 'Chờ Publisher công bố' },
-        { label: 'Bản nháp / Cần sửa', value: (bySt.draft ?? 0) + (bySt.rejected ?? 0), sub: `${bySt.draft ?? 0} nháp · ${bySt.rejected ?? 0} trả lại` },
-        { label: 'Nguồn chưa xác minh', value: pend.unverifiedSources ?? 0, sub: 'Cần đối chiếu minh chứng' },
-        { label: 'Đến hạn hậu kiểm', value: pend.duePostReview ?? 0, sub: 'Cần rà soát hiệu lực' },
+        { label: 'Tổng mục tri thức', value: data.totalItems ?? 0, sub: 'Khái niệm / bài viết gốc', sec: 'knowledge' },
+        { label: 'Tổng phiên bản', value: data.totalVersions ?? 0, sub: 'Tất cả trạng thái biên tập', sec: 'knowledge' },
+        { label: 'Đã công bố (hiện hành)', value: data.publishedActive ?? bySt.published ?? 0, sub: `Gỡ công bố / lưu trữ: ${data.withdrawnCount ?? 0}`, sec: 'knowledge', status: 'published' },
+        { label: 'Chờ kiểm duyệt', value: bySt.review ?? 0, sub: 'Đang trong hàng chờ Reviewer', sec: 'workflow', wf: 'review' },
+        { label: 'Đã phê duyệt', value: bySt.approved ?? 0, sub: 'Chờ Publisher công bố', sec: 'workflow', wf: 'approved' },
+        { label: 'Bản nháp / Cần sửa', value: (bySt.draft ?? 0) + (bySt.rejected ?? 0), sub: `${bySt.draft ?? 0} nháp · ${bySt.rejected ?? 0} trả lại`, sec: 'knowledge', status: 'draft' },
+        { label: 'Nguồn chưa xác minh', value: pend.unverifiedSources ?? 0, sub: 'Cần đối chiếu minh chứng', sec: 'knowledge' },
+        { label: 'Đến hạn hậu kiểm', value: pend.duePostReview ?? 0, sub: `Báo cáo sai sót mở: ${pend.openContentReports ?? 0}`, sec: 'validity' },
       ];
       stats.replaceChildren();
       for (const c of cards) {
-        const card = el('div', undefined, 'stat-card');
+        const card = el('div', undefined, 'stat-card clickable');
+        card.onclick = () => {
+          if (c.wf) {
+            state.wfStatus = c.wf;
+            switchSection('workflow');
+          } else if (c.status) {
+            const stSel = byId('filters').querySelector('[name="status"]');
+            if (stSel) stSel.value = c.status;
+            state.kmPage = 1;
+            switchSection('knowledge');
+          } else {
+            switchSection(c.sec);
+          }
+        };
         card.append(el('div', c.label, 'label'), el('div', c.value, 'value'), el('div', c.sub, 'sub'));
         stats.append(card);
       }
@@ -264,10 +277,24 @@
   }
 
   // 2. KHO TRI THỨC
+  const selectedKmIds = new Set();
+
+  function refreshBatchBar() {
+    const bar = byId('kmBatchBar');
+    if (!bar) return;
+    bar.hidden = selectedKmIds.size === 0;
+    byId('kmBatchCount').textContent = `Đã chọn ${selectedKmIds.size} mục`;
+  }
+
   async function loadKnowledge() {
     const tbody = byId('items');
     const totalBox = byId('total');
     tbody.replaceChildren();
+    selectedKmIds.clear();
+    refreshBatchBar();
+    const selAll = byId('kmSelectAll');
+    if (selAll) selAll.checked = false;
+
     const form = byId('filters');
     const fd = new FormData(form);
     const qs = new URLSearchParams({
@@ -290,7 +317,7 @@
       if (!rows.length) {
         const tr = el('tr');
         const td = el('td', 'Không có nội dung phù hợp bộ lọc.');
-        td.colSpan = 6;
+        td.colSpan = 7;
         tr.append(td);
         tbody.append(tr);
         return;
@@ -298,21 +325,71 @@
 
       for (const r of rows) {
         const tr = el('tr');
+        const tdCb = el('td');
+        const cb = el('input');
+        cb.type = 'checkbox';
+        cb.setAttribute('aria-label', `Chọn phiên bản ${r.versionId}`);
+        cb.onchange = () => {
+          if (cb.checked) selectedKmIds.add(r.versionId);
+          else selectedKmIds.delete(r.versionId);
+          refreshBatchBar();
+        };
+        tdCb.append(cb);
+
         const stBadge = el('span', STATUS_LABEL[r.editorialStatus] || r.editorialStatus, 'badge ' + r.editorialStatus);
         const domBadge = el('span', r.domainCode, 'badge ' + r.domainCode);
-        const btnDetail = el('button', 'Chi tiết & Xử lý');
-        btnDetail.type = 'button';
-        btnDetail.onclick = () => void openDetail(r.versionId);
-        const tdAct = el('td');
-        tdAct.append(btnDetail);
 
         const tdTitle = el('td');
         tdTitle.append(el('strong', r.businessCode), el('div', r.title));
 
-        const tdTrack = el('td', `${r.reviewTrack || 'chưa phân luồng'} · rủi ro ${r.riskLevel || '—'}`);
-        tr.append(el('td', `#${r.versionId} (v${r.versionNo})`), el('td'), tdTitle, el('td'), tdTrack, tdAct);
-        tr.children[1].append(domBadge);
-        tr.children[3].append(stBadge);
+        const tdTrack = el('td', `${r.reviewTrack || 'chưa phân luồng'} · ${r.riskLevel || '—'}`, 'cell-nowrap');
+
+        const tdAct = el('td', undefined, 'cell-nowrap');
+        const actWrap = el('div', undefined, 'inline-actions');
+        const mkBtn = (label, cls, fn) => {
+          const b = el('button', label, 'btn-compact' + (cls ? ' ' + cls : ''));
+          b.type = 'button';
+          b.onclick = fn;
+          return b;
+        };
+        actWrap.append(
+          mkBtn('Xem', '', () => void openDetail(r.versionId, 'overview')),
+          mkBtn('Sửa', 'primary', () => void openDetail(r.versionId, 'content')),
+          mkBtn('Lỗi', '', () => void openDetail(r.versionId, 'issues')),
+          mkBtn('Lịch sử', '', () => void openDetail(r.versionId, 'history')),
+        );
+        if (r.editorialStatus === 'published' && hasAnyRole('publisher', 'admin')) {
+          actWrap.append(
+            mkBtn('Gỡ', 'danger', async () => {
+              const reason = await askConfirm({
+                title: 'Gỡ công bố nội dung',
+                message: `Nhập lý do gỡ công bố #${r.versionId} (${r.businessCode}):`,
+                requireText: '',
+                placeholder: 'Lý do gỡ công bố (tối thiểu 15 ký tự)...',
+              });
+              if (!reason) return;
+              try {
+                const res = await api(`/api/admin/content/${r.versionId}/withdraw`, {
+                  method: 'POST',
+                  body: JSON.stringify({ reason }),
+                });
+                startUndoCountdown(r.versionId, r.businessCode, res);
+                await loadKnowledge();
+              } catch (err) {
+                showAlert(err.message, 'error');
+              }
+            }),
+          );
+        }
+        tdAct.append(actWrap);
+
+        const tdVer = el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap');
+        const tdDom = el('td');
+        tdDom.append(domBadge);
+        const tdSt = el('td', undefined, 'cell-nowrap');
+        tdSt.append(stBadge);
+
+        tr.append(tdCb, tdVer, tdDom, tdTitle, tdSt, tdTrack, tdAct);
         tbody.append(tr);
       }
     } catch (err) {
@@ -405,7 +482,9 @@
     const tbody = byId('wfBody');
     tbody.replaceChildren();
     try {
-      const data = await api('/api/admin/content?status=' + encodeURIComponent(state.wfStatus));
+      const qs = new URLSearchParams({ status: state.wfStatus });
+      if (state.wfTrack) qs.set('reviewTrack', state.wfTrack);
+      const data = await api('/api/admin/content?' + qs.toString());
       const rows = data.items || [];
       if (!rows.length) {
         const tr = el('tr');
@@ -417,16 +496,23 @@
       }
       for (const r of rows) {
         const tr = el('tr');
-        const btn = el('button', 'Mở kiểm duyệt', 'primary');
+        const btn = el('button', 'Mở kiểm duyệt', 'primary btn-compact');
         btn.type = 'button';
-        btn.onclick = () => void openDetail(r.versionId);
-        const tdAct = el('td');
+        btn.onclick = () => void openDetail(r.versionId, 'overview');
+        const tdAct = el('td', undefined, 'cell-nowrap');
         tdAct.append(btn);
+        const trackBadge = el(
+          'span',
+          r.reviewTrack === 'xac_minh' ? 'Cần xác minh (xac_minh)' : r.reviewTrack === 'nhanh' ? 'Luồng nhanh (nhanh)' : 'Chưa phân luồng',
+          'badge ' + (r.reviewTrack === 'xac_minh' ? 'badge-warn' : 'badge-info'),
+        );
+        const tdTrack = el('td');
+        tdTrack.append(trackBadge, el('span', ` · Rủi ro: ${r.riskLevel || '—'}`, 'sub'));
         tr.append(
-          el('td', `#${r.versionId} (v${r.versionNo})`),
-          el('td', r.domainCode),
+          el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap'),
+          el('td', r.domainCode, 'cell-nowrap'),
           el('td', `${r.businessCode} — ${r.title}`),
-          el('td', `${r.reviewTrack || '—'} · ${r.riskLevel || '—'}`),
+          tdTrack,
           tdAct,
         );
         tbody.append(tr);
@@ -436,59 +522,652 @@
     }
   }
 
-  // Chi tiết phiên bản & renderWorkflow(d)
-  async function openDetail(versionId) {
-    state.selectedVersionId = versionId;
-    const panel = byId('detailPanel');
-    const details = byId('details');
-    panel.hidden = false;
-    byId('detailId').textContent = `#${versionId}`;
-    details.replaceChildren(el('p', 'Đang tải chi tiết...'));
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  let undoTimerId = null;
 
-    try {
-      const d = await api('/api/admin/content/' + encodeURIComponent(versionId));
-      renderWorkflow(d);
-      void loadDetailMedia(versionId, d);
+  function stopUndoBanner() {
+    if (undoTimerId) {
+      clearInterval(undoTimerId);
+      undoTimerId = null;
+    }
+    const banner = byId('undoBanner');
+    if (banner) {
+      banner.hidden = true;
+      banner.replaceChildren();
+    }
+  }
 
-      details.replaceChildren();
+  function startUndoCountdown(versionId, label, withdrawRes) {
+    stopUndoBanner();
+    const banner = byId('undoBanner');
+    if (!banner || !withdrawRes?.undoToken) {
+      showAlert('Đã gỡ công bố và loại khỏi chỉ mục công khai.', 'ok');
+      return;
+    }
+    const expiresMs = new Date(withdrawRes.undoExpiresAt).getTime();
+    const msgSpan = el('span', '');
+    const btnUndo = el('button', 'Hoàn tác ngay', 'undo-btn');
+    btnUndo.type = 'button';
+    btnUndo.onclick = async () => {
+      btnUndo.disabled = true;
+      try {
+        await api(`/api/admin/content/${versionId}/undo-withdraw`, {
+          method: 'POST',
+          body: JSON.stringify({ undoToken: withdrawRes.undoToken }),
+        });
+        stopUndoBanner();
+        showAlert(`Đã hoàn tác gỡ công bố #${versionId} (${label}) và khôi phục lên chỉ mục công khai.`, 'ok');
+        if (state.selectedVersionId === versionId) await openDetail(versionId, state.detailTab || 'overview');
+        await loadKnowledge();
+      } catch (err) {
+        stopUndoBanner();
+        showAlert(err.message, 'error');
+      }
+    };
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.onclick = () => stopUndoBanner();
+    const right = el('div', undefined, 'inline-actions');
+    right.append(btnUndo, btnClose);
+    banner.replaceChildren(msgSpan, right);
+    banner.hidden = false;
+
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      msgSpan.textContent = `Đã gỡ công bố #${versionId} (${label || ''}). Có thể hoàn tác trong ${rem} giây.`;
+      if (rem <= 0) {
+        stopUndoBanner();
+      }
+    };
+    tick();
+    undoTimerId = setInterval(tick, 500);
+  }
+
+  function setDetailDirty(dirty) {
+    state.detailDirty = Boolean(dirty);
+    const badge = byId('detailDirtyBadge');
+    if (badge) badge.hidden = !state.detailDirty;
+  }
+
+  function highlightField(fieldKey) {
+    const target = document.querySelector(`#detailTabBody [data-field="${fieldKey}"], #detailTabBody [name="${fieldKey}"]`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.add('issue-highlight');
+    if (typeof target.focus === 'function') target.focus();
+    setTimeout(() => target.classList.remove('issue-highlight'), 2400);
+  }
+
+  function renderDetailTab(tabName) {
+    state.detailTab = tabName;
+    for (const b of document.querySelectorAll('#detailTabs .tab-btn')) {
+      b.classList.toggle('active', b.dataset.dtab === tabName);
+    }
+    const d = state.detailData;
+    if (!d) return;
+    const body = byId('detailTabBody');
+    const mediaPanel = byId('detailMediaPanel');
+    const legacyDetails = byId('details');
+    if (legacyDetails) legacyDetails.hidden = true;
+    body.replaceChildren();
+
+    if (mediaPanel) {
+      mediaPanel.hidden = tabName !== 'media';
+    }
+    if (tabName === 'media') {
+      void loadDetailMedia(d.versionId, d);
+      return;
+    }
+
+    if (tabName === 'overview') {
       const grid = el('div', undefined, 'detail-grid');
       const boxes = [
         ['Mã nghiệp vụ', d.businessCode],
-        ['Lĩnh vực', d.domainCode],
+        ['Lĩnh vực / Danh mục', `${d.domainCode} · ${d.categoryName || 'Chưa phân loại'}`],
         ['Trạng thái duyệt', STATUS_LABEL[d.editorialStatus] || d.editorialStatus],
         ['Luồng / Rủi ro', `${d.reviewTrack || '—'} / ${d.riskLevel || '—'}`],
         ['Hiệu lực', `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
-        ['Người tạo / Duyệt', `${d.createdByName || d.createdBy || '—'} / ${d.approvedByName || d.approvedBy || '—'}`],
+        ['Người tạo / Duyệt', `${d.createdByName || d.createdBy || '—'} / ${d.approvedBy || '—'}`],
       ];
       for (const [k, v] of boxes) {
         const b = el('div', undefined, 'detail-box');
         b.append(el('div', k, 'k'), el('div', v, 'v'));
         grid.append(b);
       }
-      details.append(grid);
+      body.append(grid);
 
       const summaryBox = el('div', undefined, 'detail-box');
       summaryBox.style.marginTop = '10px';
       summaryBox.append(el('div', 'Tiêu đề & Tóm tắt', 'k'), el('div', `${d.title}\n\n${d.summary || ''}`, 'v'));
-      details.append(summaryBox);
+      body.append(summaryBox);
 
       const bodyBox = el('div', undefined, 'detail-box');
       bodyBox.style.marginTop = '10px';
       bodyBox.append(el('div', 'Nội dung chi tiết', 'k'), el('div', d.bodyMarkdown || '', 'v'));
-      details.append(bodyBox);
+      body.append(bodyBox);
+      return;
+    }
 
-      if (Array.isArray(d.history) && d.history.length) {
-        const histBox = el('div', undefined, 'detail-box');
-        histBox.style.marginTop = '10px';
-        histBox.append(el('div', 'Nhật ký kiểm duyệt gần đây', 'k'));
-        for (const h of d.history.slice(0, 8)) {
-          histBox.append(el('div', `${fmtDate(h.occurredAt)} · ${h.actorName || 'Hệ thống'} · ${h.action} (${h.fromStatus}→${h.toStatus}) ${h.reasonNote || ''}`, 'v'));
-        }
-        details.append(histBox);
+    if (tabName === 'content') {
+      const canEdit = hasAnyRole('author', 'editor', 'admin');
+      if (!canEdit) {
+        body.append(el('div', 'Tài khoản hiện tại chỉ có quyền xem, không có quyền chỉnh sửa.', 'notice warn'));
+        return;
       }
+      if (d.editorialStatus === 'published' || d.editorialStatus === 'approved') {
+        body.append(
+          el(
+            'div',
+            'Tài liệu đang công khai/đã duyệt: khi bấm Lưu bản nháp, hệ thống sẽ tự động tạo hoặc mở bản nháp cập nhật mới, giữ nguyên bản đang công bố.',
+            'notice',
+          ),
+        );
+      }
+
+      const split = el('div', undefined, 'editor-split');
+      const form = el('form', undefined, 'editor-pane panel');
+      const preview = el('div', undefined, 'preview-pane');
+      preview.append(el('h3', 'Đối chiếu & Xem trước công khai'));
+      const prevTitle = el('h4', d.title || '');
+      const prevSum = el('p', d.summary || '', 'muted');
+      const prevBody = el('div', d.bodyMarkdown || '', 'v');
+      const diffBox = el('div', 'Chưa có trường nào thay đổi.', 'notice');
+      diffBox.style.marginTop = '10px';
+      preview.append(prevTitle, prevSum, prevBody, diffBox);
+
+      const cats = (state.intakeOptions?.categories || []).filter((c) => c.domainCode === d.domainCode);
+      const mkInput = (labelText, name, val, type = 'text') => {
+        const lb = el('label', labelText);
+        const inp = document.createElement('input');
+        inp.type = type;
+        inp.name = name;
+        inp.value = val ?? '';
+        inp.setAttribute('data-field', name);
+        lb.append(inp);
+        return { lb, inp };
+      };
+      const mkArea = (labelText, name, val, rows = 3) => {
+        const lb = el('label', labelText);
+        const ta = document.createElement('textarea');
+        ta.name = name;
+        ta.rows = rows;
+        ta.value = val ?? '';
+        ta.setAttribute('data-field', name);
+        lb.append(ta);
+        return { lb, ta };
+      };
+
+      const fTitle = mkInput('Tiêu đề *', 'title', d.title);
+      const fSum = mkArea('Tóm tắt *', 'summary', d.summary, 3);
+      const fBody = mkArea('Nội dung chi tiết (Markdown) *', 'bodyMarkdown', d.bodyMarkdown, 8);
+      const fEffFrom = mkInput('Ngày hiệu lực *', 'effectiveFrom', d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : '', 'date');
+      const fEffTo = mkInput('Ngày hết hiệu lực', 'effectiveTo', d.effectiveTo ? String(d.effectiveTo).slice(0, 10) : '', 'date');
+
+      const catLb = el('label', 'Danh mục chủ đề');
+      const catSel = el('select');
+      catSel.name = 'categoryId';
+      catSel.setAttribute('data-field', 'categoryId');
+      const emptyOpt = el('option', '-- Chọn danh mục --');
+      emptyOpt.value = '';
+      catSel.append(emptyOpt);
+      for (const c of cats) {
+        const opt = el('option', c.name);
+        opt.value = String(c.id);
+        if (Number(c.id) === Number(d.categoryId)) opt.selected = true;
+        catSel.append(opt);
+      }
+      catLb.append(catSel);
+
+      form.append(fTitle.lb, catLb, fSum.lb, fBody.lb, fEffFrom.lb, fEffTo.lb);
+
+      // Domain-specific fields
+      if (d.domainCode === 'LEGAL') {
+        const ben = d.benefit || {};
+        form.append(
+          mkInput('Đối tượng thụ hưởng', 'beneficiaryGroup', ben.beneficiaryGroup || '').lb,
+          mkArea('Quyền lợi & điều kiện áp dụng', 'entitlementText', ben.entitlementText || '', 3).lb,
+          mkArea('Hướng dẫn thực hiện', 'claimGuidance', ben.claimGuidance || '', 3).lb,
+        );
+      } else if (d.domainCode === 'ADMIN') {
+        const proc = d.procedure || {};
+        form.append(
+          mkInput('Mã thủ tục hành chính', 'procedureCode', proc.procedureCode || '').lb,
+          mkArea('Điều kiện thực hiện', 'eligibilityNote', proc.eligibilityNote || '', 2).lb,
+          mkInput('Thời hạn giải quyết', 'processingTime', proc.processingTime || '').lb,
+          mkArea('Kết quả giải quyết', 'resultDescription', proc.resultDescription || '', 2).lb,
+        );
+      } else if (d.domainCode === 'SCAM') {
+        const scam = d.scam || {};
+        const sevLb = el('label', 'Mức độ nguy hiểm');
+        const sevSel = el('select');
+        sevSel.name = 'severity';
+        sevSel.setAttribute('data-field', 'severity');
+        for (const s of ['low', 'medium', 'high', 'critical']) {
+          const opt = el('option', s);
+          opt.value = s;
+          if (s === (scam.severity || 'high')) opt.selected = true;
+          sevSel.append(opt);
+        }
+        sevLb.append(sevSel);
+        form.append(
+          sevLb,
+          mkArea('Thủ đoạn lừa đảo', 'mechanism', scam.mechanism || '', 2).lb,
+          mkArea('Dấu hiệu nhận biết', 'warningSigns', scam.warningSigns || '', 3).lb,
+          mkArea('Hướng dẫn xử lý khẩn cấp', 'immediateActions', scam.immediateActions || '', 3).lb,
+          mkArea('Hướng dẫn phòng tránh & báo cáo', 'reportingGuidance', scam.reportingGuidance || '', 2).lb,
+        );
+      }
+
+      const origSnapshot = {
+        title: d.title || '',
+        summary: d.summary || '',
+        bodyMarkdown: d.bodyMarkdown || '',
+        effectiveFrom: d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : '',
+        effectiveTo: d.effectiveTo ? String(d.effectiveTo).slice(0, 10) : '',
+      };
+
+      const onEditChange = () => {
+        setDetailDirty(true);
+        prevTitle.textContent = fTitle.inp.value;
+        prevSum.textContent = fSum.ta.value;
+        prevBody.textContent = fBody.ta.value;
+        const changed = [];
+        if (fTitle.inp.value !== origSnapshot.title) changed.push('Tiêu đề');
+        if (fSum.ta.value !== origSnapshot.summary) changed.push('Tóm tắt');
+        if (fBody.ta.value !== origSnapshot.bodyMarkdown) changed.push('Nội dung');
+        if (fEffFrom.inp.value !== origSnapshot.effectiveFrom) changed.push('Ngày hiệu lực');
+        if (fEffTo.inp.value !== origSnapshot.effectiveTo) changed.push('Ngày hết hiệu lực');
+        diffBox.textContent = changed.length ? `Đã thay đổi: ${changed.join(', ')}` : 'Chưa có trường chính nào thay đổi.';
+      };
+      form.addEventListener('input', onEditChange);
+      form.addEventListener('change', onEditChange);
+
+      const bar = el('div', undefined, 'sticky-action-bar');
+      const btnSave = el('button', 'Lưu bản nháp', 'primary');
+      btnSave.type = 'submit';
+      const btnCheck = el('button', 'Kiểm tra lại');
+      btnCheck.type = 'button';
+      const btnCancel = el('button', 'Hủy thay đổi');
+      btnCancel.type = 'button';
+
+      btnCancel.onclick = () => {
+        setDetailDirty(false);
+        renderDetailTab('content');
+      };
+
+      const collectPayload = () => {
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        payload.autoCreateDraft = true;
+        if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
+        return payload;
+      };
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const res = await api(`/api/admin/content/${d.versionId}/save-draft`, {
+            method: 'POST',
+            body: JSON.stringify(collectPayload()),
+          });
+          setDetailDirty(false);
+          showAlert(
+            res.createdNewDraft
+              ? `Đã tự động mở bản nháp cập nhật #${res.versionId} và lưu thay đổi.`
+              : `Đã lưu bản nháp #${res.versionId}.`,
+            'ok',
+          );
+          await openDetail(res.versionId, 'content');
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+      };
+
+      btnCheck.onclick = async () => {
+        try {
+          const payload = collectPayload();
+          await api(`/api/admin/content/${d.versionId}/auto-check`, {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, domainCode: d.domainCode }),
+          });
+          await openDetail(d.versionId, 'issues');
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+      };
+
+      bar.append(btnSave, btnCheck, btnCancel);
+      form.append(bar);
+      split.append(form, preview);
+      body.append(split);
+      return;
+    }
+
+    if (tabName === 'validity') {
+      const box = el('div', undefined, 'detail-box');
+      box.append(
+        el('div', 'Thông tin hiệu lực phiên bản', 'k'),
+        el('div', `Từ ngày: ${fmtShortDate(d.effectiveFrom)} · Đến ngày: ${fmtShortDate(d.effectiveTo)} · Hậu kiểm kế tiếp: ${fmtShortDate(d.nextReviewAt)}`, 'v'),
+      );
+      body.append(box);
+
+      const bases = d.legalBases || [];
+      const bWrap = el('div', undefined, 'panel');
+      bWrap.style.marginTop = '12px';
+      bWrap.append(el('h3', `Văn bản pháp lý làm căn cứ (${bases.length})`));
+      if (!bases.length) {
+        bWrap.append(el('p', 'Chưa liên kết văn bản pháp lý làm căn cứ.', 'muted'));
+      } else {
+        for (const lb of bases) {
+          bWrap.append(el('div', `${lb.documentNumber || '—'} — ${lb.title} (${lb.basisRole || 'căn cứ'}) · ${lb.statusNote || ''}`, 'detail-box'));
+        }
+      }
+      const btnGoVal = el('button', 'Mở lập phiếu rà soát hiệu lực →', 'primary');
+      btnGoVal.type = 'button';
+      btnGoVal.style.marginTop = '10px';
+      btnGoVal.onclick = () => {
+        switchSection('validity');
+        const sel = byId('validityVersionSelect');
+        if (sel) sel.value = String(d.versionId);
+      };
+      bWrap.append(btnGoVal);
+      body.append(bWrap);
+      return;
+    }
+
+    if (tabName === 'links') {
+      body.append(el('div', 'Đang tải danh sách đường dẫn & minh chứng...', 'notice'));
+      void (async () => {
+        try {
+          const linkData = await api(`/api/admin/content/${d.versionId}/links`);
+          body.replaceChildren();
+          const topBar = el('div', undefined, 'section-head');
+          topBar.append(el('h3', `Đường dẫn công khai: ${linkData.internalPath}`));
+          const btnCheckAll = el('button', 'Kiểm tra tất cả link', 'primary');
+          btnCheckAll.type = 'button';
+          btnCheckAll.onclick = async () => {
+            btnCheckAll.disabled = true;
+            btnCheckAll.textContent = 'Đang kiểm tra HTTP...';
+            try {
+              const r = await api(`/api/admin/content/${d.versionId}/links/check`, { method: 'POST', body: '{}' });
+              showAlert(`Đã kiểm tra ${r.checkedCount} đường dẫn.`, 'ok');
+              renderDetailTab('links');
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          topBar.append(btnCheckAll);
+          body.append(topBar);
+
+          const wrap = el('div', undefined, 'tablewrap');
+          const tbl = el('table');
+          const thead = el('thead');
+          const htr = el('tr');
+          for (const h of ['Nguồn & Vai trò', 'URL hiện tại', 'Kiểm tra HTTP', 'Xác minh', 'Thao tác']) {
+            htr.append(el('th', h));
+          }
+          thead.append(htr);
+          const tb = el('tbody');
+          for (const l of linkData.links || []) {
+            const tr = el('tr');
+            const tdSrc = el('td');
+            tdSrc.append(el('strong', l.sourceTitle || 'Nguồn'), el('div', `${l.evidenceRole} · ${l.trustTier || ''}`, 'sub'));
+            const tdUrl = el('td');
+            const a = document.createElement('a');
+            a.href = l.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = l.url;
+            tdUrl.append(a);
+            const lc = l.lastCheck;
+            const tdChk = el('td', lc ? `${lc.status}: ${lc.message}` : 'Chưa kiểm tra', 'cell-nowrap');
+            const tdVer = el('td', l.verificationDecision || 'needs_review', 'cell-nowrap');
+            const tdAct = el('td', undefined, 'cell-nowrap');
+            const acts = el('div', undefined, 'inline-actions');
+            const btnChk = el('button', 'Kiểm tra', 'btn-compact');
+            btnChk.type = 'button';
+            btnChk.onclick = async () => {
+              try {
+                await api(`/api/admin/content/${d.versionId}/links/check`, {
+                  method: 'POST',
+                  body: JSON.stringify({ url: l.url }),
+                });
+                renderDetailTab('links');
+              } catch (err) {
+                showAlert(err.message, 'error');
+              }
+            };
+            const btnRep = el('button', 'Thay thế URL', 'btn-compact primary');
+            btnRep.type = 'button';
+            btnRep.onclick = async () => {
+              const newUrl = await askConfirm({
+                title: 'Thay thế đường dẫn nguồn',
+                message: `Nhập URL mới thay thế cho ${l.url}:`,
+                requireText: '',
+                placeholder: 'https://...',
+              });
+              if (!newUrl) return;
+              try {
+                const res = await api(`/api/admin/content/${d.versionId}/links/update`, {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    action: 'replace',
+                    snapshotId: l.snapshotId,
+                    url: newUrl,
+                    sourceTitle: l.sourceTitle,
+                    evidenceRole: l.evidenceRole,
+                    reason: 'Cập nhật đường dẫn mới từ Admin',
+                  }),
+                });
+                showAlert(`Đã lưu đường dẫn mới (trạng thái cần xác minh: ${res.verificationDecision}).`, 'ok');
+                await openDetail(res.versionId, 'links');
+              } catch (err) {
+                showAlert(err.message, 'error');
+              }
+            };
+            acts.append(btnChk, btnRep);
+            tdAct.append(acts);
+            tr.append(tdSrc, tdUrl, tdChk, tdVer, tdAct);
+            tb.append(tr);
+          }
+          if (!(linkData.links || []).length) {
+            const tr = el('tr');
+            const td = el('td', 'Chưa có đường dẫn nguồn nào.');
+            td.colSpan = 5;
+            tr.append(td);
+            tb.append(tr);
+          }
+          tbl.append(thead, tb);
+          wrap.append(tbl);
+          body.append(wrap);
+
+          // Form thêm nguồn mới
+          const addForm = el('form', undefined, 'panel form-grid');
+          addForm.style.marginTop = '12px';
+          addForm.append(el('h3', 'Thêm đường dẫn nguồn bổ sung', 'span-full'));
+          const inpUrl = document.createElement('input');
+          inpUrl.type = 'url';
+          inpUrl.required = true;
+          inpUrl.placeholder = 'https://...';
+          const lbU = el('label', 'URL nguồn mới *', 'span-full');
+          lbU.append(inpUrl);
+          const inpTit = document.createElement('input');
+          inpTit.placeholder = 'VD: Cổng Dịch vụ công Quốc gia';
+          const lbT = el('label', 'Tên nguồn');
+          lbT.append(inpTit);
+          const inpReason = document.createElement('input');
+          inpReason.required = true;
+          inpReason.minLength = 5;
+          inpReason.placeholder = 'VD: Bổ sung văn bản hướng dẫn mới nhất';
+          const lbR = el('label', 'Lý do thêm nguồn *');
+          lbR.append(inpReason);
+          const btnAdd = el('button', 'Thêm nguồn (cần xác minh)', 'primary');
+          btnAdd.type = 'submit';
+          addForm.append(lbU, lbT, lbR, btnAdd);
+          addForm.onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+              const res = await api(`/api/admin/content/${d.versionId}/links/update`, {
+                method: 'POST',
+                body: JSON.stringify({
+                  action: 'add',
+                  url: inpUrl.value.trim(),
+                  sourceTitle: inpTit.value.trim(),
+                  reason: inpReason.value.trim(),
+                }),
+              });
+              showAlert('Đã thêm đường dẫn nguồn mới và đánh dấu cần xác minh.', 'ok');
+              await openDetail(res.versionId, 'links');
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          body.append(addForm);
+        } catch (err) {
+          body.replaceChildren(el('div', err.message, 'notice error'));
+        }
+      })();
+      return;
+    }
+
+    if (tabName === 'issues') {
+      const issData = state.detailIssues;
+      if (!issData) {
+        body.append(el('div', 'Đang phân tích sai sót & gợi ý...', 'notice'));
+        return;
+      }
+      const sum = el(
+        'div',
+        `Phát hiện ${issData.activeCount} vấn đề đang mở (${issData.criticalCount} nghiêm trọng, ${issData.highCount} cao) trên tổng ${issData.totalCount} mục kiểm tra.`,
+        issData.activeCount > 0 ? 'notice warn' : 'notice ok',
+      );
+      body.append(sum);
+      for (const iss of issData.issues || []) {
+        const card = el('div', undefined, `issue-card sev-${iss.severity}${iss.dismissed ? ' dismissed' : ''}`);
+        card.append(
+          el('strong', `[${iss.severity.toUpperCase()}] ${iss.title}`),
+          el('div', `Hiện tại: ${iss.currentValue} · Nguyên nhân: ${iss.cause}`, 'sub'),
+          el('div', `Ảnh hưởng: ${iss.impact}`),
+          el('div', `Gợi ý sửa: ${iss.suggestion} (${iss.reference})`),
+        );
+        const acts = el('div', undefined, 'inline-actions');
+        acts.style.marginTop = '8px';
+        const btnJump = el('button', 'Đi đến vị trí lỗi →', 'btn-compact');
+        btnJump.type = 'button';
+        btnJump.onclick = () => {
+          renderDetailTab(iss.tab || 'content');
+          setTimeout(() => highlightField(iss.fieldKey), 80);
+        };
+        acts.append(btnJump);
+
+        if (iss.suggestedPatch && !iss.dismissed) {
+          const btnApply = el('button', 'Áp dụng gợi ý', 'btn-compact primary');
+          btnApply.type = 'button';
+          btnApply.onclick = async () => {
+            try {
+              const res = await api(`/api/admin/content/${d.versionId}/issues/apply`, {
+                method: 'POST',
+                body: JSON.stringify({ issueCode: iss.code }),
+              });
+              showAlert(`Đã áp dụng gợi ý cho [${iss.code}].`, 'ok');
+              await openDetail(res.versionId, 'issues');
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          acts.append(btnApply);
+        }
+        if (!iss.dismissed) {
+          const btnDis = el('button', 'Bỏ qua cảnh báo', 'btn-compact');
+          btnDis.type = 'button';
+          btnDis.onclick = async () => {
+            const reason = await askConfirm({
+              title: 'Bỏ qua cảnh báo',
+              message: `Nhập lý do bỏ qua cảnh báo "${iss.title}":`,
+              requireText: '',
+              placeholder: 'Lý do (tối thiểu 5 ký tự)...',
+            });
+            if (!reason) return;
+            try {
+              await api(`/api/admin/content/${d.versionId}/issues/dismiss`, {
+                method: 'POST',
+                body: JSON.stringify({ issueCode: iss.code, reason }),
+              });
+              await openDetail(d.versionId, 'issues');
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          acts.append(btnDis);
+        } else {
+          acts.append(el('span', `Đã bỏ qua: ${iss.dismissReason || ''}`, 'sub'));
+        }
+        card.append(acts);
+        body.append(card);
+      }
+      return;
+    }
+
+    if (tabName === 'history') {
+      const hist = d.history || [];
+      if (!hist.length) {
+        body.append(el('p', 'Chưa có lịch sử kiểm duyệt nào.', 'muted'));
+        return;
+      }
+      for (const h of hist) {
+        const box = el('div', undefined, 'detail-box');
+        box.style.marginBottom = '8px';
+        box.append(
+          el('strong', `${fmtDate(h.occurredAt)} · ${h.actorName || 'Hệ thống'} · ${h.action}`),
+          el('div', `${h.fromStatus} → ${h.toStatus}${h.reasonNote ? ' · ' + h.reasonNote : ''}`, 'v'),
+        );
+        body.append(box);
+      }
+    }
+  }
+
+  // Chi tiết phiên bản & renderWorkflow(d)
+  async function openDetail(versionId, initialTab = 'overview') {
+    if (state.detailDirty && state.selectedVersionId && state.selectedVersionId !== versionId) {
+      const ok = await askConfirm({
+        title: 'Chưa lưu thay đổi',
+        message: 'Bạn có thay đổi chưa lưu ở phiên bản hiện tại. Tiếp tục chuyển sang phiên bản khác?',
+      });
+      if (!ok) return;
+    }
+    setDetailDirty(false);
+    state.selectedVersionId = versionId;
+    const panel = byId('detailPanel');
+    const tabBody = byId('detailTabBody');
+    panel.hidden = false;
+    byId('detailId').textContent = `#${versionId}`;
+    tabBody.replaceChildren(el('p', 'Đang tải chi tiết...'));
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    try {
+      const [d, issuesData] = await Promise.all([
+        api('/api/admin/content/' + encodeURIComponent(versionId)),
+        api('/api/admin/content/' + encodeURIComponent(versionId) + '/issues').catch(() => null),
+      ]);
+      state.detailData = d;
+      state.detailIssues = issuesData;
+      const metaBadges = byId('detailMetaBadges');
+      if (metaBadges) {
+        metaBadges.replaceChildren(
+          el('span', d.domainCode, 'badge ' + d.domainCode),
+          el('span', STATUS_LABEL[d.editorialStatus] || d.editorialStatus, 'badge ' + d.editorialStatus),
+          el('span', `v${d.versionNo}`, 'badge badge-info'),
+        );
+      }
+      const issPill = byId('detailIssuesCount');
+      if (issPill) {
+        const cnt = issuesData?.activeCount ?? 0;
+        issPill.textContent = String(cnt);
+        issPill.hidden = cnt <= 0;
+      }
+      renderWorkflow(d);
+      renderDetailTab(initialTab);
     } catch (err) {
-      details.replaceChildren();
+      tabBody.replaceChildren();
       showAlert(err.message, 'error');
     }
   }
@@ -652,9 +1331,9 @@
           });
           if (!reason) return;
           try {
-            await api(`/api/admin/content/${d.versionId}/withdraw`, { method: 'POST', body: JSON.stringify({ reason }) });
-            showAlert('Đã gỡ công bố và loại khỏi chỉ mục công khai.', 'ok');
-            await openDetail(d.versionId);
+            const res = await api(`/api/admin/content/${d.versionId}/withdraw`, { method: 'POST', body: JSON.stringify({ reason }) });
+            startUndoCountdown(d.versionId, d.businessCode, res);
+            await openDetail(d.versionId, state.detailTab || 'overview');
           } catch (err) {
             showAlert(err.message, 'error');
           }
@@ -664,6 +1343,31 @@
     }
 
     box.append(row);
+  }
+
+  let validitySelectOptions = [];
+
+  function renderValiditySelect(filterText = '') {
+    const sel = byId('validityVersionSelect');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.replaceChildren();
+    const q = filterText.trim().toLowerCase();
+    const filtered = validitySelectOptions.filter(
+      (o) => !q || o.label.toLowerCase().includes(q) || String(o.versionId).includes(q),
+    );
+    if (!filtered.length) {
+      const opt = el('option', '-- Không tìm thấy tài liệu phù hợp --');
+      opt.value = '';
+      sel.append(opt);
+      return;
+    }
+    for (const o of filtered) {
+      const opt = el('option', o.label);
+      opt.value = String(o.versionId);
+      if (String(o.versionId) === prev) opt.selected = true;
+      sel.append(opt);
+    }
   }
 
   // 5. HIỆU LỰC & HẬU KIỂM
@@ -690,15 +1394,30 @@
         card.append(el('div', label, 'label'), el('div', val, 'value'));
         stats.append(card);
       }
+
+      const optMap = new Map();
       for (const r of valData.items || []) {
+        if (r.versionId && !optMap.has(r.versionId)) {
+          optMap.set(r.versionId, {
+            versionId: r.versionId,
+            label: `#${r.versionId} · ${r.businessCode} — ${r.title}`,
+          });
+        }
         const tr = el('tr');
-        const btnFill = el('button', 'Rà soát');
+        const tdAct = el('td', undefined, 'cell-nowrap');
+        const acts = el('div', undefined, 'inline-actions');
+        const btnFill = el('button', 'Chọn rà soát', 'btn-compact primary');
         btnFill.type = 'button';
         btnFill.onclick = () => {
-          byId('validityForm').querySelector('[name="versionId"]').value = r.versionId;
+          const sel = byId('validityVersionSelect');
+          if (sel) sel.value = String(r.versionId);
+          sel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
-        const tdAct = el('td');
-        tdAct.append(btnFill);
+        const btnOpen = el('button', 'Mở chi tiết', 'btn-compact');
+        btnOpen.type = 'button';
+        btnOpen.onclick = () => void openDetail(r.versionId, 'validity');
+        acts.append(btnFill, btnOpen);
+        tdAct.append(acts);
         tr.append(
           el('td', r.businessCode),
           el('td', r.title),
@@ -709,8 +1428,20 @@
         );
         tbody.append(tr);
       }
+
       const due = postData.dueItems || [];
       const reps = postData.pendingReports || [];
+      for (const d of due) {
+        if (d.versionId && !optMap.has(d.versionId)) {
+          optMap.set(d.versionId, {
+            versionId: d.versionId,
+            label: `#${d.versionId} · ${d.targetTitle}`,
+          });
+        }
+      }
+      validitySelectOptions = Array.from(optMap.values());
+      renderValiditySelect(byId('validityDocSearch')?.value || '');
+
       if (!due.length && !reps.length) {
         postList.append(el('p', 'Không có văn bản đến hạn hậu kiểm hoặc báo cáo sai sót tồn đọng.'));
       }
@@ -718,6 +1449,21 @@
         const box = el('div', undefined, 'detail-box');
         box.style.marginBottom = '8px';
         box.append(el('strong', d.targetTitle), el('div', `Hạn: ${fmtShortDate(d.dueOn)} · Thông báo mở: ${d.openNotices}`, 'sub'));
+        if (d.versionId) {
+          const acts = el('div', undefined, 'inline-actions');
+          acts.style.marginTop = '6px';
+          const btnReview = el('button', 'Chọn lập phiếu', 'btn-compact primary');
+          btnReview.type = 'button';
+          btnReview.onclick = () => {
+            const sel = byId('validityVersionSelect');
+            if (sel) sel.value = String(d.versionId);
+          };
+          const btnView = el('button', 'Mở tài liệu', 'btn-compact');
+          btnView.type = 'button';
+          btnView.onclick = () => void openDetail(d.versionId, 'issues');
+          acts.append(btnReview, btnView);
+          box.append(acts);
+        }
         postList.append(box);
       }
       for (const rep of reps) {
@@ -811,7 +1557,7 @@
 
   async function loadPublicFeedback() {
     const list = byId('pubFeedbackList');
-    list.replaceChildren();
+    list.replaceChildren(el('div', 'Đang tải danh sách phản hồi người dùng...', 'notice'));
     const qs = new URLSearchParams();
     const st = byId('pubFilterStatus').value;
     const kd = byId('pubFilterKind').value;
@@ -820,8 +1566,9 @@
     try {
       const data = await api('/api/admin/feedback/public?' + qs.toString());
       const items = data.items || [];
+      list.replaceChildren();
       if (!items.length) {
-        list.append(el('p', 'Chưa có ý kiến phản ánh nào từ người dùng.'));
+        list.append(el('div', 'Chưa có ý kiến phản ánh nào từ người dùng khớp bộ lọc hiện tại.', 'notice'));
         return;
       }
       for (const item of items) {
@@ -832,6 +1579,19 @@
           el('p', item.message),
           el('p', `Gửi lúc ${fmtDate(item.createdAt)}${item.relatedCode ? ' · Bài: ' + item.relatedCode : ''}`, 'sub'),
         );
+        if (item.relatedCode) {
+          const jumpRow = el('div', undefined, 'inline-actions');
+          const btnJump = el('button', `Tìm tài liệu ${item.relatedCode} trong kho →`, 'btn-compact');
+          btnJump.type = 'button';
+          btnJump.onclick = () => {
+            const qInp = byId('filters').querySelector('[name="q"]');
+            if (qInp) qInp.value = item.relatedCode;
+            state.kmPage = 1;
+            switchSection('knowledge');
+          };
+          jumpRow.append(btnJump);
+          card.append(jumpRow);
+        }
         if (hasAnyRole('reviewer', 'admin')) {
           const sel = el('select');
           for (const [k, lb] of [['received', 'Đã tiếp nhận'], ['in_review', 'Đang xem xét'], ['resolved', 'Đã xử lý'], ['rejected', 'Không thể thực hiện']]) {
@@ -866,7 +1626,7 @@
         list.append(card);
       }
     } catch (err) {
-      list.append(el('p', err.message));
+      list.replaceChildren(el('div', `Không tải được danh sách phản hồi: ${err.message}`, 'notice error'));
     }
   }
 
@@ -900,7 +1660,7 @@
         list.append(card);
       }
     } catch (err) {
-      list.append(el('p', err.message));
+      list.replaceChildren(el('div', `Không tải được danh sách phản hồi: ${err.message}`, 'notice error'));
     }
   }
 
@@ -928,6 +1688,57 @@
   }
 
   // 8. TÀI KHOẢN & PHÂN QUYỀN
+  const ROLE_DESCRIPTIONS = {
+    user: 'Người dân: chỉ sử dụng chức năng tra cứu công khai và lưu lịch sử chat.',
+    author: 'Tác giả (Author): tiếp nhận, soạn bản nháp và gửi duyệt bài của mình.',
+    editor: 'Biên tập viên (Editor): chỉnh sửa bản nháp, đối chiếu nguồn và gửi duyệt.',
+    reviewer: 'Kiểm duyệt viên (Reviewer): kiểm tra tính pháp lý, minh chứng và phê duyệt/trả lại.',
+    publisher: 'Người công bố (Publisher): phát hành chính thức (CONG_BO) và gỡ công bố.',
+    admin: 'Quản trị hệ thống (Admin): quản lý tài khoản, phân quyền, hệ thống (vẫn tuân thủ kiểm duyệt độc lập).',
+  };
+
+  function openUserRoleModal(u) {
+    const modal = byId('userRoleModal');
+    const target = byId('userRoleTarget');
+    const box = byId('userRoleCheckboxes');
+    if (!modal || !box) return;
+    target.textContent = `Tài khoản: ${u.displayName || '—'} (${u.email})`;
+    box.replaceChildren();
+    const checks = [];
+    for (const rc of ['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']) {
+      const lb = el('label', undefined, 'role-option');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = rc;
+      cb.checked = (u.roles || []).includes(rc);
+      checks.push(cb);
+      const txtWrap = el('div');
+      txtWrap.append(el('strong', rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
+      lb.append(cb, txtWrap);
+      box.append(lb);
+    }
+    modal.hidden = false;
+    const close = () => { modal.hidden = true; };
+    byId('userRoleClose').onclick = close;
+    byId('userRoleCancel').onclick = close;
+    byId('userRoleSave').onclick = async () => {
+      const chosen = checks.filter((c) => c.checked).map((c) => c.value);
+      const ok = await askConfirm({
+        title: 'Xác nhận phân quyền',
+        message: `Cập nhật vai trò cho ${u.email}: ${chosen.join(', ') || 'không có'}?`,
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/admin/users/${u.id}/roles`, { method: 'POST', body: JSON.stringify({ roles: chosen }) });
+        close();
+        showAlert(`Đã cập nhật quyền cho ${u.email}`, 'ok');
+        await loadUsers();
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    };
+  }
+
   async function loadUsers() {
     const tbody = byId('usersBody');
     tbody.replaceChildren();
@@ -945,41 +1756,18 @@
         const tdUser = el('td');
         tdUser.append(el('strong', u.displayName || '—'), el('div', u.email));
         const stBadge = el('span', u.accountStatus, 'badge ' + u.accountStatus);
-        const tdSt = el('td');
+        const tdSt = el('td', undefined, 'cell-nowrap');
         tdSt.append(stBadge);
         const tdRoles = el('td', (u.roles || []).join(', ') || 'user');
-        const tdAct = el('td');
+        const tdAct = el('td', undefined, 'cell-nowrap');
 
         if (isAdmin) {
-          const wrap = el('div', undefined, 'wf-row');
-          const checks = [];
-          for (const rc of ['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']) {
-            const lb = el('label', undefined, 'tick-label');
-            lb.style.fontSize = '12px';
-            const cb = el('input');
-            cb.type = 'checkbox';
-            cb.value = rc;
-            cb.checked = (u.roles || []).includes(rc);
-            checks.push(cb);
-            lb.append(cb, el('span', rc));
-            wrap.append(lb);
-          }
-          const btnSaveRoles = el('button', 'Lưu quyền', 'primary');
-          btnSaveRoles.type = 'button';
-          btnSaveRoles.onclick = async () => {
-            const chosen = checks.filter((c) => c.checked).map((c) => c.value);
-            const ok = await askConfirm({ title: 'Cập nhật phân quyền', message: `Cập nhật vai trò cho ${u.email}: ${chosen.join(', ') || 'không có'}?` });
-            if (!ok) return;
-            try {
-              await api(`/api/admin/users/${u.id}/roles`, { method: 'POST', body: JSON.stringify({ roles: chosen }) });
-              showAlert(`Đã cập nhật quyền cho ${u.email}`, 'ok');
-              await loadUsers();
-            } catch (err) {
-              showAlert(err.message, 'error');
-            }
-          };
+          const wrap = el('div', undefined, 'inline-actions');
+          const btnRoles = el('button', 'Phân quyền', 'btn-compact primary');
+          btnRoles.type = 'button';
+          btnRoles.onclick = () => openUserRoleModal(u);
           const nextSt = u.accountStatus === 'active' ? 'locked' : 'active';
-          const btnLock = el('button', nextSt === 'locked' ? 'Khóa' : 'Mở khóa', nextSt === 'locked' ? 'danger' : '');
+          const btnLock = el('button', nextSt === 'locked' ? 'Khóa' : 'Mở khóa', 'btn-compact ' + (nextSt === 'locked' ? 'danger' : ''));
           btnLock.type = 'button';
           btnLock.onclick = async () => {
             const ok = await askConfirm({ title: 'Đổi trạng thái tài khoản', message: `${nextSt === 'locked' ? 'Khóa' : 'Mở khóa'} tài khoản ${u.email}?` });
@@ -992,7 +1780,7 @@
               showAlert(err.message, 'error');
             }
           };
-          const btnRevoke = el('button', 'Thu hồi phiên');
+          const btnRevoke = el('button', 'Thu hồi phiên', 'btn-compact');
           btnRevoke.type = 'button';
           btnRevoke.onclick = async () => {
             try {
@@ -1002,7 +1790,7 @@
               showAlert(err.message, 'error');
             }
           };
-          wrap.append(btnSaveRoles, btnLock, btnRevoke);
+          wrap.append(btnRoles, btnLock, btnRevoke);
           tdAct.append(wrap);
         } else {
           tdAct.append(el('span', 'Chỉ Admin được phân quyền'));
@@ -1095,7 +1883,53 @@
 
     byId('refreshOverview').onclick = () => void loadOverview();
     byId('btnGoIntake').onclick = () => switchSection('intake');
-    byId('closeDetail').onclick = () => { byId('detailPanel').hidden = true; };
+    byId('closeDetail').onclick = () => {
+      setDetailDirty(false);
+      byId('detailPanel').hidden = true;
+    };
+    const btnStartEdit = byId('btnStartEdit');
+    if (btnStartEdit) btnStartEdit.onclick = () => renderDetailTab('content');
+    for (const btn of document.querySelectorAll('#detailTabs .tab-btn')) {
+      btn.onclick = () => renderDetailTab(btn.dataset.dtab || 'overview');
+    }
+    window.addEventListener('beforeunload', (e) => {
+      if (state.detailDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    const kmSelAll = byId('kmSelectAll');
+    if (kmSelAll) {
+      kmSelAll.onchange = () => {
+        for (const cb of document.querySelectorAll('#items input[type="checkbox"]')) {
+          cb.checked = kmSelAll.checked;
+          cb.dispatchEvent(new Event('change'));
+        }
+      };
+    }
+    const kmBatchClear = byId('kmBatchClear');
+    if (kmBatchClear) {
+      kmBatchClear.onclick = () => {
+        selectedKmIds.clear();
+        for (const cb of document.querySelectorAll('#items input[type="checkbox"]')) cb.checked = false;
+        if (kmSelAll) kmSelAll.checked = false;
+        refreshBatchBar();
+      };
+    }
+    const kmBatchCheck = byId('kmBatchCheck');
+    if (kmBatchCheck) {
+      kmBatchCheck.onclick = async () => {
+        const ids = Array.from(selectedKmIds);
+        if (!ids.length) return;
+        let issueTotal = 0;
+        for (const vid of ids) {
+          const res = await api(`/api/admin/content/${vid}/issues`).catch(() => null);
+          issueTotal += res?.activeCount ?? 0;
+        }
+        showAlert(`Đã kiểm tra ${ids.length} tài liệu: tổng cộng ${issueTotal} vấn đề cần rà soát.`, 'info');
+      };
+    }
 
     for (const btn of document.querySelectorAll('#kmDomainTabs .tab-btn')) {
       btn.onclick = () => {
@@ -1193,9 +2027,19 @@
         void loadWorkflowQueue();
       };
     }
+    for (const btn of document.querySelectorAll('#wfTrackFilter .tab-btn')) {
+      btn.onclick = () => {
+        for (const b of document.querySelectorAll('#wfTrackFilter .tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        state.wfTrack = btn.dataset.track || '';
+        void loadWorkflowQueue();
+      };
+    }
     byId('refreshWorkflow').onclick = () => void loadWorkflowQueue();
 
     // Validity
+    const valSearch = byId('validityDocSearch');
+    if (valSearch) valSearch.oninput = () => renderValiditySelect(valSearch.value);
     byId('refreshValidity').onclick = () => void loadValidity();
     byId('validityForm').onsubmit = async (e) => {
       e.preventDefault();
@@ -1223,6 +2067,26 @@
       };
     }
     byId('refreshRag').onclick = () => void loadRagOverview();
+    const btnResync = byId('btnRagResync');
+    if (btnResync) {
+      btnResync.onclick = async () => {
+        btnResync.disabled = true;
+        try {
+          const r = await api('/api/admin/rag/resync', { method: 'POST', body: '{}' });
+          const stBox = byId('ragSyncStatus');
+          if (stBox) {
+            stBox.hidden = false;
+            stBox.className = 'notice ok';
+            stBox.textContent = `Đã đồng bộ chỉ mục RAG lúc ${fmtDate(r.syncedAt)}: ${r.activeEligibleCount} tài liệu hợp lệ (${r.totalChunks} chunks), ${r.excludedCount} tài liệu bị loại do gỡ công bố/hết hiệu lực.`;
+          }
+          await loadRagOverview();
+        } catch (err) {
+          showAlert(err.message, 'error');
+        } finally {
+          btnResync.disabled = false;
+        }
+      };
+    }
     byId('ragTestForm').onsubmit = async (e) => {
       e.preventDefault();
       const q = byId('ragQuestion').value.trim();

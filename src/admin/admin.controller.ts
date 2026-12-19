@@ -133,11 +133,23 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.publish(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/edit-draft')
+  async editDraft(@Param('versionId') id: string,
+                  @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.ensureEditableDraft(id, await this.auth.profile(getToken(req)));
+  }
   @Post('content/:versionId/withdraw')
   async withdraw(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                  @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
     return this.workflow.withdraw(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-withdraw')
+  async undoWithdraw(@Param('versionId') id: string, @Body() body: Record<string, unknown>,
+                     @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoWithdraw(id, await this.auth.profile(getToken(req)), body ?? {});
   }
   @Post('content/:versionId/auto-check')
   async saveAutoCheck(@Param('versionId') id: string, @Body() body: Record<string, unknown>,
