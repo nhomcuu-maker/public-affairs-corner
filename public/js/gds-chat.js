@@ -197,7 +197,7 @@
     for(const s of evidence){
       if(!s||typeof s!=='object'||(cited&&!cited.has(s.id)))continue;
       if(!reviewLabel && s.sourceStatus==='accepted' && s.editorialStatus==='published'){
-        reviewLabel=s.reviewLabel==='Phê duyệt nhanh'?'Phê duyệt nhanh':'Đã kiểm duyệt';
+        reviewLabel=s.reviewLabel || 'Đã kiểm duyệt';
       }
       const url=safeLink(s.sourceUrl);if(!url||seen.has(url))continue;
       seen.add(url);sources.push({url,title:String(s.sourceTitle||s.title||'Tài liệu tham khảo').slice(0,150)});

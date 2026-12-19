@@ -101,6 +101,7 @@ async function run() {
     './assistant.logic': assistantLogic,
     './assistant.triage': triage,
     './conversation-store.service': { ConversationStoreService: class {} },
+    './intent-classifier': loadTs('src/assistant/intent-classifier.ts', { fs, path }),
   });
   const { HealthController } = loadTs('src/health/health.controller.ts', {
     '../database/database.service': { DatabaseService: class {} },

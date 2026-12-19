@@ -14,7 +14,7 @@ export type SearchLink = {
   relationType: string; note: string;
 };
 
-const STOP = new Set('toi ban cua la va co khong duoc cho voi mot nhung thi the nao hay gi ve de khi o tai nay kia nguoi can muon vua dau cac da minh bi den tu tren trong duoi theo tim hieu chu xin hoi thong tin nen giup toi hoi dap van de'.split(' '));
+const STOP = new Set('toi ban cua la va co khong duoc cho voi mot nhung thi the nao hay gi ve de khi o tai nay kia nguoi muon vua dau cac da minh bi den tu tren trong duoi theo tim hieu chu xin hoi thong tin nen giup toi hoi dap van de'.split(' '));
 
 export function fold(value: unknown): string {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -284,14 +284,14 @@ const CORE_COMPOUNDS = [
 
 function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
   if (!specificWords.length) return true;
-  const full = padFolded([row.title, row.summary, row.category, row.sample].map(fold).filter(Boolean).join(' '));
+  const rawJoined = [row.title, row.summary, row.category, row.sample].filter(Boolean).join(' ');
+  const full = padFolded([fold(rawJoined), normalizeForSearch(rawJoined)].filter(Boolean).join(' '));
   if (specificBigrams.includes('cham dut') && specificBigrams.includes('hon nhan') && !hasWordOrPhrase(full, 'ly hon')) {
     return false;
   }
-  for (const comp of CORE_COMPOUNDS) {
-    if (specificBigrams.includes(comp) && !hasWordOrPhrase(full, comp)) {
-      return false;
-    }
+  const presentCompounds = CORE_COMPOUNDS.filter(comp => specificBigrams.includes(comp));
+  if (presentCompounds.length > 0 && !presentCompounds.some(comp => hasWordOrPhrase(full, comp))) {
+    return false;
   }
   if (specificBigrams.some(bg => hasWordOrPhrase(full, bg))) return true;
   const hitSet = new Set(hits);

@@ -6,6 +6,9 @@
     <title>Biểu Mẫu Báo Cáo Lừa Đảo - Góc Dân Sinh</title>
     
     <!-- Google Fonts & FontAwesome -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <style>
@@ -29,7 +32,7 @@
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
 
         body {
@@ -501,7 +504,9 @@
     </style>
 <link rel="stylesheet" href="./css/gds-chat.css">
   <script defer src="./js/gds-i18n.js?v=20261219"></script>
-    <link rel="stylesheet" href="./css/gds-fonts.css">
+  <meta name="description" content="Biểu mẫu tiếp nhận thông tin cảnh báo dấu hiệu lừa đảo và hướng dẫn bảo vệ tài khoản.">
+  <meta property="og:title" content="Báo cáo thủ đoạn lừa đảo — Góc Dân Sinh">
+  <meta property="og:description" content="Biểu mẫu tiếp nhận thông tin cảnh báo dấu hiệu lừa đảo và hướng dẫn bảo vệ tài khoản.">
 </head>
 <body>
 
@@ -556,7 +561,7 @@
                         <div class="upload-text" id="fileNameText">Nhấp để chọn ảnh hoặc kéo thả vào đây</div>
                         <div class="upload-subtext">Hỗ trợ JPG, PNG, WEBP (Tối đa 5MB) — ảnh chỉ nằm trên máy bạn, chúng tôi không tải ảnh lên.</div>
                     </div>
-                    <input type="file" id="fileUpload" class="file-input-hidden" accept="image/png,image/jpeg,image/webp,image/gif" onchange="handleFileSelect(this)">
+                    <input type="file" id="fileUpload" class="file-input-hidden" accept="image/png,image/jpeg,image/webp,image/gif" onchange="handleFileSelect(this)" aria-label="fileUpload">
                     <input type="hidden" id="evidenceSha256" name="evidenceSha256" value="">
                     <div id="imageHashBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:#f0f7f4; border:1px solid #b7decb; font-size:13px; color:#184a36;">
                         <div style="font-weight:600; margin-bottom:4px;"><i class="fa-solid fa-shield-halved"></i> Mã băm SHA-256 (bảo vệ quyền riêng tư):</div>
@@ -574,7 +579,7 @@
                         <i class="fa-solid fa-user-ninja"></i> 
                         2. Thông tin kẻ lừa đảo (SĐT/STK/Tên/Link)
                     </label>
-                    <input type="text" class="form-input" id="scamTargetInput" placeholder="Ví dụ: 0912345xxx hoặc STK: 1029384xxx (Ngân hàng ABC)...">
+                    <input type="text" class="form-input" id="scamTargetInput" placeholder="Ví dụ: 0912345xxx hoặc STK: 1029384xxx (Ngân hàng ABC)..." aria-label="Ví dụ: 0912345xxx hoặc STK: 1029384xxx (Ngân hàng ABC)...">
                 </div>
 
                 <!-- 3. HÌNH THỨC LỪA ĐẢO -->
@@ -610,7 +615,7 @@
                         <i class="fa-solid fa-money-bill-wave"></i> 
                         5. Số tiền bị lừa (nếu có)
                     </label>
-                    <input type="text" class="form-input" id="moneyAmount" placeholder="Ví dụ: 5.000.000 VNĐ" oninput="formatCurrency(this)">
+                    <input type="text" class="form-input" id="moneyAmount" placeholder="Ví dụ: 5.000.000 VNĐ" oninput="formatCurrency(this)" aria-label="Ví dụ: 5.000.000 VNĐ">
                 </div>
 
                 <!-- NÚT SAO CHÉP NỘI DUNG TRÌNH BÁO -->
@@ -629,7 +634,7 @@
             <span><i class="fa-solid fa-phone-volume"></i> Khẩn cấp: 113 · Hotline ngân hàng: số in mặt sau thẻ</span>
             <span><i class="fa-solid fa-envelope"></i> Email liên hệ: gocdansinh@gmail.com</span>
         </div>
-    </footer>
+    <p style="margin:6px 0 0;font-size:12px;opacity:.85;">Thông tin chỉ để tham khảo, không thay thế tư vấn pháp lý hoặc cơ quan có thẩm quyền.</p></footer>
 
     <!-- JAVASCRIPT XỬ LÝ SỰ KIỆN -->
     <script>

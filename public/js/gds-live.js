@@ -194,7 +194,7 @@
       notify('Đã kết nối API. ' + items.length + ' nội dung đã công bố' + (currentSearch ? ' khớp tìm kiếm.' : '.'));
       renderRecords(items);
       void renderReferenceCatalog(domain, currentSearch, serial);
-      if (scrollToResults) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (scrollToResults) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return items;
     } catch (error) {
       if (serial !== requestSerial) return [];
@@ -410,14 +410,14 @@
       const matches = published.filter(item => classifyScam(item).id === id);
       renderRecords(matches);
       notify('Nhóm "' + title + '": ' + matches.length + ' bài đã công bố được xếp nhóm chính.');
-      panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+      panel.scrollIntoView({behavior:'smooth',block:'start'});
       return matches;
     } catch (error) {
       if (serial !== requestSerial) return;
       notify('Không thể đọc nội dung đã công bố: ' + error.message, true);
       clear(results);
     }
-    panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+    panel.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function installScamCategories() {
     const grid = document.getElementById('scamCategoryGrid');
@@ -468,7 +468,7 @@
           currentSearch=q;
           renderRecords(items);
           notify('Tìm thấy ' + items.length + ' nội dung đã công bố.');
-          panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+          panel.scrollIntoView({behavior:'smooth',block:'start'});
         } catch(err) {notify('Không thể tìm kiếm: '+err.message,true);}
       };
       mainSearch.addEventListener('keydown',e=>{if(e.key==='Enter')window.handleSearch();});
