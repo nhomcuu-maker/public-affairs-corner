@@ -54,3 +54,37 @@ samp,
 .mono {
   font-family: var(--font-mono);
 }
+
+/* Justify body/content text across all pages without breaking nav, buttons, or centered banners */
+main p:not(.gds-section-subtitle):not(.gds-media-note),
+article p,
+section p:not(.gds-section-subtitle):not(.gds-media-note),
+.main-container p,
+.law-content-area p,
+.law-document-body,
+.law-document-body p,
+.gds-page-intro,
+.lead,
+.notice p,
+.panel p,
+.card p,
+.result p,
+.edge p,
+.note p,
+.disclaimer,
+.footer-note,
+.yellow-box,
+.gds-topic-media-section > p,
+.gds-topic-media-body span,
+.gds-cat-body small,
+.gds-featured-body span,
+main li,
+article li,
+section li,
+.main-container li,
+.law-document-body li,
+dd,
+blockquote {
+  text-align: justify;
+  text-justify: inter-word;
+}
