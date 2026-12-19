@@ -242,10 +242,11 @@ export class MediaService {
         WHERE version_id = @vid
         ORDER BY media_role DESC, sort_order ASC, id ASC;
       `);
-      const rows = (res.recordset as Array<Record<string, unknown>>).map((r) => ({
-        ...r,
-        src: r.fileAssetId ? `/api/media/file/${r.fileAssetId}` : String(r.externalUrl ?? ''),
-      }));
+      const rows: Array<Record<string, unknown> & { src: string }> =
+        (res.recordset as Array<Record<string, unknown>>).map((r) => ({
+          ...r,
+          src: r.fileAssetId ? `/api/media/file/${r.fileAssetId}` : String(r.externalUrl ?? ''),
+        }));
       return {
         versionId,
         thumbnail: rows.find((r) => r.mediaRole === 'thumbnail') ?? null,
