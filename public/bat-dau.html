@@ -7,6 +7,8 @@
   <title>Bắt đầu tra cứu | Góc Dân Sinh</title>
   <meta name="description" content="Tra cứu nội dung dân sinh đã được kiểm duyệt và tìm đường dẫn tới các cổng thông tin chính thức.">
   <link rel="stylesheet" href="./css/gds-start.css">
+  <link rel="stylesheet" href="./css/gds-media.css">
+  <script src="./js/gds-media.js"></script>
   <script src="./js/gds-start.js" defer></script>
 <link rel="stylesheet" href="./css/gds-chat.css">
 </head>
@@ -19,9 +21,9 @@
     <div class="counts" id="publicCounts" hidden><div><strong id="countLegal">—</strong><span>Pháp luật</span></div><div><strong id="countAdmin">—</strong><span>Thủ tục</span></div><div><strong id="countScam">—</strong><span>Cảnh báo</span></div></div>
   </section>
   <div class="cards" aria-label="Chức năng chính">
-    <article class="card"><span class="symbol">⚖</span><h2>Pháp luật và quyền lợi</h2><p>Tìm nội dung pháp lý đã phát hành, có nguồn đối chiếu.</p><a href="./phap-luat-quyen-loi.html">Mở chuyên mục <span aria-hidden="true">→</span></a></article>
-    <article class="card"><span class="symbol">▤</span><h2>Thủ tục hành chính</h2><p>Chọn tỉnh, thành phố và xem thủ tục đã đủ điều kiện công bố.</p><a href="./thu-tuc-hanh-chinh.html">Tra cứu thủ tục <span aria-hidden="true">→</span></a></article>
-    <article class="card"><span class="symbol">!</span><h2>Cảnh báo lừa đảo</h2><p>Tìm cảnh báo đã được kiểm chứng, ưu tiên bảo vệ thông tin cá nhân.</p><a href="./canh-bao-lua-dao.html">Xem cảnh báo <span aria-hidden="true">→</span></a></article>
+    <article class="card"><figure class="gds-media-frame" style="margin-bottom:12px"><img class="gds-media-img" src="./assets/media/domain-legal.jpg" width="960" height="540" loading="lazy" alt="Tư vấn pháp luật và quyền lợi công dân"><span class="gds-media-badge">Ảnh minh họa</span></figure><h2>Pháp luật và quyền lợi</h2><p>Tìm nội dung pháp lý đã phát hành, có nguồn đối chiếu.</p><a href="./phap-luat-quyen-loi.html">Mở chuyên mục <span aria-hidden="true">→</span></a></article>
+    <article class="card"><figure class="gds-media-frame" style="margin-bottom:12px"><img class="gds-media-img" src="./assets/media/domain-admin.jpg" width="960" height="540" loading="lazy" alt="Trung tâm phục vụ hành chính công"><span class="gds-media-badge">Ảnh minh họa</span></figure><h2>Thủ tục hành chính</h2><p>Chọn tỉnh, thành phố và xem thủ tục đã đủ điều kiện công bố.</p><a href="./thu-tuc-hanh-chinh.html">Tra cứu thủ tục <span aria-hidden="true">→</span></a></article>
+    <article class="card"><figure class="gds-media-frame" style="margin-bottom:12px"><img class="gds-media-img" src="./assets/media/domain-scam.jpg" width="960" height="540" loading="lazy" alt="Bảo mật an ninh mạng và cảnh báo lừa đảo"><span class="gds-media-badge">Ảnh minh họa</span></figure><h2>Cảnh báo lừa đảo</h2><p>Tìm cảnh báo đã được kiểm chứng, ưu tiên bảo vệ thông tin cá nhân.</p><a href="./canh-bao-lua-dao.html">Xem cảnh báo <span aria-hidden="true">→</span></a></article>
   </div>
   <section class="panel" aria-labelledby="findTitle"><h2 id="findTitle">Tra cứu nhanh nội dung đã công bố</h2>
     <form id="quickSearch" autocomplete="off"><label for="question">Nhập câu hỏi hoặc từ khóa</label><textarea id="question" maxlength="240" minlength="2" rows="2" required placeholder="Ví dụ: Hồ sơ hưởng trợ cấp thất nghiệp"></textarea><div class="form-row"><label for="domain">Phạm vi <select id="domain"><option value="ALL">Tất cả lĩnh vực</option><option value="LEGAL">Pháp luật</option><option value="ADMIN">Thủ tục</option><option value="SCAM">Cảnh báo lừa đảo</option></select></label><button type="submit" id="findButton">Tìm nội dung</button></div></form>

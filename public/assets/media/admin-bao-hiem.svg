@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Minh họa thủ tục bảo hiểm">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eaf6f8"/>
+      <stop offset="100%" stop-color="#cfe8ee"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#0891b2" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0891b2" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+    
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="88" cy="480" r="170" fill="#ffffff" fill-opacity="0.18"/>
+  <circle cx="910" cy="70" r="130" fill="#0891b2" fill-opacity="0.10"/>
+  
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#67e8f9" fill-opacity="0.3"/>
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#0e7490" fill-opacity="0.14"/>
+      <g filter="url(#softShadow)" transform="translate(360,275)">
+        <rect x="-140" y="-135" width="280" height="270" rx="22" fill="#ffffff"/>
+        <rect x="-106" y="-92" width="130" height="16" rx="8" fill="#0891b2"/>
+        <rect x="-106" y="-58" width="210" height="12" rx="6" fill="#cbd5e1"/>
+        <rect x="-106" y="-32" width="180" height="12" rx="6" fill="#e2e8f0"/>
+        <rect x="-106" y="-6" width="196" height="12" rx="6" fill="#e2e8f0"/>
+        <rect x="-106" y="34" width="210" height="58" rx="14" fill="#ecfeff"/>
+        <circle cx="-68" cy="63" r="18" fill="#10b981"/>
+        <path d="M-76 63 L-70 69 L-59 57" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <rect x="-36" y="53" width="112" height="10" rx="5" fill="#0891b2"/>
+        <rect x="-36" y="70" width="76" height="8" rx="4" fill="#67e8f9"/>
+      </g>
+      <g filter="url(#softShadow)" transform="translate(655,270)">
+        <path d="M0 -98 L88 -60 V8 C88 64 48 106 0 124 C-48 106 -88 64 -88 8 V-60 Z" fill="#0e7490"/>
+        <path d="M0 -78 L68 -48 V8 C68 50 38 82 0 98 C-38 82 -68 50 -68 8 V-48 Z" fill="#06b6d4"/>
+        <path d="M-26 6 L-6 26 L30 -16" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+    
+</svg>

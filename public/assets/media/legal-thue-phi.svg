@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Minh họa thuế, phí và lệ phí">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f1e6"/>
+      <stop offset="100%" stop-color="#e8dfc9"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#d97706" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+    
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="88" cy="480" r="170" fill="#ffffff" fill-opacity="0.18"/>
+  <circle cx="910" cy="70" r="130" fill="#d97706" fill-opacity="0.10"/>
+  
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#fcd34d" fill-opacity="0.25"/>
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#1e3a8a" fill-opacity="0.14"/>
+      <g filter="url(#softShadow)">
+        <rect x="200" y="105" width="330" height="335" rx="20" fill="#ffffff"/>
+        <rect x="234" y="142" width="140" height="18" rx="9" fill="#1e3a8a"/>
+        <rect x="234" y="184" width="260" height="12" rx="6" fill="#cbd5e1"/>
+        <rect x="234" y="212" width="220" height="12" rx="6" fill="#e2e8f0"/>
+        <rect x="234" y="240" width="250" height="12" rx="6" fill="#e2e8f0"/>
+        <rect x="234" y="286" width="262" height="2" fill="#e2e8f0"/>
+        <rect x="234" y="316" width="110" height="20" rx="8" fill="#fef3c7"/>
+        <rect x="380" y="316" width="116" height="20" rx="8" fill="#d1fae5"/>
+        <rect x="234" y="366" width="262" height="34" rx="10" fill="#1e3a8a" opacity="0.1"/>
+      </g>
+      <g filter="url(#softShadow)" transform="translate(650,248)">
+        <rect x="-105" y="-128" width="210" height="256" rx="24" fill="#1e293b"/>
+        <rect x="-80" y="-98" width="160" height="58" rx="12" fill="#d1fae5"/>
+        <rect x="-78" y="-18" width="44" height="34" rx="8" fill="#475569"/>
+        <rect x="-22" y="-18" width="44" height="34" rx="8" fill="#475569"/>
+        <rect x="34" y="-18" width="44" height="34" rx="8" fill="#f59e0b"/>
+        <rect x="-78" y="28" width="44" height="34" rx="8" fill="#475569"/>
+        <rect x="-22" y="28" width="44" height="34" rx="8" fill="#475569"/>
+        <rect x="34" y="28" width="44" height="80" rx="8" fill="#2563eb"/>
+        <rect x="-78" y="74" width="100" height="34" rx="8" fill="#475569"/>
+      </g>
+      <g transform="translate(155,375)" filter="url(#softShadow)">
+        <ellipse cx="0" cy="18" rx="46" ry="18" fill="#d97706"/>
+        <rect x="-46" y="0" width="92" height="18" fill="#f59e0b"/>
+        <ellipse cx="0" cy="0" rx="46" ry="18" fill="#fcd34d"/>
+        <rect x="-46" y="-22" width="92" height="18" fill="#f59e0b"/>
+        <ellipse cx="0" cy="-22" rx="46" ry="18" fill="#fde68a"/>
+      </g>
+    
+</svg>

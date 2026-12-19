@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,7 +32,8 @@
             position: relative;
             width: 100%;
             height: 320px;
-            overflow: visible; /* Đổi sang visible để menu dropdown không bị che mất */
+            overflow: visible;
+            /* Đổi sang visible để menu dropdown không bị che mất */
             display: flex;
             flex-direction: column;
         }
@@ -104,7 +106,7 @@
             color: white;
             font-weight: bold;
             font-size: 13px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
         }
 
         .site-title {
@@ -112,7 +114,7 @@
             font-weight: 800;
             color: #ffffff;
             letter-spacing: 1px;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
         }
 
         .header-actions {
@@ -139,7 +141,7 @@
         .auth-links a {
             color: #ffffff;
             font-weight: 700;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
             transition: color 0.2s;
         }
 
@@ -167,7 +169,7 @@
             padding: 12px 0;
         }
 
-        .nav-item > a {
+        .nav-item>a {
             color: #0f2b48;
             font-weight: 700;
             font-size: 14px;
@@ -175,16 +177,16 @@
             padding: 8px 16px;
             border-radius: 6px;
             transition: all 0.2s;
-            text-shadow: 0 1px 2px rgba(255,255,255,0.8);
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
             display: flex;
             align-items: center;
             gap: 6px;
         }
 
-        .nav-item:hover > a {
+        .nav-item:hover>a {
             color: #000;
             background-color: rgba(255, 255, 255, 0.85);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
 
         /* Khung Menu Xổ Xuống (Dropdown) */
@@ -196,7 +198,7 @@
             background-color: #ffffff;
             min-width: 240px;
             border-radius: 10px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
             padding: 10px 0;
             opacity: 0;
             visibility: hidden;
@@ -260,7 +262,7 @@
             max-width: 650px;
             border-radius: 25px;
             overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
             background-color: rgba(255, 255, 255, 0.95);
             border: 2px solid rgba(255, 255, 255, 0.8);
         }
@@ -290,7 +292,7 @@
 
         /* --- CONTAINER BÊN DƯỚI BANNER --- */
         .main-container {
-            max-width: 1000px;
+            max-width: 1180px;
             margin: 40px auto;
             padding: 0 20px;
         }
@@ -325,7 +327,7 @@
             text-align: center;
             padding: 20px;
             background-color: #fff;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.03);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.03);
             cursor: pointer;
             text-decoration: none;
             transition: transform 0.2s, box-shadow 0.2s;
@@ -340,7 +342,7 @@
 
         .category-card:hover {
             transform: translateY(-5px);
-            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
             border-color: #3182ce;
         }
 
@@ -369,7 +371,7 @@
             justify-content: space-between;
             gap: 10px;
             text-decoration: none;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
             transition: border-color 0.2s, transform 0.2s;
         }
 
@@ -410,14 +412,17 @@
             .hero-section {
                 min-height: 290px;
             }
+
             .top-header {
                 flex-wrap: wrap;
                 gap: 10px;
                 padding: 12px 16px;
             }
+
             .site-title {
                 font-size: 20px;
             }
+
             .header-actions {
                 width: 100%;
                 justify-content: space-between;
@@ -425,28 +430,34 @@
                 gap: 8px;
                 font-size: 13px;
             }
+
             .navbar {
                 flex-direction: column;
                 align-items: stretch;
                 gap: 0;
                 padding: 4px 16px;
             }
+
             .nav-toggle {
                 display: inline-flex;
             }
+
             .navbar .nav-item {
                 display: none;
                 width: 100%;
                 padding: 4px 0;
             }
+
             .navbar.is-open .nav-item {
                 display: block;
             }
-            .navbar .nav-item > a {
+
+            .navbar .nav-item>a {
                 justify-content: space-between;
                 padding: 10px 12px;
                 background: rgba(255, 255, 255, 0.88);
             }
+
             .navbar .dropdown-menu {
                 position: static;
                 transform: none;
@@ -456,13 +467,16 @@
                 margin-top: 4px;
                 min-width: 0;
             }
+
             .search-container {
                 padding: 18px 16px;
             }
+
             .search-box {
                 width: 100%;
                 max-width: 100%;
             }
+
             .categories-grid,
             .news-grid {
                 grid-template-columns: 1fr;
@@ -485,7 +499,7 @@
             font-weight: bold;
             color: #234e52;
             cursor: pointer;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
             transition: transform 0.2s;
             z-index: 1000;
         }
@@ -518,8 +532,10 @@
         }
     </style>
     <link rel="stylesheet" href="./css/gds-live.css">
-<link rel="stylesheet" href="./css/gds-chat.css">
+    <link rel="stylesheet" href="./css/gds-media.css">
+    <link rel="stylesheet" href="./css/gds-chat.css">
 </head>
+
 <body>
 
     <!-- KHU VỰC HERO BANNER PHỦ TRÀN header & taskbar -->
@@ -540,19 +556,21 @@
                     <h1 class="site-title" data-i18n="title" style="margin:0">GÓC DÂN SINH</h1>
                 </a>
                 <div class="header-actions">
-                    <select class="lang-select" id="languageSelect" aria-label="Chọn ngôn ngữ" onchange="changeLanguage()">
+                    <select class="lang-select" id="languageSelect" aria-label="Chọn ngôn ngữ" translate="no">
                         <option value="vi">Tiếng Việt</option>
-                        <option value="en">English (một phần)</option>
+                        <option value="en">English</option>
                     </select>
                     <div class="auth-links">
-                        <a href="bat-dau.html" style="font-weight:800">BẮT ĐẦU TRA CỨU</a> | <a href="login.html" data-i18n="login">Đăng nhập</a> | <a href="register.html" data-i18n="register">Đăng ký</a>
+                        <a href="bat-dau.html" style="font-weight:800">BẮT ĐẦU TRA CỨU</a> | <a href="login.html"
+                            data-i18n="login">Đăng nhập</a> | <a href="register.html" data-i18n="register">Đăng ký</a>
                     </div>
                 </div>
             </header>
 
             <!-- 2. NAVBAR VỚI DROPDOWN MENU NÂNG CẤP -->
             <nav class="navbar" aria-label="Điều hướng chính">
-                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng" onclick="toggleMobileNav(this)">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng"
+                    onclick="toggleMobileNav(this)">
                     <i class="fa-solid fa-bars"></i> Menu
                 </button>
                 <div class="nav-item">
@@ -561,7 +579,8 @@
 
                 <!-- MỤC 1: GIỚI THIỆU -->
                 <div class="nav-item">
-                    <a href="gioi-thieu.html" data-i18n="nav_about">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="gioi-thieu.html" data-i18n="nav_about">GIỚI THIỆU <i class="fa-solid fa-chevron-down"
+                            style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="gioi-thieu.html">
                             <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
@@ -571,7 +590,8 @@
 
                 <!-- MỤC 2: THÔNG TIN DÂN SINH -->
                 <div class="nav-item">
-                    <a href="bat-dau.html" data-i18n="nav_info">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="bat-dau.html" data-i18n="nav_info">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down"
+                            style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="phap-luat-quyen-loi.html">
                             <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
@@ -587,7 +607,8 @@
 
                 <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
                 <div class="nav-item">
-                    <a href="phan-hoi.html" data-i18n="nav_feedback">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="phan-hoi.html" data-i18n="nav_feedback">PHẢN HỒI - GÓP Ý <i
+                            class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="phan-hoi.html#gui">
                             <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
@@ -600,7 +621,8 @@
 
                 <!-- MỤC 4: HỖ TRỢ -->
                 <div class="nav-item">
-                    <a href="ho-tro.html" data-i18n="nav_support">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+                    <a href="ho-tro.html" data-i18n="nav_support">HỖ TRỢ <i class="fa-solid fa-chevron-down"
+                            style="font-size: 10px;"></i></a>
                     <div class="dropdown-menu">
                         <a href="dieu-khoan-su-dung.html">
                             <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
@@ -618,8 +640,10 @@
             <!-- 3. SEARCH BAR -->
             <div class="search-container">
                 <div class="search-box">
-                    <input type="text" id="searchInput" aria-label="Tìm kiếm thông tin dân sinh" placeholder="Nhập từ khóa tìm kiếm...">
-                    <button type="button" aria-label="Tìm kiếm" onclick="handleSearch()"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    <input type="text" id="searchInput" aria-label="Tìm kiếm thông tin dân sinh"
+                        placeholder="Nhập từ khóa tìm kiếm...">
+                    <button type="button" aria-label="Tìm kiếm" onclick="handleSearch()"><i
+                            class="fa-solid fa-magnifying-glass"></i></button>
                 </div>
             </div>
         </div>
@@ -630,29 +654,156 @@
 
         <!-- 4. HẠNG MỤC TRA CỨU -->
         <h2 class="section-title" data-i18n="categories_title">HẠNG MỤC TRA CỨU</h2>
-        <div class="categories-grid">
-            <a class="category-card" href="phap-luat-quyen-loi.html">
-                <span data-i18n="cat_2">Pháp luật & quyền lợi</span>
-                <small>Quyền lợi lao động, bảo hiểm, đất đai — có trích dẫn văn bản</small>
+        <p class="gds-section-subtitle">Chọn chuyên mục để tra cứu quy định pháp luật, thủ tục hành chính và cảnh báo
+            phòng tránh lừa đảo kèm nguồn đối chiếu.</p>
+        <div class="categories-grid gds-home-cat-grid">
+            <a class="category-card gds-cat-visual" href="phap-luat-quyen-loi.html">
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/domain-legal.jpg" width="960" height="540"
+                        decoding="async" alt="Chuyên viên pháp luật tư vấn cho người dân tại Việt Nam">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-cat-body">
+                    <span class="gds-cat-eyebrow">Pháp lý &amp; An sinh</span>
+                    <span class="gds-cat-title" data-i18n="cat_2">Pháp luật &amp; quyền lợi</span>
+                    <small>Quyền lợi lao động, bảo hiểm, đất đai, thuế phí — có trích dẫn văn bản gốc</small>
+                    <span class="gds-cat-cta">Khám phá chuyên mục →</span>
+                </div>
             </a>
-            <a class="category-card" href="thu-tuc-hanh-chinh.html">
-                <span data-i18n="cat_1">Thủ tục hành chính</span>
-                <small>Giấy tờ cần chuẩn bị, nơi nộp, lệ phí và thời hạn giải quyết</small>
+            <a class="category-card gds-cat-visual" href="thu-tuc-hanh-chinh.html">
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/domain-admin.jpg" width="960" height="540"
+                        decoding="async" alt="Cán bộ hướng dẫn công dân làm thủ tục tại bộ phận một cửa hiện đại">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-cat-body">
+                    <span class="gds-cat-eyebrow is-admin">Hành chính công</span>
+                    <span class="gds-cat-title" data-i18n="cat_1">Thủ tục hành chính</span>
+                    <small>Giấy tờ cần chuẩn bị, nơi nộp, lệ phí và thời hạn giải quyết theo địa phương</small>
+                    <span class="gds-cat-cta">Tra cứu thủ tục →</span>
+                </div>
             </a>
-            <a class="category-card" href="canh-bao-lua-dao.html">
-                <span data-i18n="cat_3">Cảnh báo lừa đảo</span>
-                <small>Thủ đoạn mới và cách xử lý khi đã lỡ chuyển tiền</small>
+            <a class="category-card gds-cat-visual" href="canh-bao-lua-dao.html">
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/domain-scam.jpg" width="960" height="540"
+                        decoding="async"
+                        alt="Minh họa khiên bảo vệ an ninh mạng trên điện thoại trước cảnh báo giả mạo">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-cat-body">
+                    <span class="gds-cat-eyebrow is-scam">Phòng tránh rủi ro</span>
+                    <span class="gds-cat-title" data-i18n="cat_3">Cảnh báo lừa đảo</span>
+                    <small>Thủ đoạn giả danh, link giả, đánh cắp OTP và cách xử lý khẩn cấp</small>
+                    <span class="gds-cat-cta">Xem cảnh báo →</span>
+                </div>
             </a>
         </div>
 
         <!-- 5. VĂN BẢN & CẢNH BÁO MỚI CẬP NHẬT (NGUỒN THẬT) -->
         <h2 class="section-title" data-i18n="news_title">VĂN BẢN MỚI CẬP NHẬT</h2>
-        <div class="news-grid" id="latestDocsGrid">
-            <a class="news-card" href="thu-vien.html">
+        <p class="gds-section-subtitle">Danh mục văn bản từ thư viện tham khảo; mỗi thẻ đi kèm hình ảnh minh họa theo
+            chủ đề (không phải ảnh bìa văn bản pháp lý).</p>
+        <div class="news-grid gds-docs-grid" id="latestDocsGrid">
+            <a class="news-card gds-doc-visual" href="thu-vien.html">
                 <div class="news-title">Đang tải danh mục văn bản từ thư viện...</div>
-                <div class="news-date">Xem toàn bộ thư viện →</div>
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/placeholder-default.jpg" width="960" height="540"
+                        loading="lazy" alt="Ảnh minh họa mặc định Góc Dân Sinh">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-doc-source">Đang kết nối danh mục thư viện...</div>
+                <div class="gds-doc-link">Xem toàn bộ thư viện →</div>
             </a>
         </div>
+
+        <!-- 6. NỘI DUNG NỔI BẬT -->
+        <h2 class="section-title" data-i18n="featured_title">NỘI DUNG NỔI BẬT</h2>
+        <p class="gds-section-subtitle">Các nhóm hướng dẫn thiết thực được người dân quan tâm nhất hiện nay.</p>
+        <div class="gds-featured-grid">
+            <a class="gds-featured-card" href="phap-luat-quyen-loi.html">
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/legal-an-ninh.jpg" width="960" height="540"
+                        loading="lazy" decoding="async" alt="Tuyến phố Việt Nam văn minh, an toàn và trật tự ban ngày">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-featured-body">
+                    <span class="gds-cat-eyebrow">Cập nhật pháp lý</span>
+                    <strong>An ninh, trật tự và đời sống công dân</strong>
+                    <span>Tổng hợp các luật sửa đổi liên quan cư trú, căn cước và xuất nhập cảnh.</span>
+                </div>
+            </a>
+            <a class="gds-featured-card" href="thu-tuc-hanh-chinh.html">
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/admin-giao-thong.jpg" width="960" height="540"
+                        loading="lazy" decoding="async" alt="Giao thông đô thị Việt Nam hiện đại và trật tự">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-featured-body">
+                    <span class="gds-cat-eyebrow is-admin">Thủ tục phổ biến</span>
+                    <strong>Giao thông, phương tiện và người lái</strong>
+                    <span>Tra cứu quy định phương tiện, giấy phép lái xe và thủ tục liên quan.</span>
+                </div>
+            </a>
+            <a class="gds-featured-card" href="canh-bao-lua-dao.html">
+                <figure class="gds-media-frame">
+                    <img class="gds-media-img" src="./assets/media/scam-otp.svg" width="960" height="540" loading="lazy"
+                        decoding="async" alt="Minh họa bảo vệ mã OTP và tài khoản cá nhân">
+                    <span class="gds-media-badge">Ảnh minh họa</span>
+                </figure>
+                <div class="gds-featured-body">
+                    <span class="gds-cat-eyebrow is-scam">Cảnh báo khẩn</span>
+                    <strong>Bảo vệ mã OTP và tài khoản ngân hàng</strong>
+                    <span>Dấu hiệu nhận diện đường dẫn giả, cuộc gọi mạo danh và cách xử lý ngay.</span>
+                </div>
+            </a>
+        </div>
+
+        <!-- 7. CHỦ ĐỀ TRA CỨU PHỔ BIẾN -->
+        <h2 class="section-title" data-i18n="popular_title">CHỦ ĐỀ TRA CỨU PHỔ BIẾN</h2>
+        <p class="gds-section-subtitle">Bấm vào chủ đề bạn cần để mở nhanh kho văn bản và tài liệu tham khảo liên quan.
+        </p>
+        <div class="gds-topic-media-grid" style="margin-bottom:36px">
+            <a class="gds-topic-media-card" href="thu-vien.html?q=th%E1%BA%A5t%20nghi%E1%BB%87p">
+                <figure class="gds-media-frame"><img class="gds-media-img" src="./assets/media/legal-bhtn.svg"
+                        width="960" height="540" loading="lazy" alt="Minh họa bảo hiểm thất nghiệp"></figure>
+                <div class="gds-topic-media-body"><strong>Bảo hiểm thất nghiệp</strong><span>Điều kiện hưởng &amp; hồ sơ
+                        nộp</span></div>
+            </a>
+            <a class="gds-topic-media-card" href="thu-vien.html?q=%C4%91%E1%BA%A5t%20%C4%91ai">
+                <figure class="gds-media-frame"><img class="gds-media-img" src="./assets/media/legal-dat-dai.svg"
+                        width="960" height="540" loading="lazy" alt="Minh họa đất đai và nhà ở"></figure>
+                <div class="gds-topic-media-body"><strong>Đất đai &amp; nhà ở</strong><span>Quyền sử dụng đất, cấp
+                        sổ</span></div>
+            </a>
+            <a class="gds-topic-media-card" href="thu-vien.html?q=c%C3%B4ng%20d%C3%A2n%20s%E1%BB%91">
+                <figure class="gds-media-frame"><img class="gds-media-img" src="./assets/media/admin-cccd-vneid.svg"
+                        width="960" height="540" loading="lazy" alt="Minh họa căn cước và định danh điện tử"></figure>
+                <div class="gds-topic-media-body"><strong>Căn cước &amp; VNeID</strong><span>Định danh điện tử, công dân
+                        số</span></div>
+            </a>
+            <a class="gds-topic-media-card" href="thu-vien.html?q=xu%E1%BA%A5t%20nh%E1%BA%ADp%20c%E1%BA%A3nh">
+                <figure class="gds-media-frame"><img class="gds-media-img" src="./assets/media/admin-ho-chieu.svg"
+                        width="960" height="540" loading="lazy" alt="Minh họa hộ chiếu và xuất nhập cảnh"></figure>
+                <div class="gds-topic-media-body"><strong>Hộ chiếu &amp; xuất nhập cảnh</strong><span>Cấp mới, gia hạn,
+                        giấy thông hành</span></div>
+            </a>
+            <a class="gds-topic-media-card" href="thu-vien.html?q=c%C6%B0%20tr%C3%BA">
+                <figure class="gds-media-frame"><img class="gds-media-img" src="./assets/media/admin-cu-tru.svg"
+                        width="960" height="540" loading="lazy" alt="Minh họa đăng ký cư trú"></figure>
+                <div class="gds-topic-media-body"><strong>Đăng ký cư trú</strong><span>Thường trú, tạm trú, lưu
+                        trú</span></div>
+            </a>
+            <a class="gds-topic-media-card" href="canh-bao-lua-dao.html">
+                <figure class="gds-media-frame"><img class="gds-media-img" src="./assets/media/scam-gia-danh.svg"
+                        width="960" height="540" loading="lazy" alt="Minh họa cảnh báo giả danh cơ quan chức năng">
+                </figure>
+                <div class="gds-topic-media-body"><strong>Phòng chống giả danh</strong><span>Nhận diện cuộc gọi, tin
+                        nhắn giả</span></div>
+            </a>
+        </div>
+        <p class="gds-media-note">Lưu ý: Hình ảnh minh họa trên website chỉ phục vụ trực quan hóa nội dung tuyên truyền
+            và tra cứu, không phải ảnh chụp sự kiện cụ thể, không thay thế ảnh bìa tài liệu gốc hay bằng chứng pháp lý.
+        </p>
 
     </div>
     <!-- 6. FOOTER -->
@@ -666,52 +817,7 @@
 
     <!-- JAVASCRIPT ĐỔI NGÔN NGỮ (VI/EN) -->
     <script>
-        const translations = {
-            vi: {
-                title: "GÓC DÂN SINH",
-                login: "Đăng nhập",
-                register: "Đăng ký",
-                nav_about: "GIỚI THIỆU",
-                nav_info: "THÔNG TIN DÂN SINH",
-                nav_feedback: "PHẢN HỒI - GÓP Ý",
-                nav_support: "HỖ TRỢ",
-                search_placeholder: "Tìm kiếm thông tin, quy định, cảnh báo... (Tích hợp AI)",
-                categories_title: "HẠNG MỤC TRA CỨU",
-                cat_1: "Thủ tục hành chính",
-                cat_2: "Pháp luật & quyền lợi",
-                cat_3: "Cảnh báo lừa đảo",
-                news_title: "TIN TỨC MỚI NHẤT"
-            },
-            en: {
-                title: "CIVIC CORNER",
-                login: "Login",
-                register: "Register",
-                nav_about: "ABOUT US",
-                nav_info: "CIVIC INFORMATION",
-                nav_feedback: "FEEDBACK",
-                nav_support: "SUPPORT",
-                search_placeholder: "Search information, regulations, alerts... (AI Integrated)",
-                categories_title: "LOOKUP CATEGORIES",
-                cat_1: "Administrative Procedures",
-                cat_2: "Law & Rights",
-                cat_3: "Scam Warnings",
-                news_title: "LATEST NEWS"
-            }
-        };
 
-        function changeLanguage() {
-            const lang = document.getElementById("languageSelect").value;
-            const elements = document.querySelectorAll("[data-i18n]");
-
-            elements.forEach(el => {
-                const key = el.getAttribute("data-i18n");
-                if (translations[lang][key]) {
-                    el.textContent = translations[lang][key];
-                }
-            });
-
-            document.getElementById("searchInput").placeholder = translations[lang].search_placeholder;
-        }
 
         function handleSearch() {
             const el = document.getElementById("searchInput");
@@ -734,17 +840,28 @@
                     if (items.length === 0) {
                         grid.replaceChildren();
                         const empty = document.createElement('a');
-                        empty.className = 'news-card';
+                        empty.className = 'news-card gds-doc-visual';
                         empty.href = 'thu-vien.html';
-                        empty.textContent = 'Chưa có văn bản trong thư viện. Xem toàn bộ thư viện →';
+                        const t = document.createElement('div');
+                        t.className = 'news-title';
+                        t.textContent = 'Chưa có văn bản trong thư viện';
+                        empty.appendChild(t);
+                        if (window.GDSMedia) {
+                            empty.appendChild(window.GDSMedia.createMediaFigure(window.GDSMedia.resolve({}, {})));
+                        }
+                        const link = document.createElement('div');
+                        link.className = 'gds-doc-link';
+                        link.textContent = 'Xem toàn bộ thư viện →';
+                        empty.appendChild(link);
                         grid.appendChild(empty);
                         return;
                     }
                     const sorted = items.slice(0, 6);
+                    const usedMedia = new Set();
                     grid.replaceChildren();
                     sorted.forEach(item => {
                         const a = document.createElement('a');
-                        a.className = 'news-card';
+                        a.className = 'news-card gds-doc-visual';
                         const rawUrl = String(item.sourceUrl || item.url || '');
                         if (/^https:\/\//i.test(rawUrl)) {
                             a.href = rawUrl;
@@ -757,15 +874,40 @@
                         } else {
                             a.href = 'thu-vien.html';
                         }
+                        // 1. Tiêu đề văn bản
                         const title = document.createElement('div');
                         title.className = 'news-title';
                         title.textContent = item.title || item.documentCode || 'Văn bản chính thức';
-                        const date = document.createElement('div');
-                        date.className = 'news-date';
-                        const sourceLabel = item.sourceName || (/CÔNG BÁO/i.test(String(item.excerpt || '')) ? 'Công báo Chính phủ (Văn phòng Chính phủ)' : 'Nguồn cơ quan nhà nước');
-                        date.textContent = 'Nguồn: ' + sourceLabel + (item.topic ? ' · ' + item.topic : '') + ' ↗';
+                        title.title = title.textContent;
                         a.appendChild(title);
-                        a.appendChild(date);
+
+                        // 2. Hình ảnh minh họa đặt bên dưới tiêu đề (không lặp ảnh trong cùng khu vực)
+                        if (window.GDSMedia) {
+                            const media = window.GDSMedia.resolve(item, { usedSet: usedMedia });
+                            a.appendChild(window.GDSMedia.createMediaFigure(media));
+                        }
+
+                        // 3. Thông tin nguồn hoặc danh mục
+                        const metaWrap = document.createElement('div');
+                        metaWrap.className = 'gds-doc-source';
+                        if (item.topic) {
+                            const pill = document.createElement('span');
+                            pill.className = 'gds-doc-topic-pill';
+                            pill.textContent = item.topic;
+                            metaWrap.appendChild(pill);
+                        }
+                        const sourceLabel = item.sourceName || (/CÔNG BÁO/i.test(String(item.excerpt || '')) ? 'Công báo Chính phủ (Văn phòng Chính phủ)' : 'Nguồn cơ quan nhà nước');
+                        const srcText = document.createElement('span');
+                        srcText.textContent = 'Nguồn: ' + sourceLabel;
+                        metaWrap.appendChild(srcText);
+                        a.appendChild(metaWrap);
+
+                        // 4. Liên kết xem chi tiết
+                        const detail = document.createElement('div');
+                        detail.className = 'gds-doc-link';
+                        detail.textContent = 'Xem chi tiết ↗';
+                        a.appendChild(detail);
+
                         grid.appendChild(a);
                     });
                 })
@@ -773,18 +915,19 @@
                     console.warn('loadLatestDocs:', err);
                     grid.replaceChildren();
                     const fallback = document.createElement('a');
-                    fallback.className = 'news-card';
+                    fallback.className = 'news-card gds-doc-visual';
                     fallback.href = 'thu-vien.html';
                     fallback.textContent = 'Chưa tải được danh mục. Xem toàn bộ thư viện →';
                     grid.appendChild(fallback);
                 });
         })();
     </script>
+    <script src="./js/gds-media.js"></script>
     <script defer src="./js/gds-live.js"></script>
-<script defer src="./js/gds-home-search.js"></script>
+    <script defer src="./js/gds-home-search.js"></script>
     <script defer src="./js/gds-auth.js"></script>
-<script defer src="./js/gds-chat.js"></script>
-<!-- DEMO disabled: <script src="/js/gds-demo-home.js"></script> -->
+    <script defer src="./js/gds-chat.js"></script>
+    <!-- DEMO disabled: <script src="/js/gds-demo-home.js"></script> -->
 </body>
-</html>
 
+</html>

@@ -111,10 +111,14 @@
     const list = el('div','gds-lib-results');
     const show = rows => {
       list.replaceChildren();
+      const usedRefMedia = new Set();
       rows.slice(0,24).forEach(x => {
         const card = el('article','gds-lib-item');
-        card.append(el('h4','',String(x.title||'PDF tham kh\u1ea3o')),
-          el('p','gds-muted',String(x.topic||'')+' · '+(x.origin==='official_rss'?'Nguồn Công báo, chưa xác minh hiệu lực':'Chưa kiểm duyệt – PDF tham khảo')));
+        card.append(el('h4','',String(x.title||'PDF tham kh\u1ea3o')));
+        if (window.GDSMedia) {
+          card.append(window.GDSMedia.createMediaFigure(window.GDSMedia.resolve(x, { usedSet: usedRefMedia })));
+        }
+        card.append(el('p','gds-muted',String(x.topic||'')+' · '+(x.origin==='official_rss'?'Nguồn Công báo, chưa xác minh hiệu lực':'Chưa kiểm duyệt – PDF tham khảo')));
         const a = el('a','', x.origin==='official_rss'&&!x.localPdfUrl?'Mở nguồn trên Công báo ↗':'Mở PDF tham khảo ↗');
         a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
         card.append(a); list.append(card);
@@ -139,6 +143,7 @@
         : 'Chưa có bài hướng dẫn được phê duyệt trong nhóm này; văn bản gốc vẫn có thể tra cứu bên trên.')));
       return;
     }
+    const usedMedia = new Set();
     items.forEach(item => {
       const button = el('button', 'gds-item');
       button.type = 'button';
@@ -147,10 +152,15 @@
         const category = el('span','gds-scam-topic',topic.label + (topic.sublabel ? ' · ' + topic.sublabel : ''));
         button.append(category);
       }
+      button.append(el('strong', '', item.title));
+      if (window.GDSMedia) {
+        const mediaItem = { ...item, domain: item.domain || currentDomain || '' };
+        button.append(window.GDSMedia.createMediaFigure(window.GDSMedia.resolve(mediaItem, { usedSet: usedMedia })));
+      }
       const summary = /^Bản nháp MVP:/i.test(String(item.summary || '').trim())
         ? 'Bấm Xem chi tiết để đọc đầy đủ dấu hiệu và cách xử lý.'
         : (item.summary || 'Nội dung cảnh báo đã công bố');
-      button.append(el('strong', '', item.title), el('span', '', summary));
+      button.append(el('span', '', summary));
       button.append(el('span','gds-read-detail','Xem chi tiết bài viết và nguồn ↗'));
       button.setAttribute('aria-label', 'Xem chi tiết: ' + item.title);
       button.addEventListener('click', () => viewDetail(item.businessCode, item.kind));
@@ -292,6 +302,17 @@
         box.append(el('p','gds-detail-category','Nhóm: '+topic.label+(topic.sublabel?' / '+topic.sublabel:'')));
       }
       box.append(el('h2','',data.title));
+      if (window.GDSMedia) {
+        const detailMedia = window.GDSMedia.resolve({
+          ...data,
+          domain: data.domain || currentDomain || '',
+        });
+        const fig = window.GDSMedia.createMediaFigure(detailMedia, { className: 'gds-detail-media' });
+        fig.style.margin = '10px 0 14px';
+        box.append(fig);
+        const creditText = detailMedia.caption || (detailMedia.isIllustration ? 'Hình ảnh minh họa — không thay thế tài liệu gốc.' : detailMedia.credit);
+        if (creditText) box.append(el('p', 'gds-muted', creditText));
+      }
       const validity = data.validity && typeof data.validity === 'object' ? data.validity : { status: 'con_hieu_luc', label: 'Còn hiệu lực', notice: null, relatedDocuments: [] };
       const valBadge = el('p', 'gds-validity-badge', 'Trạng thái hiệu lực: ' + (validity.label || 'Còn hiệu lực'));
       valBadge.style.cssText = 'display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;margin:6px 0;background:' + (validity.status === 'het_hieu_luc' ? '#fee2e2;color:#b91c1c' : validity.status === 'het_hieu_luc_mot_phan' ? '#fef3c7;color:#92400e' : '#dcfce7;color:#166534');

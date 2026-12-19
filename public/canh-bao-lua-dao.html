@@ -901,6 +901,7 @@
         }
     </style>
     <link rel="stylesheet" href="./css/gds-live.css">
+    <link rel="stylesheet" href="./css/gds-media.css">
     <link rel="stylesheet" href="./css/gds-scam-categories.css">
 <link rel="stylesheet" href="./css/gds-chat.css">
 </head>
@@ -1062,6 +1063,12 @@
             </div>
         </div>
 
+        <section class="gds-topic-media-section" aria-label="Nhận diện hình thức lừa đảo phổ biến">
+            <h2>Nhận diện hình thức lừa đảo phổ biến</h2>
+            <p>Hình ảnh minh họa tuyên truyền và phòng tránh — không phải hình ảnh của một sự kiện cụ thể. Bấm vào từng hình thức để lọc cảnh báo.</p>
+            <div id="scamTopicGallery"></div>
+        </section>
+
         <!-- CATEGORIES: concepts for browsing, not published warning articles -->
         <section class="gds-scam-catalog" aria-labelledby="scamCategoryHeading">
             <div class="section-header">
@@ -1165,6 +1172,7 @@
             if (el && !el.value.trim()) el.focus();
         }
     </script>
+    <script src="./js/gds-media.js"></script>
     <script defer src="./js/gds-live.js"></script>
 <script defer src="./js/gds-chat.js"></script>
 <script defer src="./js/gds-scam-references.js"></script>

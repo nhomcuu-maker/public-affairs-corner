@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Minh họa căn cước và định danh điện tử">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8f2fc"/>
+      <stop offset="100%" stop-color="#d1e4fa"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+    
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="88" cy="480" r="170" fill="#ffffff" fill-opacity="0.18"/>
+  <circle cx="910" cy="70" r="130" fill="#0284c7" fill-opacity="0.10"/>
+  
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#7dd3fc" fill-opacity="0.3"/>
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#1e3a8a" fill-opacity="0.16"/>
+      <g filter="url(#softShadow)" transform="translate(480,270)">
+        <rect x="-112" y="-190" width="224" height="380" rx="34" fill="#0f172a"/>
+        <rect x="-98" y="-170" width="196" height="340" rx="22" fill="#f8fafc"/>
+        <rect x="-42" y="-160" width="84" height="12" rx="6" fill="#cbd5e1"/>
+        <circle cx="0" cy="-76" r="44" fill="#dbeafe"/>
+        <circle cx="0" cy="-86" r="18" fill="#1d4ed8"/>
+        <path d="M-28 -50 C-26 -68 -12 -72 0 -72 C12 -72 26 -68 28 -50 Z" fill="#1d4ed8"/>
+        <rect x="-72" y="-14" width="144" height="14" rx="7" fill="#1e3a8a"/>
+        <rect x="-56" y="14" width="112" height="10" rx="5" fill="#94a3b8"/>
+        <rect x="-64" y="42" width="128" height="62" rx="14" fill="#e0f2fe"/>
+        <circle cx="-30" cy="73" r="16" fill="#10b981"/>
+        <path d="M-38 73 L-32 79 L-22 67" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <rect x="-4" y="61" width="54" height="9" rx="4.5" fill="#0284c7"/>
+        <rect x="-4" y="77" width="38" height="9" rx="4.5" fill="#7dd3fc"/>
+      </g>
+      <g filter="url(#softShadow)" transform="translate(245,250)">
+        <rect x="-96" y="-58" width="192" height="116" rx="16" fill="#ffffff"/>
+        <rect x="-74" y="-32" width="46" height="62" rx="10" fill="#dbeafe"/>
+        <rect x="-14" y="-26" width="84" height="12" rx="6" fill="#2563eb"/>
+        <rect x="-14" y="-2" width="66" height="10" rx="5" fill="#cbd5e1"/>
+        <rect x="-14" y="18" width="50" height="10" rx="5" fill="#cbd5e1"/>
+      </g>
+      <g filter="url(#softShadow)" transform="translate(720,230)">
+        <circle cx="0" cy="0" r="54" fill="#0284c7"/>
+        <path d="M-20 0 A20 20 0 1 1 20 0 A20 20 0 1 1 -20 0" stroke="#fff" stroke-width="4" fill="none" stroke-dasharray="6 6"/>
+        <path d="M-12 -2 L-3 7 L14 -12" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+    
+</svg>

@@ -1,0 +1,574 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-19T03:39:40.542Z",
+  "notice": "Tài nguyên ảnh minh họa dùng chung cho giao diện Góc Dân Sinh. Không dùng ảnh minh họa làm bằng chứng pháp lý, không thay thế tài liệu gốc hoặc PDF kiểm duyệt.",
+  "defaults": {
+    "placeholder": "./assets/media/placeholder-default.jpg",
+    "domains": {
+      "LEGAL": "./assets/media/domain-legal.jpg",
+      "ADMIN": "./assets/media/domain-admin.jpg",
+      "SCAM": "./assets/media/domain-scam.jpg"
+    }
+  },
+  "assets": [
+    {
+      "id": "domain-legal",
+      "src": "./assets/media/domain-legal.jpg",
+      "kind": "photo",
+      "domain": "LEGAL",
+      "category": "Pháp luật & quyền lợi",
+      "title": "Tư vấn pháp luật và quyền lợi công dân",
+      "alt": "Chuyên viên pháp luật tư vấn cho người dân tại văn phòng sáng sủa ở Việt Nam",
+      "credit": "Ảnh minh họa biên tập — Góc Dân Sinh",
+      "license": "Tài sản nội bộ dự án (AI editorial)",
+      "keywords": [
+        "phap luat",
+        "quyen loi",
+        "tu van",
+        "luat",
+        "nghi dinh",
+        "thong tu",
+        "to tung"
+      ]
+    },
+    {
+      "id": "domain-admin",
+      "src": "./assets/media/domain-admin.jpg",
+      "kind": "photo",
+      "domain": "ADMIN",
+      "category": "Thủ tục hành chính",
+      "title": "Trung tâm phục vụ hành chính công",
+      "alt": "Cán bộ hướng dẫn người dân làm thủ tục tại bộ phận một cửa hiện đại ở Việt Nam",
+      "credit": "Ảnh minh họa biên tập — Góc Dân Sinh",
+      "license": "Tài sản nội bộ dự án (AI editorial)",
+      "keywords": [
+        "thu tuc hanh chinh",
+        "mot cua",
+        "ho so",
+        "hanh chinh",
+        "co quan nha nuoc"
+      ]
+    },
+    {
+      "id": "domain-scam",
+      "src": "./assets/media/domain-scam.jpg",
+      "kind": "photo",
+      "domain": "SCAM",
+      "category": "Cảnh báo lừa đảo",
+      "title": "Bảo mật an ninh mạng và cảnh báo lừa đảo",
+      "alt": "Minh họa khiên bảo vệ trên điện thoại trước các cảnh báo đường dẫn giả mạo",
+      "credit": "Ảnh minh họa biên tập — Góc Dân Sinh",
+      "license": "Tài sản nội bộ dự án (AI editorial)",
+      "keywords": [
+        "canh bao lua dao",
+        "an ninh mang",
+        "bao mat",
+        "general",
+        "lua dao"
+      ]
+    },
+    {
+      "id": "legal-an-ninh",
+      "src": "./assets/media/legal-an-ninh.jpg",
+      "kind": "photo",
+      "domain": "LEGAL",
+      "category": "An ninh và trật tự",
+      "title": "An ninh và trật tự đô thị Việt Nam",
+      "alt": "Tuyến phố Việt Nam văn minh, an toàn và trật tự ban ngày",
+      "credit": "Ảnh minh họa biên tập — Góc Dân Sinh",
+      "license": "Tài sản nội bộ dự án (AI editorial)",
+      "keywords": [
+        "an ninh",
+        "trat tu",
+        "118/2025",
+        "cong an",
+        "bao ve",
+        "cu dan",
+        "an toan xa hoi"
+      ]
+    },
+    {
+      "id": "admin-giao-thong",
+      "src": "./assets/media/admin-giao-thong.jpg",
+      "kind": "photo",
+      "domain": "ADMIN",
+      "category": "Giao thông và phương tiện",
+      "title": "Giao thông đô thị và người lái xe an toàn",
+      "alt": "Đường phố đô thị Việt Nam hiện đại với các làn xe di chuyển trật tự",
+      "credit": "Ảnh minh họa biên tập — Góc Dân Sinh",
+      "license": "Tài sản nội bộ dự án (AI editorial)",
+      "keywords": [
+        "giao thong",
+        "phuong tien",
+        "nguoi lai",
+        "hang hai",
+        "cang bien",
+        "thuyen vien",
+        "duong bo",
+        "xe may",
+        "o to",
+        "bang lai"
+      ]
+    },
+    {
+      "id": "placeholder-default",
+      "src": "./assets/media/placeholder-default.jpg",
+      "kind": "illustration",
+      "domain": "ALL",
+      "category": "Mặc định hệ thống",
+      "title": "Ảnh mặc định Góc Dân Sinh",
+      "alt": "Minh họa cổng thông tin dân sinh cộng đồng Góc Dân Sinh",
+      "credit": "Tài sản thương hiệu Góc Dân Sinh",
+      "license": "Tài sản nội bộ dự án (AI editorial)",
+      "keywords": []
+    },
+    {
+      "id": "legal-bhxh",
+      "src": "./assets/media/legal-bhxh.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Bảo hiểm xã hội",
+      "title": "Minh họa an sinh và bảo hiểm xã hội",
+      "alt": "Minh họa chế độ bảo hiểm xã hội và an sinh dài hạn",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "bhxh",
+        "bao hiem xa hoi",
+        "huu tri",
+        "luong huu",
+        "tuat",
+        "thai san",
+        "an sinh"
+      ]
+    },
+    {
+      "id": "legal-bhtn",
+      "src": "./assets/media/legal-bhtn.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Bảo hiểm thất nghiệp",
+      "title": "Minh họa bảo hiểm thất nghiệp và chuyển đổi nghề nghiệp",
+      "alt": "Minh họa trợ cấp thất nghiệp và hỗ trợ tìm việc làm mới",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "bhtn",
+        "that nghiep",
+        "tro cap that nghiep",
+        "nghi viec",
+        "chuyen viec",
+        "tu van viec lam"
+      ]
+    },
+    {
+      "id": "legal-bhyt",
+      "src": "./assets/media/legal-bhyt.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Bảo hiểm y tế",
+      "title": "Minh họa bảo hiểm y tế và chăm sóc sức khỏe",
+      "alt": "Minh họa quyền lợi khám chữa bệnh và bảo hiểm y tế",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "bhyt",
+        "bao hiem y te",
+        "y te",
+        "kham chua benh",
+        "suc khoe",
+        "benh vien"
+      ]
+    },
+    {
+      "id": "legal-lao-dong",
+      "src": "./assets/media/legal-lao-dong.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Lao động và việc làm",
+      "title": "Minh họa quyền lợi lao động và việc làm",
+      "alt": "Minh họa quan hệ lao động, hợp đồng và quyền lợi người lao động",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "lao dong",
+        "viec lam",
+        "hop dong lao dong",
+        "tien luong",
+        "nhan su",
+        "bo luat lao dong",
+        "nghi phep",
+        "lam them"
+      ]
+    },
+    {
+      "id": "legal-dat-dai",
+      "src": "./assets/media/legal-dat-dai.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Đất đai và nhà ở",
+      "title": "Minh họa đất đai, nhà ở và quy hoạch đô thị",
+      "alt": "Minh họa quyền sử dụng đất, nhà ở và không gian sống đô thị",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "dat dai",
+        "nha o",
+        "bat dong san",
+        "xay dung",
+        "chung cu",
+        "quy hoach",
+        "gcn",
+        "thu hoi dat",
+        "den bu"
+      ]
+    },
+    {
+      "id": "legal-thue-phi",
+      "src": "./assets/media/legal-thue-phi.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Thuế, phí và lệ phí",
+      "title": "Minh họa tài chính, thuế, phí và lệ phí",
+      "alt": "Minh họa quản lý thuế, phí, lệ phí và kế toán minh bạch",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "thue",
+        "phi",
+        "le phi",
+        "tai chinh",
+        "ke toan",
+        "mien giam",
+        "ngan sach",
+        "hoa don",
+        "tt-btc"
+      ]
+    },
+    {
+      "id": "legal-hon-nhan",
+      "src": "./assets/media/legal-hon-nhan.svg",
+      "kind": "svg",
+      "domain": "LEGAL",
+      "category": "Hôn nhân và gia đình",
+      "title": "Minh họa hôn nhân và gia đình",
+      "alt": "Minh họa quyền và nghĩa vụ trong hôn nhân và gia đình Việt Nam",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "hon nhan",
+        "gia dinh",
+        "ly hon",
+        "quyen nuoi con",
+        "tai san chung",
+        "vo chong",
+        "cap duong"
+      ]
+    },
+    {
+      "id": "admin-cccd-vneid",
+      "src": "./assets/media/admin-cccd-vneid.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Căn cước và định danh điện tử",
+      "title": "Minh họa căn cước và định danh điện tử",
+      "alt": "Minh họa công dân số và định danh điện tử an toàn",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "can cuoc",
+        "cccd",
+        "vneid",
+        "dinh danh dien tu",
+        "cong dan so",
+        "giay to tuy than",
+        "so dinh danh",
+        "chip"
+      ]
+    },
+    {
+      "id": "admin-ho-chieu",
+      "src": "./assets/media/admin-ho-chieu.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Hộ chiếu và xuất nhập cảnh",
+      "title": "Minh họa hộ chiếu và xuất nhập cảnh",
+      "alt": "Minh họa thủ tục hộ chiếu và đi lại quốc tế",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "ho chieu",
+        "passport",
+        "xuat canh",
+        "nhap canh",
+        "xuat nhap canh",
+        "thi thuc",
+        "visa",
+        "giay thong hanh"
+      ]
+    },
+    {
+      "id": "admin-khai-sinh",
+      "src": "./assets/media/admin-khai-sinh.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Đăng ký khai sinh",
+      "title": "Minh họa đăng ký khai sinh và chăm sóc trẻ nhỏ",
+      "alt": "Minh họa thủ tục đăng ký khai sinh và có con nhỏ",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "khai sinh",
+        "co con nho",
+        "tre em",
+        "so sinh",
+        "ho tich",
+        "the bhyt tre em"
+      ]
+    },
+    {
+      "id": "admin-ket-hon",
+      "src": "./assets/media/admin-ket-hon.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Đăng ký kết hôn",
+      "title": "Minh họa thủ tục đăng ký kết hôn",
+      "alt": "Minh họa thủ tục đăng ký kết hôn văn minh",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "ket hon",
+        "dang ky ket hon",
+        "hon nhan",
+        "giay xac nhan doc than"
+      ]
+    },
+    {
+      "id": "admin-cu-tru",
+      "src": "./assets/media/admin-cu-tru.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Đăng ký cư trú",
+      "title": "Minh họa đăng ký cư trú và tạm trú",
+      "alt": "Minh họa thủ tục đăng ký thường trú, tạm trú và lưu trú",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "cu tru",
+        "tam tru",
+        "thuong tru",
+        "luu tru",
+        "tam vang",
+        "dia chi",
+        "nha tro"
+      ]
+    },
+    {
+      "id": "admin-bao-hiem",
+      "src": "./assets/media/admin-bao-hiem.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Thủ tục bảo hiểm",
+      "title": "Minh họa giải quyết thủ tục bảo hiểm",
+      "alt": "Minh họa hồ sơ và dịch vụ giải quyết chế độ bảo hiểm",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "thu tuc bao hiem",
+        "ho so bao hiem",
+        "giai quyet che do",
+        "so bhxh",
+        "tro cap"
+      ]
+    },
+    {
+      "id": "admin-dich-vu-cong",
+      "src": "./assets/media/admin-dich-vu-cong.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Dịch vụ công trực tuyến",
+      "title": "Minh họa dịch vụ công trực tuyến",
+      "alt": "Minh họa nộp hồ sơ hành chính trực tuyến trên cổng dịch vụ công",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "dich vu cong",
+        "truc tuyen",
+        "online",
+        "nop ho so",
+        "dvc",
+        "khieu kien",
+        "tu vong",
+        "dien luc",
+        "qua trinh"
+      ]
+    },
+    {
+      "id": "admin-giao-duc",
+      "src": "./assets/media/admin-giao-duc.svg",
+      "kind": "svg",
+      "domain": "ADMIN",
+      "category": "Giáo dục và đào tạo",
+      "title": "Minh họa giáo dục và đào tạo",
+      "alt": "Minh họa hồ sơ học tập, văn bằng và đào tạo",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "hoc tap",
+        "giao duc",
+        "dao tao",
+        "van bang",
+        "chung chi",
+        "tuyen sinh",
+        "truong hoc",
+        "sinh vien"
+      ]
+    },
+    {
+      "id": "scam-gia-danh",
+      "src": "./assets/media/scam-gia-danh.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Giả danh cơ quan chức năng",
+      "title": "Minh họa cảnh báo giả danh cơ quan chức năng",
+      "alt": "Minh họa tuyên truyền cảnh giác với cuộc gọi giả danh cơ quan chức năng",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "gia danh",
+        "mao danh",
+        "co quan",
+        "cong an",
+        "vien kiem sat",
+        "toa an",
+        "bhxh gia",
+        "impersonation"
+      ]
+    },
+    {
+      "id": "scam-chuyen-khoan",
+      "src": "./assets/media/scam-chuyen-khoan.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Lừa đảo chuyển khoản",
+      "title": "Minh họa cảnh báo lừa đảo chuyển khoản",
+      "alt": "Minh họa cảnh giác trước yêu cầu chuyển tiền đáng ngờ",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "chuyen khoan",
+        "chuyen tien",
+        "ngan hang",
+        "vi dien tu",
+        "dau tu",
+        "banking",
+        "investments",
+        "qr"
+      ]
+    },
+    {
+      "id": "scam-otp",
+      "src": "./assets/media/scam-otp.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Đánh cắp mã OTP",
+      "title": "Minh họa bảo vệ mã OTP",
+      "alt": "Minh họa an ninh mạng và bảo vệ mã xác thực OTP",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "otp",
+        "ma xac thuc",
+        "mat khau",
+        "chiem quyen",
+        "bao mat",
+        "malware",
+        "ung dung doc hai"
+      ]
+    },
+    {
+      "id": "scam-dien-thoai",
+      "src": "./assets/media/scam-dien-thoai.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Lừa đảo qua điện thoại",
+      "title": "Minh họa cảnh báo lừa đảo qua điện thoại",
+      "alt": "Minh họa cảnh giác với cuộc gọi lừa đảo từ số điện thoại lạ",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "dien thoai",
+        "cuoc goi",
+        "so la",
+        "voip",
+        "de doa",
+        "shipper",
+        "giao hang",
+        "parcel"
+      ]
+    },
+    {
+      "id": "scam-link-gia",
+      "src": "./assets/media/scam-link-gia.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Tin nhắn chứa đường dẫn giả mạo",
+      "title": "Minh họa cảnh báo đường dẫn giả mạo phishing",
+      "alt": "Minh họa nhận diện tin nhắn chứa đường dẫn giả mạo",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "phishing",
+        "link gia",
+        "duong dan",
+        "website gia",
+        "tin nhan",
+        "sms",
+        "phat nguoi",
+        "dich vu cong gia"
+      ]
+    },
+    {
+      "id": "scam-tuyen-dung",
+      "src": "./assets/media/scam-tuyen-dung.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Lừa đảo tuyển dụng",
+      "title": "Minh họa cảnh báo lừa đảo tuyển dụng",
+      "alt": "Minh họa kiểm chứng lời mời việc làm trực tuyến đáng ngờ",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "tuyen dung",
+        "viec nhe luong cao",
+        "cong tac vien",
+        "lam nhiem vu",
+        "jobs",
+        "shopping",
+        "don hang gia"
+      ]
+    },
+    {
+      "id": "scam-mang-xa-hoi",
+      "src": "./assets/media/scam-mang-xa-hoi.svg",
+      "kind": "svg",
+      "domain": "SCAM",
+      "category": "Lừa đảo trên mạng xã hội",
+      "title": "Minh họa cảnh báo lừa đảo trên mạng xã hội",
+      "alt": "Minh họa cảnh giác với tài khoản giả mạo trên mạng xã hội",
+      "credit": "Thư viện minh họa Góc Dân Sinh",
+      "license": "Tài sản vector nội bộ dự án (SVG)",
+      "keywords": [
+        "mang xa hoi",
+        "facebook",
+        "zalo",
+        "telegram",
+        "social",
+        "tinh cam",
+        "romance",
+        "trung thuong",
+        "prizes"
+      ]
+    }
+  ]
+}

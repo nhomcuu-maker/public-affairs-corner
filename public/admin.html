@@ -7,6 +7,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
   <link rel="stylesheet" href="./css/gds-admin.css">
+  <link rel="stylesheet" href="./css/gds-media.css">
+  <script src="./js/gds-media.js"></script>
   <script defer src="./js/gds-admin.js"></script>
 </head>
 <body>
@@ -173,6 +175,30 @@
                 </label>
                 <label data-for="LEGAL ADMIN">Văn bản bị ảnh hưởng<select name="targetDocumentId" id="intakeTargetDoc" disabled><option value="">-- Chọn văn bản --</option></select></label>
                 <label data-for="LEGAL ADMIN">Ghi chú quan hệ<input name="relationNote" maxlength="500"></label>
+
+                <fieldset class="span-full gds-admin-media-box" id="intakeMediaBox">
+                  <legend>Hình ảnh minh họa (tùy chọn — tách biệt hoàn toàn với minh chứng PDF kiểm duyệt &amp; RAG)</legend>
+                  <p class="muted" style="margin:0 0 10px">Nếu không chọn ảnh đại diện, website tự động gán ảnh phù hợp theo chủ đề, từ khóa và lĩnh vực.</p>
+                  <div class="gds-admin-media-preview-row">
+                    <figure class="gds-media-frame gds-admin-media-preview">
+                      <img id="intakeThumbPreview" class="gds-media-img" src="./assets/media/placeholder-default.jpg" alt="Xem trước ảnh đại diện">
+                      <span id="intakeThumbBadge" class="gds-media-badge">Tự động</span>
+                    </figure>
+                    <div class="gds-admin-media-fields">
+                      <input type="hidden" name="thumbnailUrl" id="intakeThumbUrl" value="">
+                      <input type="hidden" name="thumbnailAssetId" id="intakeThumbAssetId" value="">
+                      <div class="wf-row" style="margin-bottom:8px">
+                        <button type="button" id="intakePickMediaBtn">Chọn từ thư viện ảnh</button>
+                        <label class="gds-upload-btn">Tải ảnh mới lên<input type="file" id="intakeUploadMedia" accept="image/jpeg,image/png,image/webp,image/avif" hidden></label>
+                        <button type="button" id="intakeClearMediaBtn">Gỡ ảnh đại diện</button>
+                      </div>
+                      <label>Văn bản thay thế (Alt text)<input name="thumbnailAlt" id="intakeThumbAlt" maxlength="300" placeholder="Mô tả ngắn gọn nội dung hình ảnh"></label>
+                      <label>Chú thích hình ảnh<input name="thumbnailCaption" id="intakeThumbCaption" maxlength="500" placeholder="Ví dụ: Ảnh minh họa biên tập — không thay thế văn bản gốc"></label>
+                      <label>Nguồn ảnh / Quyền sử dụng<input name="thumbnailCredit" id="intakeThumbCredit" maxlength="300" placeholder="VD: Thư viện nội bộ Góc Dân Sinh"></label>
+                      <div id="intakeMediaStatus" class="muted" aria-live="polite"></div>
+                    </div>
+                  </div>
+                </fieldset>
 
                 <label class="tick-label span-full"><input type="checkbox" name="crossChecked" id="intakeCrossChecked" required> <strong>Đã đối chiếu với bản gốc</strong> (bắt buộc trước khi lưu bản nháp)</label>
                 <div class="span-full wf-row">
@@ -346,10 +372,32 @@
           <section id="detailPanel" class="panel" hidden>
             <div class="section-head"><h2>Chi tiết phiên bản <span id="detailId"></span></h2><button type="button" id="closeDetail">Đóng chi tiết</button></div>
             <div id="workflowActions" class="workflow" aria-live="polite"></div>
+            <section id="detailMediaPanel" class="gds-admin-media-box" aria-label="Quản lý hình ảnh minh họa phiên bản" hidden>
+              <h3>Hình ảnh minh họa của phiên bản</h3>
+              <p class="muted">Quản lý ảnh đại diện (Thumbnail) và ảnh minh họa trong nội dung. Lưu riêng trong <code>file_asset</code> (<code>media_thumbnail</code>/<code>media_inline</code>), không ảnh hưởng minh chứng PDF và RAG.</p>
+              <div id="detailMediaContent"></div>
+            </section>
             <div id="details" class="detail"></div>
           </section>
         </div>
       </main>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI CHỌN THƯ VIỆN ẢNH MINH HỌA -->
+  <div id="mediaPickerModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="mediaPickerTitle">
+    <div class="modal-card gds-media-picker-modal">
+      <div class="section-head">
+        <h3 id="mediaPickerTitle">Chọn ảnh minh họa từ thư viện</h3>
+        <button type="button" id="mediaPickerClose">Đóng ✕</button>
+      </div>
+      <div id="mediaPickerFilter" class="tabs" style="margin-bottom:12px">
+        <button type="button" class="tab-btn active" data-mp-filter="ALL">Tất cả</button>
+        <button type="button" class="tab-btn" data-mp-filter="LEGAL">Pháp luật</button>
+        <button type="button" class="tab-btn" data-mp-filter="ADMIN">Thủ tục</button>
+        <button type="button" class="tab-btn" data-mp-filter="SCAM">Cảnh báo lừa đảo</button>
+      </div>
+      <div id="mediaPickerGrid" class="gds-media-picker-grid"></div>
     </div>
   </div>
 

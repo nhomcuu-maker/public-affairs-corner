@@ -1,0 +1,472 @@
+/* Goc Dan Sinh — Shared media cards, 16:9 frames, responsive grids, subtle hover */
+
+.gds-media-frame {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #e8f1fa 0%, #dbe8f5 100%);
+  border: 1px solid rgba(30, 58, 95, 0.08);
+  flex-shrink: 0;
+}
+
+.gds-media-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.28s ease;
+}
+
+.gds-media-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.gds-media-badge.is-original {
+  background: rgba(22, 101, 52, 0.86);
+}
+
+/* Hover zoom — subtle, calm, civic-grade */
+a:hover .gds-media-img,
+button:hover .gds-media-img,
+article:hover .gds-media-img {
+  transform: scale(1.03);
+}
+
+/* --- Homepage: Category lookup cards with imagery --- */
+.categories-grid.gds-home-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 44px;
+}
+
+.category-card.gds-cat-visual {
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid #d7e2ee;
+  background: #ffffff;
+  text-align: left;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.category-card.gds-cat-visual:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px rgba(30, 58, 95, 0.12);
+  border-color: #3b82f6;
+}
+
+.category-card.gds-cat-visual .gds-media-frame {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid #e6edf5;
+}
+
+.gds-cat-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+
+.gds-cat-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.gds-cat-eyebrow.is-admin {
+  background: #ecfeff;
+  color: #0e7490;
+}
+
+.gds-cat-eyebrow.is-scam {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.category-card.gds-cat-visual .gds-cat-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #122a47;
+  line-height: 1.3;
+}
+
+.category-card.gds-cat-visual small {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #4b5d73;
+}
+
+.gds-cat-cta {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+/* --- Homepage: "Văn bản mới cập nhật" card order: Title -> Image -> Source -> Detail link --- */
+.news-grid.gds-docs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 42px;
+}
+
+.news-card.gds-doc-visual {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #d7e2ee;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 0;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.news-card.gds-doc-visual:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px rgba(30, 58, 95, 0.11);
+  border-color: #3b82f6;
+}
+
+.gds-doc-visual .news-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #122a47;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(1.45em * 3);
+}
+
+.gds-doc-visual:hover .news-title {
+  color: #1d4ed8;
+}
+
+.gds-doc-source {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #4b5d73;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gds-doc-topic-pill {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gds-doc-link {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d4ed8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* --- Homepage: Popular lookup topics & featured civic highlights --- */
+.gds-section-subtitle {
+  text-align: center;
+  color: #4b5d73;
+  font-size: 14px;
+  max-width: 680px;
+  margin: -14px auto 24px;
+  line-height: 1.55;
+}
+
+.gds-featured-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 44px;
+}
+
+.gds-featured-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #d7e2ee;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.gds-featured-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px rgba(30, 58, 95, 0.11);
+  border-color: #3b82f6;
+}
+
+.gds-featured-card .gds-media-frame {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid #e6edf5;
+}
+
+.gds-featured-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.gds-featured-body strong {
+  font-size: 15px;
+  color: #122a47;
+  line-height: 1.38;
+}
+
+.gds-featured-body span {
+  font-size: 13px;
+  color: #4b5d73;
+  line-height: 1.5;
+}
+
+.gds-media-note {
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+  margin: -18px auto 34px;
+  max-width: 780px;
+  line-height: 1.55;
+}
+
+/* --- Visual topic galleries on LEGAL / ADMIN / SCAM pages --- */
+.gds-topic-media-section {
+  background: #fff;
+  border: 1px solid #dce6f0;
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 22px;
+  box-shadow: 0 4px 14px rgba(18, 45, 75, 0.04);
+}
+
+.gds-topic-media-section h2 {
+  font-size: 19px;
+  color: #16324f;
+  margin: 0 0 6px;
+  text-align: left;
+}
+
+.gds-topic-media-section > p {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  color: #52657a;
+  line-height: 1.55;
+}
+
+.gds-topic-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.gds-topic-media-card {
+  appearance: none;
+  font: inherit;
+  text-align: left;
+  border: 1px solid #dce6f0;
+  border-radius: 12px;
+  background: #f8fbff;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gds-topic-media-card:hover {
+  transform: translateY(-2px);
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 8px 18px rgba(30, 58, 95, 0.09);
+}
+
+.gds-topic-media-card:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.gds-topic-media-card .gds-media-frame {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid #e4ecf4;
+}
+
+.gds-topic-media-body {
+  padding: 11px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.gds-topic-media-body strong {
+  font-size: 13.5px;
+  color: #16324f;
+  line-height: 1.35;
+}
+
+.gds-topic-media-body span {
+  font-size: 12px;
+  color: #52657a;
+  line-height: 1.45;
+}
+
+/* --- Library & Search & Scam dynamic cards with thumbnail --- */
+.gds-lib-document .gds-media-frame {
+  margin-bottom: 2px;
+}
+
+.gds-lib-document {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.gds-lib-document:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(22, 50, 79, 0.09);
+  border-color: #60a5fa;
+}
+
+.gds-live .gds-item .gds-media-frame,
+.gds-live-references .gds-lib-item .gds-media-frame {
+  margin-bottom: 10px;
+}
+
+.gds-scam-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.gds-scam-ref-card {
+  border: 1px solid #dbe3f0;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.gds-scam-ref-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+  border-color: #3b82f6;
+}
+
+.gds-scam-ref-card h4 {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: #122a47;
+}
+
+.gds-scam-ref-card a {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.gds-scam-ref-card a:hover {
+  text-decoration: underline;
+}
+
+/* --- Kho văn bản horizontal-friendly visual row --- */
+.gds-kb-card {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid #e7edf4;
+}
+
+.gds-kb-card:last-child {
+  border-bottom: 0;
+}
+
+/* --- Responsive: Desktop 3 cols, Tablet 2 cols, Mobile 1 col --- */
+@media (max-width: 980px) {
+  .categories-grid.gds-home-cat-grid,
+  .news-grid.gds-docs-grid,
+  .gds-featured-grid,
+  .gds-scam-ref-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .categories-grid.gds-home-cat-grid,
+  .news-grid.gds-docs-grid,
+  .gds-featured-grid,
+  .gds-scam-ref-grid {
+    grid-template-columns: 1fr;
+  }
+  .gds-kb-card {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .gds-topic-media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .gds-topic-media-grid {
+    grid-template-columns: 1fr;
+  }
+}

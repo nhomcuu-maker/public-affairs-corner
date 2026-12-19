@@ -12,13 +12,23 @@ function render(q='',cat='',shouldScroll=false){
   const words=norm(q).trim().split(/\s+/).filter(Boolean);
   const result=items.filter(x=>(!cat||x.category===cat||x.category==='general')&&words.every(w=>norm([x.title,x.searchText,catNames[x.category]].join(' ')).includes(w)));
   const count=h('p',`Tìm thấy ${result.length} cảnh báo từ cơ quan chức năng.`);list.append(count);
+  const grid=document.createElement('div');grid.className='gds-scam-ref-grid';
+  const usedMedia=new Set();
   for(const x of result){
-    const article=h('article');article.style.cssText='border:1px solid #dbe3f0;border-radius:10px;background:white;padding:14px;margin:10px 0';
+    const article=document.createElement('article');article.className='gds-scam-ref-card';
     const badge=h('span',catNames[x.category]||'Cảnh báo chung');
-    badge.style.cssText='display:inline-block;margin-bottom:6px;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:12px;font-weight:700';
-    article.append(badge,h('strong',' '+x.title));
-    const p=h('p');const a=h('a','Đọc bài gốc ↗');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);article.append(p);list.append(article);
+    badge.style.cssText='display:inline-block;align-self:flex-start;padding:3px 9px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:11.5px;font-weight:700';
+    const title=document.createElement('h4');title.textContent=x.title||'Cảnh báo lừa đảo';
+    article.append(title);
+    if(window.GDSMedia){
+      const media=window.GDSMedia.resolve({domain:'SCAM',category:x.category,title:x.title,summary:x.searchText},{usedSet:usedMedia});
+      article.append(window.GDSMedia.createMediaFigure(media));
+    }
+    article.append(badge);
+    const a=document.createElement('a');a.textContent='Đọc bài gốc ↗';a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';
+    article.append(a);grid.append(article);
   }
+  if(result.length)list.append(grid);
   if(!result.length)list.append(h('p','Không tìm thấy cảnh báo phù hợp từ cơ quan chức năng.'));
   if(shouldScroll)mount.scrollIntoView({behavior:'smooth',block:'nearest'});
 }

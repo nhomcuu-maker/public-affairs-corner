@@ -241,7 +241,68 @@ export class ContentService {
       // Schema without knowledge_relationship or mock; keep empty.
     }
 
-    return { ...record, sources: sources.recordset, validity, relatedItems };
+    let media: {
+      thumbnailUrl: string;
+      altText: string;
+      caption: string;
+      sourceCredit: string;
+      licenseInfo: string;
+      isCoverDocument: boolean;
+      inlineImages: Array<{ src: string; altText: string; caption: string; sourceCredit: string }>;
+    } | null = null;
+    try {
+      const mRes = await this.db.request().input('vid', sql.BigInt, record.versionId).query(`
+        SELECT file_asset_id AS "fileAssetId", external_url AS "externalUrl",
+               media_role AS "mediaRole", alt_text AS "altText", caption,
+               source_credit AS "sourceCredit", license_info AS "licenseInfo",
+               is_cover_document AS "isCoverDocument"
+        FROM ${d.tbl('knowledge_version_media')}
+        WHERE version_id = @vid
+        ORDER BY media_role DESC, sort_order ASC, id ASC;
+      `);
+      const mRows = mRes.recordset as Array<Record<string, unknown>>;
+      const thumbRow = mRows.find((r) => r.mediaRole === 'thumbnail');
+      const inlineImages = mRows
+        .filter((r) => r.mediaRole === 'inline')
+        .map((r) => ({
+          src: r.fileAssetId ? `/api/media/file/${r.fileAssetId}` : String(r.externalUrl ?? ''),
+          altText: String(r.altText ?? ''),
+          caption: String(r.caption ?? ''),
+          sourceCredit: String(r.sourceCredit ?? ''),
+        }))
+        .filter((x) => x.src);
+      if (thumbRow) {
+        media = {
+          thumbnailUrl: thumbRow.fileAssetId ? `/api/media/file/${thumbRow.fileAssetId}` : String(thumbRow.externalUrl ?? ''),
+          altText: String(thumbRow.altText ?? ''),
+          caption: String(thumbRow.caption ?? ''),
+          sourceCredit: String(thumbRow.sourceCredit ?? ''),
+          licenseInfo: String(thumbRow.licenseInfo ?? ''),
+          isCoverDocument: Boolean(thumbRow.isCoverDocument),
+          inlineImages,
+        };
+      } else if (inlineImages.length) {
+        media = {
+          thumbnailUrl: '',
+          altText: '',
+          caption: '',
+          sourceCredit: '',
+          licenseInfo: '',
+          isCoverDocument: false,
+          inlineImages,
+        };
+      }
+    } catch {
+      // Schema without M15 media table; client resolves image automatically via 5-tier fallback.
+    }
+
+    return {
+      ...record,
+      sources: sources.recordset,
+      validity,
+      relatedItems,
+      ...(media ? { media, thumbnailUrl: media.thumbnailUrl || undefined, thumbnailAlt: media.altText || undefined } : {}),
+    };
   }
 
   async reportError(businessCode: string, body: Record<string, unknown>) {

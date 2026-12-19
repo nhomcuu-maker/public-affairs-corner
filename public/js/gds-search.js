@@ -13,6 +13,11 @@
     const node=append(root,'article',undefined,'card');
     append(node,'span',data.domain+' · '+data.editorialStatus,'tag'+(data.editorialStatus==='draft'?' draft':''));
     append(node,'h3',data.title);
+    if(window.GDSMedia){
+      const fig=window.GDSMedia.createMediaFigure(window.GDSMedia.resolve(data));
+      fig.style.margin='8px 0 10px';
+      node.append(fig);
+    }
     append(node,'p',data.summary);
     append(node,'p','Mã: '+data.businessCode+' · Danh mục: '+(data.category||'Chưa phân loại'),'meta');
     append(node,'p','Từ khóa trùng: '+(data.matchedTerms?.join(', ')||'Liên kết nội dung'),'meta');

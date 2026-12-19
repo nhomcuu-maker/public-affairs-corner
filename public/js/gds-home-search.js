@@ -149,10 +149,15 @@
           'Không có văn bản phù hợp. Hãy thử từ khóa khác hoặc mở thư viện đầy đủ.'));
       }
 
+      const usedMedia = new Set();
       matches.slice(0, 5).forEach(item => {
         const card = create('article', 'gds-item');
 
         const title = create('strong', '', item.title || 'Văn bản chưa có tên');
+        card.append(title);
+        if (window.GDSMedia) {
+          card.append(window.GDSMedia.createMediaFigure(window.GDSMedia.resolve(item, { usedSet: usedMedia })));
+        }
         const meta = create(
           'span',
           '',
@@ -176,7 +181,7 @@
         link.rel = 'noopener noreferrer';
         link.referrerPolicy = 'no-referrer';
 
-        card.append(title, meta, link);
+        card.append(meta, link);
         list.append(card);
       });
 

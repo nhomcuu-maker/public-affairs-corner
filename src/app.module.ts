@@ -10,6 +10,7 @@ import { AdminModule } from './admin/admin.module';
 import { MvpModule } from './mvp/mvp.module';
 import { SearchModule } from './search/search.module';
 import { AssistantModule } from './assistant/assistant.module';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { AssistantModule } from './assistant/assistant.module';
     MvpModule,
     SearchModule,
     AssistantModule,
+    MediaModule,
   ],
 })
 export class AppModule {}

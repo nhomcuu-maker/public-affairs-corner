@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-label="Minh họa lao động và việc làm">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eaf0fb"/>
+      <stop offset="100%" stop-color="#d5e2f7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+    
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <circle cx="88" cy="480" r="170" fill="#ffffff" fill-opacity="0.18"/>
+  <circle cx="910" cy="70" r="130" fill="#2563eb" fill-opacity="0.10"/>
+  
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#93c5fd" fill-opacity="0.34"/>
+      <path d="M0 445 C180 395, 360 495, 580 438 C760 390, 860 430, 960 410 L960 540 L0 540 Z" fill="#1e40af" fill-opacity="0.14"/>
+      <g filter="url(#softShadow)">
+        <rect x="170" y="130" width="620" height="290" rx="26" fill="#ffffff"/>
+      </g>
+      <g transform="translate(310,275)">
+        <circle cx="0" cy="-58" r="34" fill="#f1c7a5"/>
+        <path d="M-34 -62 C-34 -96 34 -96 34 -62 C26 -72 -26 -72 -34 -62 Z" fill="#1e293b"/>
+        <path d="M-64 82 C-60 12 -32 -12 0 -12 C32 -12 60 12 64 82 Z" fill="#1d4ed8"/>
+        <polygon points="0,-12 -14,16 0,58 14,16" fill="#ffffff"/>
+      </g>
+      <g transform="translate(495,255)">
+        <circle cx="0" cy="-52" r="30" fill="#f3cbb0"/>
+        <path d="M-30 -50 C-30 -84 30 -84 30 -50 C14 -64 -14 -64 -30 -50 Z" fill="#334155"/>
+        <path d="M-56 76 C-52 10 -26 -10 0 -10 C26 -10 52 10 56 76 Z" fill="#0ea5e9"/>
+      </g>
+      <g transform="translate(650,248)">
+        <rect x="-80" y="-76" width="160" height="156" rx="18" fill="#eff6ff" stroke="#bfdbfe" stroke-width="3"/>
+        <rect x="-52" y="-44" width="84" height="12" rx="6" fill="#2563eb"/>
+        <rect x="-52" y="-18" width="104" height="10" rx="5" fill="#93c5fd"/>
+        <rect x="-52" y="6" width="90" height="10" rx="5" fill="#bfdbfe"/>
+        <circle cx="28" cy="48" r="20" fill="#10b981"/>
+        <path d="M18 48 L25 55 L39 40" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+      <rect x="210" y="340" width="335" height="18" rx="9" fill="#e2e8f0"/>
+    
+</svg>

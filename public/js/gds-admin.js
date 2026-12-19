@@ -449,6 +449,7 @@
     try {
       const d = await api('/api/admin/content/' + encodeURIComponent(versionId));
       renderWorkflow(d);
+      void loadDetailMedia(versionId, d);
 
       details.replaceChildren();
       const grid = el('div', undefined, 'detail-grid');
@@ -1150,13 +1151,37 @@
       const box = byId('intakeStatus');
       try {
         const res = await api('/api/admin/content/intake', { method: 'POST', body: JSON.stringify(payload) });
+        const thumbUrl = byId('intakeThumbUrl')?.value || '';
+        const thumbAssetId = byId('intakeThumbAssetId')?.value || '';
+        if (res.versionId && (thumbUrl || thumbAssetId)) {
+          try {
+            await api('/api/admin/content/' + encodeURIComponent(res.versionId) + '/media', {
+              method: 'PUT',
+              body: JSON.stringify({
+                thumbnail: {
+                  fileAssetId: thumbAssetId ? Number(thumbAssetId) : null,
+                  externalUrl: thumbAssetId ? null : thumbUrl,
+                  altText: (byId('intakeThumbAlt')?.value || payload.title || 'Ảnh minh họa').trim(),
+                  caption: (byId('intakeThumbCaption')?.value || '').trim(),
+                  sourceCredit: (byId('intakeThumbCredit')?.value || '').trim(),
+                },
+                inlineImages: [],
+              }),
+            });
+          } catch (mediaErr) {
+            console.warn('Lưu ảnh minh họa sau intake thất bại:', mediaErr);
+          }
+        }
         box.replaceChildren(el('div', `Đã tiếp nhận & lưu bản nháp thành công (Version #${res.versionId}).`, 'notice ok'));
         form.reset();
+        resetIntakeMediaPreview();
         updateIntakeDomainFields();
       } catch (err) {
         box.replaceChildren(el('div', err.message, 'notice error'));
       }
     };
+
+    bindMediaManagerEvents();
 
     // Workflow tabs
     for (const btn of document.querySelectorAll('#wfStatusTabs .tab-btn')) {
@@ -1266,6 +1291,390 @@
       await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
       window.location.href = './login.html';
     };
+  }
+
+  // --- Quản lý hình ảnh minh họa (tách biệt minh chứng PDF / RAG) ---
+  const MAX_MEDIA_BYTES = 3 * 1024 * 1024;
+  const ALLOWED_MEDIA_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
+  let mediaPickerCallback = null;
+  let mediaLibraryCache = null;
+
+  function resetIntakeMediaPreview() {
+    const prev = byId('intakeThumbPreview');
+    const badge = byId('intakeThumbBadge');
+    if (prev) prev.src = window.GDSMedia ? window.GDSMedia.PLACEHOLDER : './assets/media/placeholder-default.jpg';
+    if (badge) badge.textContent = 'Tự động';
+    if (byId('intakeThumbUrl')) byId('intakeThumbUrl').value = '';
+    if (byId('intakeThumbAssetId')) byId('intakeThumbAssetId').value = '';
+    if (byId('intakeMediaStatus')) byId('intakeMediaStatus').textContent = '';
+  }
+
+  function applyIntakeMediaSelection(asset) {
+    const prev = byId('intakeThumbPreview');
+    const badge = byId('intakeThumbBadge');
+    if (prev) prev.src = asset.src;
+    if (badge) badge.textContent = 'Đã chọn';
+    if (byId('intakeThumbUrl')) byId('intakeThumbUrl').value = asset.fileAssetId ? '' : asset.src;
+    if (byId('intakeThumbAssetId')) byId('intakeThumbAssetId').value = asset.fileAssetId ? String(asset.fileAssetId) : '';
+    if (byId('intakeThumbAlt') && !byId('intakeThumbAlt').value.trim()) {
+      byId('intakeThumbAlt').value = asset.alt || asset.title || '';
+    }
+    if (byId('intakeThumbCredit') && !byId('intakeThumbCredit').value.trim()) {
+      byId('intakeThumbCredit').value = asset.credit || '';
+    }
+  }
+
+  async function fetchMediaLibraryItems() {
+    if (mediaLibraryCache) return mediaLibraryCache;
+    let uploaded = [];
+    try {
+      const res = await api('/api/media/library');
+      uploaded = Array.isArray(res?.uploaded) ? res.uploaded : [];
+    } catch {
+      uploaded = [];
+    }
+    const curated = window.GDSMedia ? window.GDSMedia.PICKER_ASSETS : [];
+    mediaLibraryCache = [
+      ...uploaded.map((u) => ({
+        fileAssetId: u.id,
+        src: u.src,
+        domain: 'ALL',
+        category: u.category || 'Ảnh tải lên',
+        title: u.alt || 'Ảnh tải lên #' + u.id,
+        alt: u.alt || '',
+        credit: u.credit || '',
+      })),
+      ...curated,
+    ];
+    return mediaLibraryCache;
+  }
+
+  function renderMediaPickerGrid(items, filterDomain) {
+    const grid = byId('mediaPickerGrid');
+    if (!grid) return;
+    grid.replaceChildren();
+    const list = items.filter((a) => filterDomain === 'ALL' || a.domain === filterDomain || a.domain === 'ALL');
+    if (!list.length) {
+      grid.append(el('p', 'Chưa có ảnh trong nhóm này.', 'muted'));
+      return;
+    }
+    for (const asset of list) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gds-media-picker-item';
+      const fig = document.createElement('figure');
+      fig.className = 'gds-media-frame';
+      const img = document.createElement('img');
+      img.className = 'gds-media-img';
+      img.src = asset.src;
+      img.alt = asset.alt || asset.category || 'Ảnh minh họa';
+      img.loading = 'lazy';
+      fig.append(img);
+      const label = el('span', asset.category || asset.title || asset.id);
+      btn.append(fig, label);
+      btn.onclick = () => {
+        byId('mediaPickerModal').hidden = true;
+        if (typeof mediaPickerCallback === 'function') mediaPickerCallback(asset);
+      };
+      grid.append(btn);
+    }
+  }
+
+  async function openMediaPicker(onSelect) {
+    mediaPickerCallback = onSelect;
+    const modal = byId('mediaPickerModal');
+    if (!modal) return;
+    modal.hidden = false;
+    const items = await fetchMediaLibraryItems();
+    renderMediaPickerGrid(items, 'ALL');
+    for (const b of document.querySelectorAll('#mediaPickerFilter .tab-btn')) {
+      b.classList.toggle('active', b.dataset.mpFilter === 'ALL');
+      b.onclick = () => {
+        for (const x of document.querySelectorAll('#mediaPickerFilter .tab-btn')) x.classList.remove('active');
+        b.classList.add('active');
+        renderMediaPickerGrid(items, b.dataset.mpFilter || 'ALL');
+      };
+    }
+  }
+
+  function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Không đọc được tệp ảnh'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadMediaFile(file, meta, statusEl) {
+    if (!ALLOWED_MEDIA_MIMES.has(file.type)) {
+      throw new Error('Chỉ chấp nhận ảnh JPEG, PNG, WebP hoặc AVIF.');
+    }
+    if (file.size <= 0 || file.size > MAX_MEDIA_BYTES) {
+      throw new Error('Dung lượng ảnh tối đa là 3 MB.');
+    }
+    if (statusEl) statusEl.textContent = 'Đang tải ảnh lên máy chủ...';
+    const dataBase64 = await readFileAsBase64(file);
+    const res = await api('/api/admin/media/upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        mimeType: file.type,
+        dataBase64,
+        assetKind: meta.assetKind || 'media_thumbnail',
+        altText: (meta.altText || file.name.replace(/\.[^.]+$/, '') || 'Ảnh minh họa').slice(0, 300),
+        caption: meta.caption || '',
+        sourceCredit: meta.sourceCredit || '',
+        licenseInfo: meta.licenseInfo || '',
+      }),
+    });
+    mediaLibraryCache = null;
+    if (statusEl) statusEl.textContent = `Đã tải ảnh lên thành công (#${res.id}).`;
+    return res;
+  }
+
+  function bindMediaManagerEvents() {
+    const closeBtn = byId('mediaPickerClose');
+    if (closeBtn) closeBtn.onclick = () => { byId('mediaPickerModal').hidden = true; };
+
+    const pickBtn = byId('intakePickMediaBtn');
+    if (pickBtn) pickBtn.onclick = () => void openMediaPicker(applyIntakeMediaSelection);
+
+    const clearBtn = byId('intakeClearMediaBtn');
+    if (clearBtn) clearBtn.onclick = () => resetIntakeMediaPreview();
+
+    const uploadInput = byId('intakeUploadMedia');
+    if (uploadInput) {
+      uploadInput.onchange = async () => {
+        const file = uploadInput.files?.[0];
+        if (!file) return;
+        const st = byId('intakeMediaStatus');
+        try {
+          const uploaded = await uploadMediaFile(file, {
+            assetKind: 'media_thumbnail',
+            altText: byId('intakeThumbAlt')?.value || '',
+            caption: byId('intakeThumbCaption')?.value || '',
+            sourceCredit: byId('intakeThumbCredit')?.value || '',
+          }, st);
+          applyIntakeMediaSelection({
+            fileAssetId: uploaded.id,
+            src: uploaded.src,
+            alt: uploaded.altText,
+            credit: uploaded.sourceCredit,
+          });
+        } catch (err) {
+          if (st) st.textContent = 'Lỗi tải ảnh: ' + err.message;
+        } finally {
+          uploadInput.value = '';
+        }
+      };
+    }
+  }
+
+  async function loadDetailMedia(versionId, detailData) {
+    const panel = byId('detailMediaPanel');
+    const mount = byId('detailMediaContent');
+    if (!panel || !mount) return;
+    panel.hidden = false;
+    mount.replaceChildren(el('p', 'Đang tải thông tin hình ảnh...', 'muted'));
+
+    let current = { thumbnail: null, inlineImages: [] };
+    try {
+      current = await api('/api/admin/content/' + encodeURIComponent(versionId) + '/media');
+    } catch {
+      current = { thumbnail: null, inlineImages: [] };
+    }
+
+    const fallback = window.GDSMedia
+      ? window.GDSMedia.resolve({
+        domain: detailData?.domainCode || detailData?.domain,
+        title: detailData?.title,
+        summary: detailData?.summary,
+      })
+      : { src: './assets/media/placeholder-default.jpg', alt: 'Ảnh minh họa mặc định' };
+
+    let thumbState = current.thumbnail ? {
+      fileAssetId: current.thumbnail.fileAssetId || null,
+      externalUrl: current.thumbnail.fileAssetId ? null : current.thumbnail.src,
+      src: current.thumbnail.src,
+      altText: current.thumbnail.altText || '',
+      caption: current.thumbnail.caption || '',
+      sourceCredit: current.thumbnail.sourceCredit || '',
+      licenseInfo: current.thumbnail.licenseInfo || '',
+    } : null;
+
+    let inlineState = Array.isArray(current.inlineImages)
+      ? current.inlineImages.map((x) => ({
+        fileAssetId: x.fileAssetId || null,
+        externalUrl: x.fileAssetId ? null : x.src,
+        src: x.src,
+        altText: x.altText || 'Ảnh minh họa trong nội dung',
+        caption: x.caption || '',
+        sourceCredit: x.sourceCredit || '',
+        licenseInfo: x.licenseInfo || '',
+      }))
+      : [];
+
+    function renderEditor() {
+      mount.replaceChildren();
+      const row = el('div', undefined, 'gds-admin-media-preview-row');
+      const fig = document.createElement('figure');
+      fig.className = 'gds-media-frame gds-admin-media-preview';
+      const img = document.createElement('img');
+      img.className = 'gds-media-img';
+      img.src = thumbState ? thumbState.src : fallback.src;
+      img.alt = thumbState ? thumbState.altText : fallback.alt;
+      const badge = el('span', thumbState ? 'Ảnh riêng' : 'Tự động fallback', 'gds-media-badge');
+      fig.append(img, badge);
+
+      const fields = el('div', undefined, 'gds-admin-media-fields');
+      const actions = el('div', undefined, 'wf-row');
+      const pickBtn = el('button', 'Chọn từ thư viện', '');
+      pickBtn.type = 'button';
+      pickBtn.onclick = () => void openMediaPicker((asset) => {
+        thumbState = {
+          fileAssetId: asset.fileAssetId || null,
+          externalUrl: asset.fileAssetId ? null : asset.src,
+          src: asset.src,
+          altText: thumbState?.altText || asset.alt || asset.title || detailData?.title || '',
+          caption: thumbState?.caption || '',
+          sourceCredit: thumbState?.sourceCredit || asset.credit || '',
+          licenseInfo: thumbState?.licenseInfo || '',
+        };
+        renderEditor();
+      });
+
+      const uploadLabel = document.createElement('label');
+      uploadLabel.className = 'gds-upload-btn';
+      uploadLabel.textContent = 'Tải ảnh đại diện mới';
+      const uploadInput = document.createElement('input');
+      uploadInput.type = 'file';
+      uploadInput.accept = 'image/jpeg,image/png,image/webp,image/avif';
+      uploadInput.hidden = true;
+      uploadLabel.append(uploadInput);
+
+      const clearBtn = el('button', 'Gỡ ảnh (dùng tự động)');
+      clearBtn.type = 'button';
+      clearBtn.onclick = () => { thumbState = null; renderEditor(); };
+
+      actions.append(pickBtn, uploadLabel, clearBtn);
+
+      const status = el('div', '', 'muted');
+      const altWrap = el('label', 'Văn bản thay thế (Alt text)');
+      const altIn = document.createElement('input');
+      altIn.maxLength = 300;
+      altIn.value = thumbState?.altText || '';
+      altIn.oninput = () => { if (thumbState) thumbState.altText = altIn.value; };
+      altWrap.append(altIn);
+
+      const capWrap = el('label', 'Chú thích hình ảnh');
+      const capIn = document.createElement('input');
+      capIn.maxLength = 500;
+      capIn.value = thumbState?.caption || '';
+      capIn.oninput = () => { if (thumbState) thumbState.caption = capIn.value; };
+      capWrap.append(capIn);
+
+      const creditWrap = el('label', 'Nguồn ảnh & quyền sử dụng');
+      const creditIn = document.createElement('input');
+      creditIn.maxLength = 300;
+      creditIn.value = thumbState?.sourceCredit || '';
+      creditIn.oninput = () => { if (thumbState) thumbState.sourceCredit = creditIn.value; };
+      creditWrap.append(creditIn);
+
+      uploadInput.onchange = async () => {
+        const f = uploadInput.files?.[0];
+        if (!f) return;
+        try {
+          const up = await uploadMediaFile(f, {
+            assetKind: 'media_thumbnail',
+            altText: altIn.value || detailData?.title || 'Ảnh minh họa',
+            caption: capIn.value || '',
+            sourceCredit: creditIn.value || '',
+          }, status);
+          thumbState = {
+            fileAssetId: up.id,
+            externalUrl: null,
+            src: up.src,
+            altText: up.altText,
+            caption: up.caption || '',
+            sourceCredit: up.sourceCredit || '',
+            licenseInfo: up.licenseInfo || '',
+          };
+          renderEditor();
+        } catch (err) {
+          status.textContent = 'Lỗi tải ảnh: ' + err.message;
+        }
+      };
+
+      const inlineHeader = el('div', undefined, 'wf-row');
+      inlineHeader.style.marginTop = '8px';
+      const addInlineBtn = el('button', '+ Thêm ảnh minh họa trong nội dung');
+      addInlineBtn.type = 'button';
+      addInlineBtn.onclick = () => void openMediaPicker((asset) => {
+        inlineState.push({
+          fileAssetId: asset.fileAssetId || null,
+          externalUrl: asset.fileAssetId ? null : asset.src,
+          src: asset.src,
+          altText: asset.alt || asset.title || 'Ảnh minh họa nội dung',
+          caption: '',
+          sourceCredit: asset.credit || '',
+          licenseInfo: '',
+        });
+        renderEditor();
+      });
+
+      const saveBtn = el('button', 'Lưu cấu hình hình ảnh', 'primary');
+      saveBtn.type = 'button';
+      saveBtn.onclick = async () => {
+        status.textContent = 'Đang lưu...';
+        try {
+          await api('/api/admin/content/' + encodeURIComponent(versionId) + '/media', {
+            method: 'PUT',
+            body: JSON.stringify({
+              thumbnail: thumbState ? {
+                fileAssetId: thumbState.fileAssetId,
+                externalUrl: thumbState.externalUrl,
+                altText: (altIn.value || thumbState.altText || detailData?.title || 'Ảnh minh họa').trim(),
+                caption: (capIn.value || thumbState.caption || '').trim(),
+                sourceCredit: (creditIn.value || thumbState.sourceCredit || '').trim(),
+                licenseInfo: (thumbState.licenseInfo || '').trim(),
+              } : null,
+              inlineImages: inlineState,
+            }),
+          });
+          status.textContent = 'Đã lưu cấu hình hình ảnh minh họa thành công.';
+        } catch (err) {
+          status.textContent = 'Không lưu được ảnh: ' + err.message;
+        }
+      };
+      inlineHeader.append(addInlineBtn, saveBtn);
+
+      fields.append(actions, altWrap, capWrap, creditWrap, inlineHeader, status);
+      row.append(fig, fields);
+      mount.append(row);
+
+      if (inlineState.length) {
+        const listEl = el('div', undefined, 'gds-inline-media-list');
+        inlineState.forEach((entry, idx) => {
+          const card = el('div', undefined, 'gds-inline-media-card');
+          const f = document.createElement('figure');
+          f.className = 'gds-media-frame';
+          const im = document.createElement('img');
+          im.className = 'gds-media-img';
+          im.src = entry.src;
+          im.alt = entry.altText || 'Ảnh minh họa nội dung';
+          f.append(im);
+          const lbl = el('span', entry.altText || 'Ảnh #' + (idx + 1), 'muted');
+          const rm = el('button', 'Gỡ ảnh này');
+          rm.type = 'button';
+          rm.onclick = () => { inlineState.splice(idx, 1); renderEditor(); };
+          card.append(f, lbl, rm);
+          listEl.append(card);
+        });
+        mount.append(listEl);
+      }
+    }
+
+    renderEditor();
   }
 
   async function boot() {
