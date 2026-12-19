@@ -54,7 +54,7 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            filter: brightness(0.92);
+            filter: brightness(0.92) blur(3px);
         }
 
         /* Lớp phủ mờ nhẹ giúp giữ màu sắc tự nhiên và chữ hiển thị rõ hơn */
@@ -534,7 +534,7 @@
     <link rel="stylesheet" href="./css/gds-live.css">
     <link rel="stylesheet" href="./css/gds-media.css">
     <link rel="stylesheet" href="./css/gds-chat.css">
-  <script defer src="./js/gds-i18n.js?v=20261219"></script>
+    <script defer src="./js/gds-i18n.js?v=20261219"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 
@@ -584,75 +584,75 @@
         </div>
     </div>
 
-            <!-- 2. NAVBAR VỚI DROPDOWN MENU NÂNG CẤP -->
-            <nav class="navbar" aria-label="Điều hướng chính">
-                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng"
-                    onclick="toggleMobileNav(this)">
-                    <i class="fa-solid fa-bars"></i> Menu
-                </button>
-                <div class="nav-item">
-                    <a href="index.html" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
-                </div>
+    <!-- 2. NAVBAR VỚI DROPDOWN MENU NÂNG CẤP -->
+    <nav class="navbar" aria-label="Điều hướng chính">
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng"
+            onclick="toggleMobileNav(this)">
+            <i class="fa-solid fa-bars"></i> Menu
+        </button>
+        <div class="nav-item">
+            <a href="index.html" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
+        </div>
 
-                <!-- MỤC 1: GIỚI THIỆU -->
-                <div class="nav-item">
-                    <a href="gioi-thieu.html" data-i18n="nav_about">GIỚI THIỆU <i class="fa-solid fa-chevron-down"
-                            style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="gioi-thieu.html">
-                            <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
-                        </a>
-                    </div>
-                </div>
+        <!-- MỤC 1: GIỚI THIỆU -->
+        <div class="nav-item">
+            <a href="gioi-thieu.html" data-i18n="nav_about">GIỚI THIỆU <i class="fa-solid fa-chevron-down"
+                    style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="gioi-thieu.html">
+                    <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
+                </a>
+            </div>
+        </div>
 
-                <!-- MỤC 2: THÔNG TIN DÂN SINH -->
-                <div class="nav-item">
-                    <a href="bat-dau.html" data-i18n="nav_info">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down"
-                            style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="phap-luat-quyen-loi.html">
-                            <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
-                        </a>
-                        <a href="thu-tuc-hanh-chinh.html">
-                            <i class="fa-solid fa-folder-open"></i> Thủ tục hành chính
-                        </a>
-                        <a href="canh-bao-lua-dao.html">
-                            <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo lừa đảo
-                        </a>
-                    </div>
-                </div>
+        <!-- MỤC 2: THÔNG TIN DÂN SINH -->
+        <div class="nav-item">
+            <a href="bat-dau.html" data-i18n="nav_info">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down"
+                    style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="phap-luat-quyen-loi.html">
+                    <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
+                </a>
+                <a href="thu-tuc-hanh-chinh.html">
+                    <i class="fa-solid fa-folder-open"></i> Thủ tục hành chính
+                </a>
+                <a href="canh-bao-lua-dao.html">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo lừa đảo
+                </a>
+            </div>
+        </div>
 
-                <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
-                <div class="nav-item">
-                    <a href="phan-hoi.html" data-i18n="nav_feedback">PHẢN HỒI - GÓP Ý <i
-                            class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="phan-hoi.html#gui">
-                            <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
-                        </a>
-                        <a href="phan-hoi.html#tra-cuu">
-                            <i class="fa-solid fa-magnifying-glass"></i> Tra cứu kết quả trả lời
-                        </a>
-                    </div>
-                </div>
+        <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
+        <div class="nav-item">
+            <a href="phan-hoi.html" data-i18n="nav_feedback">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down"
+                    style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="phan-hoi.html#gui">
+                    <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
+                </a>
+                <a href="phan-hoi.html#tra-cuu">
+                    <i class="fa-solid fa-magnifying-glass"></i> Tra cứu kết quả trả lời
+                </a>
+            </div>
+        </div>
 
-                <!-- MỤC 4: HỖ TRỢ -->
-                <div class="nav-item">
-                    <a href="ho-tro.html" data-i18n="nav_support">HỖ TRỢ <i class="fa-solid fa-chevron-down"
-                            style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="dieu-khoan-su-dung.html">
-                            <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
-                        </a>
-                        <a href="bat-dau.html">
-                            <i class="fa-solid fa-book"></i> Hướng dẫn sử dụng
-                        </a>
-                        <a href="phan-hoi.html#gui">
-                            <i class="fa-solid fa-bug"></i> Báo cáo sự cố
-                        </a>
-                    </div>
-                </div>
-            </nav>
+        <!-- MỤC 4: HỖ TRỢ -->
+        <div class="nav-item">
+            <a href="ho-tro.html" data-i18n="nav_support">HỖ TRỢ <i class="fa-solid fa-chevron-down"
+                    style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="dieu-khoan-su-dung.html">
+                    <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
+                </a>
+                <a href="bat-dau.html">
+                    <i class="fa-solid fa-book"></i> Hướng dẫn sử dụng
+                </a>
+                <a href="phan-hoi.html#gui">
+                    <i class="fa-solid fa-bug"></i> Báo cáo sự cố
+                </a>
+            </div>
+        </div>
+    </nav>
 
     <!-- MAIN CONTENT -->
     <div class="main-container">
