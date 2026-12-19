@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pháp Luật & Quyền Lợi - Góc Dân Sinh</title>
     <!-- FontAwesome cho Icon -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <style>
         :root {
             --primary-blue: #1e3a8a;
@@ -58,12 +59,14 @@
             overflow: hidden;
         }
 
-        .banner-bg img,
         .banner-bg video {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            filter: brightness(0.92);
+
+            filter: blur(3px);
+            /* Thêm dòng này */
+
         }
 
         /* Lớp phủ mờ nhẹ giúp màu sắc tự nhiên */
@@ -115,7 +118,7 @@
             color: white;
             font-weight: bold;
             font-size: 11px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
         }
 
         .site-title {
@@ -123,7 +126,7 @@
             font-weight: 800;
             color: #1a365d;
             letter-spacing: 1px;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9);
         }
 
         .header-actions {
@@ -146,7 +149,7 @@
         .auth-links a {
             color: #1a365d;
             font-weight: 700;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9);
             transition: color 0.2s;
         }
 
@@ -174,7 +177,7 @@
             padding: 12px 0;
         }
 
-        .nav-item > a {
+        .nav-item>a {
             color: #0f2b48;
             font-weight: 700;
             font-size: 14px;
@@ -182,16 +185,16 @@
             padding: 8px 16px;
             border-radius: 6px;
             transition: all 0.2s;
-            text-shadow: 0 1px 2px rgba(255,255,255,0.8);
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
             display: flex;
             align-items: center;
             gap: 6px;
         }
 
-        .nav-item:hover > a {
+        .nav-item:hover>a {
             color: #000;
             background-color: rgba(255, 255, 255, 0.85);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
 
         /* Khung Menu Xổ Xuống (Dropdown) */
@@ -203,7 +206,7 @@
             background-color: #ffffff;
             min-width: 240px;
             border-radius: 10px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
             padding: 10px 0;
             opacity: 0;
             visibility: hidden;
@@ -267,7 +270,7 @@
             max-width: 650px;
             border-radius: 25px;
             overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
             background-color: rgba(255, 255, 255, 0.95);
             border: 2px solid rgba(255, 255, 255, 0.8);
             transition: all 0.3s ease;
@@ -339,7 +342,7 @@
             background: #ffffff;
             padding: 24px 20px;
             border-radius: 16px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
             border: 1px solid #e2e8f0;
             position: sticky;
             top: 90px;
@@ -380,7 +383,8 @@
             justify-content: space-between;
         }
 
-        .category-btn:hover, .category-btn.active {
+        .category-btn:hover,
+        .category-btn.active {
             background: linear-gradient(135deg, var(--secondary-blue), var(--primary-blue));
             color: #ffffff;
             border-color: var(--secondary-blue);
@@ -393,7 +397,7 @@
             background: #ffffff;
             padding: 30px;
             border-radius: 16px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
             border: 1px solid #e2e8f0;
         }
 
@@ -468,9 +472,11 @@
             .law-layout {
                 grid-template-columns: 1fr;
             }
+
             .sidebar-category {
                 position: static;
             }
+
             .search-box-legal {
                 width: 85%;
             }
@@ -491,7 +497,7 @@
             color: #0f172a;
             padding: 12px 20px;
             border-radius: 30px 8px 30px 30px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
             font-size: 13px;
             font-weight: 700;
             white-space: nowrap;
@@ -560,9 +566,21 @@
         }
 
         @keyframes slideInOut {
-            0% { opacity: 0; transform: translateX(20px) scale(0.9); }
-            8%, 92% { opacity: 1; transform: translateX(0) scale(1); }
-            100% { opacity: 0; transform: translateX(20px) scale(0.9); }
+            0% {
+                opacity: 0;
+                transform: translateX(20px) scale(0.9);
+            }
+
+            8%,
+            92% {
+                opacity: 1;
+                transform: translateX(0) scale(1);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateX(20px) scale(0.9);
+            }
         }
 
         /* Cửa sổ Chatbot AI */
@@ -575,7 +593,7 @@
             height: 480px;
             background: #fff;
             border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
             border: 1px solid #e2e8f0;
             flex-direction: column;
             overflow: hidden;
@@ -584,8 +602,15 @@
         }
 
         @keyframes popupFade {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .chat-header {
@@ -687,13 +712,18 @@
             align-items: center;
             gap: 8px;
         }
+
         .banner-overlay {
             background: linear-gradient(rgba(15, 23, 42, 0.56), rgba(15, 23, 42, 0.48)) !important;
         }
-        .site-title, .auth-links, .auth-links a {
+
+        .site-title,
+        .auth-links,
+        .auth-links a {
             color: #ffffff !important;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.65) !important;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65) !important;
         }
+
         .nav-toggle {
             display: none;
             align-items: center;
@@ -709,28 +739,89 @@
             cursor: pointer;
             margin: 6px 0;
         }
+
         @media (max-width: 760px) {
-            .top-header { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
-            .site-title { font-size: 20px; }
-            .header-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; }
-            .navbar { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 16px; }
-            .nav-toggle { display: inline-flex; }
-            .navbar .nav-item { display: none; width: 100%; padding: 4px 0; }
-            .navbar.is-open .nav-item { display: block; }
-            .navbar .nav-item > a { justify-content: space-between; padding: 10px 12px; background: rgba(255,255,255,0.88); }
-            .navbar .dropdown-menu { position: static; transform: none; opacity: 1; visibility: visible; box-shadow: none; margin-top: 4px; min-width: 0; }
-            .search-container { padding: 14px 16px; }
-            .search-box, .search-box-legal, .search-box-procedure { width: 100%; max-width: 100%; }
-            .law-grid, .news-grid, .categories-grid { grid-template-columns: 1fr; }
+            .top-header {
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 12px 16px;
+            }
+
+            .site-title {
+                font-size: 20px;
+            }
+
+            .header-actions {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 8px;
+                font-size: 13px;
+            }
+
+            .navbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+                padding: 4px 16px;
+            }
+
+            .nav-toggle {
+                display: inline-flex;
+            }
+
+            .navbar .nav-item {
+                display: none;
+                width: 100%;
+                padding: 4px 0;
+            }
+
+            .navbar.is-open .nav-item {
+                display: block;
+            }
+
+            .navbar .nav-item>a {
+                justify-content: space-between;
+                padding: 10px 12px;
+                background: rgba(255, 255, 255, 0.88);
+            }
+
+            .navbar .dropdown-menu {
+                position: static;
+                transform: none;
+                opacity: 1;
+                visibility: visible;
+                box-shadow: none;
+                margin-top: 4px;
+                min-width: 0;
+            }
+
+            .search-container {
+                padding: 14px 16px;
+            }
+
+            .search-box,
+            .search-box-legal,
+            .search-box-procedure {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            .law-grid,
+            .news-grid,
+            .categories-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
     <link rel="stylesheet" href="./css/gds-live.css">
     <link rel="stylesheet" href="./css/gds-media.css">
-<link rel="stylesheet" href="./css/gds-chat.css">
-<link rel="stylesheet" href="./js/gds-library.css">
-<link rel="stylesheet" href="./css/gds-redesign.css">
-  <script defer src="./js/gds-i18n.js?v=20261219"></script>
+    <link rel="stylesheet" href="./css/gds-chat.css">
+    <link rel="stylesheet" href="./js/gds-library.css">
+    <link rel="stylesheet" href="./css/gds-redesign.css">
+    <script defer src="./js/gds-i18n.js?v=20261219"></script>
 </head>
+
 <body>
 
     <!-- KHU VỰC HERO BANNER MỜ PHỦ TRÀN HEADER & TASKBAR -->
@@ -774,84 +865,87 @@
         </div>
     </div>
 
-            <!-- NAVBAR CỐ ĐỊNH TÍCH HỢP DROPDOWN MENU -->
-            <nav class="navbar" aria-label="Điều hướng chính">
-                <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng" onclick="var n=this.closest('.navbar');this.setAttribute('aria-expanded',String(n.classList.toggle('is-open')))">
-                    <i class="fa-solid fa-bars"></i> Menu
-                </button>
-                <div class="nav-item">
-                    <a href="index.html" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
-                </div>
+    <!-- NAVBAR CỐ ĐỊNH TÍCH HỢP DROPDOWN MENU -->
+    <nav class="navbar" aria-label="Điều hướng chính">
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-label="Mở menu điều hướng"
+            onclick="var n=this.closest('.navbar');this.setAttribute('aria-expanded',String(n.classList.toggle('is-open')))">
+            <i class="fa-solid fa-bars"></i> Menu
+        </button>
+        <div class="nav-item">
+            <a href="index.html" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
+        </div>
 
-                <!-- MỤC 1: GIỚI THIỆU -->
-                <div class="nav-item">
-                    <a href="gioi-thieu.html">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="gioi-thieu.html">
-                            <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
-                        </a>
-                    </div>
-                </div>
+        <!-- MỤC 1: GIỚI THIỆU -->
+        <div class="nav-item">
+            <a href="gioi-thieu.html">GIỚI THIỆU <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="gioi-thieu.html">
+                    <i class="fa-solid fa-circle-info"></i> Tổng quan về GÓC DÂN SINH
+                </a>
+            </div>
+        </div>
 
-                <!-- MỤC 2: THÔNG TIN DÂN SINH -->
-                <div class="nav-item">
-                    <a href="bat-dau.html">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="phap-luat-quyen-loi.html">
-                            <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
-                        </a>
-                        <a href="thu-tuc-hanh-chinh.html">
-                            <i class="fa-solid fa-folder-open"></i> Thủ tục hành chính
-                        </a>
-                        <a href="canh-bao-lua-dao.html">
-                            <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo lừa đảo
-                        </a>
-                    </div>
-                </div>
+        <!-- MỤC 2: THÔNG TIN DÂN SINH -->
+        <div class="nav-item">
+            <a href="bat-dau.html">THÔNG TIN DÂN SINH <i class="fa-solid fa-chevron-down"
+                    style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="phap-luat-quyen-loi.html">
+                    <i class="fa-solid fa-scale-balanced"></i> Pháp luật & quyền lợi
+                </a>
+                <a href="thu-tuc-hanh-chinh.html">
+                    <i class="fa-solid fa-folder-open"></i> Thủ tục hành chính
+                </a>
+                <a href="canh-bao-lua-dao.html">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo lừa đảo
+                </a>
+            </div>
+        </div>
 
-                <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
-                <div class="nav-item">
-                    <a href="phan-hoi.html">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="phan-hoi.html#gui">
-                            <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
-                        </a>
-                        <a href="phan-hoi.html#tra-cuu">
-                            <i class="fa-solid fa-magnifying-glass"></i> Tra cứu kết quả trả lời
-                        </a>
-                    </div>
-                </div>
+        <!-- MỤC 3: PHẢN HỒI - GÓP Ý -->
+        <div class="nav-item">
+            <a href="phan-hoi.html">PHẢN HỒI - GÓP Ý <i class="fa-solid fa-chevron-down"
+                    style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="phan-hoi.html#gui">
+                    <i class="fa-solid fa-paper-plane"></i> Gửi phản ánh
+                </a>
+                <a href="phan-hoi.html#tra-cuu">
+                    <i class="fa-solid fa-magnifying-glass"></i> Tra cứu kết quả trả lời
+                </a>
+            </div>
+        </div>
 
-                <!-- MỤC 4: HỖ TRỢ -->
-                <div class="nav-item">
-                    <a href="ho-tro.html">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
-                    <div class="dropdown-menu">
-                        <a href="dieu-khoan-su-dung.html">
-                            <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
-                        </a>
-                        <a href="bat-dau.html">
-                            <i class="fa-solid fa-book"></i> Hướng dẫn sử dụng
-                        </a>
-                        <a href="phan-hoi.html#gui">
-                            <i class="fa-solid fa-bug"></i> Báo cáo sự cố
-                        </a>
-                    </div>
-                </div>
-            </nav>
+        <!-- MỤC 4: HỖ TRỢ -->
+        <div class="nav-item">
+            <a href="ho-tro.html">HỖ TRỢ <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i></a>
+            <div class="dropdown-menu">
+                <a href="dieu-khoan-su-dung.html">
+                    <i class="fa-solid fa-file-contract"></i> Điều khoản sử dụng
+                </a>
+                <a href="bat-dau.html">
+                    <i class="fa-solid fa-book"></i> Hướng dẫn sử dụng
+                </a>
+                <a href="phan-hoi.html#gui">
+                    <i class="fa-solid fa-bug"></i> Báo cáo sự cố
+                </a>
+            </div>
+        </div>
+    </nav>
 
     <!-- 2. BREADCRUMB THANH ĐIỀU HƯỚNG -->
     <div class="breadcrumb-bar">
-        <a href="index.html"><i class="fa-solid fa-house"></i> Trang chủ</a> 
-        <i class="fa-solid fa-angle-right"></i> 
+        <a href="index.html"><i class="fa-solid fa-house"></i> Trang chủ</a>
+        <i class="fa-solid fa-angle-right"></i>
         <span>PHÁP LUẬT & QUYỀN LỢI</span>
     </div>
 
     <!-- 3. MAIN CONTAINER -->
     <div class="main-container">
-        
+
         <!-- Bố cục 2 Cột -->
         <div class="law-layout">
-            
+
             <!-- Cột Trái: DANH MỤC -->
             <div class="sidebar-category">
                 <div class="sidebar-title">
@@ -876,13 +970,16 @@
             <!-- Tra cứu thật: nội dung được lấy từ danh mục PDF và Công báo -->
             <div class="law-content-area">
                 <h1 class="law-main-heading">Tra cứu pháp luật và quyền lợi</h1>
-                <p class="gds-page-intro">Chọn lĩnh vực hoặc tìm tên văn bản, số hiệu và vấn đề bạn đang gặp. Tài liệu gốc được liên kết tới nguồn để bạn tự kiểm tra.</p>
+                <p class="gds-page-intro">Chọn lĩnh vực hoặc tìm tên văn bản, số hiệu và vấn đề bạn đang gặp. Tài liệu
+                    gốc được liên kết tới nguồn để bạn tự kiểm tra.</p>
                 <section class="gds-topic-media-section" aria-label="Chủ đề pháp luật và quyền lợi">
                     <h2>Khám phá theo chủ đề</h2>
-                    <p>Bấm vào từng thẻ chủ đề để lọc nhanh văn bản và tài liệu tham khảo liên quan. Hình ảnh chỉ mang tính minh họa.</p>
+                    <p>Bấm vào từng thẻ chủ đề để lọc nhanh văn bản và tài liệu tham khảo liên quan. Hình ảnh chỉ mang
+                        tính minh họa.</p>
                     <div id="legalTopicGallery"></div>
                 </section>
-                <section id="gds-reference-library" data-domain="LEGAL" aria-label="Văn bản pháp luật theo lĩnh vực"></section>
+                <section id="gds-reference-library" data-domain="LEGAL" aria-label="Văn bản pháp luật theo lĩnh vực">
+                </section>
             </div>
 
         </div>
@@ -917,8 +1014,8 @@
         function sendMsg() {
             const input = document.getElementById('chatInput');
             const chatBody = document.getElementById('chatBody');
-            
-            if(input.value.trim() !== "") {
+
+            if (input.value.trim() !== "") {
                 const userMsg = document.createElement('div');
                 userMsg.className = 'msg';
                 userMsg.style.background = '#3b82f6';
@@ -942,11 +1039,12 @@
             }
         }
     </script>
-<script src="./js/gds-media.js"></script>
-<script defer src="./js/gds-i18n.js"></script>
-<script defer src="./js/gds-library.js"></script>
+    <script src="./js/gds-media.js"></script>
+    <script defer src="./js/gds-i18n.js"></script>
+    <script defer src="./js/gds-library.js"></script>
     <script defer src="./js/gds-live.js"></script>
-<script defer src="./js/gds-chat.js"></script>
+    <script defer src="./js/gds-chat.js"></script>
 
 </body>
+
 </html>
