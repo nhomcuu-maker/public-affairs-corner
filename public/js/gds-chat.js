@@ -32,35 +32,7 @@
     minimize.addEventListener('click', () => setOpen(false));
     const close = el('button', 'gds-chat-close', '×', actions); close.type = 'button'; close.title = 'Đóng trò chuyện'; close.setAttribute('aria-label', 'Đóng trò chuyện');
     close.addEventListener('click', () => setOpen(false));
-    toggle = el('button', 'gds-chat-launch gds-ai-fab-wrapper', undefined, document.body);
-    toggle.type = 'button';
-    toggle.setAttribute('aria-controls', 'gds-chat-panel');
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-label', 'Hỏi trợ lý AI: Bạn cần tra cứu thông tin gì?');
-    toggle.innerHTML = `
-      <span class="gds-ai-bubble-clip">
-        <span class="gds-ai-bubble">Bạn cần tra cứu thông tin gì?</span>
-      </span>
-      <span class="gds-ai-robot-btn" aria-hidden="true">
-        <svg class="gds-robot-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <line x1="32" y1="8" x2="32" y2="16" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="32" cy="6" r="3" fill="#FDE047"/>
-          <rect x="16" y="16" width="32" height="22" rx="8" fill="#FFFFFF"/>
-          <circle cx="26" cy="27" r="3.5" fill="#1D4ED8"/>
-          <circle cx="38" cy="27" r="3.5" fill="#1D4ED8"/>
-          <circle cx="27" cy="26" r="1" fill="#FFFFFF"/>
-          <circle cx="39" cy="26" r="1" fill="#FFFFFF"/>
-          <path d="M27 33C29 35 35 35 37 33" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round"/>
-          <rect x="20" y="40" width="24" height="16" rx="6" fill="#E0E7FF"/>
-          <circle cx="32" cy="48" r="3" fill="#2563EB"/>
-          <rect x="46" y="42" width="6" height="10" rx="3" fill="#FFFFFF"/>
-          <g class="gds-robot-arm">
-            <path d="M20 43H6" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
-            <path d="M6 43L2 40M6 43L2 46" stroke="#FDE047" stroke-width="2.5" stroke-linecap="round"/>
-          </g>
-        </svg>
-      </span>
-    `;
+    toggle = el('button', 'gds-chat-launch', '✦ Hỏi trợ lý', document.body); toggle.type = 'button'; toggle.setAttribute('aria-controls', 'gds-chat-panel'); toggle.setAttribute('aria-expanded', 'false');
     toggle.addEventListener('click', () => setOpen(wrap.hidden));
   }
   const feed = el('div', 'gds-chat-messages', undefined, mainCol);
@@ -287,7 +259,7 @@
     waiting = true; input.disabled = true; submit.disabled = true; cancelBtn.hidden = false;
     const ticket = ++sequence; aborter = new AbortController();
     try {
-      const payload={question:q,domain,history,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
+      const payload = { question: q, domain, history, saveConversation: wantSave, consentGiven: wantSave, consentVersion: 'v1-180d' };
       if (wantSave) { payload.clientToken = clientToken; if (savedConversationId) payload.conversationId = savedConversationId; }
       const r = await fetch(staff ? '/api/admin/assistant/ask' : '/api/assistant/ask', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
