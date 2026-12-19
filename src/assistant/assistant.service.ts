@@ -8,6 +8,7 @@ import {
 } from './assistant.logic';
 import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 import { ConversationStoreService } from './conversation-store.service';
+import { classifyIntent } from './intent-classifier';
 
 @Injectable()
 export class AssistantService {
@@ -98,6 +99,7 @@ export class AssistantService {
         disclaimer: 'Đây là hướng dẫn xử lý ban đầu; không suy đoán thủ đoạn hay kết luận pháp lý.',
       };
     }
+    const trainedIntent = classifyIntent(contextualQuestion);
     const result = await this.search.search({ q: contextualQuestion, domain, limit: '5' }, staff);
     const all = [...result.results, ...result.related];
     const excerpts = await this.search.excerptsForAssistant(all, staff);
@@ -121,9 +123,14 @@ export class AssistantService {
       .filter(e => evidenceMatchesQuestion(contextualQuestion, e));
     const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => gdsEvidenceFits(contextualQuestion, e));
     const fallback = retrievalFallback(contextualQuestion, evidence, staff);
+    const resolvedIntent = result.intent === 'GENERAL' && trainedIntent && trainedIntent.confidence >= 0.8
+      ? trainedIntent.intent
+      : result.intent;
     const base = {
       mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', retrieval: result.retrieval,
-      intent: result.intent, urgentSafety: result.urgentSafety, missingInformation: result.missingInformation,
+      intent: resolvedIntent,
+      intentModel: trainedIntent ? { label: trainedIntent.label, confidence: trainedIntent.confidence, version: trainedIntent.modelVersion } : undefined,
+      urgentSafety: result.urgentSafety, missingInformation: result.missingInformation,
       evidence: evidence.map(({ excerpt, ...rest }) => rest), links: result.links.slice(0, 12),
       disclaimer: staff
         ? 'CHỈ DÙNG NỘI BỘ: bản nháp và nguồn chưa xác minh; không phải tư vấn pháp lý hoặc kết luận chính thức.'

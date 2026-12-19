@@ -150,6 +150,7 @@ async function run() {
     './assistant.logic': assistantLogic,
     './assistant.triage': triage,
     './conversation-store.service': { ConversationStoreService: class {} },
+    './intent-classifier': loadTsModule('src/assistant/intent-classifier.ts', { fs, path }),
   });
   const { PublicAssistantController } = loadTsModule('src/assistant/assistant.controller.ts', {
     '../admin/admin.guard': { AdminGuard: class {} },

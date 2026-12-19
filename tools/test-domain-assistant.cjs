@@ -28,7 +28,8 @@ const svcMod=load('src/assistant/assistant.service.ts',{
   './assistant.logic':logic,
   './assistant.triage':triage,
   './assistant.catalog':catalog,
-  './assistant.catalog':{catalogEvidence:()=>[]}
+  './assistant.catalog':{catalogEvidence:()=>[]},
+  './intent-classifier':load('src/assistant/intent-classifier.ts',{fs,path})
 });
 const old={...process.env},orig=global.fetch;
 process.env.AI_PROVIDER='ollama';process.env.AI_MODEL='llama3.2:3b';delete process.env.AI_BASE_URL;

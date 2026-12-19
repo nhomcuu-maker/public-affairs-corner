@@ -25,12 +25,14 @@ function load(rel, deps = {}) {
 const searchLogic = load('src/search/search.logic.ts');
 const logic = load('src/assistant/assistant.logic.ts', { '../search/search.logic': searchLogic });
 const triage = load('src/assistant/assistant.triage.ts', { '../search/search.logic': searchLogic });
+const intentClassifier = load('src/assistant/intent-classifier.ts', { fs, path });
 const svc = load('src/assistant/assistant.service.ts', {
   '@nestjs/common': { Injectable: () => (x) => x, Logger: class { warn() {} log() {} }, ServiceUnavailableException: class extends Error {} },
   '../search/search.service': {},
   './assistant.logic': logic,
   './assistant.triage': triage,
   './assistant.catalog': { catalogEvidence: () => [] },
+  './intent-classifier': intentClassifier,
 });
 
 const MOCK_ROWS = [

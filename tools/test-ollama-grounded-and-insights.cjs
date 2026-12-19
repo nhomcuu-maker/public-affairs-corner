@@ -41,6 +41,7 @@ const { AssistantService } = loadTsModule('src/assistant/assistant.service.ts', 
   './assistant.logic': assistantLogic,
   './assistant.triage': triage,
   './conversation-store.service': { ConversationStoreService: class {} },
+  './intent-classifier': loadTsModule('src/assistant/intent-classifier.ts', { fs, path }),
 });
 const { ConversationInsightsService } = loadTsModule('src/assistant/conversation-insights.service.ts', {
   '../database/database.service': { DatabaseService: class {} },

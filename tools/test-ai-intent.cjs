@@ -17,6 +17,7 @@ const load = (p,deps={}) => {
 const search=load('src/search/search.logic.ts');
 const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search});
 const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search});
+const intentClassifier=load('src/assistant/intent-classifier.ts',{fs,path});
 const svcClass=load('src/assistant/assistant.service.ts',{
   '@nestjs/common':{
     Injectable:()=>x=>x,
@@ -26,7 +27,8 @@ const svcClass=load('src/assistant/assistant.service.ts',{
   '../search/search.service':{SearchService:class{}},
   './assistant.logic':logic,
   './assistant.triage':triage,
-  './assistant.catalog':{catalogEvidence:()=>[]}
+  './assistant.catalog':{catalogEvidence:()=>[]},
+  './intent-classifier':intentClassifier
 }).AssistantService;
 const doc={versionId:6,businessCode:'GDS-MVP-SCAM-MAODANH-BHXH',domain:'SCAM',title:'Cảnh báo cuộc gọi giả danh bảo hiểm xã hội đòi chuyển tiền',summary:'Bảo hiểm xã hội cảnh báo giả danh cán bộ BHXH và yêu cầu chuyển tiền',editorialStatus:'published',sources:[{title:'BHXH chính thức',url:'https://baohiemxahoi.gov.vn/tintuc',status:'accepted'}]};
 let calls=0;

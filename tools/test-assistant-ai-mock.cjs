@@ -19,12 +19,14 @@ function compile(f,overrides={}){
 const searchLogic=compile('src/search/search.logic.ts');
 const logic=compile('src/assistant/assistant.logic.ts',{'../search/search.logic':searchLogic});
 const triage=compile('src/assistant/assistant.triage.ts',{'../search/search.logic':searchLogic});
+const intentClassifier=compile('src/assistant/intent-classifier.ts',{fs,path});
 const mod=compile('src/assistant/assistant.service.ts',{
  '@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){} log(){} debug(){}},ServiceUnavailableException:class extends Error{}},
  '../search/search.service':{SearchService:class{}},
  './assistant.logic':logic,
  './assistant.catalog':{catalogEvidence:()=>[]},
  './assistant.triage':triage,
+ './intent-classifier':intentClassifier,
 });
 const doc=(status='published')=>({versionId:1,businessCode:'GDS-MVP-LEGAL',domain:'LEGAL',title:'Quyền lợi BHTN',summary:'Cần kiểm tra quá trình đóng và lý do nghỉ việc',editorialStatus:status,sources:[{title:'Nguồn tham khảo',url:'https://example.org/x',status:status==='published'?'accepted':'pending_review'}]});
 const search={
