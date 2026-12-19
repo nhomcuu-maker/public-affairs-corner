@@ -66,6 +66,18 @@
         const patterned = translatePatterns(norm);
         if (patterned) return patterned;
 
+        // Prefix match for titles/summaries truncated with "..." or "…"
+        if (norm.endsWith("...") || norm.endsWith("…")) {
+            const stem = norm.replace(/(\.\.\.|…)+$/, "").trim().toLowerCase();
+            if (stem.length >= 12) {
+                for (const [kLower, v] of Object.entries(lowerDictionary)) {
+                    if (kLower.startsWith(stem)) {
+                        return v.length > norm.length + 15 ? v.slice(0, norm.length).trimEnd() + "..." : v;
+                    }
+                }
+            }
+        }
+
         return text;
     }
 
