@@ -136,8 +136,8 @@ export class AssistantService {
         const note = ' [Đã sửa đổi một phần — trích kèm: ' + ams.map(a => `${a.documentNumber} (${a.relationKind})`).join('; ') + ']';
         return { ...e, reviewLabel, amendments: ams, summary: e.summary + note, excerpt: (e.excerpt || e.summary) + note };
       });
-    // Official-site links are supplementary references, never SQL-approved publications.
-    const referenceEvidence = staff ? [] : catalogEvidence(contextualQuestion, String(domain), sqlEvidence.length)
+    // Official-site links are supplementary references only when SQL has no verified match, never overriding SQL publications.
+    const referenceEvidence = (staff || sqlEvidence.length > 0) ? [] : catalogEvidence(contextualQuestion, String(domain), 0)
       .filter(e => evidenceMatchesQuestion(contextualQuestion, e));
     const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => gdsEvidenceFits(contextualQuestion, e));
     const fallback = retrievalFallback(contextualQuestion, evidence, staff);

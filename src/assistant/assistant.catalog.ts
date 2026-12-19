@@ -17,6 +17,7 @@ const STOP = new Set(['toi','muon','hoi','ve','la','gi','nhu','the','nao','can',
 function terms(s:string):string[] { return normalized(s).split(' ').filter(t=>t.length>=2&&!STOP.has(t)); }
 function trustedUrl(url:string):boolean {
   if(!url || url.length>600) return false;
+  if(url.includes('dvc-tthc-thu-tuc-hanh-chinh') || url.includes('dvc-trang-chu-cong-dan.html')) return false;
   try { const u=new URL(url); return u.protocol==='https:' && (
     u.hostname==='chinhphu.vn'||u.hostname.endsWith('.chinhphu.vn')||
     u.hostname==='dichvucong.gov.vn'||u.hostname.endsWith('.dichvucong.gov.vn')||
