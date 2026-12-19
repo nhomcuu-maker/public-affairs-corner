@@ -253,7 +253,7 @@ export class AdminService {
           kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote",
           kv.next_review_at AS "nextReviewAt", ${d.hex64('kv.content_sha256')} AS "contentSha256",
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
-          ki.category_id AS "categoryId", c.code AS "categoryCode", c.name AS "categoryName",
+          cat.category_id AS "categoryId", cat.category_code AS "categoryCode", cat.category_name AS "categoryName",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
           (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
@@ -262,7 +262,14 @@ export class AdminService {
       FROM ${d.tbl('knowledge_version')} kv
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
-      LEFT JOIN ${d.tbl('category')} c ON c.id=ki.category_id
+      ${d.lateralOne(
+        'cat',
+        `SELECT ic.category_id, c.code AS category_code, c.name AS category_name
+         FROM ${d.tbl('item_category')} ic
+         JOIN ${d.tbl('category')} c ON c.id=ic.category_id
+         WHERE ic.item_id=ki.id
+         ORDER BY ic.is_primary DESC, ic.category_id ASC`
+      )}
       LEFT JOIN ${d.tbl('app_user')} au ON au.id=kv.created_by
       WHERE kv.id=@id
       ${d.limit1Tail};

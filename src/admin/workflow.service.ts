@@ -479,7 +479,19 @@ export class WorkflowService {
           await req()
             .input('itemId', sql.BigInt, row.itemId)
             .input('catId', sql.BigInt, catId)
-            .query(`UPDATE ${d.tbl('knowledge_item')} SET category_id=@catId WHERE id=@itemId;`)
+            .query(
+              d.isPg
+                ? `UPDATE item_category SET is_primary=FALSE WHERE item_id=@itemId;
+                   INSERT INTO item_category(item_id, category_id, domain_id, is_primary)
+                   SELECT @itemId, c.id, c.domain_id, TRUE FROM category c WHERE c.id=@catId
+                   ON CONFLICT (item_id, category_id) DO UPDATE SET is_primary=TRUE;`
+                : `UPDATE dbo.item_category SET is_primary=0 WHERE item_id=@itemId;
+                   IF EXISTS (SELECT 1 FROM dbo.item_category WHERE item_id=@itemId AND category_id=@catId)
+                     UPDATE dbo.item_category SET is_primary=1 WHERE item_id=@itemId AND category_id=@catId;
+                   ELSE
+                     INSERT INTO dbo.item_category(item_id, category_id, domain_id, is_primary)
+                     SELECT @itemId, c.id, c.domain_id, 1 FROM dbo.category c WHERE c.id=@catId;`
+            )
             .catch(() => {});
         }
       }

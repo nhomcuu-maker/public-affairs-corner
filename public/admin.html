@@ -50,9 +50,13 @@
           <div id="breadcrumb" class="breadcrumb">Quản trị / <strong>Tổng quan</strong></div>
         </div>
         <div class="topbar-right">
+          <select id="adminLang" aria-label="Ngôn ngữ / Language">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
           <span id="pendingSummary" class="pending-pill" hidden>0 việc cần xử lý</span>
           <span id="whoami" class="user-chip">Đang kiểm tra quyền...</span>
-          <a href="./index.html"><button type="button">← Website công khai</button></a>
+          <a href="./index.html"><button id="btnPublicSite" type="button">← Website công khai</button></a>
           <button id="logout" type="button" hidden>Đăng xuất</button>
         </div>
       </header>
@@ -229,16 +233,16 @@
             <div class="section-head"><h2>Kiểm duyệt &amp; công bố (Kiểm duyệt độc lập 5 bước)</h2><button id="refreshWorkflow" type="button">Tải lại hàng chờ</button></div>
             <div class="notice">Nguyên tắc độc lập: Người tạo hoặc gửi duyệt không được tự phê duyệt; Người công bố phải độc lập với người tạo, gửi duyệt và phê duyệt.</div>
             <div class="tabs" id="wfStatusTabs">
-              <button type="button" class="tab-btn active" data-wf="review">Chờ kiểm duyệt (review)</button>
-              <button type="button" class="tab-btn" data-wf="approved">Chờ công bố (approved)</button>
-              <button type="button" class="tab-btn" data-wf="draft">Bản nháp (draft)</button>
-              <button type="button" class="tab-btn" data-wf="rejected">Cần chỉnh sửa (rejected)</button>
-              <button type="button" class="tab-btn" data-wf="published">Đã công bố (published)</button>
+              <button type="button" class="tab-btn active" data-wf="review">Chờ kiểm duyệt</button>
+              <button type="button" class="tab-btn" data-wf="approved">Chờ công bố</button>
+              <button type="button" class="tab-btn" data-wf="draft">Bản nháp</button>
+              <button type="button" class="tab-btn" data-wf="rejected">Cần chỉnh sửa</button>
+              <button type="button" class="tab-btn" data-wf="published">Đã công bố</button>
             </div>
             <div class="tabs" id="wfTrackFilter" style="margin-bottom:8px">
               <button type="button" class="tab-btn active" data-track="">Tất cả luồng</button>
-              <button type="button" class="tab-btn" data-track="nhanh">Luồng nhanh (nhanh)</button>
-              <button type="button" class="tab-btn" data-track="xac_minh">Cần xác minh (xac_minh)</button>
+              <button type="button" class="tab-btn" data-track="nhanh">Luồng nhanh</button>
+              <button type="button" class="tab-btn" data-track="xac_minh">Cần xác minh</button>
             </div>
             <div class="tablewrap">
               <table><thead><tr><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã / Tiêu đề</th><th>Luồng &amp; Lý do rủi ro</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>

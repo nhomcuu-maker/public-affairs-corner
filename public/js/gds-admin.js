@@ -15,7 +15,7 @@
   };
   const fmtShortDate = (v) => (v ? String(v).slice(0, 10) : '—');
 
-  const SECTION_NAMES = {
+  const SECTION_NAMES_VI = {
     dashboard: 'Tổng quan',
     knowledge: 'Quản lý kho tri thức',
     intake: 'Tiếp nhận & nguồn tài liệu',
@@ -26,25 +26,159 @@
     users: 'Tài khoản & phân quyền',
     system: 'Quản lý hệ thống',
   };
+  const SECTION_NAMES_EN = {
+    dashboard: 'Dashboard',
+    knowledge: 'Knowledge Base',
+    intake: 'Document Intake',
+    workflow: 'Review & Publishing',
+    validity: 'Validity & Post-Review',
+    rag: 'RAG Management',
+    feedback: 'User Feedback',
+    users: 'Users & Roles',
+    system: 'System Management',
+  };
 
   const STATUS_LABEL = {
     draft: 'Bản nháp',
-    review: 'Chờ duyệt',
-    rejected: 'Cần sửa',
-    approved: 'Đã duyệt',
+    review: 'Chờ kiểm duyệt',
+    rejected: 'Cần chỉnh sửa',
+    approved: 'Đã phê duyệt',
     published: 'Đã công bố',
-    archived: 'Lưu trữ',
+    archived: 'Đã lưu trữ',
+  };
+  const STATUS_LABEL_EN = {
+    draft: 'Draft',
+    review: 'In Review',
+    rejected: 'Needs Revision',
+    approved: 'Approved',
+    published: 'Published',
+    archived: 'Archived',
+  };
+  const RISK_LABEL = {
+    thap: ['Thấp', 'Low'],
+    trung_binh: ['Trung bình', 'Medium'],
+    cao: ['Cao', 'High'],
+  };
+  const TRACK_LABEL = {
+    nhanh: ['Luồng nhanh', 'Fast-track'],
+    fast_track: ['Luồng nhanh', 'Fast-track'],
+    xac_minh: ['Cần xác minh', 'Verification required'],
+    verify_track: ['Cần xác minh', 'Verification required'],
+  };
+  const ACTION_LABEL = {
+    publish: ['Công bố', 'Publish'],
+    approve: ['Phê duyệt', 'Approve'],
+    reject: ['Trả lại', 'Reject'],
+    submit: ['Gửi duyệt', 'Submit'],
+    classify: ['Phân luồng', 'Classify'],
+    auto_check: ['Kiểm tra tự động', 'Auto-check'],
+    content_check: ['Đối chiếu nội dung', 'Content Check'],
+    edit: ['Chỉnh sửa', 'Edit'],
+    revise: ['Sửa lại', 'Revise'],
+    withdraw: ['Gỡ công bố', 'Withdraw'],
+    undo_withdraw: ['Hoàn tác gỡ công bố', 'Undo Withdraw'],
+    update_link: ['Cập nhật liên kết', 'Update Link'],
+    dismiss_issue: ['Bỏ qua cảnh báo', 'Dismiss Issue'],
+    create_version: ['Tạo phiên bản mới', 'New Version'],
   };
 
   const state = {
     user: null,
+    lang: new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'vi',
     section: 'dashboard',
     kmDomain: '',
     kmPage: 1,
     wfStatus: 'review',
+    wfTrack: '',
     intakeOptions: null,
     selectedVersionId: null,
   };
+
+  const t = (vi, en) => (state.lang === 'en' ? en : vi);
+  const statusLabel = (code) => {
+    const k = String(code || '').trim().toLowerCase();
+    return state.lang === 'en' ? (STATUS_LABEL_EN[k] || code) : (STATUS_LABEL[k] || code);
+  };
+  const riskLabel = (code) => {
+    const k = String(code || '').trim().toLowerCase();
+    const pair = RISK_LABEL[k];
+    return pair ? (state.lang === 'en' ? pair[1] : pair[0]) : (code || '—');
+  };
+  const trackLabel = (code) => {
+    const k = String(code || '').trim().toLowerCase();
+    const pair = TRACK_LABEL[k];
+    return pair ? (state.lang === 'en' ? pair[1] : pair[0]) : t('Chưa phân luồng', 'Unassigned');
+  };
+  const actionLabel = (code) => {
+    const k = String(code || '').trim().toLowerCase();
+    const pair = ACTION_LABEL[k];
+    return pair ? (state.lang === 'en' ? pair[1] : pair[0]) : (code || '—');
+  };
+
+  function applyAdminLang() {
+    document.documentElement.lang = state.lang;
+    const sel = byId('adminLang');
+    if (sel) sel.value = state.lang;
+    const secNames = state.lang === 'en' ? SECTION_NAMES_EN : SECTION_NAMES_VI;
+    for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
+      const lb = btn.querySelector('.nav-label');
+      if (lb && secNames[btn.dataset.section]) lb.textContent = secNames[btn.dataset.section];
+    }
+    const pubBtn = byId('btnPublicSite');
+    if (pubBtn) pubBtn.textContent = t('← Website công khai', '← Public Website');
+    const outBtn = byId('logout');
+    if (outBtn) outBtn.textContent = t('Đăng xuất', 'Sign out');
+    const wfTabs = {
+      review: ['Chờ kiểm duyệt', 'In Review'],
+      approved: ['Chờ công bố', 'Approved'],
+      draft: ['Bản nháp', 'Draft'],
+      rejected: ['Cần chỉnh sửa', 'Needs Revision'],
+      published: ['Đã công bố', 'Published'],
+    };
+    for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) {
+      const pair = wfTabs[b.dataset.wf];
+      if (pair) b.textContent = t(pair[0], pair[1]);
+    }
+    const trTabs = { '': ['Tất cả luồng', 'All Tracks'], nhanh: ['Luồng nhanh', 'Fast-track'], xac_minh: ['Cần xác minh', 'Verification Required'] };
+    for (const b of document.querySelectorAll('#wfTrackFilter .tab-btn')) {
+      const pair = trTabs[b.dataset.track || ''];
+      if (pair) b.textContent = t(pair[0], pair[1]);
+    }
+    const dTabs = {
+      overview: ['1. Tổng quan', '1. Overview'],
+      content: ['2. Nội dung & Chỉnh sửa', '2. Content & Edit'],
+      validity: ['3. Hiệu lực & Văn bản liên quan', '3. Validity & Legal Bases'],
+      links: ['4. Đường dẫn & Minh chứng', '4. Links & Evidence'],
+      issues: ['5. Kiểm tra & Gợi ý', '5. Diagnostics & Suggestions'],
+      media: ['6. Hình ảnh minh họa', '6. Illustrations'],
+      history: ['7. Lịch sử phiên bản', '7. Version History'],
+    };
+    for (const b of document.querySelectorAll('#detailTabs .tab-btn')) {
+      const pair = dTabs[b.dataset.dtab];
+      if (pair) {
+        const pill = b.querySelector('.pill-count');
+        b.textContent = t(pair[0], pair[1]);
+        if (pill) { b.append(' ', pill); }
+      }
+    }
+    const h2Map = {
+      'sec-dashboard': ['Tổng quan hệ thống quản trị tri thức', 'Knowledge Management Dashboard'],
+      'sec-knowledge': ['Quản lý kho tri thức', 'Knowledge Base'],
+      'sec-intake': ['Tiếp nhận & nguồn tài liệu', 'Document Intake & Sources'],
+      'sec-workflow': ['Kiểm duyệt & công bố (Kiểm duyệt độc lập 5 bước)', 'Review & Publishing (5-Step Independent Workflow)'],
+      'sec-validity': ['Hiệu lực văn bản & hậu kiểm', 'Legal Validity & Post-Review'],
+      'sec-rag': ['Quản lý & Đánh giá RAG', 'RAG Management & Evaluation'],
+      'sec-feedback': ['Phản hồi người dùng & Nhu cầu thông tin', 'User Feedback & Information Needs'],
+      'sec-users': ['Tài khoản & phân quyền', 'Accounts & Role Permissions'],
+      'sec-system': ['Quản lý hệ thống & Danh mục', 'System & Category Management'],
+    };
+    for (const [id, pair] of Object.entries(h2Map)) {
+      const h2 = document.querySelector(`#${id} h2`);
+      if (h2) h2.textContent = t(pair[0], pair[1]);
+    }
+    const bc = byId('breadcrumb');
+    if (bc) bc.replaceChildren(el('span', t('Quản trị / ', 'Admin / ')), el('strong', secNames[state.section] || state.section));
+  }
 
   function hasAnyRole(...roles) {
     const userRoles = state.user?.roles || [];
@@ -131,7 +265,8 @@
       panel.hidden = panel.id !== 'sec-' + sec;
     }
     const bc = byId('breadcrumb');
-    bc.replaceChildren(el('span', 'Quản trị / '), el('strong', SECTION_NAMES[sec] || sec));
+    const secNames = state.lang === 'en' ? SECTION_NAMES_EN : SECTION_NAMES_VI;
+    bc.replaceChildren(el('span', t('Quản trị / ', 'Admin / ')), el('strong', secNames[sec] || sec));
     byId('sidebar').classList.remove('open');
     showAlert('');
 
@@ -204,7 +339,7 @@
       setBadge('badgeFeedback', fbPend);
       const totalPend = wfPend + valPend + fbPend;
       const pill = byId('pendingSummary');
-      pill.textContent = `${totalPend} việc cần xử lý`;
+      pill.textContent = t(`${totalPend} việc cần xử lý`, `${totalPend} pending tasks`);
       pill.hidden = totalPend <= 0;
 
       // Charts (Domain + Status bars)
@@ -253,19 +388,25 @@
       const acts = data.recentActivity || [];
       if (!acts.length) {
         const tr = el('tr');
-        const td = el('td', 'Chưa có hoạt động quản trị nào.');
+        const td = el('td', t('Chưa có hoạt động quản trị nào.', 'No recent admin activity.'));
         td.colSpan = 5;
         tr.append(td);
         actBody.append(tr);
       } else {
         for (const a of acts) {
           const tr = el('tr');
+          const tdStatus = el('td', undefined, 'cell-nowrap');
+          const stBtn = el('button', `${statusLabel(a.fromStatus)} → ${statusLabel(a.toStatus)}`, 'btn-compact');
+          stBtn.type = 'button';
+          stBtn.title = t('Xem chi tiết & lịch sử phiên bản này', 'Open version details & history');
+          stBtn.onclick = () => { if (a.versionId) void openDetail(a.versionId, 'history'); };
+          tdStatus.append(stBtn);
           tr.append(
             el('td', fmtDate(a.occurredAt)),
-            el('td', a.actorName || 'Hệ thống'),
+            el('td', a.actorName || t('Hệ thống', 'System')),
             el('td', `${a.businessCode || ''} — ${a.title || ''}`),
-            el('td', a.action),
-            el('td', `${a.fromStatus} → ${a.toStatus}`),
+            el('td', actionLabel(a.action)),
+            tdStatus,
           );
           actBody.append(tr);
         }
@@ -336,13 +477,13 @@
         };
         tdCb.append(cb);
 
-        const stBadge = el('span', STATUS_LABEL[r.editorialStatus] || r.editorialStatus, 'badge ' + r.editorialStatus);
+        const stBadge = el('span', statusLabel(r.editorialStatus), 'badge ' + r.editorialStatus);
         const domBadge = el('span', r.domainCode, 'badge ' + r.domainCode);
 
         const tdTitle = el('td');
         tdTitle.append(el('strong', r.businessCode), el('div', r.title));
 
-        const tdTrack = el('td', `${r.reviewTrack || 'chưa phân luồng'} · ${r.riskLevel || '—'}`, 'cell-nowrap');
+        const tdTrack = el('td', `${trackLabel(r.reviewTrack)} · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'cell-nowrap');
 
         const tdAct = el('td', undefined, 'cell-nowrap');
         const actWrap = el('div', undefined, 'inline-actions');
@@ -478,17 +619,22 @@
   }
 
   // 4. KIỂM DUYỆT & CÔNG BỐ
+  let wfReqSeq = 0;
+
   async function loadWorkflowQueue() {
+    const seq = ++wfReqSeq;
     const tbody = byId('wfBody');
     tbody.replaceChildren();
     try {
       const qs = new URLSearchParams({ status: state.wfStatus });
       if (state.wfTrack) qs.set('reviewTrack', state.wfTrack);
       const data = await api('/api/admin/content?' + qs.toString());
+      if (seq !== wfReqSeq) return;
+      tbody.replaceChildren();
       const rows = data.items || [];
       if (!rows.length) {
         const tr = el('tr');
-        const td = el('td', `Không có phiên bản nào ở trạng thái "${state.wfStatus}".`);
+        const td = el('td', t(`Không có phiên bản nào ở trạng thái "${statusLabel(state.wfStatus)}".`, `No versions in status "${statusLabel(state.wfStatus)}".`));
         td.colSpan = 5;
         tr.append(td);
         tbody.append(tr);
@@ -496,18 +642,18 @@
       }
       for (const r of rows) {
         const tr = el('tr');
-        const btn = el('button', 'Mở kiểm duyệt', 'primary btn-compact');
+        const btn = el('button', t('Mở kiểm duyệt', 'Open Review'), 'primary btn-compact');
         btn.type = 'button';
         btn.onclick = () => void openDetail(r.versionId, 'overview');
         const tdAct = el('td', undefined, 'cell-nowrap');
         tdAct.append(btn);
         const trackBadge = el(
           'span',
-          r.reviewTrack === 'xac_minh' ? 'Cần xác minh (xac_minh)' : r.reviewTrack === 'nhanh' ? 'Luồng nhanh (nhanh)' : 'Chưa phân luồng',
+          trackLabel(r.reviewTrack),
           'badge ' + (r.reviewTrack === 'xac_minh' ? 'badge-warn' : 'badge-info'),
         );
         const tdTrack = el('td');
-        tdTrack.append(trackBadge, el('span', ` · Rủi ro: ${r.riskLevel || '—'}`, 'sub'));
+        tdTrack.append(trackBadge, el('span', ` · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'sub'));
         tr.append(
           el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap'),
           el('td', r.domainCode, 'cell-nowrap'),
@@ -518,6 +664,7 @@
         tbody.append(tr);
       }
     } catch (err) {
+      if (seq !== wfReqSeq) return;
       showAlert(err.message, 'error');
     }
   }
@@ -621,12 +768,12 @@
     if (tabName === 'overview') {
       const grid = el('div', undefined, 'detail-grid');
       const boxes = [
-        ['Mã nghiệp vụ', d.businessCode],
-        ['Lĩnh vực / Danh mục', `${d.domainCode} · ${d.categoryName || 'Chưa phân loại'}`],
-        ['Trạng thái duyệt', STATUS_LABEL[d.editorialStatus] || d.editorialStatus],
-        ['Luồng / Rủi ro', `${d.reviewTrack || '—'} / ${d.riskLevel || '—'}`],
-        ['Hiệu lực', `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
-        ['Người tạo / Duyệt', `${d.createdByName || d.createdBy || '—'} / ${d.approvedBy || '—'}`],
+        [t('Mã nghiệp vụ', 'Business Code'), d.businessCode],
+        [t('Lĩnh vực / Danh mục', 'Domain / Category'), `${d.domainCode} · ${d.categoryName || t('Chưa phân loại', 'Uncategorized')}`],
+        [t('Trạng thái duyệt', 'Editorial Status'), statusLabel(d.editorialStatus)],
+        [t('Luồng / Rủi ro', 'Track / Risk'), `${trackLabel(d.reviewTrack)} / ${riskLabel(d.riskLevel)}`],
+        [t('Hiệu lực', 'Validity'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
+        [t('Người tạo / Duyệt', 'Author / Reviewer'), `${d.createdByName || d.createdBy || '—'} / ${d.approvedBy || '—'}`],
       ];
       for (const [k, v] of boxes) {
         const b = el('div', undefined, 'detail-box');
@@ -1117,8 +1264,8 @@
         const box = el('div', undefined, 'detail-box');
         box.style.marginBottom = '8px';
         box.append(
-          el('strong', `${fmtDate(h.occurredAt)} · ${h.actorName || 'Hệ thống'} · ${h.action}`),
-          el('div', `${h.fromStatus} → ${h.toStatus}${h.reasonNote ? ' · ' + h.reasonNote : ''}`, 'v'),
+          el('strong', `${fmtDate(h.occurredAt)} · ${h.actorName || t('Hệ thống', 'System')} · ${actionLabel(h.action)}`),
+          el('div', `${statusLabel(h.fromStatus)} → ${statusLabel(h.toStatus)}${h.reasonNote ? ' · ' + h.reasonNote : ''}`, 'v'),
         );
         body.append(box);
       }
@@ -1154,7 +1301,7 @@
       if (metaBadges) {
         metaBadges.replaceChildren(
           el('span', d.domainCode, 'badge ' + d.domainCode),
-          el('span', STATUS_LABEL[d.editorialStatus] || d.editorialStatus, 'badge ' + d.editorialStatus),
+          el('span', statusLabel(d.editorialStatus), 'badge ' + d.editorialStatus),
           el('span', `v${d.versionNo}`, 'badge badge-info'),
         );
       }
@@ -1181,7 +1328,7 @@
     const isReviewer = hasAnyRole('reviewer', 'admin');
     const isPublisher = hasAnyRole('publisher', 'admin');
 
-    const info = el('div', `Trạng thái hiện tại: ${STATUS_LABEL[st] || st} · ${d.notice || ''}`);
+    const info = el('div', `${t('Trạng thái hiện tại', 'Current status')}: ${statusLabel(st)}`);
     box.append(info);
 
     const row = el('div', undefined, 'wf-row');
@@ -1520,7 +1667,7 @@
           el('td', `#${doc.versionId}`),
           el('td', `${doc.businessCode} — ${doc.title}`),
           el('td', doc.domainCode),
-          el('td', STATUS_LABEL[doc.editorialStatus] || doc.editorialStatus),
+          el('td', statusLabel(doc.editorialStatus)),
           el('td', `${fmtShortDate(doc.effectiveFrom)} → ${fmtShortDate(doc.effectiveTo)}`),
         );
         tbody.append(tr);
@@ -1832,10 +1979,10 @@
         const tr = el('tr');
         tr.append(
           el('td', fmtDate(log.occurredAt)),
-          el('td', log.actorName || 'Hệ thống'),
+          el('td', log.actorName || t('Hệ thống', 'System')),
           el('td', log.businessCode || `#${log.versionId}`),
-          el('td', log.action),
-          el('td', `${log.fromStatus} → ${log.toStatus}`),
+          el('td', actionLabel(log.action)),
+          el('td', `${statusLabel(log.fromStatus)} → ${statusLabel(log.toStatus)}`),
           el('td', log.reasonNote || ''),
         );
         logsBody.append(tr);
@@ -1879,6 +2026,20 @@
 
     for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
       btn.onclick = () => switchSection(btn.dataset.section);
+    }
+
+    const langSel = byId('adminLang');
+    if (langSel) {
+      langSel.value = state.lang;
+      langSel.onchange = () => {
+        state.lang = langSel.value === 'en' ? 'en' : 'vi';
+        const u = new URL(window.location.href);
+        if (state.lang === 'en') u.searchParams.set('lang', 'en');
+        else u.searchParams.delete('lang');
+        window.history.replaceState({}, '', u.toString());
+        applyAdminLang();
+        switchSection(state.section);
+      };
     }
 
     byId('refreshOverview').onclick = () => void loadOverview();
@@ -2558,7 +2719,8 @@
       gate.hidden = true;
       byId('workspace').hidden = false;
       byId('logout').hidden = false;
-      byId('whoami').textContent = `${user.displayName || user.email} (${roles.join(', ')})`;
+      byId('whoami').textContent = user.displayName || user.email;
+      applyAdminLang();
       await loadOverview();
     } catch (err) {
       gate.className = 'panel notice warn';
