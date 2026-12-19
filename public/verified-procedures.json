@@ -131,6 +131,114 @@
       "origin": "procedure_verified",
       "source": "Cổng Dịch vụ công Quốc gia",
       "sourceChecked": "2026-10-24"
+    },
+    {
+      "title": "Thủ tục Hỗ trợ cho Người cao tuổi từ đủ 70 tuổi đến dưới 75 tuổi",
+      "documentCode": "DVC-HT-70-75",
+      "domain": "ADMIN",
+      "topic": "Hưu trí",
+      "description": "Hỗ trợ người cao tuổi từ đủ 70 đến dưới 75 tuổi hoặc Đảng viên tặng huy hiệu 40 năm tuổi Đảng trở lên không có lương hưu, trợ cấp BHXH/xã hội hằng tháng.",
+      "searchText": "Hưu trí người cao tuổi 70 75 tuổi đảng viên 40 năm tuổi đảng trợ cấp",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d7c4f-0f4f-756f-a7db-e8f96edb8171",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Giải quyết hưởng lương hưu; trợ cấp hằng tháng đối với cán bộ xã",
+      "documentCode": "DVC-HT-CBX",
+      "domain": "ADMIN",
+      "topic": "Hưu trí",
+      "description": "Thủ tục giải quyết hưởng lương hưu, trợ cấp hằng tháng đối với cán bộ xã trên Cổng Dịch vụ công Quốc gia.",
+      "searchText": "Hưu trí cán bộ xã lương hưu trợ cấp hằng tháng",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfc-d9d2-72ad-a33e-dae4ebb492df",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Giải quyết hưởng trợ cấp một lần đối với người hưởng lương hưu, trợ cấp BHXH ra nước ngoài định cư",
+      "documentCode": "DVC-HT-DNN",
+      "domain": "ADMIN",
+      "topic": "Hưu trí",
+      "description": "Giải quyết hưởng trợ cấp một lần đối với người đang hưởng lương hưu, trợ cấp BHXH hằng tháng ra nước ngoài để định cư.",
+      "searchText": "Hưu trí trợ cấp một lần BHXH ra nước ngoài định cư",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfc-d9ca-768c-a8f4-c918230b95c9",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Giải quyết hưởng trợ cấp đối với nhà giáo đã nghỉ hưu chưa được hưởng phụ cấp thâm niên (NĐ 14/2020/NĐ-CP)",
+      "documentCode": "DVC-HT-NG",
+      "domain": "ADMIN",
+      "topic": "Hưu trí",
+      "description": "Giải quyết hưởng trợ cấp đối với nhà giáo đã nghỉ hưu chưa được hưởng chế độ phụ cấp thâm niên trong lương hưu theo Nghị định số 14/2020/NĐ-CP.",
+      "searchText": "Hưu trí nhà giáo nghỉ hưu phụ cấp thâm niên 14/2020/NĐ-CP",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfb-d77c-7184-91f2-958c26e2b067",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Thay đổi hình thức nhận, nơi nhận lương hưu, trợ cấp BHXH hằng tháng",
+      "documentCode": "DVC-HT-DNN",
+      "domain": "ADMIN",
+      "topic": "Hưu trí",
+      "description": "Thay đổi hình thức nhận, nơi nhận lương hưu, trợ cấp BHXH hằng tháng.",
+      "searchText": "Hưu trí thay đổi hình thức nhận nơi nhận lương hưu trợ cấp BHXH",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfb-d777-72e9-84de-147abe18e3c4",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Thủ tục đăng ký kết hôn có yếu tố nước ngoài",
+      "documentCode": "DVC-KH-NN",
+      "domain": "ADMIN",
+      "topic": "Hôn nhân và gia đình",
+      "description": "Thủ tục đăng ký kết hôn có yếu tố nước ngoài trên Cổng Dịch vụ công Quốc gia.",
+      "searchText": "Hôn nhân và gia đình đăng ký kết hôn có yếu tố nước ngoài ĐKKH",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfd-8e13-728a-a0cd-635811d8432e",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Thủ tục đăng ký kết hôn lưu động",
+      "documentCode": "DVC-KH-LD",
+      "domain": "ADMIN",
+      "topic": "Hôn nhân và gia đình",
+      "description": "Thủ tục đăng ký kết hôn lưu động.",
+      "searchText": "Hôn nhân và gia đình đăng ký kết hôn lưu động",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfd-382c-774c-bca0-e30c261d7be4",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Thủ tục đăng ký kết hôn có yếu tố nước ngoài tại khu vực biên giới",
+      "documentCode": "DVC-KH-BG",
+      "domain": "ADMIN",
+      "topic": "Hôn nhân và gia đình",
+      "description": "Thủ tục đăng ký kết hôn có yếu tố nước ngoài tại khu vực biên giới.",
+      "searchText": "Hôn nhân và gia đình đăng ký kết hôn khu vực biên giới yếu tố nước ngoài",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bfd-3801-752b-a01a-93596242f811",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
+    },
+    {
+      "title": "Thủ tục đăng ký kết hôn cho công dân Việt Nam tạm trú hoặc cư trú ở nước ngoài",
+      "documentCode": "DVC-KH-TTNN",
+      "domain": "ADMIN",
+      "topic": "Hôn nhân và gia đình",
+      "description": "Thủ tục đăng ký kết hôn giữa công dân Việt Nam tạm trú ở nước ngoài với nhau hoặc giữa công dân Việt Nam cư trú ở nước ngoài với người nước ngoài.",
+      "searchText": "Hôn nhân và gia đình đăng ký kết hôn tạm trú ở nước ngoài",
+      "url": "https://dichvucong.gov.vn/thu-tuc-hanh-chinh/019d2bf9-f1d6-739a-b9b3-59fd5f1263fb",
+      "origin": "procedure_verified",
+      "source": "Cổng Dịch vụ công Quốc gia",
+      "sourceChecked": "2026-12-19"
     }
   ]
 }
