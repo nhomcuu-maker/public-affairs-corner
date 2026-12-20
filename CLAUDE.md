@@ -175,6 +175,7 @@ npm run test:db-postgres
 
 ### Cách PO muốn làm việc
 
+- Chỉ dùng dịch vụ miễn phí (PO chốt 20/12/2026). Không đề xuất phương án trả phí, kể cả trả theo lượng dùng.
 - PO không chuyên kỹ thuật: nói kết quả trước, hướng dẫn từng bước, tránh mã nội bộ khó hiểu.
 - Trước khi báo việc nào "chưa làm", kiểm tra mã, kiểm thử và web thật. Trước đây từng liệt kê nhầm việc đã xong.
 - Phân biệt rõ "đã có mã", "đã kiểm thử" và "đã chạy trên web thật".
