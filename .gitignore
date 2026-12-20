@@ -30,3 +30,7 @@ sql/Tao_Tai_Khoan_*.sql
 data/eval100/blind_mapping_sealed.json
 .agent-workspace/
 ~$*
+
+# Cau hinh Claude Code rieng cua tung may
+.claude/settings.local.json
+.claude/worktrees/

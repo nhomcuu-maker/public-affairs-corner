@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Trạng thái ghi ngày 20/12/2026, tại commit `6fa6bef`.** Nếu `git log` đã có commit mới hơn thì kiểm lại trong mã trước khi tin bảng tiến độ.
+> **Cập nhật lần cuối: 20/12/2026.** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -139,6 +139,13 @@ npm run test:db-postgres
 - Push lên `main` sẽ kích hoạt triển khai. Kiểm thử phải đạt trước khi push.
 - Gom tài liệu vào ít tệp, có mục lục; không tạo nhiều tệp báo cáo lẻ.
 - **Làm từ web:** môi trường đám mây không có `.env`, SQL Server, Ollama hay thư mục `.agent-workspace/`. Chạy `npm ci` trước. Việc cần CSDL thật thì để PO làm trên máy.
+
+### Giữ tệp này luôn đúng (bắt buộc)
+
+- Xong việc nào thì cập nhật mục 5, 6 hoặc 7 **trong cùng lượt đó**, đổi ngày ở đầu tệp và commit chung với mã.
+- `.claude/settings.json` gọi `tools/claude/dong-bo-tien-do.cjs`: đầu phiên báo phần chưa ghi, cuối lượt nhắc nếu quên.
+- Làm trên web thường nằm ở nhánh riêng. Nhắc PO gộp vào `main`, nếu không phiên khác sẽ không thấy.
+- Trên máy PO, cập nhật thêm checklist trong `.agent-workspace/` nếu có.
 
 ### Quyết định đã chốt, không hỏi lại
 
