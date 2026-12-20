@@ -1,0 +1,156 @@
+# Góc Dân Sinh: bối cảnh và tiến độ cho Claude
+
+> Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
+> **Trạng thái ghi ngày 20/12/2026, tại commit `6fa6bef`.** Nếu `git log` đã có commit mới hơn thì kiểm lại trong mã trước khi tin bảng tiến độ.
+
+**Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
+
+## 1. Đồ án
+
+Đồ án tốt nghiệp: cổng tra cứu thông tin dân sinh có trợ lý hỏi đáp dựa trên kho tri thức đã kiểm duyệt. Có 3 lĩnh vực:
+
+- **LEGAL**: pháp luật và quyền lợi.
+- **ADMIN**: thủ tục hành chính (thí điểm TP.HCM).
+- **SCAM**: cảnh báo lừa đảo.
+
+Phạm vi: hoàn thiện nguyên mẫu đang có, không mở thêm lĩnh vực. Tiêu chí nghiệm thu là TC01–TC36, xem [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md).
+
+Nhóm: **PO** (trưởng nhóm, quản trị) và 3 thành viên gọi bằng mã **TV-A, TV-B, TV-C**. Không ghi tên thật vào kho mã.
+
+Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/health`).
+
+## 2. Mốc thời gian
+
+| Hạn | Mốc |
+|---|---|
+| 22/12/2026 | Phát xong Phiếu khảo sát 1 (cần ít nhất 30 phiếu) |
+| 24/12 | Đủ tài liệu thật, AI trả lời có trích dẫn |
+| 29/12 | Đóng băng mã nguồn, gắn nhãn `freeze-v1` |
+| 02/01/2027 | Có kết quả thực nghiệm |
+| **05/01/2027** | **Nộp đồ án** |
+
+## 3. Kiến trúc
+
+- **Backend:** NestJS 11, TypeScript, trong `src/`. Một máy chủ phục vụ cả `public/` và `/api`.
+- **Giao diện:** HTML/CSS/JavaScript thuần trong `public/`, không dùng framework.
+- **CSDL chạy được trên hai hệ:** SQL Server (`sql/`, máy cá nhân) và PostgreSQL/Supabase (`db/postgres/`, web thật). Đổi bảng hay thủ tục ở một bên thì **phải đổi cả bên kia**.
+- **Trợ lý:** `src/assistant`. Tìm tài liệu bằng từ khóa trong CSDL (`src/search`), kết hợp bộ phân loại ý định. Nối được mô hình qua Ollama hoặc API tương thích OpenAI, nhưng **web thật chưa cấu hình mô hình AI nào**.
+- **RAG bằng Python** (BM25, Chroma, kết hợp) nằm riêng ở `tools/law_rag`, **chưa nối vào web**. Không mô tả trong báo cáo là web đã dùng phần này.
+- **Đưa lên mạng:** Render dùng `Dockerfile` và `render.yaml`. GitHub Pages tự chạy khi push `main` và chỉ triển khai nếu kiểm thử đạt.
+
+## 4. Quy trình 5 bước và vai trò
+
+Theo góp ý của giảng viên hướng dẫn (GVHD):
+
+1. **Tiếp nhận, đối chiếu** với bản gốc: Biên tập viên.
+2. **Kiểm tra tự động**: URL, SHA-256, trùng lặp, trường bắt buộc, ngày tháng.
+3. **Phân loại rủi ro**: rủi ro thấp duyệt nhanh, đi thẳng bước 4; rủi ro cao do Kiểm duyệt viên xác minh.
+4. **Phê duyệt, công bố**: Người phê duyệt. Không ai được duyệt bài mình nhập hoặc gửi.
+5. **Hiệu lực và hậu kiểm**: văn bản hết hiệu lực bị loại khỏi câu trả lời của AI; giữ mọi phiên bản cũ.
+
+| Vai trò | Mã trong hệ thống | Người |
+|---|---|---|
+| Biên tập viên | `author`, `editor` | TV-A |
+| Kiểm duyệt viên | `reviewer` | TV-B |
+| Người phê duyệt | `publisher` | TV-C |
+| Quản trị | `admin` | PO |
+
+Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, `db/postgres/05_quy_trinh_5_buoc_va_hieu_luc.sql`, `sql/13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql`.
+
+## 5. Tiến độ
+
+Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ**. Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này.
+
+### Đã có
+
+- Website công khai, tìm kiếm có dấu/không dấu/viết tắt/gõ sai, trang lừa đảo, lịch sử văn bản.
+- Đăng nhập, phân quyền, quy trình 5 bước, phiên bản, hậu kiểm, quản lý hiệu lực.
+- Trợ lý: nhớ ngữ cảnh ngắn, sơ cứu khi lộ OTP hoặc đã chuyển tiền, che thông tin nhạy cảm, lưu hội thoại theo đồng ý.
+- Thu thập nguồn tự động, OCR, kiểm trùng.
+- Trang quản trị 9 mục, sửa tài liệu theo thẻ, kiểm tra liên kết, gợi ý lỗi, gỡ công bố và hoàn tác trong 10 giây (19/12).
+- Đã có mã và kiểm thử ngày 19/12, **chưa xác nhận lại trên web thật**: chặn trả lời lạc đề, nhãn "chưa có người đối chiếu" cho tài liệu nạp sẵn, kiểm thử quét khóa và email trong kho mã, sửa 3 bộ kiểm thử từng hỏng.
+
+### Còn phải làm (theo thứ tự ưu tiên)
+
+| Việc | Ai | Hạn |
+|---|---|---|
+| Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
+| Sửa lỗi nút duyệt và phân quyền trang quản trị ([mục 6](#6-trang-quản-trị-việc-đang-bàn)) | Claude | Sớm nhất |
+| Cập nhật thư viện npm theo `npm audit` | Claude | 21/12 |
+| Phiếu khảo sát 1 | Nhóm | 22/12 |
+| Ô nhập giấy tờ, lệ phí, nơi nộp cho thủ tục | Claude | 23/12 |
+| Thay tài liệu mẫu bằng văn bản thật, người thật duyệt; tra lại ngày hiệu lực | Nhóm | 26/12 |
+| Điền đủ 10 thủ tục phổ biến | Nhóm | 26/12 |
+| Nối mô hình AI thật | PO | 27/12 |
+| Sửa báo cáo cho khớp mã nguồn; thêm hình, tài liệu tham khảo | PO + Claude | 28/12 |
+| Nút "Tôi vừa bị lừa" ở trang chủ | Claude | 28/12 |
+| Kiểm thử trình duyệt TC01–TC36, đo tốc độ thật | Nhóm + Claude | 28/12 |
+| Đáp án chuẩn, chạy thực nghiệm với AI thật | PO + Claude | 31/12 |
+| Hai người chấm độc lập; 5 người dùng thử | Nhóm | 02/01 |
+| Slide, video, hoàn thiện báo cáo | Nhóm | 04/01 |
+
+**Nếu trễ:** bỏ nút "Tôi vừa bị lừa" trước, rồi giảm còn 5 thủ tục, rồi chấm 30 câu thay vì 40. Không bỏ: văn bản thật, AI thật, đáp án chuẩn, thực nghiệm, sửa báo cáo.
+
+### Số liệu chưa được dùng làm kết quả
+
+- `data/eval100/experiment_*_summary.json` và `results_*` là **chạy mô phỏng** (`SIMULATED_OFFLINE_RUNNER`), không phải kết quả với AI thật.
+- Hai phiếu chấm `blind_grading_grader*.csv` sinh từ câu trả lời mô phỏng, phải xuất lại.
+- Một số tài liệu demo dùng số hiệu văn bản giả lập và ngày hiệu lực mẫu.
+
+Không tự điền số liệu khảo sát, điểm chấm hay kết quả thực nghiệm. Thiếu thì ghi là thiếu.
+
+## 6. Trang quản trị: việc đang bàn
+
+PO đã gửi bản mô tả 4 nhóm, 9 mục và ma trận phân quyền. Kết luận ngày 19/12: **cấu trúc menu hợp lý, giữ nguyên**. Các việc dưới đây **chưa sửa**:
+
+**Lỗi (thấy khi đọc mã, chưa chạy thử)**
+1. Các nút Gửi kiểm duyệt, Phê duyệt, Công bố trong `public/js/gds-admin.js` gửi trường `note`, còn `workflow.service.ts` bắt buộc `reason` (tối thiểu 15, 30, 30 ký tự). Nút Công bố còn thiếu `verifiedLegal` và `verifiedEvidence`. Nên cho người dùng nhập lý do thật, không điền sẵn câu mẫu.
+2. Phiếu rà soát hiệu lực chỉ ghi lịch sử và ngày. Chọn "Hết hiệu lực" mà không nhập ngày thì tài liệu chưa đổi trạng thái.
+
+**Đề xuất phân quyền, chờ PO chốt**
+
+| Chức năng | Hiện tại | Đề xuất |
+|---|---|---|
+| Gỡ công bố, hoàn tác | Người phê duyệt, Admin | Giữ như hiện tại (bản của PO ghi chỉ Admin) |
+| Luồng duyệt nhanh | Chỉ là nhãn, vẫn qua Kiểm duyệt viên | Rủi ro thấp đi thẳng tới Người phê duyệt |
+| Trả lại chỉnh sửa | Kiểm duyệt viên, Admin | Thêm Người phê duyệt |
+| Xem phản hồi | Kiểm duyệt viên, Admin | Cả 4 vai trò |
+| Đồng bộ RAG | Kiểm duyệt viên, Người phê duyệt, Admin | Chỉ Admin |
+| Tài khoản, nhật ký hệ thống | Mọi nhân sự xem được | Chỉ Admin |
+| Admin duyệt, công bố | Có sẵn quyền | Phải được cấp thêm vai trò |
+| Menu | Vai trò nào cũng thấy đủ 9 mục | Ẩn mục không có quyền |
+
+Tên gọi đề xuất: "RAG & Tương tác" thành "AI & phản hồi"; gộp `author` và `editor` thành "Biên tập viên".
+
+## 7. Quy tắc làm việc
+
+Sau khi sửa mã, chạy đủ 3 lệnh, cả ba phải đạt:
+
+```
+npx tsc --noEmit
+npm run test:offline
+npm run test:db-postgres
+```
+
+- **Kho mã này công khai.** Không commit mật khẩu, khóa API, `.env`, email cá nhân, họ tên hay mã số sinh viên.
+- Không chạy `npm run dev` khi `.env` trỏ vào CSDL thật: máy chủ tự xóa OTP, phiên và hội thoại quá hạn.
+- Không chạy lại `sql/01_...sql` hay `db/postgres/01_schema.sql` trên CSDL đang có dữ liệu.
+- Thay đổi CSDL thật, và mọi lựa chọn về nghiên cứu hay nội dung báo cáo, do PO quyết định.
+- Push lên `main` sẽ kích hoạt triển khai. Kiểm thử phải đạt trước khi push.
+- Gom tài liệu vào ít tệp, có mục lục; không tạo nhiều tệp báo cáo lẻ.
+- **Làm từ web:** môi trường đám mây không có `.env`, SQL Server, Ollama hay thư mục `.agent-workspace/`. Chạy `npm ci` trước. Việc cần CSDL thật thì để PO làm trên máy.
+
+## 8. Đọc thêm ở đâu
+
+| Cần gì | Tệp |
+|---|---|
+| Cài đặt, chạy | [README.md](README.md), [docs/HUONG_DAN_CAI_DAT_VA_CHAY.md](docs/HUONG_DAN_CAI_DAT_VA_CHAY.md) |
+| Báo cáo đồ án | [docs/BAO_CAO_DO_AN.md](docs/BAO_CAO_DO_AN.md) |
+| Kết quả kiểm thử | [docs/BAO_CAO_KIEM_THU.md](docs/BAO_CAO_KIEM_THU.md) |
+| Góp ý giao diện và nội dung | [docs/NHAN_XET_GOC_DAN_SINH.md](docs/NHAN_XET_GOC_DAN_SINH.md) |
+| Kiểm duyệt, tài khoản | [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md) |
+| Dữ liệu, huấn luyện ý định | [docs/DU_LIEU_VA_DONG_BO.md](docs/DU_LIEU_VA_DONG_BO.md) |
+| Cách chấm thực nghiệm | [docs/RUBRIC_CHAM_DIEM_0_2.md](docs/RUBRIC_CHAM_DIEM_0_2.md), [data/eval100/README.md](data/eval100/README.md) |
+| Vận hành, sao lưu | [docs/VAN_HANH.md](docs/VAN_HANH.md) |
+
+Checklist chi tiết từng việc nằm ở `.agent-workspace/` trên máy PO, không đưa lên GitHub. Khi xong một việc, cập nhật bảng ở mục 5 của tệp này.
