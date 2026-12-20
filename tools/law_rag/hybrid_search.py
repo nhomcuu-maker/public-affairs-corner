@@ -23,11 +23,10 @@ if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 from bm25_search import BM25Index, CHUNKS_PATH, is_chunk_published_and_effective, load_chunks
+from embedding_models import DEFAULT_EMBEDDING, MODELS, encode_query, get_spec, load_model
 
 ROOT = Path(__file__).resolve().parents[2]
 CHROMA_PATH = ROOT / "data" / "law_rag" / "chroma"
-COLLECTION_NAME = "gds_legal_v1"
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 class RetrievalError(RuntimeError):
@@ -40,12 +39,11 @@ class DenseChromaRetriever:
     def __init__(
         self,
         chroma_path: Path | str = CHROMA_PATH,
-        collection_name: str = COLLECTION_NAME,
-        model_name: str = EMBEDDING_MODEL,
+        embedding: str = DEFAULT_EMBEDDING,
     ) -> None:
         self.chroma_path = Path(chroma_path)
-        self.collection_name = collection_name
-        self.model_name = model_name
+        self.spec = get_spec(embedding)
+        self.collection_name = self.spec.collection
         self._collection = None
         self._model = None
         self.available = False
@@ -98,12 +96,10 @@ class DenseChromaRetriever:
 
     def _ensure_model(self):
         if self._model is None:
-            from sentence_transformers import SentenceTransformer
-
             try:
-                self._model = SentenceTransformer(self.model_name, local_files_only=True)
-            except Exception:
-                self._model = SentenceTransformer(self.model_name)
+                self._model = load_model(self.spec)
+            except Exception as exc:
+                raise RetrievalError(f"Embedding model unavailable: {exc}") from exc
         return self._model
 
     def search(
@@ -132,7 +128,7 @@ class DenseChromaRetriever:
 
         n_results = max(1, min(self.count, limit))
         query_kwargs: dict[str, Any] = {
-            "query_embeddings": [model.encode(query, normalize_embeddings=True).tolist()],
+            "query_embeddings": [encode_query(model, self.spec, query)],
             "n_results": n_results,
             "include": ["metadatas", "documents", "distances"],
         }
@@ -263,6 +259,7 @@ class HybridRetriever:
         topic: str | None = None,
         only_verified: bool = True,
         dense_retriever: DenseChromaRetriever | None = None,
+        embedding: str = DEFAULT_EMBEDDING,
     ) -> None:
         self.chunks = load_chunks(
             chunks_path,
@@ -272,7 +269,9 @@ class HybridRetriever:
         )
         self.chunk_lookup = {c["id"]: c for c in self.chunks}
         self.bm25 = BM25Index(self.chunks, tokenizer=tokenizer)
-        self.dense = dense_retriever or DenseChromaRetriever(chroma_path=chroma_path)
+        self.dense = dense_retriever or DenseChromaRetriever(
+            chroma_path=chroma_path, embedding=embedding
+        )
         self.tokenizer = tokenizer
         self.rrf_k = rrf_k
         self.domain = domain
@@ -335,6 +334,12 @@ def main() -> None:
     parser.add_argument("--candidate-k", type=int, default=20)
     parser.add_argument("--chunks", default=str(CHUNKS_PATH))
     parser.add_argument("--chroma", default=str(CHROMA_PATH))
+    parser.add_argument(
+        "--embedding",
+        choices=sorted(MODELS),
+        default=DEFAULT_EMBEDDING,
+        help="Embedding model / Chroma collection (default: minilm).",
+    )
     args = parser.parse_args()
 
     retriever = HybridRetriever(
@@ -345,6 +350,7 @@ def main() -> None:
         domain=args.domain,
         topic=args.topic,
         only_verified=args.only_verified,
+        embedding=args.embedding,
     )
     try:
         results = retriever.search(

@@ -20,6 +20,7 @@ _THIS_DIR = Path(__file__).resolve().parent
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
+from embedding_models import DEFAULT_EMBEDDING, MODELS
 from hybrid_search import CHROMA_PATH, DenseChromaRetriever, RetrievalError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,9 +93,10 @@ def run_semantic_search(
     only_verified: bool = True,
     chroma_path: Path | str = CHROMA_PATH,
     retriever: DenseChromaRetriever | None = None,
+    embedding: str = DEFAULT_EMBEDDING,
 ) -> tuple[list[dict[str, Any]], DenseChromaRetriever]:
     """Execute semantic search; raises RetrievalError when collection is empty/unavailable or fails."""
-    dense = retriever or DenseChromaRetriever(chroma_path=chroma_path)
+    dense = retriever or DenseChromaRetriever(chroma_path=chroma_path, embedding=embedding)
     results = dense.search(
         question,
         limit=max(1, min(20, limit)),
@@ -123,6 +125,12 @@ def main() -> None:
         default=True,
         help="Return only chunks with verified=true (default: enabled for answer mode).",
     )
+    p.add_argument(
+        "--embedding",
+        choices=sorted(MODELS),
+        default=DEFAULT_EMBEDDING,
+        help="Embedding model / Chroma collection (default: minilm).",
+    )
     args = p.parse_args()
 
     try:
@@ -133,6 +141,7 @@ def main() -> None:
             limit=args.limit,
             only_verified=args.only_verified,
             chroma_path=args.chroma,
+            embedding=args.embedding,
         )
         if not results:
             # Access internal _collection because hybrid_search.py is outside Q-FIX-01b edit scope.

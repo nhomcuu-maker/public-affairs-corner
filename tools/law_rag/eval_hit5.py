@@ -20,6 +20,7 @@ if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 from bm25_search import BM25Index, CHUNKS_PATH, load_chunks
+from embedding_models import DEFAULT_EMBEDDING, MODELS
 from hybrid_search import CHROMA_PATH, DenseChromaRetriever, RetrievalError, rrf_fuse
 
 ALL_METHODS = [
@@ -107,6 +108,7 @@ def evaluate(
     only_verified: bool = False,
     verbose: bool = False,
     dense_retriever: Any = None,
+    embedding: str = DEFAULT_EMBEDDING,
 ) -> dict[str, Any]:
     chunks = load_chunks(chunks_path, only_verified=only_verified)
     chunk_lookup = {c["id"]: c for c in chunks}
@@ -118,7 +120,7 @@ def evaluate(
     ws_index = BM25Index(chunks, tokenizer="whitespace") if need_ws else None
     uts_index = BM25Index(chunks, tokenizer="underthesea") if need_uts else None
     dense = dense_retriever if dense_retriever is not None else (
-        DenseChromaRetriever(chroma_path=chroma_path) if need_dense else None
+        DenseChromaRetriever(chroma_path=chroma_path, embedding=embedding) if need_dense else None
     )
 
     pool_k = max(k, candidate_k)
@@ -231,6 +233,7 @@ def evaluate(
         "k": k,
         "rrf_k": rrf_k,
         "candidate_k": pool_k,
+        "embedding": embedding,
         "chunks_count": len(chunks),
         "chroma_available": bool(dense and getattr(dense, "available", False)),
         "chroma_count": int(getattr(dense, "count", 0)) if dense else 0,
@@ -243,7 +246,7 @@ def evaluate(
 
 def print_table(report: dict[str, Any]) -> None:
     k = report["k"]
-    print(f"Chunks: {report['chunks_count']} | Chroma: {report['chroma_status']} | RRF k={report['rrf_k']}")
+    print(f"Chunks: {report['chunks_count']} | Chroma: {report['chroma_status']} | Embedding: {report['embedding']} | RRF k={report['rrf_k']}")
     print(f"{'Method':<22} {'Hit@' + str(k):>8} {'Hits/N':>10} {'MRR@' + str(k):>8} {'Avg ms':>10}")
     print("-" * 62)
     for method, m in report["metrics"].items():
@@ -280,6 +283,12 @@ def main() -> None:
     )
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--out", help="Optional path to save JSON evaluation report")
+    parser.add_argument(
+        "--embedding",
+        choices=sorted(MODELS),
+        default=DEFAULT_EMBEDDING,
+        help="Embedding model / Chroma collection (default: minilm).",
+    )
     args = parser.parse_args()
 
     methods = [m.strip() for m in args.methods.split(",") if m.strip()]
@@ -294,6 +303,7 @@ def main() -> None:
         chroma_path=args.chroma,
         only_verified=args.only_verified,
         verbose=args.verbose,
+        embedding=args.embedding,
     )
     print_table(report)
     if args.out:

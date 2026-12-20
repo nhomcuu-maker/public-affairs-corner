@@ -36,6 +36,9 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 - **CSDL chạy được trên hai hệ:** SQL Server (`sql/`, máy cá nhân) và PostgreSQL/Supabase (`db/postgres/`, web thật). Đổi bảng hay thủ tục ở một bên thì **phải đổi cả bên kia**.
 - **Trợ lý:** `src/assistant`. Tìm tài liệu bằng từ khóa trong CSDL (`src/search`), kết hợp bộ phân loại ý định. Nối được mô hình qua Ollama hoặc API tương thích OpenAI, nhưng **web thật chưa cấu hình mô hình AI nào**.
 - **RAG bằng Python** (BM25, Chroma, kết hợp) nằm riêng ở `tools/law_rag`, **chưa nối vào web**. Không mô tả trong báo cáo là web đã dùng phần này.
+  - Mô hình nhúng mặc định là MiniLM. Ngày 20/12 đã thêm lựa chọn `--embedding nemotron` (NVIDIA Nemotron-3.5-Embed-1B, mô hình mở, chạy trên máy, không qua NVIDIA NIM), khai báo ở `embedding_models.py`. Đã có mã và kiểm thử với mô hình giả; **chưa tải mô hình (3,1 GB), chưa lập chỉ mục, chưa đo**.
+  - Đo MiniLM ngày 20/12 trên 12 câu dev: chỉ BM25 đạt Hit@5 11/12, chỉ vector 7/12, kết hợp 8–9/12. Bộ 12 câu này nhiều câu chứa sẵn số hiệu văn bản nên có lợi cho BM25; không dùng làm kết quả thực nghiệm.
+  - Nemotron-3.5-Rerank-1B: để sau. NeMo Guardrails: không thêm, vì phải chạy thêm dịch vụ Python cạnh web.
 - **Đưa lên mạng:** Render dùng `Dockerfile` và `render.yaml`. GitHub Pages tự chạy khi push `main` và chỉ triển khai nếu kiểm thử đạt.
 
 ## 4. Quy trình 5 bước và vai trò

@@ -223,6 +223,14 @@ Hoặc truy vấn ngữ nghĩa thuần qua ChromaDB:
 .\.venv\Scripts\python.exe tools/law_rag/search.py "Điều kiện hưởng trợ cấp thất nghiệp?" --domain LEGAL
 ```
 
+**Thử mô hình nhúng NVIDIA Nemotron-3.5-Embed-1B (tùy chọn, chưa đo):** mặc định vẫn là MiniLM. Nemotron dùng collection riêng `gds_legal_nemotron_v1` nên không ảnh hưởng chỉ mục cũ. Lần đầu phải tải khoảng 3,1 GB từ Hugging Face và cài thêm phần xử lý ảnh mà mô hình yêu cầu; máy không có card NVIDIA sẽ chạy chậm.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "sentence-transformers[image]>=5.4,<6"
+.\.venv\Scripts\python.exe tools/law_rag/pipeline.py index --embedding nemotron --download
+.\.venv\Scripts\python.exe tools/law_rag/eval_hit5.py data/law_rag/dev_hit5.csv --embedding nemotron
+```
+
 **Lưu ý về bộ lọc kiểm duyệt và mã thoát (exit code):**
 - Mặc định ở chế độ trả lời, cả ba script tìm kiếm (`bm25_search.py`, `hybrid_search.py`, `search.py`) **chỉ trả về các đoạn `verified=true`**.
 - Tại lần kiểm tra ngày **15/12/2026**, kho dữ liệu mẫu có **389/389 đoạn** chưa duyệt (`verified=false`; số liệu ghi nhận tại thời điểm kiểm tra, không phải giá trị cố định hay cam kết về dữ liệu hiện tại). Kết quả rỗng khi chưa có đoạn nào được duyệt là **hành vi đúng theo thiết kế** cho tới khi tài liệu đi qua quy trình kiểm duyệt 3 vai trò.

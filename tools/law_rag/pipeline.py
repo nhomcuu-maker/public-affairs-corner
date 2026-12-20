@@ -238,29 +238,36 @@ def process():
  (PROCESSED/'chunks.jsonl').write_text(''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in chunks),encoding='utf-8')
  print('CHUNKS',len(chunks),'from',p)
 
-def index():
+def index(embedding='minilm',download=False):
+ from embedding_models import get_spec,load_model,encode_documents
+ spec=get_spec(embedding)
  try:
   import chromadb
-  from sentence_transformers import SentenceTransformer
+  import sentence_transformers
  except ImportError:raise SystemExit('Install optional requirements-rag.txt first')
  p=PROCESSED/'chunks.jsonl'
  if not p.exists():raise SystemExit('First run process')
  arr=[json.loads(x) for x in p.read_text(encoding='utf-8').splitlines() if x.strip()]
  if not arr:print('No chunks');return
- model=SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')
- client=chromadb.PersistentClient(path=str(DATA/'chroma'));col=client.get_or_create_collection('gds_legal_v1',metadata={'hnsw:space':'cosine'})
+ try:model=load_model(spec,allow_download=download)
+ except RuntimeError as exc:raise SystemExit(str(exc))
+ client=chromadb.PersistentClient(path=str(DATA/'chroma'));col=client.get_or_create_collection(spec.collection,metadata={'hnsw:space':'cosine'})
  for n in range(0,len(arr),32):
-  batch=arr[n:n+32];vectors=model.encode([x['text'] for x in batch],normalize_embeddings=True).tolist()
+  batch=arr[n:n+32];vectors=encode_documents(model,spec,[x['text'] for x in batch])
   col.upsert(ids=[x['id'] for x in batch],embeddings=vectors,documents=[x['text'] for x in batch],metadatas=[{'title':x['title'],'domain':x['domain'],'topic':x['topic'],'url':x['url'],'verified':False} for x in batch])
- print('VECTOR INDEX:',col.count(),'chunks')
+  print('INDEXED',n+len(batch),'/',len(arr),flush=True)
+ print('VECTOR INDEX:',spec.collection,col.count(),'chunks')
 
 if __name__=='__main__':
  a=argparse.ArgumentParser()
  a.add_argument('command',choices=['collect','process','index','import-local'])
  a.add_argument('--input-dir',help='Trusted administrator staging directory')
  a.add_argument('--manifest',help='CSV in input-dir; defaults to manifest.csv')
+ a.add_argument('--embedding',choices=['minilm','nemotron'],default='minilm',help='index: embedding model (default: minilm)')
+ a.add_argument('--download',action='store_true',help='index: allow downloading the embedding model (nemotron is about 3.1 GB)')
  args=a.parse_args()
  if args.command=='import-local':
   if not args.input_dir:a.error('import-local requires --input-dir')
   import_local(args.input_dir,args.manifest or str(Path(args.input_dir)/'manifest.csv'))
- else:{'collect':collect,'process':process,'index':index}[args.command]()
+ elif args.command=='index':index(args.embedding,args.download)
+ else:{'collect':collect,'process':process}[args.command]()
