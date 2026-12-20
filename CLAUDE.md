@@ -91,6 +91,17 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 
 **Nếu trễ:** bỏ nút "Tôi vừa bị lừa" trước, rồi giảm còn 5 thủ tục, rồi chấm 30 câu thay vì 40. Không bỏ: văn bản thật, AI thật, đáp án chuẩn, thực nghiệm, sửa báo cáo.
 
+### Chất lượng trợ lý: đã thử 10 câu trên web thật ngày 20/12, chưa sửa
+
+Cả 10 câu đều `RETRIEVAL_ONLY` (không có AI), mỗi câu mất 5–10 giây. Chờ PO cho phép sửa mã:
+
+1. `project()` trong `src/search/search.service.ts` không trả `reviewTrack` và `approvedByEmail`, nên nhãn "chưa có người đối chiếu" không bao giờ hiện; web ghi "Đã kiểm duyệt" hoặc "Phê duyệt nhanh". `test-review-label.cjs` vẫn đạt vì dùng dữ liệu giả có sẵn hai trường này.
+2. Hỏi đăng ký thường trú hoặc khai sinh thì bài liên thông cho trẻ em đứng đầu; bài đăng ký thường trú chỉ đứng thứ hai.
+3. Câu về VNeID giả bị trích kèm thủ tục chứng thực bản sao; câu về lương tối thiểu không có con số và dẫn link Luật Việc làm.
+4. `gdsUnsupportedClaim` chỉ so con số và bỏ qua câu hỏi không có từ khóa định sẵn; chưa kiểm từng ý có đúng với đoạn trích hay không.
+5. Kho chưa có bài trả lời được câu về nợ lương, mức phạt vượt đèn đỏ, ly hôn thuận tình.
+6. `gold_answer` của 50 câu đánh giá chỉ có 5 câu mẫu chung, link chỉ là trang chủ: chưa phải đáp án chuẩn.
+
 ### Số liệu chưa được dùng làm kết quả
 
 - `data/eval100/experiment_*_summary.json` và `results_*` là **chạy mô phỏng** (`SIMULATED_OFFLINE_RUNNER`), không phải kết quả với AI thật.
