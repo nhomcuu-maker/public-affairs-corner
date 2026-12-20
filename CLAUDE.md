@@ -81,7 +81,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Ô nhập giấy tờ, lệ phí, nơi nộp cho thủ tục | Claude | 23/12 |
 | Thay tài liệu mẫu bằng văn bản thật, người thật duyệt; tra lại ngày hiệu lực | Nhóm | 26/12 |
 | Điền đủ 10 thủ tục phổ biến | Nhóm | 26/12 |
-| Nối mô hình AI thật | PO | 27/12 |
+| Nối Groq: điền khóa vào `.env` rồi Render, thử 10 câu. Đã thử trên máy, chưa lên Render | PO + Claude | 27/12 |
 | Sửa báo cáo cho khớp mã nguồn; thêm hình, tài liệu tham khảo | PO + Claude | 28/12 |
 | Nút "Tôi vừa bị lừa" ở trang chủ | Claude | 28/12 |
 | Kiểm thử trình duyệt TC01–TC36, đo tốc độ thật | Nhóm + Claude | 28/12 |
@@ -93,7 +93,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 
 ### Chất lượng trợ lý: đã thử 10 câu trên web thật ngày 20/12, chưa sửa
 
-Cả 10 câu đều `RETRIEVAL_ONLY` (không có AI), mỗi câu mất 5–10 giây. Chờ PO cho phép sửa mã:
+Cả 10 câu đều `RETRIEVAL_ONLY` (không có AI), mỗi câu mất 5–10 giây. Sáu điểm dưới đây chưa sửa:
 
 1. `project()` trong `src/search/search.service.ts` không trả `reviewTrack` và `approvedByEmail`, nên nhãn "chưa có người đối chiếu" không bao giờ hiện; web ghi "Đã kiểm duyệt" hoặc "Phê duyệt nhanh". `test-review-label.cjs` vẫn đạt vì dùng dữ liệu giả có sẵn hai trường này.
 2. Hỏi đăng ký thường trú hoặc khai sinh thì bài liên thông cho trẻ em đứng đầu; bài đăng ký thường trú chỉ đứng thứ hai.
@@ -101,6 +101,15 @@ Cả 10 câu đều `RETRIEVAL_ONLY` (không có AI), mỗi câu mất 5–10 gi
 4. `gdsUnsupportedClaim` chỉ so con số và bỏ qua câu hỏi không có từ khóa định sẵn; chưa kiểm từng ý có đúng với đoạn trích hay không.
 5. Kho chưa có bài trả lời được câu về nợ lương, mức phạt vượt đèn đỏ, ly hôn thuận tình.
 6. `gold_answer` của 50 câu đánh giá chỉ có 5 câu mẫu chung, link chỉ là trang chủ: chưa phải đáp án chuẩn.
+
+**Đã sửa trên máy 20/12, chưa commit, chưa đưa lên web:** `selectModelEvidence` trong `assistant.logic.ts` chỉ gửi cho AI tối đa 3 tài liệu có tên sát câu hỏi nhất, mỗi tài liệu một nguồn, luôn giữ kết quả tìm kiếm đứng đầu; AI trích nguồn không được gửi thì câu trả lời bị loại; không gửi mã nội bộ `GDS-...` cho AI; hết hạn mức phút thì chờ tối đa 20 giây rồi gọi lại một lần. Câu trả lời tra cứu (khi không có AI) vẫn theo thứ tự cũ, nên điểm 2 chỉ được khắc phục ở phần AI.
+
+**Thử Groq thật trên máy tối 20/12** (10 câu, mỗi mô hình 2 lượt, chỉ đọc CSDL; đây là thử nhanh, không phải kết quả thực nghiệm). 3 câu không gọi AI vì kho thiếu bài (điểm 5). Với 7 câu còn lại:
+- `qwen/qwen3.8-27b`: bám nguồn, thiếu thông tin thì nói thiếu; khoảng 2.200 token mỗi câu. Lỗi nhỏ: nhắc tên cơ quan lao động cũ.
+- `openai/gpt-oss-120b`: tự thêm giấy tờ không có trong nguồn (kể cả sổ hộ khẩu) mà vẫn kèm trích dẫn; bộ kiểm tra con số không bắt được.
+- Đo thêm Qwen: gói miễn phí chỉ cho **1.000 token viết ra mỗi phút** (trang hạn mức không ghi), tức khoảng 2–3 câu mỗi phút cho toàn web. Hỏi dồn 14 lượt: 11 lượt có AI, 3 lượt hiện kết quả tra cứu, có lượt chờ hơn 20 giây.
+- Qwen vẫn có lúc thêm ý ngoài nguồn: 3 lượt hỏi trợ cấp thất nghiệp có thêm phần "trừ trường hợp..." mà tài liệu trong kho không có. Chưa có bước chặn loại lỗi này (điểm 4).
+- PO đã chốt Qwen tối 20/12; `.env` trên máy đã đổi. Chưa điền cấu hình lên Render. Không dùng NVIDIA NIM: gói miễn phí không cho phục vụ người dùng thật và được dùng câu hỏi để cải thiện AI.
 
 ### Số liệu chưa được dùng làm kết quả
 
@@ -166,7 +175,7 @@ npm run test:db-postgres
 ### Quyết định đã chốt, không hỏi lại
 
 - CSDL là nguồn chuẩn duy nhất; trợ lý chỉ dùng tài liệu đã công bố và còn hiệu lực.
-- Mô hình AI ưu tiên chạy bằng Ollama.
+- Mô hình AI: Groq gói miễn phí, `qwen/qwen3.8-27b`, dùng chung cho máy và web thật (PO chốt 20/12/2026, thay cho Ollama). Đặt `AI_PROVIDER=groq`, `AI_BASE_URL=https://api.groq.com/openai/v1`; khóa do PO tự điền vào `.env` và Render. Hạn mức công bố ngày 20/12: 10 lượt/phút, 100 lượt/ngày, 8.000 token/phút, 200.000 token/ngày. Không chạy `start-gds.ps1` vì tệp này đổi về Ollama.
 - Quy trình 5 bước thay cho cách cũ (không còn tự động công bố nguồn nhà nước khi chưa có người duyệt).
 - Thực nghiệm so sánh các cấu hình C0, C1, C2, C4. Người chấm điểm 40 câu cho C2 và C4, hai người chấm độc lập.
 - Người soạn đáp án chuẩn không chấm câu mình soạn.

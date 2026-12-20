@@ -92,6 +92,36 @@ export function evidenceFromSearch(
   }
   return result;
 }
+/** Số tài liệu tối đa gửi cho AI mỗi câu: vừa hạn mức token miễn phí, vừa tránh AI lạc sang tài liệu ít liên quan. */
+export const MAX_MODEL_EVIDENCE = 3;
+const titleWords = (x: string): Set<string> => new Set(fold(x).split(' ').filter(w => w.length >= 2));
+/**
+ * Chọn các tài liệu có tên sát câu hỏi nhất, mỗi tài liệu một nguồn (các nguồn của cùng tài liệu có đoạn trích giống nhau).
+ * Tên khớp nhiều từ và ít từ thừa được ưu tiên: "đăng ký thường trú" đứng trước "liên thông khai sinh, thường trú, BHYT".
+ * Luôn giữ kết quả đứng đầu của phần tìm kiếm: nội dung của nó có thể chứa câu trả lời dù tên dài hơn (ví dụ điều kiện
+ * hưởng trợ cấp thất nghiệp nằm trong bài Luật Việc làm). Điểm bằng nhau thì giữ thứ tự tìm kiếm. Không đổi mã S1, S2...
+ */
+export function selectModelEvidence(question: string, items: AssistantEvidence[], max = MAX_MODEL_EVIDENCE): AssistantEvidence[] {
+  const asked = titleWords(question);
+  const seen = new Set<string>();
+  const ranked = items
+    .filter(e => {
+      const key = e.businessCode || e.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((e, order) => {
+      const title = titleWords(e.title);
+      const shared = [...title].filter(w => asked.has(w)).length;
+      return { e, order, score: shared ? (2 * shared) / (asked.size + title.size) : 0 };
+    })
+    .sort((a, b) => b.score - a.score || a.order - b.order);
+  const picked = ranked.slice(0, max);
+  const first = ranked.find(x => x.order === 0);
+  if (first && picked.length && !picked.includes(first)) picked[picked.length - 1] = first;
+  return picked.map(x => x.e);
+}
 export function retrievalFallback(question: string, items: AssistantEvidence[], staff: boolean): AssistantAnswer {
     const profile = analyze(question);
   const first = items[0];
