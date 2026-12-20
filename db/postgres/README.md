@@ -11,8 +11,25 @@ Thư mục này là **bản đồng bộ** của CSDL SQL Server trong thư mụ
 | 3 | `03_functions.sql` | Duyệt, công bố, thu hồi, chốt câu trả lời AI, tra cứu theo ngày hiệu lực, góp ý người dân | `sql/01` (mục 03–04), `sql/11` |
 | 4 | `04_triggers_and_security.sql` | 28 trigger bảo vệ dữ liệu; bật RLS; thu quyền `anon`/`authenticated`; vai trò `gocdansinh_reader` / `gocdansinh_workflow` | `sql/01` (mục 02, 04, 05) |
 | 5 | `05_quy_trinh_5_buoc_va_hieu_luc.sql` | Quy trình 5 bước, hiệu lực văn bản, hậu kiểm, đồng ý và xoá hội thoại, ràng buộc liệt kê, vai trò `viewer`, bảng `schema_migration` | `sql/13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql` |
+| 6 | `06_auth_email_otp.sql` | Bảng & thủ tục xác thực OTP qua email | — |
+| 7 | `07_seed_official_scam_published.sql` | Dữ liệu cảnh báo lừa đảo chính thống đã công bố | — |
+| 8 | `08_seed_official_legal_and_admin_published.sql` | Dữ liệu pháp luật & thủ tục hành chính chính thống | — |
+| 9 | `09_seed_more_official_docs.sql` | Bổ sung văn bản & thủ tục chính thống | — |
+| 10 | `10_seed_full_official_library.sql` | Nạp đầy đủ thư viện nguồn chính thống | — |
+| 11 | `11_public_feedback.sql` | Bảng & thủ tục tiếp nhận góp ý công khai | — |
+| 12 | `12_update_tam_tru_ket_hon_accuracy.sql` | Chuẩn hóa thủ tục Tạm trú & Kết hôn trong nước | — |
+| 13 | `13_grant_admin_role.sql` | Cấp full quyền `admin` cho `gocdansinh@gmail.com` | — |
+| 14 | `14_media_assets.sql` | Mở rộng `file_asset` và bảng `knowledge_version_media` cho ảnh minh họa | `sql/15_Quan_Ly_Hinh_Anh_Minh_Hoa.sql` |
+| 15 | `15_fix_dvc_links_and_add_procedures.sql` | Sửa link DVC Quốc gia 404 & bổ sung 9 thủ tục Hưu trí / Kết hôn | — |
 
-Các file 03–05 chạy lại được nhiều lần mà không hỏng.
+Toàn bộ các file `01` → `15` đều đã được kiểm chứng chạy lại được nhiều lần (idempotent) mà không báo lỗi.
+
+## Lịch sử chỉnh sửa SQL (Ghi nhớ đồng bộ Supabase)
+
+- **Lần chỉnh sửa 1 (20/12/2026)**:
+  - Kiểm thử chạy tuần tự **2 lượt liên tiếp** toàn bộ 15 file (`01_schema.sql` → `15_fix_dvc_links_and_add_procedures.sql`): **15/15 file đạt ở cả lượt 1 và lượt 2, 0 lỗi**.
+  - Đánh dấu `[LẦN CHỈNH SỬA 1 - 2026-12-20]` ở đầu các file `12`, `13`, `14`, `15`.
+  - **Trạng thái Supabase**: Nếu bạn đã chạy xong từ `01` → `15` ở Lần chỉnh sửa 1 này thì từ lần sau chỉ cần chạy các file mới phát sinh (từ `16_...` trở đi) hoặc các file có ghi chú lần chỉnh sửa mới.
 
 ## Kiểm thử khi máy không cài PostgreSQL
 
