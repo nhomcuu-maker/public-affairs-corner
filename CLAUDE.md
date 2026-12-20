@@ -140,6 +140,22 @@ npm run test:db-postgres
 - Gom tài liệu vào ít tệp, có mục lục; không tạo nhiều tệp báo cáo lẻ.
 - **Làm từ web:** môi trường đám mây không có `.env`, SQL Server, Ollama hay thư mục `.agent-workspace/`. Chạy `npm ci` trước. Việc cần CSDL thật thì để PO làm trên máy.
 
+### Quyết định đã chốt, không hỏi lại
+
+- CSDL là nguồn chuẩn duy nhất; trợ lý chỉ dùng tài liệu đã công bố và còn hiệu lực.
+- Mô hình AI ưu tiên chạy bằng Ollama.
+- Quy trình 5 bước thay cho cách cũ (không còn tự động công bố nguồn nhà nước khi chưa có người duyệt).
+- Thực nghiệm so sánh các cấu hình C0, C1, C2, C4. Người chấm điểm 40 câu cho C2 và C4, hai người chấm độc lập.
+- Người soạn đáp án chuẩn không chấm câu mình soạn.
+- Dữ liệu cá nhân theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, không dùng Nghị định 13/2023.
+- Không dùng Antigravity nữa. Tài liệu cũ có nhắc tới thì chỉ để tham khảo.
+
+### Cách PO muốn làm việc
+
+- PO không chuyên kỹ thuật: nói kết quả trước, hướng dẫn từng bước, tránh mã nội bộ khó hiểu.
+- Trước khi báo việc nào "chưa làm", kiểm tra mã, kiểm thử và web thật. Trước đây từng liệt kê nhầm việc đã xong.
+- Phân biệt rõ "đã có mã", "đã kiểm thử" và "đã chạy trên web thật".
+
 ## 8. Đọc thêm ở đâu
 
 | Cần gì | Tệp |
