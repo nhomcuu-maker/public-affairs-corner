@@ -40,13 +40,13 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 
 ## 4. Quy trình 5 bước và vai trò
 
-Theo góp ý của giảng viên hướng dẫn (GVHD):
+**PO đã chốt ngày 20/12/2026** theo góp ý của giảng viên hướng dẫn (GVHD). Bản chi tiết: [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md#quy-trình-duyệt-tài-liệu-5-bước-bản-chốt-20122026). Phần mềm chưa khớp hết, xem [mục 6](#6-trang-quản-trị-việc-đang-bàn).
 
-1. **Tiếp nhận, đối chiếu** với bản gốc: Biên tập viên.
+1. **Tiếp nhận, đối chiếu** với bản gốc, một người làm cả hai: Biên tập viên.
 2. **Kiểm tra tự động**: URL, SHA-256, trùng lặp, trường bắt buộc, ngày tháng.
 3. **Phân loại rủi ro**: rủi ro thấp duyệt nhanh, đi thẳng bước 4; rủi ro cao do Kiểm duyệt viên xác minh.
-4. **Phê duyệt, công bố**: Người phê duyệt. Không ai được duyệt bài mình nhập hoặc gửi.
-5. **Hiệu lực và hậu kiểm**: văn bản hết hiệu lực bị loại khỏi câu trả lời của AI; giữ mọi phiên bản cũ.
+4. **Phê duyệt, công bố**: Người phê duyệt. Không ai được duyệt bài mình nhập hoặc gửi. Văn bản cũ chỉ đổi trạng thái từ bước này.
+5. **Quản lý hiệu lực và hậu kiểm**: Kiểm duyệt viên rà soát, Người phê duyệt gỡ công bố. Văn bản hết hiệu lực bị loại khỏi câu trả lời của AI; giữ mọi phiên bản cũ.
 
 | Vai trò | Mã trong hệ thống | Người |
 |---|---|---|
@@ -75,7 +75,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Việc | Ai | Hạn |
 |---|---|---|
 | Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
-| Sửa lỗi nút duyệt và phân quyền trang quản trị ([mục 6](#6-trang-quản-trị-việc-đang-bàn)) | Claude | Sớm nhất |
+| Sửa phần mềm cho khớp quy trình 5 bước đã chốt, gồm nút duyệt và phân quyền ([mục 6](#6-trang-quản-trị-việc-đang-bàn)) | Claude | Chờ PO cho phép sửa mã; cần xong trước 26/12 |
 | Cập nhật thư viện npm theo `npm audit` | Claude | 21/12 |
 | Phiếu khảo sát 1 | Nhóm | 22/12 |
 | Ô nhập giấy tờ, lệ phí, nơi nộp cho thủ tục | Claude | 23/12 |
@@ -103,11 +103,16 @@ Không tự điền số liệu khảo sát, điểm chấm hay kết quả th�
 
 PO đã gửi bản mô tả 4 nhóm, 9 mục và ma trận phân quyền. Kết luận ngày 19/12: **cấu trúc menu hợp lý, giữ nguyên**. Các việc dưới đây **chưa sửa**:
 
-**Lỗi (thấy khi đọc mã, chưa chạy thử)**
+**Lỗi (đọc mã ngày 19–20/12; mục 2 đến 6 đã chạy lệnh tương ứng trên PGlite trừ chỗ ghi khác; chưa thử trên web thật). PO dặn 20/12: tạm thời chưa sửa mã, chờ PO cho phép.**
 1. Các nút Gửi kiểm duyệt, Phê duyệt, Công bố trong `public/js/gds-admin.js` gửi trường `note`, còn `workflow.service.ts` bắt buộc `reason` (tối thiểu 15, 30, 30 ký tự). Nút Công bố còn thiếu `verifiedLegal` và `verifiedEvidence`. Nên cho người dùng nhập lý do thật, không điền sẵn câu mẫu.
-2. Phiếu rà soát hiệu lực chỉ ghi lịch sử và ngày. Chọn "Hết hiệu lực" mà không nhập ngày thì tài liệu chưa đổi trạng thái.
+2. Phiếu rà soát hiệu lực: nhập ngày cho bài đã công bố thì bị trigger `53005` chặn; không nhập ngày thì chỉ ghi lịch sử (đọc mã).
+3. Tài liệu mới nhập qua web không duyệt được: thiếu `item_scope`, và `procedure_step`/`procedure_office`, `benefit_condition` hoặc `scam_indicator`; trang quản trị chưa có ô nhập.
+4. `saveRiskAssessment` không ghi `classified_by`, nên vi phạm ràng buộc `CK_gds_version_classified_pair`. Kết quả kiểm tra tự động cũng không chặn gửi duyệt (đọc mã).
+5. Ghi quan hệ `thay_the` khi văn bản mới còn là bản nháp đã làm văn bản cũ thành `het_hieu_luc` ngay. Phải chờ đến khi công bố.
+6. Hoàn tác gỡ công bố ghi `undo_withdraw`, nhưng `CK_gds_moderation_action` không cho phép giá trị này. Sửa cần đổi CSDL ở cả hai hệ.
+7. Hiệu lực theo ngày chỉ tính lại khi mở trang quản trị hoặc ghi quan hệ văn bản, chưa có tác vụ hằng ngày (đọc mã).
 
-**Đề xuất phân quyền, chờ PO chốt**
+**Đề xuất phân quyền.** Hai dòng "Luồng duyệt nhanh" và "Trả lại chỉnh sửa" đã chốt cùng quy trình ngày 20/12; các dòng còn lại chờ PO chốt.
 
 | Chức năng | Hiện tại | Đề xuất |
 |---|---|---|
