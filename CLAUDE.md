@@ -121,11 +121,17 @@ Mỗi câu 6–12 giây, gửi cách nhau 25 giây, không lưu hội thoại. 5
 3. Trợ cấp thất nghiệp: vẫn thêm phần "trừ trường hợp..." ngoài nguồn (điểm 4 ở trên).
 4. Lương tối thiểu: AI nói đúng là chưa có con số, nhưng khuyên hỏi "Bộ/Phòng Lao động - Thương binh và Xã hội", tên cơ quan cũ.
 
-**Đã có mã và kiểm thử ngày 21/12, đã commit và đẩy lên `main` tối 21/12, chưa thử lại 10 câu trên web thật** (`test-assistant-ai-mock.cjs` 17/17, cả 3 lệnh kiểm tra đạt):
+**Đã có mã và kiểm thử ngày 21/12, đã lên web thật tối 21/12 (kết quả thử lại ở mục kế tiếp)** (`test-assistant-ai-mock.cjs` 17/17, cả 3 lệnh kiểm tra đạt):
 - Lỗi 1: thêm chủ đề giao thông vào bộ lọc tài liệu; khi AI trả JSON không trích nguồn nào (sau một lần hỏi lại) thì hiện hướng dẫn an toàn, không đem tài liệu sai chủ đề ra làm câu trả lời. Có hướng dẫn soạn sẵn cho câu hỏi mức phạt giao thông.
 - Lỗi 2: `fakeAppScamGuidance` trả hướng dẫn chống lừa cài ứng dụng giả ngay, không gọi AI.
 - Trả lời thẳng: lời nhắc AI yêu cầu câu đầu trả lời đúng điều được hỏi, hỏi quy trình thì liệt kê từng bước, hỏi giấy tờ thì điền trường mới `documents`; mỗi ý kết thúc bằng `[S1]`, mã bịa bị bỏ. `gds-chat.js` hiện mục "Giấy tờ cần chuẩn bị", bước đánh số (tối đa 8) và liên kết `[1]` tới nguồn. Lỗi 3, 4 mới chỉ thêm quy tắc vào lời nhắc, chưa có bước kiểm tra.
 - Phương án phát triển AI từ nguồn chính thống: [docs/DU_LIEU_VA_DONG_BO.md, Phần 7](docs/DU_LIEU_VA_DONG_BO.md#phần-7-phương-án-phát-triển-ai-từ-nguồn-chính-thống-21122026).
+
+### Thử lại 10 câu trên web thật, tối 21/12 (sau bản sửa)
+
+Cùng 10 câu, cách nhau 25 giây, không lưu hội thoại. 5 câu có AI và trích dẫn (6–11 giây); VNeID giả và lộ OTP trả hướng dẫn an toàn ngay (dưới 0,4 giây); nợ lương, vượt đèn đỏ, ly hôn thuận tình trả hướng dẫn soạn sẵn vì kho thiếu bài. Đã xem giao diện bằng trình duyệt: có mục "Giấy tờ cần chuẩn bị", bước đánh số, số `[1]` bấm được.
+- Đã khắc phục: đèn đỏ không còn in Thông tư 117; VNeID giả có 4 bước chống lừa; trợ cấp thất nghiệp lần này không thêm "trừ trường hợp…". Câu thường trú có mẫu CT01, 07 ngày: khớp bảng `procedure_step` trong CSDL, không bịa.
+- Còn lỗi: lương tối thiểu vẫn khuyên hỏi "Bộ/Phòng Lao động - Thương binh và Xã hội" (lời nhắc không đủ, cần bước lọc tự động). Hướng dẫn soạn sẵn cho ly hôn tự liệt kê giấy tờ, phiên hòa giải trong khi cảnh báo ngay dưới ghi "không tự khẳng định danh mục giấy tờ" (`assistant.triage.ts`). Liên kết nguồn của nhiều thủ tục chỉ là trang chủ dichvucong.gov.vn (lỗi dữ liệu, nhóm sửa khi thay tài liệu thật). Câu khai sinh: kho chưa ghi danh sách giấy tờ.
 
 ### Số liệu chưa được dùng làm kết quả
 
