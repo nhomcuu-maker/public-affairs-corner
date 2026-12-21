@@ -223,7 +223,7 @@ Hoặc truy vấn ngữ nghĩa thuần qua ChromaDB:
 .\.venv\Scripts\python.exe tools/law_rag/search.py "Điều kiện hưởng trợ cấp thất nghiệp?" --domain LEGAL
 ```
 
-**Thử mô hình nhúng NVIDIA Nemotron-3.5-Embed-1B (tùy chọn, chưa đo):** mặc định vẫn là MiniLM. Nemotron dùng collection riêng `gds_legal_nemotron_v1` nên không ảnh hưởng chỉ mục cũ. Lần đầu phải tải khoảng 3,1 GB từ Hugging Face và cài thêm phần xử lý ảnh mà mô hình yêu cầu; máy không có card NVIDIA sẽ chạy chậm.
+**Thử mô hình nhúng NVIDIA Nemotron-3.5-Embed-1B (tùy chọn):** mặc định vẫn là MiniLM. Nemotron dùng collection riêng `gds_legal_nemotron_v1` nên không ảnh hưởng chỉ mục cũ. Lần đầu phải tải khoảng 3,1 GB từ Hugging Face và cài thêm phần xử lý ảnh mà mô hình yêu cầu; chạy bằng CPU cần khoảng 6 GB RAM trống, lập chỉ mục 389 đoạn mất khoảng 20 phút trên i5-12500H.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install "sentence-transformers[image]>=5.4,<6"

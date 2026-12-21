@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 20/12/2026.** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 21/12/2026.** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -36,8 +36,8 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 - **CSDL chạy được trên hai hệ:** SQL Server (`sql/`, máy cá nhân) và PostgreSQL/Supabase (`db/postgres/`, web thật). Đổi bảng hay thủ tục ở một bên thì **phải đổi cả bên kia**.
 - **Trợ lý:** `src/assistant`. Tìm tài liệu bằng từ khóa trong CSDL (`src/search`), kết hợp bộ phân loại ý định. Nối được mô hình qua Ollama hoặc API tương thích OpenAI, nhưng **web thật chưa cấu hình mô hình AI nào**.
 - **RAG bằng Python** (BM25, Chroma, kết hợp) nằm riêng ở `tools/law_rag`, **chưa nối vào web**. Không mô tả trong báo cáo là web đã dùng phần này.
-  - Mô hình nhúng mặc định là MiniLM. Ngày 20/12 đã thêm lựa chọn `--embedding nemotron` (NVIDIA Nemotron-3.5-Embed-1B, mô hình mở, chạy trên máy, không qua NVIDIA NIM), khai báo ở `embedding_models.py`. Đã có mã và kiểm thử với mô hình giả; **chưa tải mô hình (3,1 GB), chưa lập chỉ mục, chưa đo**.
-  - Đo MiniLM ngày 20/12 trên 12 câu dev: chỉ BM25 đạt Hit@5 11/12, chỉ vector 7/12, kết hợp 8–9/12. Bộ 12 câu này nhiều câu chứa sẵn số hiệu văn bản nên có lợi cho BM25; không dùng làm kết quả thực nghiệm.
+  - Mô hình nhúng mặc định là MiniLM. Ngày 20/12 đã thêm lựa chọn `--embedding nemotron` (NVIDIA Nemotron-3.5-Embed-1B, mô hình mở, chạy trên máy, không qua NVIDIA NIM), khai báo ở `embedding_models.py`. Đã có mã, đã kiểm thử, đã tải mô hình (3,1 GB) về máy PO; chạy bằng `float32` vì `bfloat16` chậm hơn khoảng 6 lần trên CPU máy này (khoảng 3 giây so với 20 giây mỗi đoạn). Đã lập chỉ mục riêng đủ 389 đoạn trên máy PO (khoảng 20 phút).
+  - Đo ngày 21/12 trên 12 câu dev (Hit@5): chỉ BM25 11/12; chỉ vector: MiniLM 7/12, Nemotron 12/12; kết hợp: MiniLM 8–9/12, Nemotron 11–12/12. Nemotron mất khoảng 0,4 giây mỗi câu sau khi nạp, cần khoảng 6 GB RAM. Đây là thử nhanh trên bộ quá nhỏ và nhiều câu có sẵn số hiệu văn bản: không dùng làm kết quả thực nghiệm.
   - Nemotron-3.5-Rerank-1B: để sau. NeMo Guardrails: không thêm, vì phải chạy thêm dịch vụ Python cạnh web.
 - **Đưa lên mạng:** Render dùng `Dockerfile` và `render.yaml`. GitHub Pages tự chạy khi push `main` và chỉ triển khai nếu kiểm thử đạt.
 

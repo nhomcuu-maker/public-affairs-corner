@@ -40,8 +40,9 @@ MODELS: dict[str, EmbeddingSpec] = {
         query_prompt="query: ",
         document_prompt="passage: ",
         max_seq_length=1024,
-        batch_size=4,
-        model_kwargs={"dtype": "bfloat16"},
+        batch_size=1,
+        # CPU không hỗ trợ bfloat16 chạy chậm hơn khoảng 6 lần (đo trên i5-12500H).
+        model_kwargs={"dtype": "float32"},
         auto_download=False,
         download_note="khoảng 3,1 GB",
     ),
