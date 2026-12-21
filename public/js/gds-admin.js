@@ -80,7 +80,9 @@
     edit: ['Chỉnh sửa', 'Edit'],
     revise: ['Sửa lại', 'Revise'],
     withdraw: ['Gỡ công bố', 'Withdraw'],
-    undo_withdraw: ['Hoàn tác gỡ công bố', 'Undo Withdraw'],
+    undo_withdraw: ['Khôi phục công bố (trong 1 phút)', 'Restore (within 1 minute)'],
+    propose_withdraw: ['Đề xuất gỡ công bố', 'Propose Withdrawal'],
+    decline_withdraw: ['Không gỡ (từ chối đề xuất)', 'Decline Withdrawal'],
     update_link: ['Cập nhật liên kết', 'Update Link'],
     dismiss_issue: ['Bỏ qua cảnh báo', 'Dismiss Issue'],
     create_version: ['Tạo phiên bản mới', 'New Version'],
@@ -317,6 +319,7 @@
           inp.type = f.kind === 'checkbox' ? 'checkbox' : 'text';
         }
         if (f.placeholder) inp.placeholder = f.placeholder;
+        if (f.value && f.kind !== 'checkbox') inp.value = f.value;
         if (f.kind === 'checkbox') lb.append(inp, document.createTextNode(' ' + f.label));
         else {
           const req = f.minLength ? ` (ít nhất ${f.minLength} ký tự)` : '';
@@ -415,6 +418,7 @@
         { label: 'Đã xác minh', value: bySt.approved ?? 0, sub: 'Chờ Người phê duyệt công bố', sec: 'workflow', wf: 'cho_phe_duyet' },
         { label: 'Bản nháp / Cần sửa', value: (bySt.draft ?? 0) + (bySt.rejected ?? 0), sub: `${bySt.draft ?? 0} nháp · ${bySt.rejected ?? 0} trả lại`, sec: 'knowledge', status: 'draft' },
         { label: 'Nguồn chưa xác minh', value: pend.unverifiedSources ?? 0, sub: 'Cần đối chiếu minh chứng', sec: 'knowledge' },
+        { label: 'Đề xuất gỡ công bố', value: pend.withdrawProposals ?? 0, sub: 'Chờ Người phê duyệt gỡ hoặc không gỡ', sec: 'workflow', wf: 'de_xuat_go' },
         { label: 'Đến hạn hậu kiểm', value: pend.duePostReview ?? 0, sub: `Báo cáo sai sót mở: ${pend.openContentReports ?? 0}`, sec: 'validity' },
       ];
       stats.replaceChildren();
@@ -479,6 +483,7 @@
       const taskItems = [
         [`${bySt.review ?? 0} phiên bản đã gửi duyệt (chờ xác minh hoặc chờ phê duyệt nhanh)`, 'workflow'],
         [`${bySt.approved ?? 0} phiên bản đã xác minh, chờ Người phê duyệt công bố`, 'workflow'],
+        [`${pend.withdrawProposals ?? 0} đề xuất gỡ công bố chờ Người phê duyệt`, 'workflow'],
         [`${pend.duePostReview ?? 0} văn bản đến hạn hậu kiểm`, 'validity'],
         [`${pend.openPublicFeedback ?? 0} ý kiến người dùng chờ phản hồi`, 'feedback'],
         [`${pend.openAssistantFeedback ?? 0} đánh giá trợ lý AI chưa xem xét`, 'feedback'],
@@ -825,7 +830,15 @@
     const tbody = byId('wfBody');
     tbody.replaceChildren();
     if (!state.wfStatus) state.wfStatus = hasAnyRole('publisher') && !hasAnyRole('reviewer') ? 'cho_phe_duyet' : 'cho_xac_minh';
+    const canDecideWithdraw = hasAnyRole('publisher', 'admin');
+    const wpTab = byId('wfTabWithdrawProposals');
+    if (wpTab) wpTab.hidden = !canDecideWithdraw;
+    if (state.wfStatus === 'de_xuat_go' && !canDecideWithdraw) state.wfStatus = 'published';
     for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.toggle('active', b.dataset.wf === state.wfStatus);
+    if (state.wfStatus === 'de_xuat_go') {
+      await loadWithdrawProposals(seq, tbody);
+      return;
+    }
     try {
       const qs = new URLSearchParams({ status: state.wfStatus });
       if (state.wfTrack) qs.set('reviewTrack', state.wfTrack);
@@ -870,6 +883,56 @@
     }
   }
 
+  const WITHDRAW_REASON_LABEL = {
+    sai_noi_dung: 'Nội dung sai',
+    het_hieu_luc: 'Văn bản hết hiệu lực',
+    nguon_hong: 'Link nguồn hỏng',
+    trung_lap: 'Trùng với bài khác',
+    khac: 'Lý do khác',
+  };
+
+  // Hàng chờ đề xuất gỡ công bố của Người phê duyệt.
+  async function loadWithdrawProposals(seq, tbody) {
+    try {
+      const data = await api('/api/admin/withdraw-proposals');
+      if (seq !== wfReqSeq) return;
+      tbody.replaceChildren();
+      const rows = data.items || [];
+      if (!rows.length) {
+        const tr = el('tr');
+        const td = el('td', 'Không có đề xuất gỡ công bố nào đang chờ.');
+        td.colSpan = 5;
+        tr.append(td);
+        tbody.append(tr);
+        return;
+      }
+      for (const r of rows) {
+        const tr = el('tr');
+        const btn = el('button', 'Mở bài', 'primary btn-compact');
+        btn.type = 'button';
+        btn.onclick = () => void openDetail(r.versionId, 'overview');
+        const tdAct = el('td', undefined, 'cell-nowrap');
+        tdAct.append(btn);
+        const tdWhy = el('td');
+        tdWhy.append(
+          el('span', WITHDRAW_REASON_LABEL[r.reasonKind] || r.reasonKind, 'badge badge-warn'),
+          el('div', `${r.proposedByName || 'Không rõ'}: ${r.reasonNote}`, 'sub'),
+        );
+        tr.append(
+          el('td', `#${r.versionId}`, 'cell-nowrap'),
+          el('td', fmtDate(r.createdAt), 'cell-nowrap'),
+          el('td', `${r.businessCode} — ${r.title}`),
+          tdWhy,
+          tdAct,
+        );
+        tbody.append(tr);
+      }
+    } catch (err) {
+      if (seq !== wfReqSeq) return;
+      showAlert(err.message, 'error');
+    }
+  }
+
   let undoTimerId = null;
 
   function stopUndoBanner() {
@@ -893,7 +956,7 @@
     }
     const expiresMs = new Date(withdrawRes.undoExpiresAt).getTime();
     const msgSpan = el('span', '');
-    const btnUndo = el('button', 'Hoàn tác ngay', 'undo-btn');
+    const btnUndo = el('button', 'Khôi phục công bố', 'undo-btn');
     btnUndo.type = 'button';
     btnUndo.onclick = async () => {
       btnUndo.disabled = true;
@@ -903,7 +966,7 @@
           body: JSON.stringify({ undoToken: withdrawRes.undoToken }),
         });
         stopUndoBanner();
-        showAlert(`Đã hoàn tác gỡ công bố #${versionId} (${label}) và khôi phục lên chỉ mục công khai.`, 'ok');
+        showAlert(`Đã khôi phục công bố #${versionId} (${label}); bài hiện lại trên website và trợ lý AI.`, 'ok');
         if (state.selectedVersionId === versionId) await openDetail(versionId, state.detailTab || 'overview');
         await loadKnowledge();
       } catch (err) {
@@ -921,7 +984,7 @@
 
     const tick = () => {
       const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
-      msgSpan.textContent = `Đã gỡ công bố #${versionId} (${label || ''}). Có thể hoàn tác trong ${rem} giây.`;
+      msgSpan.textContent = `Đã gỡ công bố #${versionId} (${label || ''}). Bấm "Khôi phục công bố" nếu gỡ nhầm (còn ${rem} giây).`;
       if (rem <= 0) {
         stopUndoBanner();
       }
@@ -1825,12 +1888,65 @@
         };
         row.append(btnNew);
       }
+      const prop = d.withdrawProposal;
+      if (prop && !d.withdrawnAt) {
+        box.append(el('div',
+          `Có đề xuất gỡ công bố đang chờ Người phê duyệt: ${WITHDRAW_REASON_LABEL[prop.reasonKind] || prop.reasonKind}. `
+          + `${prop.proposedByName || 'Không rõ'} ghi: "${prop.reasonNote}". Bài vẫn hiển thị cho tới khi có quyết định.`,
+          'notice warn'));
+      }
+      if (!isPublisher && hasAnyRole('author', 'editor', 'reviewer') && !d.withdrawnAt && !prop) {
+        const btnProp = el('button', 'Đề xuất gỡ công bố', 'danger');
+        btnProp.type = 'button';
+        btnProp.onclick = async () => {
+          const f = await askForm({
+            title: 'Đề xuất gỡ công bố',
+            message: 'Người phê duyệt sẽ xem và quyết định gỡ hay không. Bài vẫn hiển thị trong lúc chờ.',
+            fields: [
+              { name: 'reasonKind', kind: 'select', label: 'Lý do', options: Object.entries(WITHDRAW_REASON_LABEL).map(([value, label]) => ({ value, label })) },
+              { name: 'reason', kind: 'textarea', label: 'Mô tả vấn đề (sai chỗ nào, văn bản nào thay thế...)', minLength: 15 },
+            ],
+            okText: 'Gửi đề xuất',
+          });
+          if (!f) return;
+          try {
+            await api(`/api/admin/content/${d.versionId}/propose-withdraw`, { method: 'POST', body: JSON.stringify({ reasonKind: f.reasonKind, reason: f.reason }) });
+            showAlert('Đã gửi đề xuất gỡ công bố cho Người phê duyệt.', 'ok');
+            await openDetail(d.versionId, state.detailTab || 'overview');
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        row.append(btnProp);
+      }
+      if (isPublisher && prop && !d.withdrawnAt) {
+        const btnDecline = el('button', 'Không gỡ');
+        btnDecline.type = 'button';
+        btnDecline.onclick = async () => {
+          const f = await askForm({
+            title: 'Không gỡ bài này',
+            message: 'Đề xuất sẽ đóng lại; người đề xuất xem được lý do trong lịch sử bài.',
+            fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do không gỡ', minLength: 15 }],
+            okText: 'Xác nhận không gỡ',
+          });
+          if (!f) return;
+          try {
+            await api(`/api/admin/withdraw-proposals/${prop.id}/decline`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+            showAlert('Đã ghi quyết định không gỡ.', 'ok');
+            await openDetail(d.versionId, state.detailTab || 'overview');
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+        };
+        row.append(btnDecline);
+      }
       const emergencyOnly = !isPublisher && hasAnyRole('admin');
       if (isPublisher || emergencyOnly) {
         const btnWd = el('button', emergencyOnly ? 'Gỡ công bố khẩn cấp' : 'Gỡ công bố', 'danger');
         btnWd.type = 'button';
         btnWd.onclick = async () => {
-          const fields = [{ name: 'reason', kind: 'textarea', label: 'Lý do gỡ công bố (hết hiệu lực / sai sót)', minLength: 15 }];
+          const fields = [{ name: 'reason', kind: 'textarea', label: 'Lý do gỡ công bố (hết hiệu lực / sai sót)', minLength: 15,
+            value: prop ? `Theo đề xuất (${WITHDRAW_REASON_LABEL[prop.reasonKind] || prop.reasonKind}): ${prop.reasonNote}` : '' }];
           if (emergencyOnly) fields.push({ name: 'emergency', kind: 'checkbox', label: 'Đây là trường hợp khẩn cấp, không chờ được Người phê duyệt', required: true });
           const f = await askForm({
             title: emergencyOnly ? 'Gỡ công bố khẩn cấp (Quản trị)' : 'Gỡ công bố nội dung',

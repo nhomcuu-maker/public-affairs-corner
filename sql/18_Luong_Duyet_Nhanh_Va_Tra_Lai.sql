@@ -8,6 +8,8 @@
         Rui ro cao / chua phan loai: chi Kiem duyet vien (reviewer) phe duyet.
      2. Nguoi phe duyet tra lai ban da duoc Kiem duyet vien xac minh:
         cho phep approved -> rejected (noi dung van khong sua duoc).
+     3. Bang dbo.withdraw_proposal: Bien tap vien, Kiem duyet vien de xuat go cong bo;
+        Nguoi phe duyet go hoac khong go. De xuat khong tu an bai.
    CACH CHAY: sau 01, 13, 16, 17. CHAY LAI AN TOAN (idempotent). Khong xoa du lieu.
    Khong tu USE ten DB de tranh chay nham DB that.
    ============================================================================ */
@@ -143,10 +145,45 @@ BEGIN
 END;
 GO
 
+-- 3. De xuat go cong bo (buoc 5): Bien tap vien, Kiem duyet vien de xuat; Nguoi phe duyet quyet dinh.
+IF OBJECT_ID(N'dbo.CK_gds_moderation_action', N'C') IS NOT NULL
+    ALTER TABLE dbo.moderation_event DROP CONSTRAINT CK_gds_moderation_action;
+GO
+ALTER TABLE dbo.moderation_event WITH CHECK ADD CONSTRAINT CK_gds_moderation_action
+    CHECK (action IN (N'create',N'edit',N'revise',N'submit',N'evidence_attach',N'evidence_check',
+                      N'content_check',N'auto_check',N'classify',N'approve',N'reject',
+                      N'publish',N'publish_note',N'withdraw',N'undo_withdraw',N'post_review',N'archive',
+                      N'update_link',N'dismiss_issue',N'propose_withdraw',N'decline_withdraw'));
+GO
+
+IF OBJECT_ID(N'dbo.withdraw_proposal', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.withdraw_proposal (
+        id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_withdraw_proposal PRIMARY KEY,
+        version_id BIGINT NOT NULL CONSTRAINT FK_withdraw_proposal_version REFERENCES dbo.knowledge_version(id),
+        proposed_by BIGINT NOT NULL CONSTRAINT FK_withdraw_proposal_by REFERENCES dbo.app_user(id),
+        reason_kind NVARCHAR(20) NOT NULL CONSTRAINT CK_withdraw_proposal_kind
+            CHECK (reason_kind IN (N'sai_noi_dung',N'het_hieu_luc',N'nguon_hong',N'trung_lap',N'khac')),
+        reason_note NVARCHAR(1000) NOT NULL CONSTRAINT CK_withdraw_proposal_note CHECK (LEN(reason_note) >= 15),
+        proposal_status NVARCHAR(12) NOT NULL CONSTRAINT DF_withdraw_proposal_status DEFAULT N'pending'
+            CONSTRAINT CK_withdraw_proposal_status CHECK (proposal_status IN (N'pending',N'accepted',N'declined')),
+        decided_by BIGINT NULL CONSTRAINT FK_withdraw_proposal_decider REFERENCES dbo.app_user(id),
+        decision_note NVARCHAR(1000) NULL,
+        created_at DATETIME2(3) NOT NULL CONSTRAINT DF_withdraw_proposal_created DEFAULT SYSUTCDATETIME(),
+        decided_at DATETIME2(3) NULL,
+        CONSTRAINT CK_withdraw_proposal_decided CHECK (
+            (proposal_status = N'pending' AND decided_by IS NULL AND decided_at IS NULL)
+            OR (proposal_status <> N'pending' AND decided_by IS NOT NULL AND decided_at IS NOT NULL))
+    );
+    CREATE UNIQUE INDEX UX_withdraw_proposal_pending ON dbo.withdraw_proposal(version_id) WHERE proposal_status = N'pending';
+    CREATE INDEX IX_withdraw_proposal_status ON dbo.withdraw_proposal(proposal_status, created_at);
+END
+GO
+
 IF OBJECT_ID(N'dbo.schema_migration', N'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = N'M19_LUONG_DUYET_NHANH')
     INSERT dbo.schema_migration(migration_code, description)
-    VALUES (N'M19_LUONG_DUYET_NHANH', N'Luong duyet nhanh cho Nguoi phe duyet; Nguoi phe duyet tra lai ban da xac minh');
+    VALUES (N'M19_LUONG_DUYET_NHANH', N'Luong duyet nhanh cho Nguoi phe duyet; Nguoi phe duyet tra lai ban da xac minh; de xuat go cong bo');
 GO
 
 PRINT N'18_Luong_Duyet_Nhanh_Va_Tra_Lai: xong.';

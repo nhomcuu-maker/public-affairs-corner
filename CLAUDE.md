@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 21/12/2026 (khuya, luồng duyệt nhanh).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 21/12/2026 (khuya, luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -62,7 +62,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 21 bước; PostgreSQL 32 kịch bản, SQL Server 15 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
+Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 23 bước; PostgreSQL 32 kịch bản, SQL Server 17 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
 
 ### Đã có
 
@@ -70,7 +70,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 - Đăng nhập, phân quyền, quy trình 5 bước, phiên bản, hậu kiểm, quản lý hiệu lực.
 - Trợ lý: nhớ ngữ cảnh ngắn, sơ cứu khi lộ OTP hoặc đã chuyển tiền, che thông tin nhạy cảm, lưu hội thoại theo đồng ý.
 - Thu thập nguồn tự động, OCR, kiểm trùng.
-- Trang quản trị 9 mục, sửa tài liệu theo thẻ, kiểm tra liên kết, gợi ý lỗi, gỡ công bố và hoàn tác trong 10 giây (19/12). Lọc tài khoản theo vai trò `user` tính cả tài khoản chưa gán vai trò (commit `44c12da`, 21/12).
+- Trang quản trị 9 mục, sửa tài liệu theo thẻ, kiểm tra liên kết, gợi ý lỗi, gỡ công bố và hoàn tác trong 10 giây (19/12; 21/12 khuya nới thành "Khôi phục công bố" trong vòng 1 phút, đã có mã và kiểm thử, chưa lên web thật). Lọc tài khoản theo vai trò `user` tính cả tài khoản chưa gán vai trò (commit `44c12da`, 21/12).
 - Thư viện npm (21/12): `npm audit fix`, nâng `mssql` 11→12 (kéo theo `tedious` 20.6), `@nestjs/cli` 11→12, ép `minimatch` ^11.0.20 trong `overrides` của `package.json`. 0 lỗ hổng. Đã thử `mssql` 12 kết nối SQL Server 2022 trên máy PO bằng tài khoản Windows (chỉ đọc). Cả hai bản mới cần Node ≥ 20.11; Dockerfile dùng `node:20`.
 - Đã có mã và kiểm thử ngày 19/12, **chưa xác nhận lại trên web thật**: chặn trả lời lạc đề, nhãn "chưa có người đối chiếu" cho tài liệu nạp sẵn, kiểm thử quét khóa và email trong kho mã, sửa 3 bộ kiểm thử từng hỏng.
 
@@ -79,8 +79,8 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Việc | Ai | Hạn |
 |---|---|---|
 | Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
-| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql`, `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` rồi `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 19: Người phê duyệt duyệt tài liệu rủi ro thấp, trả lại bản đã xác minh; chưa chạy thì 2 nút này báo lỗi. Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
-| Sửa phần mềm cho khớp quy trình 5 bước: phân quyền và **7 lỗi nút duyệt, CSDL đã có mã và kiểm thử 21/12** ([mục 6](#6-trang-quản-trị-việc-đang-bàn)), chưa lên web thật, chưa bấm thử bằng trình duyệt. "Luồng duyệt nhanh", "Người phê duyệt trả lại / chuyển sang xác minh", "Quản trị chỉ gỡ khẩn cấp": **đã có mã và kiểm thử 21/12 khuya**, cùng tình trạng. Còn thiếu nút "Đề xuất gỡ công bố" cho TV-A, TV-B | Claude | Cần xong trước 26/12 |
+| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql`, `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` rồi `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 19: Người phê duyệt duyệt tài liệu rủi ro thấp, trả lại bản đã xác minh; bảng đề xuất gỡ công bố. Chưa chạy thì 3 nút này báo lỗi. Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
+| Sửa phần mềm cho khớp quy trình 5 bước: phân quyền và **7 lỗi nút duyệt, CSDL đã có mã và kiểm thử 21/12** ([mục 6](#6-trang-quản-trị-việc-đang-bàn)), chưa lên web thật, chưa bấm thử bằng trình duyệt. "Luồng duyệt nhanh", "Người phê duyệt trả lại / chuyển sang xác minh", "Quản trị chỉ gỡ khẩn cấp": **đã có mã và kiểm thử 21/12 khuya**, cùng tình trạng. Nút "Đề xuất gỡ công bố" cho TV-A, TV-B (TV-C gỡ hoặc không gỡ): cũng đã có mã và kiểm thử 21/12 khuya | Claude | Cần xong trước 26/12 |
 | Sau khi push và chạy tệp 18: nhóm bấm thử trọn quy trình trên web thật với 1 bài nháp (TV-A nhập, TV-B đối chiếu nguồn và xác minh, TV-C công bố) và 1 bài rủi ro thấp (TV-A nhập, TV-C tự đối chiếu nguồn rồi phê duyệt công bố) | Nhóm | 23/12 |
 | Phiếu khảo sát 2 (5 người dùng thử, có thang SUS): đã soạn 21/12, mã riêng `.agent-workspace/TAO_PHIEU_KHAO_SAT_2.gs` (`taoPhieu2` tạo Form, `tongHopPhieu2` in số liệu); nội dung ở mục 4 của `KHAO_SAT_NGUOI_DUNG.md` | TV-C | 30/12–02/01 |
 | Cập nhật [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md): vẫn là bản 16/12 (ghi "0 bản published" trong khi web có 126) | PO + Claude | 28/12 |

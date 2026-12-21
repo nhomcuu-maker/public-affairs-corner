@@ -66,6 +66,12 @@ EXEC usp_approve_knowledge_version @v2,@ad,N'ok';
 EXEC usp_withdraw_knowledge_version @v,@pb,N'Thay bằng bản 2';
 BEGIN TRY EXEC usp_publish_knowledge_version @v2,@ad; PRINT 'PASS fast-track same person' END TRY BEGIN CATCH PRINT CONCAT('FAIL fast-track ',ERROR_NUMBER(),' ',ERROR_MESSAGE()) END CATCH;
 
+-- (sql/18) de xuat go cong bo: moi bai toi da 1 de xuat dang cho
+INSERT withdraw_proposal(version_id,proposed_by,reason_kind,reason_note) VALUES(@v2,@ed,'sai_noi_dung',N'Nội dung cần sửa lại');
+INSERT moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at) VALUES(@v2,@ed,'propose_withdraw','published','published',N'đề xuất',@now);
+BEGIN TRY INSERT withdraw_proposal(version_id,proposed_by,reason_kind,reason_note) VALUES(@v2,@rv,'het_hieu_luc',N'Văn bản đã hết hiệu lực'); PRINT 'FAIL one-pending-proposal' END TRY BEGIN CATCH PRINT CONCAT('PASS one-pending-proposal ',ERROR_NUMBER()) END CATCH;
+BEGIN TRY UPDATE withdraw_proposal SET proposal_status='declined' WHERE version_id=@v2; PRINT 'FAIL proposal-needs-decider' END TRY BEGIN CATCH PRINT CONCAT('PASS proposal-needs-decider ',ERROR_NUMBER()) END CATCH;
+
 -- LUONG XAC MINH: cung mot nguoi vua kiem duyet vua cong bo -> phai bi chan
 DECLARE @item3 BIGINT, @v3 BIGINT;
 INSERT knowledge_item(domain_id,kind,business_code,canonical_title,created_by,created_at) VALUES(@dom,'scam','T13-SCAM-3','Thu 3',@ed,@now);

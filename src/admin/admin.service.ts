@@ -86,6 +86,15 @@ export class AdminService {
       openPublicFeedback = Number((pubFb.recordset[0] as { total?: number })?.total ?? 0);
     } catch { /* public_feedback may not exist yet */ }
 
+    let withdrawProposals = 0;
+    try {
+      const wp = await this.db.request().query(`
+        SELECT COUNT(*) AS total FROM ${d.tbl('withdraw_proposal')} wp
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.id=wp.version_id
+        WHERE wp.proposal_status='pending' AND kv.editorial_status='published' AND kv.withdrawn_at IS NULL;`);
+      withdrawProposals = Number((wp.recordset[0] as { total?: number })?.total ?? 0);
+    } catch { /* withdraw_proposal chưa có (chưa chạy tệp 19) */ }
+
     const rows = result.recordset as Array<{ domainCode: string; editorialStatus: string; itemCount: number }>;
     const byDomainVersions: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
     const byStatus: Record<string, number> = { draft: 0, review: 0, rejected: 0, approved: 0, published: 0, archived: 0 };
@@ -123,6 +132,7 @@ export class AdminService {
         openContentReports: Number((openIssuesRes.recordset[0] as { total?: number })?.total ?? 0),
         openPublicFeedback,
         openAssistantFeedback: Number((assistantFbRes.recordset[0] as { total?: number })?.total ?? 0),
+        withdrawProposals,
       },
       recentActivity: recentRes.recordset,
       notice: 'Số "Đang công bố" chỉ tính phiên bản editorial_status=published và chưa bị gỡ (withdrawn_at IS NULL), khớp 100% với Quản lý RAG.',
@@ -389,8 +399,17 @@ export class AdminService {
       ]);
       specific = { scam: details.recordset[0] ?? null, indicators: indicators.recordset };
     }
+    let withdrawProposal: unknown = null;
+    try {
+      const wp = await this.db.request().input('id', sql.BigInt, versionId).query(`
+        SELECT wp.id, wp.reason_kind AS "reasonKind", wp.reason_note AS "reasonNote", wp.created_at AS "createdAt",
+               wp.proposed_by AS "proposedBy", au.display_name AS "proposedByName"
+        FROM ${d.tbl('withdraw_proposal')} wp LEFT JOIN ${d.tbl('app_user')} au ON au.id=wp.proposed_by
+        WHERE wp.version_id=@id AND wp.proposal_status='pending';`);
+      withdrawProposal = wp.recordset[0] ?? null;
+    } catch { /* withdraw_proposal chưa có (chưa chạy tệp 19) */ }
     return { ...main, reviewTrack: normalizeTrack(main.reviewTrack), ...specific, legalBases:legal.recordset,
-      evidence:evidence.recordset, history: history.recordset,
+      evidence:evidence.recordset, history: history.recordset, withdrawProposal,
       notice: main.editorialStatus === 'published' ? 'NỘI DUNG ĐÃ CÔNG BỐ — KHÔNG SỬA TRỰC TIẾP' : 'DỮ LIỆU NỘI BỘ — CHỈ CÔNG BỐ SAU KHI KIỂM CHỨNG' };
   }
 

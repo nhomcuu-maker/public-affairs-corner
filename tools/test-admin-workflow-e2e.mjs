@@ -234,12 +234,25 @@ async function run() {
     assert.ok((await pg.query(`SELECT applied_at FROM pending_document_relation WHERE version_id=$1`, [v1])).rows[0].applied_at);
   });
 
-  await step('Lỗi 6: gỡ công bố rồi hoàn tác trong 10 giây ghi được lịch sử', async () => {
+  // Giả lập "đã gỡ N giây trước". Ràng buộc thứ tự thời gian (gỡ sau công bố) tạm gỡ trên CSDL thử, rồi gắn lại.
+  async function withdrawnSecondsAgo(versionId, seconds) {
+    const def = (await pg.query(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ck_gds_publication_chronology'`)).rows[0].d;
+    await pg.query(`ALTER TABLE knowledge_version DROP CONSTRAINT ck_gds_publication_chronology`);
+    await pg.query(`UPDATE knowledge_version SET withdrawn_at = NOW() - make_interval(secs => $2) WHERE id=$1`, [versionId, seconds]);
+    await pg.query(`ALTER TABLE knowledge_version ADD CONSTRAINT ck_gds_publication_chronology ${def} NOT VALID`);
+  }
+
+  await step('Lỗi 6: gỡ công bố rồi khôi phục trong vòng 1 phút (kể cả sau 30 giây) ghi được lịch sử', async () => {
     const w = await workflow.withdraw(String(v1), tvC, { reason: 'Thu go cong bo de kiem tra hoan tac' });
+    assert.equal(w.undoTtlSeconds, 60);
     const u = await workflow.undoWithdraw(String(v1), tvC, { undoToken: w.undoToken });
     assert.equal(u.status, 'published');
+    const w2 = await workflow.withdraw(String(v1), tvC, { reason: 'Go lan hai, khoi phuc sau 30 giay' });
+    await withdrawnSecondsAgo(v1, 30);
+    const u2 = await workflow.undoWithdraw(String(v1), tvC, { undoToken: w2.undoToken });
+    assert.equal(u2.status, 'published');
     const n = (await pg.query(`SELECT count(*)::int AS n FROM moderation_event WHERE version_id=$1 AND action='undo_withdraw'`, [v1])).rows[0].n;
-    assert.equal(n, 1);
+    assert.equal(n, 2);
   });
 
   await step('Lỗi 2: phiếu rà soát bài đã công bố có nhập ngày không bị chặn; ngày ghi vào văn bản căn cứ', async () => {
@@ -410,6 +423,56 @@ async function run() {
     assert.equal(w.status, 'withdrawn');
     const note = (await pg.query(`SELECT reason_note FROM moderation_event WHERE version_id=$1 AND action='withdraw' ORDER BY id DESC LIMIT 1`, [pub])).rows[0]?.reason_note ?? '';
     assert.match(note, /khẩn cấp/);
+  });
+
+  await step('GVHD bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ; Người phê duyệt gỡ hoặc không gỡ', async () => {
+    const id = String(v1);
+    const pendingOf = async () => (await pg.query(
+      `SELECT proposal_status AS s FROM withdraw_proposal WHERE version_id=$1 ORDER BY id`, [v1])).rows.map((r) => r.s);
+    await rejects(() => workflow.proposeWithdraw(id, tvC, { reasonKind: 'sai_noi_dung', reason: 'Nguoi phe duyet tu de xuat' }), /không được thực hiện/, 'Người phê duyệt đề xuất');
+    await rejects(() => workflow.proposeWithdraw(id, tvA, { reasonKind: 'abc', reason: 'Noi dung sai muc phi' }), /Chọn lý do/, 'lý do không hợp lệ');
+    await rejects(() => workflow.proposeWithdraw(id, tvA, { reasonKind: 'sai_noi_dung', reason: 'ngan' }), /Mô tả vấn đề/, 'mô tả ngắn');
+    await workflow.proposeWithdraw(id, tvA, { reasonKind: 'sai_noi_dung', reason: 'Thoi han giai quyet da doi thanh 05 ngay' });
+    await rejects(() => workflow.proposeWithdraw(id, tvB, { reasonKind: 'het_hieu_luc', reason: 'Van ban can cu da het hieu luc' }), /đang chờ/, 'đề xuất trùng');
+    // Bài vẫn hiển thị trong lúc chờ.
+    const row = (await pg.query(`SELECT editorial_status, withdrawn_at FROM knowledge_version WHERE id=$1`, [v1])).rows[0];
+    assert.equal(row.editorial_status, 'published');
+    assert.equal(row.withdrawn_at, null);
+    assert.equal((await admin.overview()).pendingCounts.withdrawProposals, 1);
+    assert.ok((await admin.detail(id)).withdrawProposal, 'trang chi tiết phải thấy đề xuất đang chờ');
+    await rejects(() => workflow.listWithdrawProposals(tvA), /không được thực hiện/, 'Biên tập viên xem hàng chờ');
+    const list = await workflow.listWithdrawProposals(tvC);
+    assert.deepEqual(list.items.map((x) => Number(x.versionId)), [v1]);
+    const pid = String(list.items[0].id);
+    await rejects(() => workflow.declineWithdrawProposal(pid, tvB, { reason: 'Kiem duyet vien tu tu choi' }), /không được thực hiện/, 'Kiểm duyệt viên tự quyết');
+    await workflow.declineWithdrawProposal(pid, tvC, { reason: 'Da kiem tra Cong DVC, thoi han van la 07 ngay' });
+    assert.deepEqual(await pendingOf(), ['declined']);
+    assert.equal((await workflow.listWithdrawProposals(tvC)).items.length, 0);
+    // Đề xuất lần hai, Người phê duyệt gỡ: đề xuất tự đóng ở trạng thái "đã gỡ".
+    await workflow.proposeWithdraw(id, tvB, { reasonKind: 'het_hieu_luc', reason: 'Thong tu da bi thay the tu thang 01/2027' });
+    await workflow.withdraw(id, tvC, { reason: 'Theo de xuat: thong tu da bi thay the' });
+    assert.deepEqual(await pendingOf(), ['declined', 'accepted']);
+    const ev = (await pg.query(`SELECT action FROM moderation_event WHERE version_id=$1 AND action IN ('propose_withdraw','decline_withdraw') ORDER BY id`, [v1])).rows.map((r) => r.action);
+    assert.deepEqual(ev, ['propose_withdraw', 'decline_withdraw', 'propose_withdraw']);
+    await rejects(() => workflow.proposeWithdraw(id, tvA, { reasonKind: 'khac', reason: 'Bai da go roi van de xuat' }), /đang công bố/, 'đề xuất bài đã gỡ');
+  });
+
+  await step('Khôi phục công bố: gỡ nhầm thì đề xuất quay lại chờ; quá 1 phút thì không khôi phục được', async () => {
+    // Bài mới công bố, chưa có phiên bản mới hơn (bài có bản mới hơn thì không khôi phục được).
+    const fv = await makeFastSubmitted();
+    await evidence.verifyLink(String(fv), tvC, {
+      snapshotId: await snapOf(fv), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc',
+    });
+    await workflow.publish(String(fv), tvC, pubBody);
+    const id = String(fv);
+    await workflow.proposeWithdraw(id, tvA, { reasonKind: 'nguon_hong', reason: 'Link nguon tren Cong DVC bao loi 404' });
+    const w = await workflow.withdraw(id, tvC, { reason: 'Theo de xuat: link nguon bi hong' });
+    await workflow.undoWithdraw(id, tvC, { undoToken: w.undoToken });
+    const st = (await pg.query(`SELECT proposal_status AS s FROM withdraw_proposal WHERE version_id=$1 ORDER BY id DESC LIMIT 1`, [fv])).rows[0].s;
+    assert.equal(st, 'pending', 'gỡ nhầm rồi khôi phục: đề xuất phải chờ quyết định lại');
+    const w2 = await workflow.withdraw(id, tvC, { reason: 'Go lai, thu khoi phuc qua 1 phut' });
+    await withdrawnSecondsAgo(fv, 70);
+    await rejects(() => workflow.undoWithdraw(id, tvC, { undoToken: w2.undoToken }), /quá 1 phút/, 'khôi phục sau 70 giây');
   });
 
   await pg.close();

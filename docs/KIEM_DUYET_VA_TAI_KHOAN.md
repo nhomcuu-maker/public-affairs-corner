@@ -181,7 +181,7 @@ Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) 
 - Nhật ký hệ thống: mọi thao tác duyệt, công bố, gỡ, đổi quyền; lọc theo người và ngày; xuất CSV cho báo cáo.
 - Tình trạng hệ thống: kết nối CSDL, AI (Groq) có hoạt động không, lần sao lưu gần nhất (nhập tay), lần tính lại hiệu lực gần nhất.
 
-**Mục 5, 6 — quyền riêng của Quản trị:** gỡ công bố khẩn cấp (bắt buộc lý do, có hoàn tác 10 giây); đồng bộ lại dữ liệu AI.
+**Mục 5, 6 — quyền riêng của Quản trị:** gỡ công bố khẩn cấp (bắt buộc lý do, có "Khôi phục công bố" trong vòng 1 phút); đồng bộ lại dữ liệu AI.
 
 ### Hiện trạng mã so với thiết kế (đọc mã ngày 21/12/2026, chưa thử trên web thật)
 
@@ -224,9 +224,13 @@ Làm theo bản đặc tả trang quản trị đã sửa cho khớp quy trình 
 - **Nhãn:** "Đã phê duyệt" đổi thành "Đã xác minh, chờ phê duyệt công bố"; nút của Kiểm duyệt viên đổi thành "Xác minh đạt, chuyển Người phê duyệt".
 - **Phân loại rủi ro:** cảnh báo "căn cứ pháp lý chưa được công bố" không còn đẩy tài liệu sang rủi ro cao khi văn bản căn cứ là bản nháp nhập cùng bài (văn bản đó được công bố cùng bài ở bước 4). Căn cứ đã công bố mà hết hiệu lực một phần hoặc chưa xác định hiệu lực thì vẫn là rủi ro cao.
 
-Tệp CSDL (PO chạy sau tệp 17, 18): `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql`, `sql/18_Luong_Duyet_Nhanh_Va_Tra_Lai.sql`. Tệp này cho Người phê duyệt duyệt tài liệu luồng nhanh (Kiểm duyệt viên chỉ duyệt luồng xác minh) và cho đổi "đã xác minh" về "cần chỉnh sửa". Chưa chạy tệp này thì nút Phê duyệt công bố luồng nhanh và nút Trả lại của Người phê duyệt báo lỗi.
+Tệp CSDL (PO chạy sau tệp 17, 18): `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql`, `sql/18_Luong_Duyet_Nhanh_Va_Tra_Lai.sql`. Tệp này cho Người phê duyệt duyệt tài liệu luồng nhanh (Kiểm duyệt viên chỉ duyệt luồng xác minh) và cho đổi "đã xác minh" về "cần chỉnh sửa". Tệp này cũng tạo bảng đề xuất gỡ công bố. Chưa chạy tệp này thì nút Phê duyệt công bố luồng nhanh, nút Trả lại của Người phê duyệt và nút Đề xuất gỡ công bố báo lỗi.
 
-Kiểm thử: `tools/test-admin-workflow-e2e.mjs` thêm 6 bước (21/21 đạt); `sql/tests/Kiem_Thu_13_Quy_Trinh_5_Buoc.sql` thêm 2 kịch bản (SQL Server 15/15 đạt trên CSDL tạm). Chưa làm: nút "Đề xuất gỡ công bố" cho Biên tập viên và Kiểm duyệt viên (hiện họ báo qua mục phản hồi hoặc hậu kiểm).
+- **Đề xuất gỡ công bố (bước 5):** trên bài đang công bố, Biên tập viên và Kiểm duyệt viên có nút "Đề xuất gỡ công bố": chọn lý do (nội dung sai, văn bản hết hiệu lực, link nguồn hỏng, trùng bài khác, khác) và mô tả ≥ 15 ký tự. Bài **vẫn hiển thị** trong lúc chờ; mỗi bài chỉ có một đề xuất đang chờ. Người phê duyệt thấy thẻ đếm "Đề xuất gỡ công bố" ở Tổng quan và tab cùng tên trong Quy trình duyệt; mở bài sẽ thấy đề xuất, rồi bấm "Gỡ công bố" (lý do điền sẵn từ đề xuất, đề xuất tự đóng là "đã gỡ") hoặc "Không gỡ" (bắt ghi lý do ≥ 15 ký tự). Lịch sử bài ghi ai đề xuất, ai quyết định. Bảng mới `withdraw_proposal`.
+
+- **Khôi phục công bố trong vòng 1 phút** (trước là 10 giây): gỡ xong, thanh thông báo có nút "Khôi phục công bố" và đếm ngược 60 giây. Máy chủ kiểm lại thời gian trong CSDL (cho dư 2 giây). Gỡ nhầm một bài có đề xuất gỡ thì khôi phục xong đề xuất quay lại chờ. Quá 1 phút, hoặc đã có phiên bản mới hơn, thì phải tạo phiên bản cập nhật và duyệt lại. Không đổi CSDL.
+
+Kiểm thử: `tools/test-admin-workflow-e2e.mjs` thêm 8 bước (23/23 đạt); `sql/tests/Kiem_Thu_13_Quy_Trinh_5_Buoc.sql` thêm 4 kịch bản (SQL Server 17/17 đạt trên CSDL tạm). Tệp 19 chưa chạy thì gỡ công bố vẫn dùng được bình thường; chỉ nút đề xuất gỡ báo lỗi và thẻ đếm hiện 0.
 
 ### Đã làm (21/12/2026, đã kiểm thử, chưa lên web thật)
 

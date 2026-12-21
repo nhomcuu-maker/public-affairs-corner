@@ -13,6 +13,11 @@ const REVIEWERS = new Set(['reviewer']);
 const PUBLISHERS = new Set(['publisher']);
 const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);
 const EDITOR_OVERRIDE = new Set(['editor']);
+// Người phê duyệt khôi phục (đưa công bố lại) bài vừa gỡ trong vòng 1 phút; quá hạn phải duyệt lại từ đầu.
+const UNDO_WITHDRAW_SECONDS = 60;
+// Bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ công bố; Người phê duyệt quyết định.
+const WITHDRAW_PROPOSERS = new Set(['author', 'editor', 'reviewer']);
+const WITHDRAW_REASON_KINDS = new Set(['sai_noi_dung', 'het_hieu_luc', 'nguon_hong', 'trung_lap', 'khac']);
 const DOMAIN_TO_KIND: Record<string, string> = {
   LEGAL: 'benefit',
   ADMIN: 'procedure',
@@ -1127,6 +1132,15 @@ export class WorkflowService {
             : `EXEC dbo.usp_withdraw_knowledge_version @version_id=@id, @publisher_user_id=@actor, @reason=@reason;`
         );
     });
+    // Đóng đề xuất gỡ đang chờ (nếu có). Tách khỏi giao dịch gỡ để CSDL chưa chạy tệp 19 vẫn gỡ được.
+    try {
+      await this.db.request().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), reason).query(`
+          UPDATE ${d.tbl('withdraw_proposal')}
+          SET proposal_status='accepted', decided_by=@actor, decided_at=${d.now}, decision_note=@note
+          WHERE version_id=@id AND proposal_status='pending';
+        `);
+    } catch { /* bảng withdraw_proposal chưa có (chưa chạy tệp 19) */ }
     const nowMs = Date.now();
     for (const [tok, entry] of this.undoWithdrawTokens.entries()) {
       if (entry.expiresAtMs < nowMs - 60_000) this.undoWithdrawTokens.delete(tok);
@@ -1135,7 +1149,7 @@ export class WorkflowService {
       typeof globalThis.crypto?.randomUUID === 'function'
         ? globalThis.crypto.randomUUID().replace(/-/g, '')
         : `${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
-    const expiresAtMs = nowMs + 10_000;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
     this.undoWithdrawTokens.set(undoToken, {
       versionId: id,
       actorId: actor.id,
@@ -1149,8 +1163,99 @@ export class WorkflowService {
       aiIndexUpdated: true,
       undoToken,
       undoExpiresAt: new Date(expiresAtMs).toISOString(),
-      undoTtlSeconds: 10,
+      undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
     };
+  }
+
+  // Bước 5: Biên tập viên hoặc Kiểm duyệt viên đề xuất gỡ một bài đang công bố. Bài vẫn hiển thị
+  // cho tới khi Người phê duyệt gỡ hoặc bấm "Không gỡ".
+  async proposeWithdraw(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, WITHDRAW_PROPOSERS);
+    const id = idOf(raw);
+    const reasonKind = String(body.reasonKind ?? '').trim();
+    if (!WITHDRAW_REASON_KINDS.has(reasonKind)) throw new BadRequestException('Chọn lý do đề xuất gỡ');
+    const reason = text(body.reason, 1000, 'Mô tả vấn đề', 15);
+    const d = this.db.dialect;
+    const proposalId = await this.db.transaction(async (req) => {
+      const cur = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, withdrawn_at AS "withdrawnAt"
+        FROM ${d.tbl('knowledge_version')} WHERE id=@id;
+      `);
+      const row = cur.recordset[0] as { status?: string; withdrawnAt?: unknown } | undefined;
+      if (!row) throw new NotFoundException('Không tìm thấy phiên bản');
+      if (row.status !== 'published' || row.withdrawnAt) {
+        throw new ConflictException('Chỉ đề xuất gỡ bài đang công bố');
+      }
+      const dup = await req().input('id', sql.BigInt, id).query(`
+        SELECT COUNT(*) AS n FROM ${d.tbl('withdraw_proposal')} WHERE version_id=@id AND proposal_status='pending';
+      `);
+      if (Number(dup.recordset[0]?.n ?? 0) > 0) {
+        throw new ConflictException('Bài này đã có đề xuất gỡ đang chờ Người phê duyệt');
+      }
+      const ins = await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('kind', sql.NVarChar(20), reasonKind).input('note', sql.NVarChar(1000), reason)
+        .query(d.isPg
+          ? `INSERT INTO withdraw_proposal(version_id, proposed_by, reason_kind, reason_note)
+             VALUES (@id, @actor, @kind, @note) RETURNING id;`
+          : `INSERT INTO dbo.withdraw_proposal(version_id, proposed_by, reason_kind, reason_note)
+             OUTPUT INSERTED.id VALUES (@id, @actor, @kind, @note);`);
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), `Đề xuất gỡ (${reasonKind}): ${reason}`).query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'propose_withdraw', 'published', 'published', @note, ${d.now});
+        `);
+      return Number(ins.recordset[0]?.id);
+    });
+    return { ok: true, proposalId, versionId: id, status: 'pending' };
+  }
+
+  // Danh sách đề xuất gỡ đang chờ (chỉ bài còn công bố).
+  async listWithdrawProposals(actor: Identity) {
+    needRole(actor, new Set(['publisher', 'admin']));
+    const d = this.db.dialect;
+    const r = await this.db.request().query(`
+      SELECT wp.id, wp.version_id AS "versionId", ki.business_code AS "businessCode", kv.title,
+             wp.reason_kind AS "reasonKind", wp.reason_note AS "reasonNote", wp.created_at AS "createdAt",
+             au.display_name AS "proposedByName", wp.proposed_by AS "proposedBy"
+      FROM ${d.tbl('withdraw_proposal')} wp
+      JOIN ${d.tbl('knowledge_version')} kv ON kv.id=wp.version_id
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
+      LEFT JOIN ${d.tbl('app_user')} au ON au.id=wp.proposed_by
+      WHERE wp.proposal_status='pending' AND kv.editorial_status='published' AND kv.withdrawn_at IS NULL
+      ORDER BY wp.created_at, wp.id;
+    `);
+    return { items: r.recordset };
+  }
+
+  // Người phê duyệt quyết định không gỡ: ghi lý do, đề xuất đóng lại.
+  async declineWithdrawProposal(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const proposalId = idOf(raw);
+    const reason = text(body.reason, 1000, 'Lý do không gỡ', 15);
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('pid', sql.BigInt, proposalId).query(`
+        SELECT version_id AS "versionId", proposed_by AS "proposedBy", proposal_status AS status
+        FROM ${d.tbl('withdraw_proposal')} WHERE id=@pid;
+      `);
+      const row = cur.recordset[0] as { versionId?: number; proposedBy?: number; status?: string } | undefined;
+      if (!row) throw new NotFoundException('Không tìm thấy đề xuất');
+      if (row.status !== 'pending') throw new ConflictException('Đề xuất này đã được xử lý');
+      if (Number(row.proposedBy) === actor.id) throw new ForbiddenException('Không tự quyết định đề xuất của chính mình');
+      const upd = await req().input('pid', sql.BigInt, proposalId).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), reason).query(`
+          UPDATE ${d.tbl('withdraw_proposal')}
+          SET proposal_status='declined', decided_by=@actor, decided_at=${d.now}, decision_note=@note
+          WHERE id=@pid AND proposal_status='pending';
+        `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Đề xuất này đã được xử lý');
+      await req().input('id', sql.BigInt, Number(row.versionId)).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), `Không gỡ: ${reason}`).query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'decline_withdraw', 'published', 'published', @note, ${d.now});
+        `);
+    });
+    return { ok: true, proposalId, status: 'declined' };
   }
 
   async undoWithdraw(raw: string, actor: Identity, body: Record<string, unknown>) {
@@ -1166,7 +1271,7 @@ export class WorkflowService {
     }
     if (Date.now() > tokenEntry.expiresAtMs) {
       this.undoWithdrawTokens.delete(undoToken);
-      throw new ConflictException('Đã hết thời hạn hoàn tác 10 giây; vui lòng thực hiện quy trình phê duyệt để công bố lại');
+      throw new ConflictException('Đã quá 1 phút kể từ khi gỡ; muốn công bố lại phải tạo phiên bản cập nhật và duyệt lại');
     }
     const d = this.db.dialect;
     await this.db.transaction(async (req) => {
@@ -1192,8 +1297,9 @@ export class WorkflowService {
       if (cur.status !== 'published' || !cur.withdrawnAt) {
         throw new ConflictException('Phiên bản này không ở trạng thái vừa gỡ công bố');
       }
-      if (Number(cur.elapsedSeconds ?? 999) > 12) {
-        throw new ConflictException('Đã hết thời hạn hoàn tác 10 giây trên máy chủ');
+      // Cho dư 2 giây cho độ trễ mạng giữa trình duyệt và máy chủ.
+      if (Number(cur.elapsedSeconds ?? 999) > UNDO_WITHDRAW_SECONDS + 2) {
+        throw new ConflictException('Đã quá 1 phút kể từ khi gỡ; muốn công bố lại phải tạo phiên bản cập nhật và duyệt lại');
       }
       if (!cur.approvedAt || !cur.approvedBy || !cur.effectiveFrom) {
         throw new ConflictException('Phiên bản không còn đủ điều kiện công bố để hoàn tác');
@@ -1218,10 +1324,19 @@ export class WorkflowService {
         .input('actor', sql.BigInt, actor.id)
         .query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@id, @actor, 'undo_withdraw', 'withdrawn', 'published', 'Hoàn tác gỡ công bố trong thời hạn 10 giây', ${d.now});
+          VALUES (@id, @actor, 'undo_withdraw', 'withdrawn', 'published', 'Khôi phục công bố trong vòng 1 phút sau khi gỡ', ${d.now});
         `);
     });
     this.undoWithdrawTokens.delete(undoToken);
+    // Gỡ nhầm thì đề xuất gỡ vừa được đóng theo lần gỡ đó quay lại chờ quyết định.
+    try {
+      await this.db.request().input('id', sql.BigInt, id).query(`
+        UPDATE ${d.tbl('withdraw_proposal')}
+        SET proposal_status='pending', decided_by=NULL, decided_at=NULL, decision_note=NULL
+        WHERE version_id=@id AND proposal_status='accepted'
+          AND decided_at >= ${d.isPg ? `NOW() - INTERVAL '${UNDO_WITHDRAW_SECONDS + 10} seconds'` : `DATEADD(SECOND, -${UNDO_WITHDRAW_SECONDS + 10}, SYSUTCDATETIME())`};
+      `);
+    } catch { /* bảng withdraw_proposal chưa có (chưa chạy tệp 19) */ }
     return { ok: true, status: 'published', versionId: id, aiIndexUpdated: true };
   }
 
