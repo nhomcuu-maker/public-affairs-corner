@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pgDir = path.join(root, 'db', 'postgres');
-const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql'];
-const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql'];
+const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql'];
+const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql'];
 const testFile = path.join(pgDir, 'tests', 'kiem_thu_quy_trinh_5_buoc.sql');
 
 const db = await PGlite.create({ extensions: { pgcrypto } });
@@ -50,6 +50,42 @@ if (failed) { console.log(`\nKET QUA: ${failed} script loi`); process.exit(1); }
   const after = (await db.query(`SELECT count(*)::int AS n FROM source_snapshot`)).rows[0].n;
   if (after !== before) failed++;
   console.log(`${after === before ? 'PASS' : 'FAIL'}  link-16 chay lai khong them ban luu: ${before} -> ${after}`);
+}
+
+// Tep 17: Quan tri cao nhat chi giu vai tro admin; tai khoan khac giu nguyen; bang nhat ky ghi duoc.
+{
+  const ids = (await db.query(`INSERT INTO app_user(display_name, email, account_status, created_at)
+    VALUES ('Quan tri thu', 'GocDanSinh@gmail.com', 'active', NOW()), ('Nhan su thu', 'nhansu17@example.invalid', 'active', NOW())
+    RETURNING id`)).rows.map(r => r.id);
+  await db.query(`INSERT INTO user_role(user_id, role_id, granted_at)
+    SELECT u.id, r.id, NOW() FROM app_user u JOIN role r ON r.role_code IN ('admin','author','editor','reviewer','publisher')
+    WHERE u.id = $1
+    UNION ALL
+    SELECT u.id, r.id, NOW() FROM app_user u JOIN role r ON r.role_code IN ('author','reviewer')
+    WHERE u.id = $2
+    ON CONFLICT DO NOTHING`, ids);
+  await db.exec(fs.readFileSync(path.join(pgDir, '17_nhat_ky_tai_khoan_va_quan_tri.sql'), 'utf8'));
+  const rolesOf = async id => (await db.query(`SELECT string_agg(r.role_code, ',' ORDER BY r.role_code) AS v
+    FROM user_role ur JOIN role r ON r.id = ur.role_id WHERE ur.user_id = $1`, [id])).rows[0].v;
+  const a = await rolesOf(ids[0]), b = await rolesOf(ids[1]);
+  const okA = a === 'admin', okB = b === 'author,reviewer';
+  if (!okA) failed++; if (!okB) failed++;
+  console.log(`${okA ? 'PASS' : 'FAIL'}  quan-tri-17 Quan tri cao nhat chi con admin: ${a}`);
+  console.log(`${okB ? 'PASS' : 'FAIL'}  quan-tri-17 tai khoan khac giu nguyen vai tro: ${b}`);
+  let okLog = true;
+  try {
+    await db.query(`INSERT INTO account_admin_log(action, target_user_id, actor_id, before_value, after_value, reason_note)
+      VALUES ('roles', $2, $1, 'author', 'author,reviewer', 'Kiem thu ghi nhat ky')`, ids);
+  } catch (e) { okLog = false; }
+  let okCheck = false;
+  try { await db.query(`INSERT INTO account_admin_log(action, target_user_id, actor_id) VALUES ('xoa_tai_khoan', $1, $1)`, [ids[0]]); }
+  catch { okCheck = true; }
+  if (!okLog) failed++; if (!okCheck) failed++;
+  console.log(`${okLog ? 'PASS' : 'FAIL'}  quan-tri-17 ghi duoc nhat ky doi quyen`);
+  console.log(`${okCheck ? 'PASS' : 'FAIL'}  quan-tri-17 chan thao tac la (CHECK action)`);
+  await db.query(`DELETE FROM account_admin_log`);
+  await db.query(`DELETE FROM user_role WHERE user_id = ANY($1)`, [ids]);
+  await db.query(`DELETE FROM app_user WHERE id = ANY($1)`, [ids]);
 }
 
 const results = await db.exec(fs.readFileSync(testFile, 'utf8'));

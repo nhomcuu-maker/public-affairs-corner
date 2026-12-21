@@ -8,6 +8,7 @@ import { createHash } from 'crypto';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
+import { isSuperAdmin } from '../auth/super-admin';
 import { AdminService } from './admin.service';
 import { WorkflowService } from './workflow.service';
 
@@ -50,8 +51,7 @@ export interface DiagnosticIssue {
   dismissReason?: string;
 }
 
-const EDITORS = new Set(['author', 'editor', 'reviewer', 'admin']);
-const OPERATORS = new Set(['reviewer', 'publisher', 'admin']);
+const EDITORS = new Set(['author', 'editor', 'reviewer']);
 
 function ensureId(raw: string): number {
   if (!/^[1-9]\d{0,14}$/.test(String(raw ?? ''))) {
@@ -920,7 +920,8 @@ export class AdminDiagnosticsService {
   }
 
   async ragResync(actor: Identity) {
-    needAnyRole(actor, OPERATORS);
+    // Đồng bộ lại dữ liệu AI: chỉ Quản trị viên cao nhất (thiết kế 21/12/2026).
+    if (!isSuperAdmin(actor)) throw new ForbiddenException('Chỉ Quản trị viên cao nhất được đồng bộ lại dữ liệu AI');
     const d = this.db.dialect;
     await this.db
       .request()

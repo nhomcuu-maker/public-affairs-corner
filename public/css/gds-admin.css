@@ -650,6 +650,12 @@ tr:last-child td { border-bottom: none; }
   cursor: pointer;
 }
 .role-option:hover { background: #f8fafc; }
+/* Ẩn mục menu / nút theo vai trò (thuộc tính hidden thắng display:flex) */
+.sidebar-nav .nav-item[hidden],
+.sidebar-nav .nav-group-title[hidden],
+#btnRagResync[hidden] { display: none !important; }
+.role-reason { display: flex; flex-direction: column; gap: 6px; font-weight: 600; margin-top: 4px; }
+.role-reason textarea { font-weight: 400; width: 100%; }
 
 #adminLang {
   width: auto;

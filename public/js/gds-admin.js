@@ -21,7 +21,7 @@
     intake: 'Tiếp nhận & nguồn tài liệu',
     workflow: 'Kiểm duyệt & công bố',
     validity: 'Hiệu lực & hậu kiểm',
-    rag: 'Quản lý RAG',
+    rag: 'Dữ liệu AI',
     feedback: 'Phản hồi người dùng',
     users: 'Tài khoản & phân quyền',
     system: 'Quản lý hệ thống',
@@ -185,6 +185,36 @@
     return roles.some((r) => userRoles.includes(r));
   }
 
+  // Quản trị viên cao nhất (máy chủ quyết định qua /api/auth/me, cờ canManageUsers).
+  function canManageUsers() {
+    return state.user?.canManageUsers === true;
+  }
+
+  // Mục menu được thấy theo vai trò (thiết kế 21/12/2026). Máy chủ vẫn chặn từng API; ẩn chỉ để đỡ rối.
+  function canSeeSection(sec) {
+    if (sec === 'users' || sec === 'system') return canManageUsers();
+    if (sec === 'intake') return hasAnyRole('author', 'editor', 'admin');
+    return true;
+  }
+
+  function applyMenuPermissions() {
+    for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
+      btn.hidden = !canSeeSection(btn.dataset.section);
+    }
+    // Ẩn tiêu đề nhóm khi mọi mục trong nhóm đều bị ẩn.
+    for (const title of document.querySelectorAll('#sidebarNav .nav-group-title')) {
+      let node = title.nextElementSibling;
+      let anyVisible = false;
+      while (node && !node.classList.contains('nav-group-title')) {
+        if (node.classList.contains('nav-item') && !node.hidden) anyVisible = true;
+        node = node.nextElementSibling;
+      }
+      title.hidden = !anyVisible;
+    }
+    const btnResync = byId('btnRagResync');
+    if (btnResync) btnResync.hidden = !canManageUsers();
+  }
+
   function showAlert(msg, kind = 'info') {
     const box = byId('globalAlert');
     if (!msg) {
@@ -256,6 +286,7 @@
 
   // Navigation
   function switchSection(sec) {
+    if (!canSeeSection(sec)) sec = 'dashboard';
     state.section = sec;
     byId('detailPanel').hidden = true;
     for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
@@ -795,7 +826,7 @@
     }
 
     if (tabName === 'content') {
-      const canEdit = hasAnyRole('author', 'editor', 'admin');
+      const canEdit = hasAnyRole('author', 'editor');
       if (!canEdit) {
         body.append(el('div', 'Tài khoản hiện tại chỉ có quyền xem, không có quyền chỉnh sửa.', 'notice warn'));
         return;
@@ -1324,9 +1355,10 @@
     box.replaceChildren();
     const uid = Number(state.user?.id || 0);
     const st = d.editorialStatus;
-    const isWriter = hasAnyRole('author', 'editor', 'admin');
-    const isReviewer = hasAnyRole('reviewer', 'admin');
-    const isPublisher = hasAnyRole('publisher', 'admin');
+    // Quản trị không nhập, kiểm duyệt, công bố (thiết kế 21/12/2026); muốn làm phải được cấp vai trò.
+    const isWriter = hasAnyRole('author', 'editor');
+    const isReviewer = hasAnyRole('reviewer');
+    const isPublisher = hasAnyRole('publisher');
 
     const info = el('div', `${t('Trạng thái hiện tại', 'Current status')}: ${statusLabel(st)}`);
     box.append(info);
@@ -1841,7 +1873,7 @@
     editor: 'Biên tập viên (Editor): chỉnh sửa bản nháp, đối chiếu nguồn và gửi duyệt.',
     reviewer: 'Kiểm duyệt viên (Reviewer): kiểm tra tính pháp lý, minh chứng và phê duyệt/trả lại.',
     publisher: 'Người công bố (Publisher): phát hành chính thức (CONG_BO) và gỡ công bố.',
-    admin: 'Quản trị hệ thống (Admin): quản lý tài khoản, phân quyền, hệ thống (vẫn tuân thủ kiểm duyệt độc lập).',
+    admin: 'Quản trị viên cao nhất (Admin): chỉ một tài khoản; quản lý tài khoản, phân quyền, hệ thống, gỡ công bố khẩn cấp. Không nhập, duyệt, công bố nội dung.',
   };
 
   function openUserRoleModal(u) {
@@ -1852,33 +1884,54 @@
     target.textContent = `Tài khoản: ${u.displayName || '—'} (${u.email})`;
     box.replaceChildren();
     const checks = [];
+    const isSelf = Number(u.id) === Number(state.user?.id);
+    const hadAdmin = (u.roles || []).includes('admin');
     for (const rc of ['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']) {
+      // Không cấp Admin cho người khác; chỉ hiện ô Admin (khóa) cho chính mình hoặc để gỡ Admin thừa của người khác.
+      if (rc === 'admin' && !isSelf && !hadAdmin) continue;
       const lb = el('label', undefined, 'role-option');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.value = rc;
       cb.checked = (u.roles || []).includes(rc) || (rc === 'user' && !(u.roles || []).length);
+      if (rc === 'admin' && isSelf) cb.disabled = true;
       checks.push(cb);
       const txtWrap = el('div');
       txtWrap.append(el('strong', rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
       lb.append(cb, txtWrap);
       box.append(lb);
     }
+    const reasonLb = el('label', 'Lý do đổi quyền (bắt buộc, ít nhất 10 ký tự)', 'role-reason');
+    const reasonInp = document.createElement('textarea');
+    reasonInp.rows = 2;
+    reasonInp.maxLength = 500;
+    reasonInp.placeholder = 'Ví dụ: Phân công TV-B làm Kiểm duyệt viên theo quy trình 5 bước';
+    reasonLb.append(reasonInp);
+    box.append(reasonLb);
     modal.hidden = false;
     const close = () => { modal.hidden = true; };
     byId('userRoleClose').onclick = close;
     byId('userRoleCancel').onclick = close;
     byId('userRoleSave').onclick = async () => {
       const chosen = checks.filter((c) => c.checked).map((c) => c.value);
+      const reason = reasonInp.value.trim();
+      if (reason.length < 10) {
+        showAlert('Cần ghi lý do đổi quyền (ít nhất 10 ký tự).', 'error');
+        reasonInp.focus();
+        return;
+      }
       const ok = await askConfirm({
         title: 'Xác nhận phân quyền',
         message: `Cập nhật vai trò cho ${u.email}: ${chosen.join(', ') || 'không có'}?`,
       });
       if (!ok) return;
       try {
-        await api(`/api/admin/users/${u.id}/roles`, { method: 'POST', body: JSON.stringify({ roles: chosen }) });
+        const r = await api(`/api/admin/users/${u.id}/roles`, { method: 'POST', body: JSON.stringify({ roles: chosen, reason }) });
         close();
-        showAlert(`Đã cập nhật quyền cho ${u.email}`, 'ok');
+        const notes = [`Đã cập nhật quyền cho ${u.email}.`];
+        if (r && r.warning) notes.push(r.warning);
+        if (r && r.logged === false) notes.push('Chưa ghi được nhật ký đổi quyền: cần chạy tệp nâng cấp CSDL (account_admin_log).');
+        showAlert(notes.join(' '), r && (r.warning || r.logged === false) ? 'warn' : 'ok');
         await loadUsers();
       } catch (err) {
         showAlert(err.message, 'error');
@@ -1895,7 +1948,7 @@
       role: String(fd.get('role') || ''),
       status: String(fd.get('status') || ''),
     });
-    const isAdmin = hasAnyRole('admin');
+    const isAdmin = canManageUsers();
     try {
       const data = await api('/api/admin/users?' + qs.toString());
       const items = data.items || [];
@@ -1926,10 +1979,15 @@
           const btnLock = el('button', nextSt === 'locked' ? 'Khóa' : 'Mở khóa', 'btn-compact ' + (nextSt === 'locked' ? 'danger' : ''));
           btnLock.type = 'button';
           btnLock.onclick = async () => {
-            const ok = await askConfirm({ title: 'Đổi trạng thái tài khoản', message: `${nextSt === 'locked' ? 'Khóa' : 'Mở khóa'} tài khoản ${u.email}?` });
-            if (!ok) return;
+            const reason = await askConfirm({
+              title: 'Đổi trạng thái tài khoản',
+              message: `${nextSt === 'locked' ? 'Khóa' : 'Mở khóa'} tài khoản ${u.email}? Ghi lý do (không bắt buộc) rồi bấm xác nhận.`,
+              requireText: '',
+              placeholder: 'Lý do',
+            });
+            if (reason === null) return;
             try {
-              await api(`/api/admin/users/${u.id}/status`, { method: 'POST', body: JSON.stringify({ status: nextSt }) });
+              await api(`/api/admin/users/${u.id}/status`, { method: 'POST', body: JSON.stringify({ status: nextSt, reason }) });
               showAlert(`Đã cập nhật trạng thái ${u.email}`, 'ok');
               await loadUsers();
             } catch (err) {
@@ -1949,7 +2007,7 @@
           wrap.append(btnRoles, btnLock, btnRevoke);
           tdAct.append(wrap);
         } else {
-          tdAct.append(el('span', 'Chỉ Admin được phân quyền'));
+          tdAct.append(el('span', 'Chỉ Quản trị viên cao nhất được phân quyền'));
         }
         tr.append(el('td', u.id), tdUser, tdSt, tdRoles, tdAct);
         tbody.append(tr);
@@ -1984,6 +2042,30 @@
         card.append(el('div', l, 'label'), el('div', v, 'value'));
         stats.append(card);
       }
+      const accBody = byId('sysAccountLogsBody');
+      if (accBody) {
+        accBody.replaceChildren();
+        const ACC_LABEL = { roles: 'Đổi vai trò', status: 'Đổi trạng thái', revoke_sessions: 'Thu hồi phiên' };
+        if (data.accountLogReady === false) {
+          const tr = el('tr');
+          const td = el('td', 'Chưa có bảng nhật ký tài khoản: cần chạy tệp nâng cấp CSDL.');
+          td.colSpan = 6;
+          tr.append(td);
+          accBody.append(tr);
+        }
+        for (const log of data.accountLogs || []) {
+          const tr = el('tr');
+          tr.append(
+            el('td', fmtDate(log.occurredAt)),
+            el('td', log.actorName || '—'),
+            el('td', log.targetEmail || '—'),
+            el('td', ACC_LABEL[log.action] || log.action),
+            el('td', `${log.beforeValue || '—'} → ${log.afterValue || '—'}`),
+            el('td', log.reasonNote || ''),
+          );
+          accBody.append(tr);
+        }
+      }
       for (const log of data.logs || []) {
         const tr = el('tr');
         tr.append(
@@ -1999,7 +2081,7 @@
       for (const c of data.categories || []) {
         const tr = el('tr');
         const tdAct = el('td');
-        if (hasAnyRole('admin')) {
+        if (canManageUsers()) {
           const btn = el('button', c.isActive ? 'Tắt' : 'Bật');
           btn.type = 'button';
           btn.onclick = async () => {
@@ -2729,6 +2811,7 @@
       byId('workspace').hidden = false;
       byId('logout').hidden = false;
       byId('whoami').textContent = user.displayName || user.email;
+      applyMenuPermissions();
       applyAdminLang();
       await loadOverview();
     } catch (err) {

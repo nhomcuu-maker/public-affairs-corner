@@ -30,8 +30,8 @@
         <button type="button" class="nav-item" data-section="intake"><i class="nav-icon">📥</i><span class="nav-label">Tiếp nhận &amp; nguồn tài liệu</span></button>
         <button type="button" class="nav-item" data-section="workflow"><i class="nav-icon">✅</i><span class="nav-label">Kiểm duyệt &amp; công bố</span><span id="badgeWorkflow" class="nav-badge" hidden>0</span></button>
         <button type="button" class="nav-item" data-section="validity"><i class="nav-icon">⚖️</i><span class="nav-label">Hiệu lực &amp; hậu kiểm</span><span id="badgeValidity" class="nav-badge" hidden>0</span></button>
-        <div class="nav-group-title">RAG &amp; Tương tác</div>
-        <button type="button" class="nav-item" data-section="rag"><i class="nav-icon">🤖</i><span class="nav-label">Quản lý RAG</span></button>
+        <div class="nav-group-title">AI &amp; phản hồi</div>
+        <button type="button" class="nav-item" data-section="rag"><i class="nav-icon">🤖</i><span class="nav-label">Dữ liệu AI</span></button>
         <button type="button" class="nav-item" data-section="feedback"><i class="nav-icon">💬</i><span class="nav-label">Phản hồi người dùng</span><span id="badgeFeedback" class="nav-badge" hidden>0</span></button>
         <div class="nav-group-title">Quản trị hệ thống</div>
         <button type="button" class="nav-item" data-section="users"><i class="nav-icon">👥</i><span class="nav-label">Tài khoản &amp; phân quyền</span></button>
@@ -385,6 +385,10 @@
               <div class="panel">
                 <div class="section-head"><h3>Nhật ký hoạt động quản trị gần nhất</h3></div>
                 <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Nhân sự</th><th>Mã</th><th>Hành động</th><th>Chuyển trạng thái</th><th>Ghi chú</th></tr></thead><tbody id="sysLogsBody"></tbody></table></div>
+              </div>
+              <div class="panel">
+                <div class="section-head"><h3>Nhật ký tài khoản &amp; phân quyền</h3></div>
+                <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Tài khoản</th><th>Thao tác</th><th>Trước → sau</th><th>Lý do</th></tr></thead><tbody id="sysAccountLogsBody"></tbody></table></div>
               </div>
             </div>
             <div id="sysSubCategories" hidden>

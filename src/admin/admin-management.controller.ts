@@ -55,9 +55,9 @@ export class AdminManagementController {
   }
 
   @Get('users')
-  listUsers(@Query() query: { q?: string; role?: string; status?: string }, @Res({ passthrough: true }) res: Response) {
+  async listUsers(@Query() query: { q?: string; role?: string; status?: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     noCache(res);
-    return this.mgmt.listUsers(query);
+    return this.mgmt.listUsers(await this.auth.profile(getToken(req)), query);
   }
 
   @Post('users/:id/roles')
@@ -79,9 +79,9 @@ export class AdminManagementController {
   }
 
   @Get('system/overview')
-  systemOverview(@Res({ passthrough: true }) res: Response) {
+  async systemOverview(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     noCache(res);
-    return this.mgmt.systemOverview();
+    return this.mgmt.systemOverview(await this.auth.profile(getToken(req)));
   }
 
   @Post('system/categories/:id/toggle')

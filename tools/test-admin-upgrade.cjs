@@ -36,6 +36,9 @@ function loadTs(relPath, extraMocks = {}) {
     },
     '../database/database.service': { DatabaseService: class {} },
     '../auth/auth.service': {},
+    '../auth/super-admin': {
+      isSuperAdmin: (a) => Boolean(a && (a.roles || []).includes('admin') && String(a.email || '').toLowerCase() === 'gocdansinh@gmail.com'),
+    },
     ...extraMocks,
   };
   const customRequire = (name) => {
@@ -117,7 +120,7 @@ async function run() {
       }),
     };
     const svc = new AdminManagementService(db);
-    const res = await svc.systemOverview();
+    const res = await svc.systemOverview({ id: 1, displayName: 'Admin', email: 'gocdansinh@gmail.com', roles: ['admin'] });
     assert.ok(Array.isArray(res.adminUnits));
     assert.ok(Array.isArray(res.organizations));
     assert.ok(queries.some((q) => q.includes('level AS')));

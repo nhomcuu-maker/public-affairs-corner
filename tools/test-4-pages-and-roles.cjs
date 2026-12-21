@@ -179,9 +179,12 @@ async function run() {
   assert.ok(adminHtml.includes('xac_minh'));
   assert.ok(adminHtml.includes('postReviewList'));
   assert.ok(adminJs.includes('/api/admin/post-review-report'));
-  assert.ok(adminJs.includes("hasAnyRole('author', 'editor', 'admin')"));
-  assert.ok(adminJs.includes("hasAnyRole('reviewer', 'admin')"));
-  assert.ok(adminJs.includes("hasAnyRole('publisher', 'admin')"));
+  // Thiết kế 21/12/2026: Quản trị không nhập/duyệt/công bố; menu ẩn theo vai trò; chỉ Quản trị cao nhất thấy Tài khoản.
+  assert.ok(adminJs.includes("const isWriter = hasAnyRole('author', 'editor');"));
+  assert.ok(adminJs.includes("const isReviewer = hasAnyRole('reviewer');"));
+  assert.ok(adminJs.includes("const isPublisher = hasAnyRole('publisher');"));
+  assert.ok(adminJs.includes("if (sec === 'users' || sec === 'system') return canManageUsers();"));
+  assert.ok(adminJs.includes("hasAnyRole('publisher', 'admin')"), 'gỡ công bố khẩn cấp vẫn cho admin');
   console.log('4. ADMIN PAGE (TRACK QUEUES + POST-REVIEW + ROLES): PASS');
 }
 

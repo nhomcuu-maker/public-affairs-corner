@@ -1,4 +1,4 @@
-# Kiem thu bo script SQL Server (sql/01 -> 13) tren CSDL TAM, roi xoa CSDL tam.
+# Kiem thu bo script SQL Server (sql/01 -> 13, 16) tren CSDL TAM, roi xoa CSDL tam.
 # KHONG dung toi CSDL that GocDanSinh. Can sqlcmd + quyen tao CSDL (Windows Authentication).
 # Chay:  powershell -ExecutionPolicy Bypass -File tools/db/kiem-thu-sqlserver.ps1 [-Server localhost]
 param([string]$Server = 'localhost', [switch]$KeepDatabase)
@@ -37,6 +37,9 @@ try {
   Write-Host 'Chay 13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql (2 lan de kiem tra chay lai an toan) ...'
   Invoke-Sql (Join-Path $Sql '13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql') $Db | Out-Null
   Invoke-Sql (Join-Path $Sql '13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql') $Db | Out-Null
+  Write-Host 'Chay 16_Nhat_Ky_Tai_Khoan_Va_Quan_Tri.sql (2 lan) ...'
+  Invoke-Sql (Join-Path $Sql '16_Nhat_Ky_Tai_Khoan_Va_Quan_Tri.sql') $Db | Out-Null
+  Invoke-Sql (Join-Path $Sql '16_Nhat_Ky_Tai_Khoan_Va_Quan_Tri.sql') $Db | Out-Null
   $result = & sqlcmd -S $Server -E -C -I -f 65001 -W -d $Db -i (Join-Path $Sql 'tests\Kiem_Thu_13_Quy_Trinh_5_Buoc.sql') 2>&1
   $pass = @($result | Where-Object { $_ -match '^PASS' })
   $fail = @($result | Where-Object { $_ -match '^FAIL|^Msg ' })

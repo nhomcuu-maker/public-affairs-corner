@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { isSuperAdmin } from './super-admin';
 
 const COOKIE = 'gds_session';
 const MS_7_DAYS = 7 * 24 * 60 * 60 * 1000;
@@ -67,7 +68,9 @@ export class AuthController {
   @Get('me')
   async me(@Req() req:Request, @Res({passthrough:true}) res:Response) {
     forbidCaching(res);
-    return { user:await this.auth.profile(sessionToken(req)) };
+    const user = await this.auth.profile(sessionToken(req));
+    // canManageUsers: chỉ Quản trị viên cao nhất thấy mục Tài khoản & phân quyền, Quản lý hệ thống.
+    return { user:{ ...user, canManageUsers:isSuperAdmin(user) } };
   }
 
   @Post('logout')

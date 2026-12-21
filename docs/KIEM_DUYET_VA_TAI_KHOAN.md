@@ -141,12 +141,12 @@ Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) 
 
 ## Thiết kế trang quản trị theo quy trình 5 bước (đề xuất 21/12/2026)
 
-**Trạng thái: đề xuất, chưa sửa mã** (chờ PO cho phép). Yêu cầu của PO ngày 21/12: tài khoản `gocdansinh@gmail.com` là Quản trị cao nhất và là **tài khoản duy nhất được phân quyền**; tài khoản khác không được xem trang phân quyền.
+**Trạng thái (cập nhật 21/12/2026 tối): PO đã cho phép; đã có mã và kiểm thử cho phần phân quyền (mục "Đã làm" bên dưới), chưa chạy trên web thật.** Các lỗi nút duyệt và CSDL ở CLAUDE.md mục 6 chưa sửa. Yêu cầu của PO ngày 21/12: tài khoản `gocdansinh@gmail.com` là Quản trị cao nhất và là **tài khoản duy nhất được phân quyền**; tài khoản khác không được xem trang phân quyền.
 
 ### Nguyên tắc
 
 1. **Chặn ở máy chủ, không chỉ ẩn nút.** Mỗi API kiểm tra quyền; giao diện ẩn mục không có quyền để đỡ rối, nhưng ẩn không thay cho chặn.
-2. **Quản trị cao nhất xác định bằng email cấu hình**, không chỉ bằng vai trò `admin`: biến môi trường `SUPER_ADMIN_EMAIL=gocdansinh@gmail.com` trên Render và `.env`. Ai có vai trò `admin` trong CSDL mà không đúng email này thì vẫn không vào được trang phân quyền. Không ai, kể cả Quản trị, cấp được vai trò `admin` cho tài khoản khác qua giao diện.
+2. **Quản trị cao nhất xác định bằng email cấu hình**, không chỉ bằng vai trò `admin`: biến môi trường `SUPER_ADMIN_EMAIL`; bỏ trống thì mặc định `gocdansinh@gmail.com` (đổi so với đề xuất ban đầu "thiếu biến thì không ai vào được", để PO không bị khóa khi quên cấu hình Render). Ai có vai trò `admin` trong CSDL mà không đúng email này thì vẫn không vào được trang phân quyền. Không ai, kể cả Quản trị, cấp được vai trò `admin` cho tài khoản khác qua giao diện.
 3. **Quản trị không duyệt nội dung.** Tài khoản Quản trị chỉ giữ vai trò `admin`; muốn duyệt phải được cấp thêm vai trò như mọi người (đúng dòng "Admin duyệt, công bố" đã đề xuất ở CLAUDE.md mục 6). Ngoại lệ duy nhất: gỡ công bố khẩn cấp, có ghi lý do.
 4. **Mỗi người một vai trò chính** để giữ nguyên tắc "không ai duyệt bài mình nhập". Hệ thống cảnh báo khi một tài khoản vừa có vai trò nhập vừa có vai trò duyệt.
 5. **Mọi thay đổi quyền đều ghi nhật ký**: ai đổi, đổi cho ai, từ vai trò gì sang vai trò gì, lúc nào, lý do.
@@ -198,7 +198,18 @@ Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) 
 
 Các lỗi nút duyệt và CSDL đã liệt kê ở CLAUDE.md mục 6 (thiếu `reason`, `classified_by`, `undo_withdraw`...) vẫn còn, sửa cùng đợt.
 
-### Cách làm khi PO cho phép (ước tính 1 buổi, gồm kiểm thử)
+### Đã làm (21/12/2026, đã kiểm thử, chưa lên web thật)
+
+- `src/auth/super-admin.ts`: `isSuperAdmin` = có vai trò `admin` **và** email trùng `SUPER_ADMIN_EMAIL`.
+- API `users*`, `system/*`, `rag/resync` chỉ cho Quản trị cao nhất; `listUsers`, `systemOverview` đã có kiểm tra.
+- `updateUserRoles`: từ chối cấp `admin` cho người khác; bắt buộc lý do 10–500 ký tự; cảnh báo khi một người vừa nhập vừa duyệt; ghi bảng `account_admin_log` (cả khóa/mở, thu hồi phiên). Chưa chạy tệp CSDL thì thao tác vẫn lưu, trang báo "chưa ghi được nhật ký".
+- `/api/auth/me` trả `canManageUsers`; `gds-admin.js` ẩn mục Tài khoản, Hệ thống, nút đồng bộ AI với người khác; mục Tiếp nhận chỉ cho Biên tập viên (và Quản trị xem); hộp phân quyền có ô lý do, không còn ô cấp Admin cho người khác; trang Hệ thống có bảng "Nhật ký tài khoản & phân quyền". Đổi tên "Quản lý RAG" thành "Dữ liệu AI", nhóm "AI & phản hồi".
+- Bỏ `admin` khỏi nhóm nhập, xác minh, công bố (`workflow.service.ts`, `evidence-intake.service.ts`, `media.service.ts`, `admin-diagnostics.service.ts`); gỡ công bố và hoàn tác vẫn cho `admin` (khẩn cấp). Mọi nhân sự xem được phản hồi người dùng; xử lý vẫn là Kiểm duyệt viên và Quản trị.
+- CSDL: `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql` và `sql/16_Nhat_Ky_Tai_Khoan_Va_Quan_Tri.sql` tạo bảng nhật ký và gỡ 4 vai trò thừa của `gocdansinh@gmail.com` (chỉ gỡ khi tài khoản có `admin`). Đã chạy 2 lần trên PGlite và trên CSDL tạm SQL Server.
+- Kiểm thử: `tools/test-admin-permissions.cjs` 14/14; offline 45/45; PostgreSQL 32 kịch bản + 4 kiểm tra tệp 17; SQL Server 13/13. Chưa thử bằng trình duyệt vì không được chạy máy chủ khi `.env` trỏ vào CSDL thật.
+- Còn lại: cột "lần đăng nhập cuối"; xuất nhật ký ra CSV.
+
+### Cách làm (kế hoạch gốc)
 
 1. Thêm `SUPER_ADMIN_EMAIL` vào `.env.example`, `render.yaml`; hàm `isSuperAdmin(actor)` = có vai trò `admin` **và** email trùng biến này (không phân biệt hoa thường). Thiếu biến thì không ai vào được mục 8 (an toàn hơn mở cho mọi admin).
 2. Gắn `isSuperAdmin` vào mọi API `users*`, `system/*`, `rag/resync`; `listUsers` và `systemOverview` thêm kiểm tra.

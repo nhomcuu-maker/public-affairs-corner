@@ -6,9 +6,13 @@ import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
 
-const WRITERS = new Set(['author', 'editor', 'admin']);
-const REVIEWERS = new Set(['reviewer', 'admin']);
-const PUBLISHERS = new Set(['publisher', 'admin']);
+// Thiết kế 21/12/2026: Quản trị (admin) không nhập, kiểm duyệt hay công bố nội dung;
+// muốn làm phải được cấp thêm vai trò như mọi người. Ngoại lệ: gỡ công bố khẩn cấp (EMERGENCY_WITHDRAW).
+const WRITERS = new Set(['author', 'editor']);
+const REVIEWERS = new Set(['reviewer']);
+const PUBLISHERS = new Set(['publisher']);
+const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);
+const EDITOR_OVERRIDE = new Set(['editor']);
 const DOMAIN_TO_KIND: Record<string, string> = {
   LEGAL: 'benefit',
   ADMIN: 'procedure',
@@ -377,7 +381,7 @@ export class WorkflowService {
     const cur = curRes.recordset[0] as { id: number; itemId: number; status: string; createdBy: number | null } | undefined;
     if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     if (cur.status === 'draft' || cur.status === 'rejected') {
-      if (!hasRole(actor, new Set(['editor', 'admin'])) && actor.id !== cur.createdBy) {
+      if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== cur.createdBy) {
         throw new ForbiddenException('Chỉ tác giả hoặc biên tập viên có quyền sửa');
       }
       return { ok: true, versionId: Number(cur.id), createdNewDraft: false, reusedExistingDraft: false, sourceVersionId: id };
@@ -390,7 +394,7 @@ export class WorkflowService {
     `);
     const existing = existingRes.recordset[0] as { id: number; createdBy: number | null } | undefined;
     if (existing) {
-      if (!hasRole(actor, new Set(['editor', 'admin'])) && actor.id !== existing.createdBy) {
+      if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== existing.createdBy) {
         throw new ForbiddenException('Đã có bản nháp đang mở bởi tác giả khác');
       }
       return {
@@ -431,7 +435,7 @@ export class WorkflowService {
       } else {
         throw new ConflictException('Chỉ được chỉnh sửa phiên bản draft hoặc rejected');
       }
-    } else if (!hasRole(actor, new Set(['editor','admin'])) && actor.id !== original.createdBy) {
+    } else if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Chỉ tác giả hoặc biên tập viên có quyền sửa');
     }
     const expectedSha256 = typeof body.expectedSha256 === 'string' ? body.expectedSha256.trim().toLowerCase() : '';
@@ -562,7 +566,7 @@ export class WorkflowService {
     const id = idOf(raw);
     const note = text(body.reason, 1000, 'Ghi chú gửi duyệt', 15);
     const original = await this.meta(id);
-    if (!hasRole(actor, new Set(['editor','admin'])) && actor.id !== original.createdBy) {
+    if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Bạn không được gửi duyệt phiên bản của tác giả khác');
     }
     if (original.status !== 'draft') throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
@@ -699,7 +703,7 @@ export class WorkflowService {
   }
 
   async withdraw(raw: string, actor: Identity, body: Record<string, unknown>) {
-    needRole(actor, PUBLISHERS);
+    needRole(actor, EMERGENCY_WITHDRAW);
     const id = idOf(raw);
     const reason = text(body.reason, 1000, 'Lý do gỡ công bố', 15);
     const m = await this.meta(id);
@@ -745,7 +749,7 @@ export class WorkflowService {
   }
 
   async undoWithdraw(raw: string, actor: Identity, body: Record<string, unknown>) {
-    needRole(actor, PUBLISHERS);
+    needRole(actor, EMERGENCY_WITHDRAW);
     const id = idOf(raw);
     const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
     if (!undoToken) {
