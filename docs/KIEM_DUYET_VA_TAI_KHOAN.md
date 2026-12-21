@@ -131,7 +131,7 @@ Kiểm tra ngày 20/12/2026 bằng cách đọc mã và chạy một số lệnh
 |---|---|
 | 1 | Biểu mẫu chưa có ô phạm vi áp dụng, các bước và nơi nộp, điều kiện hưởng, dấu hiệu lừa đảo. CSDL bắt buộc có các mục này nên tài liệu mới không duyệt được |
 | 2 | Kết quả kiểm tra chưa lưu được (CSDL từ chối) và chưa chặn gửi duyệt khi không đạt |
-| 3 | Rủi ro thấp vẫn phải qua Kiểm duyệt viên. Nút Gửi kiểm duyệt và Phê duyệt báo lỗi vì thiếu lý do |
+| 3 | (Đã có mã 21/12 khuya, xem [mục dưới](#luồng-duyệt-nhanh-và-người-phê-duyệt-trả-lại-21122026-khuya-đã-kiểm-thử-chưa-lên-web-thật).) Rủi ro thấp vẫn phải qua Kiểm duyệt viên. Nút Gửi kiểm duyệt và Phê duyệt báo lỗi vì thiếu lý do |
 | 4 | Nút Công bố báo lỗi vì thiếu lý do và xác nhận. Người phê duyệt chưa trả lại được. Văn bản cũ bị đổi sang "Hết hiệu lực" ngay khi văn bản thay thế còn là **bản nháp** |
 | 5 | Phiếu rà soát không đổi được ngày của bài đã công bố. Trạng thái theo ngày chỉ tính lại khi có người mở trang quản trị hoặc ghi quan hệ văn bản. Hoàn tác gỡ công bố bị CSDL từ chối |
 
@@ -211,6 +211,22 @@ Luồng một bài mới sau khi sửa, đúng từng nút trên trang:
 Phiếu rà soát hiệu lực bài đã công bố: ngày nhập được ghi vào văn bản căn cứ (không sửa nội dung đã khóa), kết quả ghi bằng `usp_record_post_review`; "Còn hiệu lực" hẹn lại sau 180 ngày, kết luận khác đưa bài vào hàng hậu kiểm ngay. Hiệu lực theo ngày tự tính lại khi máy chủ khởi động và mỗi 6 giờ (`validity-refresh.service.ts`).
 
 Tệp CSDL: `db/postgres/18_sua_quy_trinh_duyet_21122026.sql`, `sql/17_Sua_Quy_Trinh_Duyet.sql`. Kiểm thử: `tools/test-admin-workflow-e2e.mjs` chạy trọn luồng trên bằng chính mã máy chủ trên PGlite (15 bước).
+
+### Luồng duyệt nhanh và Người phê duyệt trả lại (21/12/2026 khuya, đã kiểm thử, chưa lên web thật)
+
+Làm theo bản đặc tả trang quản trị đã sửa cho khớp quy trình của giảng viên (tệp Word SRS của PO, sửa ngày 21/12).
+
+- **Hai hàng chờ** trong mục Quy trình duyệt: "Chờ xác minh (Kiểm duyệt viên)" chỉ có tài liệu rủi ro cao; "Chờ phê duyệt công bố (Người phê duyệt)" gồm tài liệu rủi ro thấp vừa gửi và tài liệu Kiểm duyệt viên đã xác minh. Người chỉ có vai trò Người phê duyệt mở trang thấy ngay hàng chờ của mình.
+- **Rủi ro thấp (bước 3 → 4):** Kiểm duyệt viên không xử lý (máy chủ chặn). Người phê duyệt tự bấm **Đối chiếu nguồn này** cho từng nguồn; nút **Phê duyệt công bố** chỉ bật khi mọi nguồn đã đối chiếu. Một lần bấm vừa phê duyệt vừa công bố (cùng một giao dịch). Vẫn chặn người nhập, đối chiếu, gửi duyệt tự công bố.
+- **Chuyển sang xác minh:** Người phê duyệt thấy tài liệu bị xếp nhầm rủi ro thấp thì chuyển thành rủi ro cao; tài liệu sang hàng chờ Kiểm duyệt viên. Ghi lịch sử kèm lý do (≥ 15 ký tự).
+- **Người phê duyệt trả lại chỉnh sửa** (lý do ≥ 20 ký tự), cả với tài liệu luồng nhanh lẫn bản đã xác minh. Tài liệu về "Cần chỉnh sửa", Biên tập viên sửa tiếp được. Kiểm duyệt viên vẫn trả lại được tài liệu rủi ro cao như cũ.
+- **Gỡ công bố:** Người phê duyệt quyết định. Quản trị không có vai trò Người phê duyệt chỉ thấy nút "Gỡ công bố khẩn cấp", phải tích ô xác nhận khẩn cấp; lý do lưu kèm nhãn "[Gỡ khẩn cấp]".
+- **Nhãn:** "Đã phê duyệt" đổi thành "Đã xác minh, chờ phê duyệt công bố"; nút của Kiểm duyệt viên đổi thành "Xác minh đạt, chuyển Người phê duyệt".
+- **Phân loại rủi ro:** cảnh báo "căn cứ pháp lý chưa được công bố" không còn đẩy tài liệu sang rủi ro cao khi văn bản căn cứ là bản nháp nhập cùng bài (văn bản đó được công bố cùng bài ở bước 4). Căn cứ đã công bố mà hết hiệu lực một phần hoặc chưa xác định hiệu lực thì vẫn là rủi ro cao.
+
+Tệp CSDL (PO chạy sau tệp 17, 18): `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql`, `sql/18_Luong_Duyet_Nhanh_Va_Tra_Lai.sql`. Tệp này cho Người phê duyệt duyệt tài liệu luồng nhanh (Kiểm duyệt viên chỉ duyệt luồng xác minh) và cho đổi "đã xác minh" về "cần chỉnh sửa". Chưa chạy tệp này thì nút Phê duyệt công bố luồng nhanh và nút Trả lại của Người phê duyệt báo lỗi.
+
+Kiểm thử: `tools/test-admin-workflow-e2e.mjs` thêm 6 bước (21/21 đạt); `sql/tests/Kiem_Thu_13_Quy_Trinh_5_Buoc.sql` thêm 2 kịch bản (SQL Server 15/15 đạt trên CSDL tạm). Chưa làm: nút "Đề xuất gỡ công bố" cho Biên tập viên và Kiểm duyệt viên (hiện họ báo qua mục phản hồi hoặc hậu kiểm).
 
 ### Đã làm (21/12/2026, đã kiểm thử, chưa lên web thật)
 

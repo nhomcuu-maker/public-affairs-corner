@@ -42,7 +42,9 @@
     draft: 'Bản nháp',
     review: 'Chờ kiểm duyệt',
     rejected: 'Cần chỉnh sửa',
-    approved: 'Đã phê duyệt',
+    approved: 'Đã xác minh, chờ phê duyệt công bố',
+    cho_xac_minh: 'Chờ xác minh',
+    cho_phe_duyet: 'Chờ phê duyệt công bố',
     published: 'Đã công bố',
     archived: 'Đã lưu trữ',
   };
@@ -50,7 +52,9 @@
     draft: 'Draft',
     review: 'In Review',
     rejected: 'Needs Revision',
-    approved: 'Approved',
+    approved: 'Verified, awaiting approval',
+    cho_xac_minh: 'Awaiting verification',
+    cho_phe_duyet: 'Awaiting approval',
     published: 'Published',
     archived: 'Archived',
   };
@@ -88,7 +92,7 @@
     section: 'dashboard',
     kmDomain: '',
     kmPage: 1,
-    wfStatus: 'review',
+    wfStatus: '',
     wfTrack: '',
     intakeOptions: null,
     selectedVersionId: null,
@@ -129,8 +133,8 @@
     const outBtn = byId('logout');
     if (outBtn) outBtn.textContent = t('Đăng xuất', 'Sign out');
     const wfTabs = {
-      review: ['Chờ kiểm duyệt', 'In Review'],
-      approved: ['Chờ công bố', 'Approved'],
+      cho_xac_minh: ['Chờ xác minh (Kiểm duyệt viên)', 'Awaiting verification (Reviewer)'],
+      cho_phe_duyet: ['Chờ phê duyệt công bố (Người phê duyệt)', 'Awaiting approval (Approver)'],
       draft: ['Bản nháp', 'Draft'],
       rejected: ['Cần chỉnh sửa', 'Needs Revision'],
       published: ['Đã công bố', 'Published'],
@@ -407,8 +411,8 @@
         { label: 'Tổng mục tri thức', value: data.totalItems ?? 0, sub: 'Khái niệm / bài viết gốc', sec: 'knowledge' },
         { label: 'Tổng phiên bản', value: data.totalVersions ?? 0, sub: 'Tất cả trạng thái biên tập', sec: 'knowledge' },
         { label: 'Đã công bố (hiện hành)', value: data.publishedActive ?? bySt.published ?? 0, sub: `Gỡ công bố / lưu trữ: ${data.withdrawnCount ?? 0}`, sec: 'knowledge', status: 'published' },
-        { label: 'Chờ kiểm duyệt', value: bySt.review ?? 0, sub: 'Đang trong hàng chờ Reviewer', sec: 'workflow', wf: 'review' },
-        { label: 'Đã phê duyệt', value: bySt.approved ?? 0, sub: 'Chờ Publisher công bố', sec: 'workflow', wf: 'approved' },
+        { label: 'Đã gửi duyệt', value: bySt.review ?? 0, sub: 'Rủi ro cao chờ Kiểm duyệt viên; rủi ro thấp chờ Người phê duyệt', sec: 'workflow', wf: 'cho_xac_minh' },
+        { label: 'Đã xác minh', value: bySt.approved ?? 0, sub: 'Chờ Người phê duyệt công bố', sec: 'workflow', wf: 'cho_phe_duyet' },
         { label: 'Bản nháp / Cần sửa', value: (bySt.draft ?? 0) + (bySt.rejected ?? 0), sub: `${bySt.draft ?? 0} nháp · ${bySt.rejected ?? 0} trả lại`, sec: 'knowledge', status: 'draft' },
         { label: 'Nguồn chưa xác minh', value: pend.unverifiedSources ?? 0, sub: 'Cần đối chiếu minh chứng', sec: 'knowledge' },
         { label: 'Đến hạn hậu kiểm', value: pend.duePostReview ?? 0, sub: `Báo cáo sai sót mở: ${pend.openContentReports ?? 0}`, sec: 'validity' },
@@ -473,8 +477,8 @@
       // Tasks list
       tasks.replaceChildren();
       const taskItems = [
-        [`${bySt.review ?? 0} phiên bản chờ kiểm duyệt`, 'workflow'],
-        [`${bySt.approved ?? 0} phiên bản đã duyệt chờ công bố`, 'workflow'],
+        [`${bySt.review ?? 0} phiên bản đã gửi duyệt (chờ xác minh hoặc chờ phê duyệt nhanh)`, 'workflow'],
+        [`${bySt.approved ?? 0} phiên bản đã xác minh, chờ Người phê duyệt công bố`, 'workflow'],
         [`${pend.duePostReview ?? 0} văn bản đến hạn hậu kiểm`, 'validity'],
         [`${pend.openPublicFeedback ?? 0} ý kiến người dùng chờ phản hồi`, 'feedback'],
         [`${pend.openAssistantFeedback ?? 0} đánh giá trợ lý AI chưa xem xét`, 'feedback'],
@@ -608,11 +612,14 @@
           mkBtn('Lịch sử', '', () => void openDetail(r.versionId, 'history')),
         );
         if (r.editorialStatus === 'published' && hasAnyRole('publisher', 'admin')) {
+          const emergency = !hasAnyRole('publisher');
           actWrap.append(
-            mkBtn('Gỡ', 'danger', async () => {
+            mkBtn(emergency ? 'Gỡ khẩn cấp' : 'Gỡ', 'danger', async () => {
               const reason = await askConfirm({
-                title: 'Gỡ công bố nội dung',
-                message: `Nhập lý do gỡ công bố #${r.versionId} (${r.businessCode}):`,
+                title: emergency ? 'Gỡ công bố khẩn cấp (Quản trị)' : 'Gỡ công bố nội dung',
+                message: emergency
+                  ? `Người phê duyệt là người quyết định gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp. Nhập lý do khẩn cấp để gỡ #${r.versionId} (${r.businessCode}):`
+                  : `Nhập lý do gỡ công bố #${r.versionId} (${r.businessCode}):`,
                 requireText: '',
                 placeholder: 'Lý do gỡ công bố (tối thiểu 15 ký tự)...',
               });
@@ -620,7 +627,7 @@
               try {
                 const res = await api(`/api/admin/content/${r.versionId}/withdraw`, {
                   method: 'POST',
-                  body: JSON.stringify({ reason }),
+                  body: JSON.stringify({ reason, emergency }),
                 });
                 startUndoCountdown(r.versionId, r.businessCode, res);
                 await loadKnowledge();
@@ -817,6 +824,8 @@
     const seq = ++wfReqSeq;
     const tbody = byId('wfBody');
     tbody.replaceChildren();
+    if (!state.wfStatus) state.wfStatus = hasAnyRole('publisher') && !hasAnyRole('reviewer') ? 'cho_phe_duyet' : 'cho_xac_minh';
+    for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.toggle('active', b.dataset.wf === state.wfStatus);
     try {
       const qs = new URLSearchParams({ status: state.wfStatus });
       if (state.wfTrack) qs.set('reviewTrack', state.wfTrack);
@@ -1573,7 +1582,9 @@
       btnSubmit.onclick = async () => {
         const f = await askForm({
           title: 'Gửi kiểm duyệt',
-          message: `Gửi phiên bản #${d.versionId} sang hàng chờ Kiểm duyệt viên.`,
+          message: d.reviewTrack === 'nhanh'
+            ? `Rủi ro thấp: phiên bản #${d.versionId} đi thẳng tới Người phê duyệt.`
+            : `Rủi ro cao: phiên bản #${d.versionId} chuyển tới Kiểm duyệt viên xác minh.`,
           fields: [{ name: 'reason', kind: 'textarea', label: 'Ghi chú gửi duyệt: đã đối chiếu những gì, cần người duyệt chú ý gì', minLength: 15 }],
           okText: 'Gửi duyệt',
         });
@@ -1589,71 +1600,134 @@
       row.append(btnSubmit);
     }
 
-    if (st === 'review' && isReviewer) {
-      const selfBlocked = uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy);
-      if (selfBlocked) {
+    const fastTrack = d.reviewTrack === 'nhanh';
+    const notIndependent = uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy);
+
+    // Đối chiếu từng nguồn với bản gốc: Kiểm duyệt viên (rủi ro cao) hoặc Người phê duyệt (rủi ro thấp).
+    // Chưa đối chiếu hết thì CSDL không cho phê duyệt. Trả về số nguồn chưa đối chiếu.
+    const renderEvidence = () => {
+      const evid = d.evidence || [];
+      const pending = evid.filter((e) => !e.isVerified);
+      const evBox = el('div', undefined, 'detail-box');
+      evBox.append(el('div', `Nguồn chứng cứ: ${evid.length - pending.length}/${evid.length} đã đối chiếu`, 'k'));
+      for (const e of evid) {
+        const line = el('div', undefined, 'wf-row');
+        const a = document.createElement('a');
+        a.href = e.sourceUrl || '#';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = e.sourceTitle || e.sourceUrl || `Nguồn #${e.snapshotId}`;
+        line.append(a, el('span', e.isVerified ? ' · Đã đối chiếu' : ` · ${e.verificationDecision === 'rejected' ? 'Không khớp' : 'Chưa đối chiếu'}`, e.isVerified ? 'badge published' : 'badge rejected'));
+        if (!e.isVerified) {
+          const bv = el('button', 'Đối chiếu nguồn này', 'btn-compact');
+          bv.type = 'button';
+          bv.onclick = async () => {
+            const f = await askForm({
+              title: 'Đối chiếu nguồn với bản gốc',
+              message: `Mở đường dẫn ${e.sourceUrl || ''} và so với nội dung bài. Ghi lại kết quả.`,
+              fields: [
+                { name: 'decision', kind: 'select', label: 'Kết quả', options: [{ value: 'accepted', label: 'Khớp bản gốc' }, { value: 'rejected', label: 'Không khớp / không mở được' }] },
+                { name: 'checkedOriginal', kind: 'checkbox', label: 'Tôi đã mở đường dẫn và đối chiếu nội dung với bản gốc' },
+                { name: 'reason', kind: 'textarea', label: 'Ghi chú đối chiếu (điều, khoản, mục đã kiểm)', minLength: 20 },
+              ],
+              okText: 'Lưu kết quả đối chiếu',
+            });
+            if (!f) return;
+            try {
+              await api(`/api/admin/content/${d.versionId}/evidence-verify-link`, {
+                method: 'POST',
+                body: JSON.stringify({ snapshotId: e.snapshotId, decision: f.decision, checkedOriginal: f.checkedOriginal, reason: f.reason }),
+              });
+              showAlert('Đã lưu kết quả đối chiếu nguồn.', 'ok');
+              await openDetail(d.versionId);
+            } catch (err) {
+              showAlert(err.message, 'error');
+            }
+          };
+          line.append(bv);
+        }
+        evBox.append(line);
+      }
+      if (!evid.length) evBox.append(el('div', 'Bài chưa có nguồn chứng cứ nào: trả lại để Biên tập viên bổ sung.', 'v'));
+      box.append(evBox);
+      return evid.length ? pending.length : 1;
+    };
+
+    // Người phê duyệt trả lại chỉnh sửa (bước 4).
+    const btnApproverReturn = () => {
+      const b = el('button', 'Trả lại chỉnh sửa', 'danger');
+      b.type = 'button';
+      b.onclick = async () => {
+        const f = await askForm({
+          title: 'Trả lại chỉnh sửa',
+          message: 'Tài liệu về lại Biên tập viên (bước 1) kèm lý do.',
+          fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do trả lại (cần sửa gì)', minLength: 20 }],
+          okText: 'Trả lại',
+        });
+        if (!f) return;
+        try {
+          await api(`/api/admin/content/${d.versionId}/return`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+          showAlert('Đã trả lại cho Biên tập viên kèm lý do.', 'ok');
+          await openDetail(d.versionId);
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+      };
+      return b;
+    };
+
+    const btnPublish = (isFast) => {
+      const b = el('button', isFast ? 'Phê duyệt công bố' : 'Công bố chính thức', 'primary');
+      b.type = 'button';
+      b.onclick = async () => {
+        const f = await askForm({
+          title: isFast ? 'Phê duyệt công bố (luồng nhanh)' : 'Xác nhận công bố công khai',
+          message: isFast
+            ? 'Tài liệu rủi ro thấp không qua Kiểm duyệt viên: đây là lần duy nhất có người khác kiểm tra. Sau khi công bố, bài hiện trên website và trợ lý AI dùng được ngay.'
+            : 'Sau khi công bố, bài hiện trên website và trợ lý AI dùng được ngay.',
+          fields: [
+            { name: 'verifiedLegal', kind: 'checkbox', label: 'Đã kiểm lại căn cứ pháp lý và ngày hiệu lực', required: true },
+            { name: 'verifiedEvidence', kind: 'checkbox', label: isFast ? 'Đã mở nguồn gốc và đối chiếu nội dung' : 'Đã kiểm lại nguồn và ý kiến xác minh của Kiểm duyệt viên', required: true },
+            { name: 'reason', kind: 'textarea', label: 'Lý do phê duyệt công bố', minLength: 30 },
+            { name: 'publishConfirm', kind: 'text', label: 'Gõ CONG_BO để xác nhận', exact: 'CONG_BO', placeholder: 'CONG_BO' },
+          ],
+          okText: 'Công bố',
+        });
+        if (!f) return;
+        try {
+          await api(`/api/admin/content/${d.versionId}/publish`, {
+            method: 'POST',
+            body: JSON.stringify({ publishConfirm: f.publishConfirm, verifiedLegal: f.verifiedLegal, verifiedEvidence: f.verifiedEvidence, reason: f.reason }),
+          });
+          showAlert('Đã công bố nội dung thành công.', 'ok');
+          await openDetail(d.versionId);
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+      };
+      return b;
+    };
+
+    if (st === 'review' && !fastTrack && isReviewer) {
+      if (notIndependent) {
         row.append(el('span', 'Bị chặn tự kiểm duyệt (người tạo/gửi duyệt phải độc lập với người duyệt).', 'badge rejected'));
       } else {
-        // Bước 3: đối chiếu từng nguồn với bản gốc. Chưa xác minh hết thì CSDL không cho phê duyệt.
-        const evid = d.evidence || [];
-        const pending = evid.filter((e) => !e.isVerified);
-        const evBox = el('div', undefined, 'detail-box');
-        evBox.append(el('div', `Nguồn chứng cứ: ${evid.length - pending.length}/${evid.length} đã đối chiếu`, 'k'));
-        for (const e of evid) {
-          const line = el('div', undefined, 'wf-row');
-          const a = document.createElement('a');
-          a.href = e.sourceUrl || '#';
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          a.textContent = e.sourceTitle || e.sourceUrl || `Nguồn #${e.snapshotId}`;
-          line.append(a, el('span', e.isVerified ? ' · Đã đối chiếu' : ` · ${e.verificationDecision === 'rejected' ? 'Không khớp' : 'Chưa đối chiếu'}`, e.isVerified ? 'badge published' : 'badge rejected'));
-          if (!e.isVerified) {
-            const bv = el('button', 'Đối chiếu nguồn này', 'btn-compact');
-            bv.type = 'button';
-            bv.onclick = async () => {
-              const f = await askForm({
-                title: 'Đối chiếu nguồn với bản gốc',
-                message: `Mở đường dẫn ${e.sourceUrl || ''} và so với nội dung bài. Ghi lại kết quả.`,
-                fields: [
-                  { name: 'decision', kind: 'select', label: 'Kết quả', options: [{ value: 'accepted', label: 'Khớp bản gốc' }, { value: 'rejected', label: 'Không khớp / không mở được' }] },
-                  { name: 'checkedOriginal', kind: 'checkbox', label: 'Tôi đã mở đường dẫn và đối chiếu nội dung với bản gốc' },
-                  { name: 'reason', kind: 'textarea', label: 'Ghi chú đối chiếu (điều, khoản, mục đã kiểm)', minLength: 20 },
-                ],
-                okText: 'Lưu kết quả đối chiếu',
-              });
-              if (!f) return;
-              try {
-                await api(`/api/admin/content/${d.versionId}/evidence-verify-link`, {
-                  method: 'POST',
-                  body: JSON.stringify({ snapshotId: e.snapshotId, decision: f.decision, checkedOriginal: f.checkedOriginal, reason: f.reason }),
-                });
-                showAlert('Đã lưu kết quả đối chiếu nguồn.', 'ok');
-                await openDetail(d.versionId);
-              } catch (err) {
-                showAlert(err.message, 'error');
-              }
-            };
-            line.append(bv);
-          }
-          evBox.append(line);
-        }
-        if (!evid.length) evBox.append(el('div', 'Bài chưa có nguồn chứng cứ nào: trả lại để Biên tập viên bổ sung.', 'v'));
-        box.append(evBox);
+        const pendingCount = renderEvidence();
 
-        const btnApprove = el('button', 'Phê duyệt', 'primary');
+        const btnApprove = el('button', 'Xác minh đạt, chuyển Người phê duyệt', 'primary');
         btnApprove.type = 'button';
-        btnApprove.disabled = pending.length > 0 || !evid.length;
-        if (btnApprove.disabled) btnApprove.title = 'Cần đối chiếu xong mọi nguồn trước khi phê duyệt';
+        btnApprove.disabled = pendingCount > 0;
+        if (btnApprove.disabled) btnApprove.title = 'Cần đối chiếu xong mọi nguồn trước khi xác nhận';
         btnApprove.onclick = async () => {
           const f = await askForm({
-            title: 'Phê duyệt phiên bản',
-            message: 'Biên bản đối chiếu sẽ lưu vào lịch sử, không sửa được.',
+            title: 'Xác minh đạt',
+            message: 'Tài liệu chuyển sang Người phê duyệt (bước 4). Ý kiến xác minh lưu vào lịch sử, không sửa được.',
             fields: [
-              { name: 'verifiedLegal', kind: 'checkbox', label: 'Đã đối chiếu căn cứ pháp lý (số hiệu, điều khoản, ngày hiệu lực)', required: true },
-              { name: 'verifiedEvidence', kind: 'checkbox', label: 'Đã đối chiếu nội dung với nguồn gốc', required: true },
-              { name: 'reason', kind: 'textarea', label: 'Biên bản đối chiếu', minLength: 30 },
+              { name: 'verifiedLegal', kind: 'checkbox', label: 'Đã đối chiếu căn cứ pháp lý (số hiệu, điều khoản, ngày hiệu lực, văn bản liên quan)', required: true },
+              { name: 'verifiedEvidence', kind: 'checkbox', label: 'Đã đối chiếu từng ý với nguồn gốc', required: true },
+              { name: 'reason', kind: 'textarea', label: 'Ý kiến xác minh', minLength: 30 },
             ],
-            okText: 'Phê duyệt',
+            okText: 'Xác minh đạt',
           });
           if (!f) return;
           try {
@@ -1661,7 +1735,7 @@
               method: 'POST',
               body: JSON.stringify({ verifiedLegal: f.verifiedLegal, verifiedEvidence: f.verifiedEvidence, reason: f.reason }),
             });
-            showAlert('Đã phê duyệt phiên bản.', 'ok');
+            showAlert('Đã xác minh đạt; tài liệu chuyển sang Người phê duyệt.', 'ok');
             await openDetail(d.versionId);
           } catch (err) {
             showAlert(err.message, 'error');
@@ -1686,41 +1760,52 @@
         };
         row.append(btnApprove, btnReject);
       }
+    } else if (st === 'review' && !fastTrack) {
+      box.append(el('div', 'Rủi ro cao: chờ Kiểm duyệt viên xác minh trước khi tới Người phê duyệt.', 'notice'));
     }
 
-    if (st === 'approved' && isPublisher) {
-      const pubBlocked = uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.approvedBy) || uid === Number(d.contentCheckedBy);
-      if (pubBlocked) {
-        row.append(el('span', 'Bị chặn tự công bố (Người công bố phải độc lập với người tạo/gửi/phê duyệt).', 'badge rejected'));
+    if (st === 'review' && fastTrack) {
+      if (!isPublisher) {
+        box.append(el('div', 'Rủi ro thấp (duyệt nhanh): đi thẳng tới Người phê duyệt, không qua Kiểm duyệt viên.', 'notice'));
+      } else if (notIndependent) {
+        row.append(el('span', 'Bị chặn: Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt.', 'badge rejected'));
       } else {
-        const btnPub = el('button', 'Công bố chính thức', 'primary');
-        btnPub.type = 'button';
-        btnPub.onclick = async () => {
+        box.append(el('div', 'Luồng nhanh: bạn là người khác duy nhất kiểm tra tài liệu này. Mở từng nguồn gốc để đối chiếu trước khi công bố.', 'notice warn'));
+        const pendingCount = renderEvidence();
+        const bp = btnPublish(true);
+        bp.disabled = pendingCount > 0;
+        if (bp.disabled) bp.title = 'Cần đối chiếu xong mọi nguồn trước khi công bố';
+        const btnTransfer = el('button', 'Chuyển sang xác minh');
+        btnTransfer.type = 'button';
+        btnTransfer.onclick = async () => {
           const f = await askForm({
-            title: 'Xác nhận công bố công khai',
-            message: 'Sau khi công bố, bài hiện trên website và trợ lý AI dùng được ngay.',
-            fields: [
-              { name: 'verifiedLegal', kind: 'checkbox', label: 'Đã kiểm lại căn cứ pháp lý và ngày hiệu lực', required: true },
-              { name: 'verifiedEvidence', kind: 'checkbox', label: 'Đã kiểm lại nguồn và biên bản của Kiểm duyệt viên', required: true },
-              { name: 'reason', kind: 'textarea', label: 'Xác nhận phát hành', minLength: 30 },
-              { name: 'publishConfirm', kind: 'text', label: 'Gõ CONG_BO để xác nhận', exact: 'CONG_BO', placeholder: 'CONG_BO' },
-            ],
-            okText: 'Công bố',
+            title: 'Chuyển cho Kiểm duyệt viên xác minh',
+            message: 'Dùng khi thấy tài liệu bị xếp nhầm rủi ro thấp. Tài liệu chuyển sang luồng xác minh (rủi ro cao).',
+            fields: [{ name: 'reason', kind: 'textarea', label: 'Vì sao cần xác minh', minLength: 15 }],
+            okText: 'Chuyển sang xác minh',
           });
           if (!f) return;
           try {
-            await api(`/api/admin/content/${d.versionId}/publish`, {
-              method: 'POST',
-              body: JSON.stringify({ publishConfirm: f.publishConfirm, verifiedLegal: f.verifiedLegal, verifiedEvidence: f.verifiedEvidence, reason: f.reason }),
-            });
-            showAlert('Đã công bố nội dung thành công.', 'ok');
+            await api(`/api/admin/content/${d.versionId}/transfer-to-review`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+            showAlert('Đã chuyển tài liệu cho Kiểm duyệt viên xác minh.', 'ok');
             await openDetail(d.versionId);
           } catch (err) {
             showAlert(err.message, 'error');
           }
         };
-        row.append(btnPub);
+        row.append(bp, btnApproverReturn(), btnTransfer);
       }
+    }
+
+    if (st === 'approved' && isPublisher) {
+      const pubBlocked = notIndependent || uid === Number(d.approvedBy);
+      if (pubBlocked) {
+        row.append(el('span', 'Bị chặn: Người phê duyệt phải khác người nhập, gửi duyệt và Kiểm duyệt viên đã xác minh.', 'badge rejected'));
+      } else {
+        row.append(btnPublish(false), btnApproverReturn());
+      }
+    } else if (st === 'approved') {
+      box.append(el('div', 'Đã được Kiểm duyệt viên xác minh: chờ Người phê duyệt công bố.', 'notice'));
     }
 
     if (st === 'published') {
@@ -1740,19 +1825,23 @@
         };
         row.append(btnNew);
       }
-      if (isPublisher) {
-        const btnWd = el('button', 'Gỡ công bố', 'danger');
+      const emergencyOnly = !isPublisher && hasAnyRole('admin');
+      if (isPublisher || emergencyOnly) {
+        const btnWd = el('button', emergencyOnly ? 'Gỡ công bố khẩn cấp' : 'Gỡ công bố', 'danger');
         btnWd.type = 'button';
         btnWd.onclick = async () => {
+          const fields = [{ name: 'reason', kind: 'textarea', label: 'Lý do gỡ công bố (hết hiệu lực / sai sót)', minLength: 15 }];
+          if (emergencyOnly) fields.push({ name: 'emergency', kind: 'checkbox', label: 'Đây là trường hợp khẩn cấp, không chờ được Người phê duyệt', required: true });
           const f = await askForm({
-            title: 'Gỡ công bố nội dung',
-            fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do gỡ công bố (hết hiệu lực / sai sót)', minLength: 15 }],
+            title: emergencyOnly ? 'Gỡ công bố khẩn cấp (Quản trị)' : 'Gỡ công bố nội dung',
+            message: emergencyOnly ? 'Người phê duyệt là người quyết định gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp.' : undefined,
+            fields,
             okText: 'Gỡ công bố',
           });
           if (!f) return;
           const reason = f.reason;
           try {
-            const res = await api(`/api/admin/content/${d.versionId}/withdraw`, { method: 'POST', body: JSON.stringify({ reason }) });
+            const res = await api(`/api/admin/content/${d.versionId}/withdraw`, { method: 'POST', body: JSON.stringify({ reason, emergency: emergencyOnly ? f.emergency === true : undefined }) });
             startUndoCountdown(d.versionId, d.businessCode, res);
             await openDetail(d.versionId, state.detailTab || 'overview');
           } catch (err) {
@@ -2113,9 +2202,9 @@
     user: 'Người dân: chỉ sử dụng chức năng tra cứu công khai và lưu lịch sử chat.',
     author: 'Tác giả (Author): tiếp nhận, soạn bản nháp và gửi duyệt bài của mình.',
     editor: 'Biên tập viên (Editor): chỉnh sửa bản nháp, đối chiếu nguồn và gửi duyệt.',
-    reviewer: 'Kiểm duyệt viên (Reviewer): kiểm tra tính pháp lý, minh chứng và phê duyệt/trả lại.',
-    publisher: 'Người công bố (Publisher): phát hành chính thức (CONG_BO) và gỡ công bố.',
-    admin: 'Quản trị viên cao nhất (Admin): chỉ một tài khoản; quản lý tài khoản, phân quyền, hệ thống, gỡ công bố khẩn cấp. Không nhập, duyệt, công bố nội dung.',
+    reviewer: 'Kiểm duyệt viên (Reviewer): xác minh tài liệu rủi ro cao (đối chiếu nguồn, hiệu lực), trả lại chỉnh sửa, hậu kiểm.',
+    publisher: 'Người phê duyệt (Publisher): phê duyệt công bố; với tài liệu rủi ro thấp tự mở nguồn gốc đối chiếu; trả lại, chuyển sang xác minh, quyết định gỡ công bố.',
+    admin: 'Quản trị viên cao nhất (Admin): chỉ một tài khoản; quản lý tài khoản, phân quyền, hệ thống; chỉ gỡ công bố khi khẩn cấp. Không nhập, duyệt, công bố nội dung.',
   };
 
   function openUserRoleModal(u) {
@@ -2525,7 +2614,7 @@
       btn.onclick = () => {
         for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.remove('active');
         btn.classList.add('active');
-        state.wfStatus = btn.dataset.wf || 'review';
+        state.wfStatus = btn.dataset.wf || 'cho_xac_minh';
         void loadWorkflowQueue();
       };
     }

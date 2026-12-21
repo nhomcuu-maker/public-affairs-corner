@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 21/12/2026 (khuya).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 21/12/2026 (khuya, luồng duyệt nhanh).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -43,7 +43,7 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 
 ## 4. Quy trình 5 bước và vai trò
 
-**PO đã chốt ngày 20/12/2026** theo góp ý của giảng viên hướng dẫn (GVHD). Bản chi tiết: [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md#quy-trình-duyệt-tài-liệu-5-bước-bản-chốt-20122026). Phần mềm chưa khớp hết, xem [mục 6](#6-trang-quản-trị-việc-đang-bàn).
+**PO đã chốt ngày 20/12/2026** theo góp ý của giảng viên hướng dẫn (GVHD). Bản chi tiết: [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md#quy-trình-duyệt-tài-liệu-5-bước-bản-chốt-20122026). Phần mềm đã có mã cho cả 5 bước (luồng nhanh và Người phê duyệt trả lại xong 21/12 khuya), chưa lên web thật, xem [mục 6](#6-trang-quản-trị-việc-đang-bàn). Bản đặc tả trang quản trị (tệp Word SRS của PO, ngoài kho mã) đã sửa 21/12 cho khớp quy trình này.
 
 1. **Tiếp nhận, đối chiếu** với bản gốc, một người làm cả hai: Biên tập viên.
 2. **Kiểm tra tự động**: URL, SHA-256, trùng lặp, trường bắt buộc, ngày tháng.
@@ -62,7 +62,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
+Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 21 bước; PostgreSQL 32 kịch bản, SQL Server 15 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
 
 ### Đã có
 
@@ -79,9 +79,9 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Việc | Ai | Hạn |
 |---|---|---|
 | Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
-| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql` rồi `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
-| Sửa phần mềm cho khớp quy trình 5 bước: phân quyền và **7 lỗi nút duyệt, CSDL đã có mã và kiểm thử 21/12** ([mục 6](#6-trang-quản-trị-việc-đang-bàn)), chưa lên web thật, chưa bấm thử bằng trình duyệt. Còn "luồng duyệt nhanh" (rủi ro thấp bỏ qua Kiểm duyệt viên) và "Người phê duyệt trả lại chỉnh sửa" chưa có mã | Claude | Cần xong trước 26/12 |
-| Sau khi push và chạy tệp 18: nhóm bấm thử trọn quy trình trên web thật với 1 bài nháp (TV-A nhập, TV-B đối chiếu nguồn và phê duyệt, TV-C công bố) | Nhóm | 23/12 |
+| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql`, `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` rồi `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 19: Người phê duyệt duyệt tài liệu rủi ro thấp, trả lại bản đã xác minh; chưa chạy thì 2 nút này báo lỗi. Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
+| Sửa phần mềm cho khớp quy trình 5 bước: phân quyền và **7 lỗi nút duyệt, CSDL đã có mã và kiểm thử 21/12** ([mục 6](#6-trang-quản-trị-việc-đang-bàn)), chưa lên web thật, chưa bấm thử bằng trình duyệt. "Luồng duyệt nhanh", "Người phê duyệt trả lại / chuyển sang xác minh", "Quản trị chỉ gỡ khẩn cấp": **đã có mã và kiểm thử 21/12 khuya**, cùng tình trạng. Còn thiếu nút "Đề xuất gỡ công bố" cho TV-A, TV-B | Claude | Cần xong trước 26/12 |
+| Sau khi push và chạy tệp 18: nhóm bấm thử trọn quy trình trên web thật với 1 bài nháp (TV-A nhập, TV-B đối chiếu nguồn và xác minh, TV-C công bố) và 1 bài rủi ro thấp (TV-A nhập, TV-C tự đối chiếu nguồn rồi phê duyệt công bố) | Nhóm | 23/12 |
 | Phiếu khảo sát 2 (5 người dùng thử, có thang SUS): đã soạn 21/12, mã riêng `.agent-workspace/TAO_PHIEU_KHAO_SAT_2.gs` (`taoPhieu2` tạo Form, `tongHopPhieu2` in số liệu); nội dung ở mục 4 của `KHAO_SAT_NGUOI_DUNG.md` | TV-C | 30/12–02/01 |
 | Cập nhật [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md): vẫn là bản 16/12 (ghi "0 bản published" trong khi web có 126) | PO + Claude | 28/12 |
 | Phiếu khảo sát 1: nội dung ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md`, mã Apps Script riêng ở `.agent-workspace/TAO_PHIEU_KHAO_SAT.gs` (dán cả tệp .md vào sẽ lỗi cú pháp); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
@@ -184,11 +184,11 @@ PO đã gửi bản mô tả 4 nhóm, 9 mục và ma trận phân quyền. Kết
 
 **Yêu cầu của PO ngày 21/12:** `gocdansinh@gmail.com` là Quản trị cao nhất, là tài khoản duy nhất được phân quyền; tài khoản khác không xem được trang phân quyền. Thiết kế 9 mục theo vai trò và cách làm: [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md#thiết-kế-trang-quản-trị-theo-quy-trình-5-bước-đề-xuất-21122026).
 
-**Đề xuất phân quyền.** Hai dòng "Luồng duyệt nhanh" và "Trả lại chỉnh sửa" đã chốt cùng quy trình ngày 20/12 (**chưa có mã**). Ngày 21/12 PO duyệt thiết kế trang quản trị; đã có mã cho các dòng Xem phản hồi, Đồng bộ RAG, Tài khoản và nhật ký, Admin duyệt/công bố, Menu, và đổi tên mục AI. Gộp `author` và `editor` chưa làm.
+**Đề xuất phân quyền.** Hai dòng "Luồng duyệt nhanh" và "Trả lại chỉnh sửa" đã chốt cùng quy trình ngày 20/12, **đã có mã và kiểm thử 21/12 khuya** ([chi tiết](docs/KIEM_DUYET_VA_TAI_KHOAN.md#luồng-duyệt-nhanh-và-người-phê-duyệt-trả-lại-21122026-khuya-đã-kiểm-thử-chưa-lên-web-thật)), chưa lên web thật. Ngày 21/12 PO duyệt thiết kế trang quản trị; đã có mã cho các dòng Xem phản hồi, Đồng bộ RAG, Tài khoản và nhật ký, Admin duyệt/công bố, Menu, và đổi tên mục AI. Gộp `author` và `editor` chưa làm.
 
 | Chức năng | Hiện tại | Đề xuất |
 |---|---|---|
-| Gỡ công bố, hoàn tác | Người phê duyệt, Admin | Giữ như hiện tại (bản của PO ghi chỉ Admin) |
+| Gỡ công bố, hoàn tác | Người phê duyệt, Admin | Người phê duyệt quyết định; Admin chỉ gỡ khẩn cấp (có mã 21/12 khuya, khớp SRS đã sửa) |
 | Luồng duyệt nhanh | Chỉ là nhãn, vẫn qua Kiểm duyệt viên | Rủi ro thấp đi thẳng tới Người phê duyệt |
 | Trả lại chỉnh sửa | Kiểm duyệt viên, Admin | Thêm Người phê duyệt |
 | Xem phản hồi | Kiểm duyệt viên, Admin | Cả 4 vai trò |

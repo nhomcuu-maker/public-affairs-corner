@@ -1,6 +1,6 @@
 // Kiểm thử TRỌN quy trình 5 bước bằng CHÍNH mã máy chủ của trang quản trị (WorkflowService, EvidenceIntakeService,
 // AdminManagementService, AdminDiagnosticsService, AdminService) chạy trên PostgreSQL thật trong RAM (PGlite),
-// với các tệp db/postgres 01..06 và 18. Không cần mạng, không đụng CSDL thật.
+// với các tệp db/postgres 01..06, 18 và 19. Không cần mạng, không đụng CSDL thật.
 // Mỗi bước tương ứng một nút trên trang quản trị; các lỗi 1-7 ở CLAUDE.md mục 6 đều có bước kiểm tra riêng.
 // Chạy: node tools/test-admin-workflow-e2e.mjs
 import assert from 'node:assert/strict';
@@ -90,7 +90,8 @@ async function run() {
   const pg = await PGlite.create({ extensions: { pgcrypto } });
   await pg.exec('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;');
   for (const f of ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql',
-    '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '18_sua_quy_trinh_duyet_21122026.sql']) {
+    '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '18_sua_quy_trinh_duyet_21122026.sql',
+    '19_luong_duyet_nhanh_va_tra_lai_21122026.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
   const db = makeDb(pg);
@@ -109,16 +110,19 @@ async function run() {
     INSERT INTO app_user (display_name, email, account_status, created_at) VALUES
       ('Bien tap A', 'tva.e2e@local.test', 'active', NOW()),
       ('Kiem duyet B', 'tvb.e2e@local.test', 'active', NOW()),
-      ('Phe duyet C', 'tvc.e2e@local.test', 'active', NOW())
+      ('Phe duyet C', 'tvc.e2e@local.test', 'active', NOW()),
+      ('Quan tri', 'admin.e2e@local.test', 'active', NOW())
     RETURNING id;`)).rows.map((r) => Number(r.id));
   await pg.query(`
     INSERT INTO user_role (user_id, role_id, granted_at)
     SELECT $1::bigint, id, NOW() FROM role WHERE role_code IN ('author','editor')
     UNION ALL SELECT $2::bigint, id, NOW() FROM role WHERE role_code = 'reviewer'
-    UNION ALL SELECT $3::bigint, id, NOW() FROM role WHERE role_code = 'publisher';`, ids);
+    UNION ALL SELECT $3::bigint, id, NOW() FROM role WHERE role_code = 'publisher'
+    UNION ALL SELECT $4::bigint, id, NOW() FROM role WHERE role_code = 'admin';`, ids);
   const tvA = { id: ids[0], displayName: 'TV-A', email: 'tva.e2e@local.test', roles: ['author', 'editor'] };
   const tvB = { id: ids[1], displayName: 'TV-B', email: 'tvb.e2e@local.test', roles: ['reviewer'] };
   const tvC = { id: ids[2], displayName: 'TV-C', email: 'tvc.e2e@local.test', roles: ['publisher'] };
+  const po = { id: ids[3], displayName: 'PO', email: 'admin.e2e@local.test', roles: ['admin'] };
   const orgId = Number((await pg.query(`SELECT id FROM organization ORDER BY id LIMIT 1`)).rows[0].id);
   const adminCat = Number((await pg.query(`SELECT c.id FROM category c JOIN domain d ON d.id=c.domain_id WHERE d.code='ADMIN' ORDER BY c.id LIMIT 1`)).rows[0].id);
 
@@ -304,6 +308,108 @@ async function run() {
     }
     const ind = (await pg.query(`SELECT count(*)::int AS n FROM scam_indicator WHERE version_id=$1`, [sc.versionId])).rows[0].n;
     assert.equal(ind, 2, 'không nhập dấu hiệu riêng thì lấy từ ô "Dấu hiệu nhận biết"');
+  });
+
+
+  // ---- Quy trình 5 bước của giảng viên: luồng nhanh, Người phê duyệt trả lại / chuyển sang xác minh ----
+  const legalCatF = Number((await pg.query(`SELECT c.id FROM category c JOIN domain d ON d.id=c.domain_id WHERE d.code='LEGAL' ORDER BY c.id LIMIT 1`)).rows[0].id);
+  let fastNo = 0;
+  async function makeFastSubmitted() {
+    fastNo++;
+    const r = await workflow.createIntake(tvA, {
+      ...intakeBody, domainCode: 'LEGAL', categoryId: String(legalCatF), businessCode: `E2E-FAST-${fastNo}`,
+      title: `Quyen loi nhanh E2E ${fastNo}`, documentNumber: `1${fastNo}/2025/TT-E2E`, relationKind: '', targetDocumentId: '',
+      sourceUrl: `https://vanban.chinhphu.vn/e2e-fast-${fastNo}`, conditions: 'Dong BHXH du thoi gian theo quy dinh',
+      scopeKind: 'nationwide',
+    });
+    const c = await workflow.runAutoCheck(String(r.versionId), tvA, classify);
+    assert.equal(c.saved.reviewTrack, 'nhanh', `tài liệu nguồn nhà nước, không quan hệ văn bản phải là rủi ro thấp: ${c.risk.reasons} | ${c.report.note}`);
+    await workflow.submit(String(r.versionId), tvA, { reason: 'Da doi chieu dieu kien huong voi van ban goc' });
+    return r.versionId;
+  }
+  const snapOf = async (v) => (await admin.detail(String(v))).evidence[0].snapshotId;
+  const queue = async (status) => (await admin.list({ status })).items.map((x) => Number(x.versionId));
+  const pubBody = {
+    publishConfirm: 'CONG_BO', verifiedLegal: true, verifiedEvidence: true,
+    reason: 'Da mo nguon goc va doi chieu tung y, can cu va ngay hieu luc',
+  };
+
+  await step('GVHD bước 3: rủi ro thấp đi thẳng tới Người phê duyệt, Kiểm duyệt viên không xử lý', async () => {
+    const fv = await makeFastSubmitted();
+    assert.ok((await queue('cho_phe_duyet')).includes(fv), 'phải nằm trong hàng chờ Người phê duyệt');
+    assert.ok(!(await queue('cho_xac_minh')).includes(fv), 'không nằm trong hàng chờ Kiểm duyệt viên');
+    await rejects(() => workflow.approve(String(fv), tvB, {
+      reason: 'Doi chieu so hieu, dieu khoan va ngay hieu luc voi ban goc', verifiedLegal: true, verifiedEvidence: true,
+    }), /rủi ro thấp/, 'Kiểm duyệt viên phê duyệt bài luồng nhanh');
+    const snap = await snapOf(fv);
+    await rejects(() => evidence.verifyLink(String(fv), tvB, {
+      snapshotId: snap, decision: 'accepted', checkedOriginal: true, reason: 'Kiem duyet vien doi chieu bai luong nhanh',
+    }), /Người phê duyệt đối chiếu/, 'Kiểm duyệt viên đối chiếu bài luồng nhanh');
+  });
+
+  await step('GVHD bước 4 (luồng nhanh): Người phê duyệt phải mở nguồn đối chiếu rồi mới công bố được', async () => {
+    const fv = await makeFastSubmitted();
+    await rejects(() => workflow.publish(String(fv), tvC, pubBody), /đối chiếu/, 'công bố khi chưa đối chiếu nguồn');
+    await evidence.verifyLink(String(fv), tvC, {
+      snapshotId: await snapOf(fv), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc',
+    });
+    const r = await workflow.publish(String(fv), tvC, pubBody);
+    assert.equal(r.status, 'published');
+    const row = (await pg.query(`SELECT approved_by, editorial_status FROM knowledge_version WHERE id=$1`, [fv])).rows[0];
+    assert.equal(Number(row.approved_by), tvC.id, 'luồng nhanh: Người phê duyệt là người duyệt');
+    // Không ai được công bố bài mình nhập: tác giả không có quyền, và CSDL cũng chặn.
+    await rejects(() => workflow.publish(String(fv), tvA, pubBody), /không được thực hiện/, 'Biên tập viên công bố');
+  });
+
+  await step('GVHD bước 4: Người phê duyệt chuyển tài liệu xếp nhầm rủi ro thấp sang Kiểm duyệt viên', async () => {
+    const fv = await makeFastSubmitted();
+    await rejects(() => workflow.transferToReview(String(fv), tvB, { reason: 'Kiem duyet vien tu chuyen' }), /không được thực hiện/, 'Kiểm duyệt viên tự chuyển');
+    const r = await workflow.transferToReview(String(fv), tvC, { reason: 'Noi dung co dieu kien rieng can xac minh ky' });
+    assert.equal(r.reviewTrack, 'xac_minh');
+    const row = (await pg.query(`SELECT risk_level, review_track FROM knowledge_version WHERE id=$1`, [fv])).rows[0];
+    assert.deepEqual({ ...row }, { risk_level: 'cao', review_track: 'xac_minh' });
+    assert.ok((await queue('cho_xac_minh')).includes(fv));
+    // Giờ là luồng xác minh: Người phê duyệt không tự công bố khi chưa có Kiểm duyệt viên.
+    await rejects(() => workflow.publish(String(fv), tvC, pubBody), /approved/, 'công bố khi chưa xác minh');
+    await evidence.verifyLink(String(fv), tvB, {
+      snapshotId: await snapOf(fv), decision: 'accepted', checkedOriginal: true, reason: 'Kiem duyet vien doi chieu tung y voi van ban goc',
+    });
+    await workflow.approve(String(fv), tvB, {
+      reason: 'Doi chieu so hieu, dieu khoan va ngay hieu luc voi ban goc', verifiedLegal: true, verifiedEvidence: true,
+    });
+    assert.ok((await queue('cho_phe_duyet')).includes(fv), 'đã xác minh thì về hàng chờ Người phê duyệt');
+  });
+
+  await step('GVHD bước 4: Người phê duyệt trả lại bản đã xác minh; Biên tập viên sửa tiếp được', async () => {
+    const approvedId = (await pg.query(`SELECT id FROM knowledge_version WHERE editorial_status='approved' ORDER BY id DESC LIMIT 1`)).rows[0].id;
+    await rejects(() => workflow.returnByApprover(String(approvedId), tvC, { reason: 'ngan' }), /Lý do trả lại/, 'lý do ngắn');
+    const r = await workflow.returnByApprover(String(approvedId), tvC, { reason: 'Dieu kien huong chua ghi ro thoi han nop ho so' });
+    assert.equal(r.status, 'rejected');
+    const row = (await pg.query(`SELECT editorial_status, approved_by FROM knowledge_version WHERE id=$1`, [approvedId])).rows[0];
+    assert.equal(row.editorial_status, 'rejected');
+    assert.equal(row.approved_by, null);
+    const d = await admin.detail(String(approvedId));
+    const saved = await workflow.saveDraft(String(approvedId), tvA, {
+      title: d.title, summary: d.summary, bodyMarkdown: `${d.bodyMarkdown} Nop ho so trong 03 thang.`, effectiveFrom: '2026-01-01',
+    });
+    assert.equal(saved.status, 'draft');
+  });
+
+  await step('GVHD bước 4: Người phê duyệt trả lại tài liệu luồng nhanh', async () => {
+    const fv = await makeFastSubmitted();
+    await rejects(() => workflow.returnByApprover(String(fv), tvB, { reason: 'Kiem duyet vien tra lai bai luong nhanh' }), /không được thực hiện/, 'Kiểm duyệt viên dùng nút của Người phê duyệt');
+    const r = await workflow.returnByApprover(String(fv), tvC, { reason: 'Thieu doi tuong duoc huong trong noi dung' });
+    assert.equal(r.status, 'rejected');
+  });
+
+  await step('GVHD bước 5: Người phê duyệt gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp', async () => {
+    const pub = (await pg.query(`SELECT id FROM knowledge_version WHERE editorial_status='published' AND withdrawn_at IS NULL ORDER BY id DESC LIMIT 1`)).rows[0].id;
+    await rejects(() => workflow.withdraw(String(pub), tvB, { reason: 'Kiem duyet vien tu go cong bo' }), /không được thực hiện/, 'Kiểm duyệt viên gỡ');
+    await rejects(() => workflow.withdraw(String(pub), po, { reason: 'Quan tri go khong khan cap' }), /khẩn cấp/, 'Quản trị gỡ không khẩn cấp');
+    const w = await workflow.withdraw(String(pub), po, { reason: 'Phat hien sai nghiem trong, can go ngay', emergency: true });
+    assert.equal(w.status, 'withdrawn');
+    const note = (await pg.query(`SELECT reason_note FROM moderation_event WHERE version_id=$1 AND action='withdraw' ORDER BY id DESC LIMIT 1`, [pub])).rows[0]?.reason_note ?? '';
+    assert.match(note, /khẩn cấp/);
   });
 
   await pg.close();

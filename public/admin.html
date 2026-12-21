@@ -234,10 +234,10 @@
           <!-- 4. KIỂM DUYỆT & CÔNG BỐ -->
           <section id="sec-workflow" class="admin-sec" hidden>
             <div class="section-head"><h2>Kiểm duyệt &amp; công bố (Kiểm duyệt độc lập 5 bước)</h2><button id="refreshWorkflow" type="button">Tải lại hàng chờ</button></div>
-            <div class="notice">Nguyên tắc độc lập: Người tạo hoặc gửi duyệt không được tự phê duyệt; Người công bố phải độc lập với người tạo, gửi duyệt và phê duyệt.</div>
+            <div class="notice">Quy trình 5 bước: tài liệu rủi ro thấp đi thẳng tới Người phê duyệt; rủi ro cao phải qua Kiểm duyệt viên xác minh trước. Không ai được kiểm duyệt hay công bố tài liệu do chính mình nhập hoặc gửi.</div>
             <div class="tabs" id="wfStatusTabs">
-              <button type="button" class="tab-btn active" data-wf="review">Chờ kiểm duyệt</button>
-              <button type="button" class="tab-btn" data-wf="approved">Chờ công bố</button>
+              <button type="button" class="tab-btn active" data-wf="cho_xac_minh">Chờ xác minh (Kiểm duyệt viên)</button>
+              <button type="button" class="tab-btn" data-wf="cho_phe_duyet">Chờ phê duyệt công bố (Người phê duyệt)</button>
               <button type="button" class="tab-btn" data-wf="draft">Bản nháp</button>
               <button type="button" class="tab-btn" data-wf="rejected">Cần chỉnh sửa</button>
               <button type="button" class="tab-btn" data-wf="published">Đã công bố</button>

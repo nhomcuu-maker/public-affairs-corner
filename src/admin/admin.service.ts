@@ -3,7 +3,9 @@ import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 
 const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
-const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived']);
+// cho_xac_minh: chờ Kiểm duyệt viên (rủi ro cao). cho_phe_duyet: chờ Người phê duyệt
+// (rủi ro thấp đi thẳng tới, hoặc đã được Kiểm duyệt viên xác minh).
+const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived', 'cho_xac_minh', 'cho_phe_duyet']);
 const REVIEW_TRACKS = new Set(['', 'nhanh', 'xac_minh', 'fast_track', 'verify_track']);
 const TRACK_ALIAS: Record<string, string> = { fast_track: 'nhanh', verify_track: 'xac_minh' };
 const normalizeTrack = (v: unknown): string => {
@@ -223,7 +225,10 @@ export class AdminService {
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
       WHERE (@domain='' OR d.code=@domain)
-        AND (@status='' OR kv.editorial_status=@status)
+        AND (@status='' OR kv.editorial_status=@status
+             OR (@status='cho_xac_minh' AND kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh')
+             OR (@status='cho_phe_duyet' AND (kv.editorial_status='approved'
+                                              OR (kv.editorial_status='review' AND kv.review_track='nhanh'))))
         AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
         AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
              OR kv.title ${d.like} @needle ESCAPE '~')

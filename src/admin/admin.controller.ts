@@ -140,6 +140,19 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.publish(id,await this.auth.profile(getToken(req)),body??{});
   }
+  // Bước 4: Người phê duyệt trả lại chỉnh sửa hoặc chuyển tài liệu xếp nhầm rủi ro thấp sang xác minh.
+  @Post('content/:versionId/return')
+  async returnByApprover(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.returnByApprover(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/transfer-to-review')
+  async transferToReview(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.transferToReview(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/edit-draft')
   async editDraft(@Param('versionId') id: string,
                   @Req() req: Request, @Res({ passthrough: true }) res: Response) {

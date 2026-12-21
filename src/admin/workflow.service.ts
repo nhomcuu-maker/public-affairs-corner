@@ -270,6 +270,7 @@ export class WorkflowService {
       SELECT ${d.top1Head} v.id, v.created_by AS "createdBy",
         v.content_checked_by AS "contentCheckedBy",
         v.editorial_status AS status, v.approved_by AS "approvedBy",
+        v.review_track AS "reviewTrack",
         i.business_code AS "businessCode",
         (SELECT ${d.top1Head} m.actor_id FROM ${d.tbl('moderation_event')} m
           WHERE m.version_id=v.id AND m.action='submit'
@@ -282,7 +283,7 @@ export class WorkflowService {
     if (!r.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     return r.recordset[0] as {
       createdBy: number | null; contentCheckedBy?: number | null; status: string; approvedBy: number | null;
-      businessCode: string; submittedBy: number | null;
+      businessCode: string; submittedBy: number | null; reviewTrack: string | null;
     };
   }
 
@@ -816,6 +817,9 @@ export class WorkflowService {
     const reason = text(body.reason, 1000, 'Lý do trả lại', 20);
     const m = await this.meta(id);
     if (m.status !== 'review' || m.submittedBy === null) throw new ConflictException('Phải có lịch sử gửi duyệt hợp lệ');
+    if (m.reviewTrack === 'nhanh') {
+      throw new ConflictException('Tài liệu rủi ro thấp đi thẳng tới Người phê duyệt; Kiểm duyệt viên chỉ xử lý tài liệu cần xác minh');
+    }
     samePeople(actor, m.createdBy, m.submittedBy, m.contentCheckedBy ?? null);
     const d = this.db.dialect;
     await this.db.transaction(async (req) => {
@@ -852,6 +856,10 @@ export class WorkflowService {
     }
     const m = await this.meta(id);
     if (m.status !== 'review' || m.submittedBy === null) throw new ConflictException('Phải có lịch sử gửi duyệt hợp lệ');
+    // Bước 3: Kiểm duyệt viên chỉ xác minh tài liệu rủi ro cao; rủi ro thấp đi thẳng tới Người phê duyệt.
+    if (m.reviewTrack === 'nhanh') {
+      throw new ConflictException('Tài liệu rủi ro thấp đi thẳng tới Người phê duyệt; Kiểm duyệt viên chỉ xác minh tài liệu cần xác minh');
+    }
     samePeople(actor, m.createdBy, m.submittedBy, m.contentCheckedBy ?? null);
     // Core SQL stored procedure performs snapshot/trust checks, scope, author separation
     // and the immutable moderation event; never replace it with a direct UPDATE.
@@ -884,6 +892,9 @@ export class WorkflowService {
       throw new BadRequestException('Cần kiểm chứng nguồn, căn cứ và gõ chính xác CONG_BO');
     }
     const m = await this.meta(id);
+    // Bước 4, luồng nhanh: tài liệu rủi ro thấp chưa qua Kiểm duyệt viên; Người phê duyệt đối chiếu nguồn,
+    // phê duyệt và công bố trong cùng một bước.
+    if (m.status === 'review' && m.reviewTrack === 'nhanh') return this.publishFastTrack(id, actor, reason, m);
     if (m.status !== 'approved' || m.submittedBy === null) throw new ConflictException('Chỉ phiên bản có lịch sử gửi duyệt và đã approved mới được công bố');
     if (m.approvedBy === actor.id || m.createdBy === actor.id || m.submittedBy === actor.id || m.contentCheckedBy === actor.id) {
       throw new ForbiddenException('Người công bố phải khác người tạo, gửi duyệt và phê duyệt');
@@ -917,6 +928,118 @@ export class WorkflowService {
       await this.afterPublish(req, id, actor);
     });
     return { ok: true, status: 'published', versionId: id, aiIndexUpdated: true };
+  }
+
+  private async unverifiedSources(req: () => DbRequest, id: number): Promise<number> {
+    const d = this.db.dialect;
+    const r = await req().input('id', sql.BigInt, id).query(`
+      SELECT COUNT(*) AS n FROM ${d.tbl('knowledge_version_source')} ks
+      WHERE ks.version_id=@id AND NOT EXISTS (
+        SELECT 1 FROM ${d.tbl('source_verification')} sv
+        WHERE sv.source_snapshot_id=ks.snapshot_id AND sv.decision='accepted'
+          AND (sv.valid_until IS NULL OR sv.valid_until > ${d.now})
+          AND NOT EXISTS (SELECT 1 FROM ${d.tbl('source_verification')} sv2
+                          WHERE sv2.source_snapshot_id=sv.source_snapshot_id
+                            AND (sv2.verified_at > sv.verified_at OR (sv2.verified_at = sv.verified_at AND sv2.id > sv.id))));
+    `);
+    return Number(r.recordset[0]?.n ?? 0);
+  }
+
+  private async publishFastTrack(
+    id: number, actor: Identity, reason: string,
+    m: { createdBy: number | null; contentCheckedBy?: number | null; submittedBy: number | null },
+  ) {
+    if (m.submittedBy === null) throw new ConflictException('Phải có lịch sử gửi duyệt hợp lệ');
+    if (actor.id === m.createdBy || actor.id === m.submittedBy || actor.id === m.contentCheckedBy) {
+      throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status, review_track FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      const row = cur.recordset[0] as { editorial_status?: string; review_track?: string } | undefined;
+      if (!row || row.editorial_status !== 'review' || row.review_track !== 'nhanh') {
+        throw new ConflictException('Trạng thái đã thay đổi; tải lại trang');
+      }
+      if (await this.unverifiedSources(req, id)) {
+        throw new BadRequestException('Luồng nhanh: mở và đối chiếu từng nguồn với bản gốc (nút "Đối chiếu nguồn này") trước khi công bố');
+      }
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), reason)
+        .query(d.isPg
+          ? `SELECT usp_approve_knowledge_version(@id, @actor, @note);`
+          : `EXEC dbo.usp_approve_knowledge_version @version_id=@id, @reviewer_user_id=@actor, @reason_note=@note;`);
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(d.isPg
+        ? `SELECT usp_publish_knowledge_version(@id, @actor);`
+        : `EXEC dbo.usp_publish_knowledge_version @version_id=@id, @publisher_user_id=@actor;`);
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), reason).query(`
+        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'publish_note', 'published', 'published', @note, ${d.now});
+      `);
+      await this.afterPublish(req, id, actor);
+    });
+    return { ok: true, status: 'published', versionId: id, aiIndexUpdated: true, fastTrack: true };
+  }
+
+  // Bước 4: Người phê duyệt trả lại chỉnh sửa (tài liệu luồng nhanh đang chờ, hoặc bản Kiểm duyệt viên đã xác minh).
+  async returnByApprover(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const id = idOf(raw);
+    const reason = text(body.reason, 1000, 'Lý do trả lại', 20);
+    const m = await this.meta(id);
+    const fromStatus = m.status;
+    if (!(fromStatus === 'approved' || (fromStatus === 'review' && m.reviewTrack === 'nhanh'))) {
+      throw new ConflictException('Chỉ trả lại tài liệu đang chờ Người phê duyệt');
+    }
+    if (actor.id === m.createdBy || actor.id === m.submittedBy || actor.id === m.contentCheckedBy) {
+      throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const upd = await req().input('id', sql.BigInt, id).input('from', sql.NVarChar(24), fromStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='rejected', approved_by=NULL, approved_at=NULL
+        WHERE id=@id AND editorial_status=@from;
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái đã thay đổi; tải lại trang');
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('from', sql.NVarChar(24), fromStatus).input('note', sql.NVarChar(1000), `Người phê duyệt trả lại: ${reason}`)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'reject', @from, 'rejected', @note, ${d.now});
+        `);
+    });
+    return { ok: true, status: 'rejected', versionId: id };
+  }
+
+  // Bước 4: Người phê duyệt thấy tài liệu bị xếp nhầm rủi ro thấp, chuyển cho Kiểm duyệt viên xác minh.
+  async transferToReview(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const id = idOf(raw);
+    const reason = text(body.reason, 1000, 'Lý do chuyển sang xác minh', 15);
+    const m = await this.meta(id);
+    if (m.status !== 'review' || m.reviewTrack !== 'nhanh') {
+      throw new ConflictException('Chỉ chuyển tài liệu luồng nhanh đang chờ Người phê duyệt');
+    }
+    if (actor.id === m.createdBy || actor.id === m.submittedBy || actor.id === m.contentCheckedBy) {
+      throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const upd = await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET risk_level='cao', review_track='xac_minh', classified_by=@actor, classified_at=${d.now}
+        WHERE id=@id AND editorial_status='review' AND review_track='nhanh';
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái đã thay đổi; tải lại trang');
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), `cao/xac_minh: Người phê duyệt chuyển sang xác minh: ${reason}`)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'classify', 'review', 'review', @note, ${d.now});
+        `);
+    });
+    return { ok: true, status: 'review', reviewTrack: 'xac_minh', versionId: id };
   }
 
   // Sau khi công bố (cùng giao dịch):
@@ -982,7 +1105,12 @@ export class WorkflowService {
   async withdraw(raw: string, actor: Identity, body: Record<string, unknown>) {
     needRole(actor, EMERGENCY_WITHDRAW);
     const id = idOf(raw);
-    const reason = text(body.reason, 1000, 'Lý do gỡ công bố', 15);
+    const reasonText = text(body.reason, 980, 'Lý do gỡ công bố', 15);
+    const reason = hasRole(actor, PUBLISHERS) ? reasonText : `[Gỡ khẩn cấp] ${reasonText}`;
+    // Người phê duyệt quyết định gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp và phải xác nhận rõ.
+    if (!hasRole(actor, PUBLISHERS) && body.emergency !== true) {
+      throw new BadRequestException('Quản trị chỉ gỡ công bố khi khẩn cấp: tích xác nhận "Gỡ khẩn cấp"');
+    }
     const m = await this.meta(id);
     if (m.status !== 'published') {
       throw new ConflictException('Chỉ phiên bản đang công bố (published) mới được gỡ công bố');
@@ -1280,7 +1408,21 @@ export class WorkflowService {
         : String(row.effectiveFrom ?? '').slice(0, 10);
       // Ở bản nháp, nguồn luôn "chưa xác minh" (Kiểm duyệt viên xác minh ở bước sau), nên cảnh báo này
       // không tính khi phân loại; mọi cảnh báo khác vẫn đẩy bài sang luồng xác minh.
-      const otherWarnings = note.replace(/^.*?CẢNH BÁO:\s*/s, '').replace('Có nguồn chưa được xác minh hoặc đã hết hạn xác minh;', '').trim();
+      // Văn bản căn cứ nhập mới cùng bài (còn bản nháp, chưa có hiệu lực xác định) được công bố cùng bài ở bước 4,
+      // nên cảnh báo "căn cứ chưa công bố" khi đó không phải dấu hiệu rủi ro. Căn cứ đã công bố mà hết hiệu lực một phần
+      // hoặc chưa xác định hiệu lực thì vẫn tính.
+      const basisRisk = await req().input('id', sql.BigInt, id).query(`
+        SELECT COUNT(*) AS n FROM ${d.tbl('knowledge_basis_document')} kb
+        JOIN ${d.tbl('legal_document')} ld ON ld.id=kb.legal_document_id
+        WHERE kb.knowledge_version_id=@id
+          AND (ld.validity_status='het_hieu_luc_mot_phan'
+               OR (ld.editorial_status='published' AND ld.validity_status='chua_xac_dinh'));
+      `);
+      let otherWarnings = note.replace(/^.*?CẢNH BÁO:\s*/s, '').replace('Có nguồn chưa được xác minh hoặc đã hết hạn xác minh;', '');
+      if (!Number(basisRisk.recordset[0]?.n ?? 0)) {
+        otherWarnings = otherWarnings.replace('Căn cứ pháp lý hết hiệu lực một phần, chưa xác định hiệu lực hoặc chưa được công bố;', '');
+      }
+      otherWarnings = otherWarnings.trim();
       const statusForRisk = result === 'canh_bao' && !otherWarnings ? 'dat' : result;
       const risk = classify({
         domainCode: row.domainCode,
