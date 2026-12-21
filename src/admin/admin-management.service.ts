@@ -161,7 +161,9 @@ export class AdminManagementService {
         roles: rolesByUser.get(Number(u.id)) ?? [],
       }));
 
-    if (role) {
+    if (role === 'user') {
+      items = items.filter((u) => u.roles.includes('user') || u.roles.length === 0);
+    } else if (role) {
       items = items.filter((u) => u.roles.includes(role));
     }
 

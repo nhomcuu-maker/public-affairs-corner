@@ -650,3 +650,8 @@ tr:last-child td { border-bottom: none; }
   cursor: pointer;
 }
 .role-option:hover { background: #f8fafc; }
+
+#adminLang {
+  width: auto;
+  min-width: 118px;
+}

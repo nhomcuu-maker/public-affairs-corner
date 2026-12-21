@@ -1857,7 +1857,7 @@
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.value = rc;
-      cb.checked = (u.roles || []).includes(rc);
+      cb.checked = (u.roles || []).includes(rc) || (rc === 'user' && !(u.roles || []).length);
       checks.push(cb);
       const txtWrap = el('div');
       txtWrap.append(el('strong', rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
@@ -1898,7 +1898,16 @@
     const isAdmin = hasAnyRole('admin');
     try {
       const data = await api('/api/admin/users?' + qs.toString());
-      for (const u of data.items || []) {
+      const items = data.items || [];
+      if (!items.length) {
+        const tr = el('tr');
+        const td = el('td', t('Không tìm thấy tài khoản phù hợp bộ lọc.', 'No accounts match the selected filter.'));
+        td.colSpan = 5;
+        tr.append(td);
+        tbody.append(tr);
+        return;
+      }
+      for (const u of items) {
         const tr = el('tr');
         const tdUser = el('td');
         tdUser.append(el('strong', u.displayName || '—'), el('div', u.email));
