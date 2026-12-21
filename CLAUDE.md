@@ -62,7 +62,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ**. Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này.
+Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ**. Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng.
 
 ### Đã có
 
@@ -70,7 +70,8 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 - Đăng nhập, phân quyền, quy trình 5 bước, phiên bản, hậu kiểm, quản lý hiệu lực.
 - Trợ lý: nhớ ngữ cảnh ngắn, sơ cứu khi lộ OTP hoặc đã chuyển tiền, che thông tin nhạy cảm, lưu hội thoại theo đồng ý.
 - Thu thập nguồn tự động, OCR, kiểm trùng.
-- Trang quản trị 9 mục, sửa tài liệu theo thẻ, kiểm tra liên kết, gợi ý lỗi, gỡ công bố và hoàn tác trong 10 giây (19/12).
+- Trang quản trị 9 mục, sửa tài liệu theo thẻ, kiểm tra liên kết, gợi ý lỗi, gỡ công bố và hoàn tác trong 10 giây (19/12). Lọc tài khoản theo vai trò `user` tính cả tài khoản chưa gán vai trò (commit `44c12da`, 21/12).
+- Thư viện npm (21/12): `npm audit fix`, nâng `mssql` 11→12 (kéo theo `tedious` 20.6), `@nestjs/cli` 11→12, ép `minimatch` ^11.0.20 trong `overrides` của `package.json`. 0 lỗ hổng. Đã thử `mssql` 12 kết nối SQL Server 2022 trên máy PO bằng tài khoản Windows (chỉ đọc). Cả hai bản mới cần Node ≥ 20.11; Dockerfile dùng `node:20`.
 - Đã có mã và kiểm thử ngày 19/12, **chưa xác nhận lại trên web thật**: chặn trả lời lạc đề, nhãn "chưa có người đối chiếu" cho tài liệu nạp sẵn, kiểm thử quét khóa và email trong kho mã, sửa 3 bộ kiểm thử từng hỏng.
 
 ### Còn phải làm (theo thứ tự ưu tiên)
@@ -79,8 +80,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 |---|---|---|
 | Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
 | Sửa phần mềm cho khớp quy trình 5 bước đã chốt, gồm nút duyệt và phân quyền ([mục 6](#6-trang-quản-trị-việc-đang-bàn)) | Claude | Chờ PO cho phép sửa mã; cần xong trước 26/12 |
-| Cập nhật thư viện npm theo `npm audit` (14 lỗ hổng: 7 cao, 7 trung bình). Chỉ chạy `npm audit fix`; để sau 05/01 phần cần nâng bản lớn `mssql`, `@nestjs/cli` | PO chạy theo hướng dẫn, hoặc Claude khi được phép | 21/12 |
-| Phiếu khảo sát 1: nội dung và mã tự tạo Google Form có ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md` (21/12 thêm lựa chọn giao thông, ứng dụng giả); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
+| Phiếu khảo sát 1: nội dung ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md`, mã Apps Script riêng ở `.agent-workspace/TAO_PHIEU_KHAO_SAT.gs` (dán cả tệp .md vào sẽ lỗi cú pháp); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
 | Ô nhập giấy tờ, lệ phí, nơi nộp cho thủ tục | Claude | 23/12 |
 | Thay tài liệu mẫu bằng văn bản thật, người thật duyệt; tra lại ngày hiệu lực | Nhóm | 26/12 |
 | Điền đủ 10 thủ tục phổ biến | Nhóm | 26/12 |
@@ -121,7 +121,7 @@ Mỗi câu 6–12 giây, gửi cách nhau 25 giây, không lưu hội thoại. 5
 3. Trợ cấp thất nghiệp: vẫn thêm phần "trừ trường hợp..." ngoài nguồn (điểm 4 ở trên).
 4. Lương tối thiểu: AI nói đúng là chưa có con số, nhưng khuyên hỏi "Bộ/Phòng Lao động - Thương binh và Xã hội", tên cơ quan cũ.
 
-**Đã có mã và kiểm thử ngày 21/12, chưa commit, chưa lên web thật** (`test-assistant-ai-mock.cjs` 17/17, cả 3 lệnh kiểm tra đạt):
+**Đã có mã và kiểm thử ngày 21/12, đã commit và đẩy lên `main` tối 21/12, chưa thử lại 10 câu trên web thật** (`test-assistant-ai-mock.cjs` 17/17, cả 3 lệnh kiểm tra đạt):
 - Lỗi 1: thêm chủ đề giao thông vào bộ lọc tài liệu; khi AI trả JSON không trích nguồn nào (sau một lần hỏi lại) thì hiện hướng dẫn an toàn, không đem tài liệu sai chủ đề ra làm câu trả lời. Có hướng dẫn soạn sẵn cho câu hỏi mức phạt giao thông.
 - Lỗi 2: `fakeAppScamGuidance` trả hướng dẫn chống lừa cài ứng dụng giả ngay, không gọi AI.
 - Trả lời thẳng: lời nhắc AI yêu cầu câu đầu trả lời đúng điều được hỏi, hỏi quy trình thì liệt kê từng bước, hỏi giấy tờ thì điền trường mới `documents`; mỗi ý kết thúc bằng `[S1]`, mã bịa bị bỏ. `gds-chat.js` hiện mục "Giấy tờ cần chuẩn bị", bước đánh số (tối đa 8) và liên kết `[1]` tới nguồn. Lỗi 3, 4 mới chỉ thêm quy tắc vào lời nhắc, chưa có bước kiểm tra.
