@@ -65,12 +65,18 @@ Phân bổ khác (chạy `python data/eval200/kiem_tra_bo_cau_hoi.py` để xem 
 - **Câu do Claude soạn** sau khi đã thấy tên tài liệu trong kho, nên dễ dùng đúng từ khóa trong tên, có lợi cho tìm kiếm bằng từ khóa. Đã giảm bằng khẩu ngữ và câu biến thể diễn đạt khác (V002, V004, V008, V009), nhưng chưa đủ. **Nên thay hoặc bổ sung khoảng 30–50 câu do người ngoài nhóm đặt** (ví dụ thêm một câu hỏi mở vào phiếu khảo sát), ghi `nguon_cau_hoi = nguoi_dung`.
 - **Tài liệu đúng mới là dự kiến theo tên**, chưa mở nội dung. Đặc biệt các trang "Tra cứu thủ tục: …" (A040–A045) có thể không chứa đáp án cụ thể.
 - **Nhóm `KHO_THIEU` dựa trên danh sách công bố ngày 21/12** (lấy từ `/api/content`, 105 mục). Khi nhóm thêm văn bản thật, câu nào đã có tài liệu thì chuyển sang `TRA_CUU_1_NGUON` và ghi lại ngày.
+- **Kho hiện rất mỏng (xem lúc tạo trang kiểm tra, 21/12):** 14 văn bản pháp luật trong bộ câu hỏi chỉ có tên văn bản và link nguồn, không có nội dung điều khoản; thủ tục có 1–3 bước, thời hạn, đối tượng nhưng chưa có danh sách giấy tờ, lệ phí, nơi nộp; bài lừa đảo khoảng 150 ký tự. Nên sau khi kiểm tra, phần lớn câu LEGAL và câu hỏi lệ phí, giấy tờ sẽ chuyển sang `KHO_THIEU`. Đây là kết quả đúng của việc kiểm tra, không phải lỗi bộ câu hỏi; khi nhóm nhập văn bản thật thì tạo lại trang và kiểm tra lại các câu đó.
 - Lỗi chính tả và viết tắt ít (20 câu): đủ để thấy xu hướng, chưa đủ để kết luận riêng cho nhóm này.
 - Mã tài liệu có thể đổi nếu tài liệu bị gỡ hoặc thay. Chạy lệnh đối chiếu ở mục 7 trước mỗi lần đo.
 
 ## 6. Việc nhóm cần làm
 
-1. **Xác nhận tài liệu (22–24/12):** với mỗi câu có `tai_lieu_dung`, mở tài liệu trên web, tìm đoạn chứa đáp án, chép vào `doan_can_cu`, ghi mã TV vào `da_xac_nhan_tai_lieu`. Sai thì sửa mã; không có tài liệu nào chứa đáp án thì chuyển câu sang `KHO_THIEU` và xóa mã.
+1. **Xác nhận tài liệu (22–24/12), làm trên trang kiểm tra:**
+   - PO tạo trang (cần mạng, chỉ đọc web thật): `python data/eval200/tao_trang_kiem_tra.py`. Trang nằm ở `.agent-workspace/eval200/trang_kiem_tra.html`, mở bằng trình duyệt, không cần cài gì. Gửi tệp này cho TV-A, TV-B, TV-C.
+   - Trang có 138 câu (bỏ câu biến thể, câu biến thể tự theo câu gốc), chia sẵn 3 phần, mỗi người một phần.
+   - Với từng tài liệu chọn **Có đáp án / Một phần / Không có**, dán câu chứa đáp án vào "Đoạn căn cứ". **Chỉ tính chữ trong khung tài liệu**, vì trợ lý chỉ đọc được phần đó; không tính trang nguồn bên ngoài.
+   - Bấm **Tải kết quả**, gửi tệp `ket_qua_kiem_tra_TV-x_....csv` cho PO.
+   - PO gộp: `python data/eval200/kiem_tra_bo_cau_hoi.py --gop <tệp 1> <tệp 2> <tệp 3>`. Lệnh giữ lại tài liệu chọn Có hoặc Một phần; câu không còn tài liệu nào chuyển sang `KHO_THIEU`; câu nhiều nguồn chỉ còn một tài liệu chuyển sang `TRA_CUU_1_NGUON`; ghi tài liệu ban đầu vào `ghi_chu` để đối chiếu.
 2. **Đáp án chuẩn:** bắt buộc cho 50 câu `cham_tay_50`; các câu khác nếu kịp. Câu khẩn cấp ghi các bước an toàn vào `y_bat_buoc`.
 3. **Bổ sung câu của người ngoài nhóm** (mục 5).
 4. Chạy kiểm tra sau mỗi lần sửa tệp:

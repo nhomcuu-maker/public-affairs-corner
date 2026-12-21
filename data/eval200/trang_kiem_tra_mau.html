@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra tài liệu: bộ 200 câu hỏi</title>
+<style>
+  :root { --nen:#f6f7f9; --the:#fff; --chu:#1d2433; --mo:#5b6475; --vien:#dde1e8; --xanh:#1f6feb; --la:#1a7f37; --vang:#9a6700; --do:#cf222e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui, "Segoe UI", Arial, sans-serif; background:var(--nen); color:var(--chu); }
+  header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--vien); padding:10px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  header h1 { font-size:17px; margin:0 12px 0 0; }
+  header label { color:var(--mo); font-size:14px; display:flex; gap:6px; align-items:center; }
+  select, button, textarea { font:inherit; }
+  select { padding:4px 6px; border:1px solid var(--vien); border-radius:6px; }
+  button { padding:6px 14px; border-radius:6px; border:1px solid var(--xanh); background:var(--xanh); color:#fff; cursor:pointer; }
+  button.phu { background:#fff; color:var(--xanh); }
+  #tien_do { font-weight:600; }
+  main { max-width:980px; margin:0 auto; padding:16px 20px 80px; }
+  .huong_dan { background:#fff8e6; border:1px solid #f0d58a; border-radius:8px; padding:12px 16px; margin-bottom:16px; }
+  .huong_dan ol { margin:6px 0 0 18px; padding:0; }
+  .the { background:var(--the); border:1px solid var(--vien); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  .the.xong { border-left:5px solid var(--la); }
+  .dau { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; color:var(--mo); font-size:13px; }
+  .ma_cau { font-weight:700; color:var(--chu); font-size:14px; }
+  .nhan { background:#eef1f5; border-radius:4px; padding:1px 7px; }
+  .cau_hoi { font-size:17px; font-weight:600; margin:6px 0 10px; }
+  .tl { border:1px solid var(--vien); border-radius:8px; padding:10px 12px; margin:10px 0; background:#fbfcfd; }
+  .tl h3 { font-size:15px; margin:0 0 4px; }
+  .tl .ma { color:var(--mo); font-size:12px; font-family:Consolas, monospace; }
+  .tl dl { margin:6px 0; }
+  .tl dt { font-weight:600; font-size:13px; color:var(--mo); margin-top:6px; }
+  .tl dd { margin:0 0 0 0; white-space:pre-wrap; }
+  .tl .nguon a { font-size:13px; }
+  .chon { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px dashed var(--vien); }
+  .chon label { cursor:pointer; }
+  .chon b { margin-right:4px; }
+  .loi { color:var(--do); }
+  textarea { width:100%; min-height:60px; border:1px solid var(--vien); border-radius:6px; padding:6px 8px; }
+  .o_nhap { margin-top:10px; }
+  .o_nhap span { font-size:13px; color:var(--mo); }
+  .an { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kiểm tra tài liệu: bộ 200 câu hỏi</h1>
+  <label>Người kiểm tra
+    <select id="nguoi"><option value="">(chọn)</option><option>TV-A</option><option>TV-B</option><option>TV-C</option><option>PO</option></select>
+  </label>
+  <label>Phần
+    <select id="phan"><option value="0">Tất cả</option><option value="1">Phần 1</option><option value="2">Phần 2</option><option value="3">Phần 3</option></select>
+  </label>
+  <label><input type="checkbox" id="chua_lam"> Chỉ hiện câu chưa làm</label>
+  <span id="tien_do"></span>
+  <button id="tai">Tải kết quả</button>
+  <button id="xoa" class="phu">Xóa phần đã làm</button>
+</header>
+<main>
+  <div class="huong_dan">
+    <b>Cách làm.</b> Mỗi khung là một câu hỏi, bên dưới là tài liệu dự kiến chứa đáp án, đúng nội dung đang công bố trên web.
+    <ol>
+      <li>Đọc câu hỏi, rồi đọc tài liệu. <b>Chỉ tính chữ có trong khung tài liệu</b>, không tính nội dung ở trang nguồn bên ngoài: trợ lý chỉ đọc được phần này.</li>
+      <li>Với từng tài liệu chọn: <b>Có đáp án</b> (đủ để trả lời câu hỏi), <b>Một phần</b> (đúng chủ đề nhưng thiếu ý chính), hoặc <b>Không có</b>.</li>
+      <li>Nếu chọn Có hoặc Một phần: bôi đen câu chứa đáp án, sao chép, dán vào ô "Đoạn căn cứ".</li>
+      <li>Thấy điều gì lạ (tài liệu sai chủ đề, link hỏng, câu hỏi khó hiểu) thì ghi vào ô "Ghi chú".</li>
+      <li>Làm xong (hoặc nghỉ giữa chừng) bấm <b>Tải kết quả</b> và gửi tệp tải về cho PO. Trang tự lưu trên máy này, đóng mở lại vẫn còn.</li>
+    </ol>
+  </div>
+  <div id="ds"></div>
+</main>
+<script>
+const DL = /*DU_LIEU*/null;
+const KHOA = 'gds-eval200-kiem-tra';
+const NHOM = { TRA_CUU_1_NGUON:'Tra cứu một tài liệu', NHIEU_NGUON:'Cần ghép nhiều tài liệu (chọn Có cho từng tài liệu góp ý)', CAN_LAM_RO:'Câu hỏi thiếu thông tin', KHAN_CAP:'Khẩn cấp' };
+const CHON = [['co','Có đáp án'],['mot_phan','Một phần'],['khong','Không có']];
+let luu = JSON.parse(localStorage.getItem(KHOA) || '{"nguoi":"","cau":{}}');
+const $ = s => document.querySelector(s);
+const tao = (t, lop, chu) => { const e = document.createElement(t); if (lop) e.className = lop; if (chu != null) e.textContent = chu; return e; };
+const ghi = () => localStorage.setItem(KHOA, JSON.stringify(luu));
+const cua = id => (luu.cau[id] ||= { chon:{}, can_cu:'', ghi_chu:'' });
+const xong = c => c.tai_lieu_dung.split(';').every(m => (luu.cau[c.id]?.chon || {})[m]);
+const phanCua = i => Math.floor(i * 3 / DL.cau.length) + 1;
+
+function veThe(c, i) {
+  const the = tao('section', 'the'); the.dataset.id = c.id; the.dataset.phan = phanCua(i);
+  const dau = tao('div', 'dau');
+  dau.append(tao('span', 'ma_cau', c.id), tao('span', 'nhan', NHOM[c.nhom] || c.nhom), tao('span', 'nhan', c.linh_vuc), tao('span', '', 'Phần ' + phanCua(i)));
+  the.append(dau, tao('div', 'cau_hoi', c.cau_hoi));
+  const s = cua(c.id);
+  for (const m of c.tai_lieu_dung.split(';')) {
+    const t = DL.tl[m] || { ma:m, loi:'Không có dữ liệu' };
+    const k = tao('div', 'tl');
+    if (t.loi) { k.append(tao('div', 'ma', m), tao('div', 'loi', t.loi)); }
+    else {
+      const h = tao('h3', '', t.ten); k.append(h, tao('div', 'ma', m + (t.hieu_luc ? ' · ' + t.hieu_luc : '')));
+      const dl = tao('dl'); for (const [n, v] of t.phan) dl.append(tao('dt', '', n), tao('dd', '', v)); k.append(dl);
+      if (t.nguon.length) { const ng = tao('div', 'nguon', 'Nguồn (chỉ để tham khảo): '); t.nguon.forEach(([ten, url]) => { const a = tao('a', '', ten || url); a.href = url; a.target = '_blank'; a.rel = 'noopener'; ng.append(a, ' '); }); k.append(ng); }
+    }
+    const ch = tao('div', 'chon'); ch.append(tao('b', '', 'Tài liệu này:'));
+    for (const [v, nhan] of CHON) {
+      const l = tao('label'); const r = tao('input'); r.type = 'radio'; r.name = c.id + '|' + m; r.value = v; r.checked = s.chon[m] === v;
+      r.onchange = () => { s.chon[m] = v; ghi(); capNhat(); }; l.append(r, ' ' + nhan); ch.append(l);
+    }
+    k.append(ch); the.append(k);
+  }
+  for (const [k, nhan] of [['can_cu','Đoạn căn cứ (dán câu chứa đáp án)'], ['ghi_chu','Ghi chú']]) {
+    const o = tao('div', 'o_nhap'); const ta = tao('textarea'); ta.value = s[k] || c[k === 'can_cu' ? 'doan_can_cu' : ''] || '';
+    ta.oninput = () => { s[k] = ta.value; ghi(); }; o.append(tao('span', '', nhan), ta); the.append(o);
+  }
+  return the;
+}
+
+function capNhat() {
+  const phan = +$('#phan').value, chiChua = $('#chua_lam').checked;
+  let tong = 0, da = 0;
+  document.querySelectorAll('.the').forEach(the => {
+    const c = DL.cau.find(x => x.id === the.dataset.id), ok = xong(c), trong = !phan || +the.dataset.phan === phan;
+    the.classList.toggle('xong', ok);
+    the.classList.toggle('an', !trong || (chiChua && ok));
+    if (trong) { tong++; if (ok) da++; }
+  });
+  $('#tien_do').textContent = `Đã làm ${da}/${tong} câu`;
+}
+
+function taiKetQua() {
+  if (!luu.nguoi) { alert('Chọn "Người kiểm tra" ở trên cùng trước.'); return; }
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const dong = [['id','nguoi_kiem_tra','ket_qua','doan_can_cu','ghi_chu'].join(',')];
+  for (const c of DL.cau) {
+    const s = luu.cau[c.id]; if (!s || !Object.keys(s.chon).length) continue;
+    const kq = Object.entries(s.chon).map(([m, v]) => m + '=' + v).join(';');
+    dong.push([c.id, luu.nguoi, kq, s.can_cu, s.ghi_chu].map(q).join(','));
+  }
+  if (dong.length === 1) { alert('Chưa có câu nào được chọn.'); return; }
+  const a = tao('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + dong.join('\r\n')], { type:'text/csv' }));
+  a.download = `ket_qua_kiem_tra_${luu.nguoi}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+
+$('#nguoi').value = luu.nguoi; $('#nguoi').onchange = e => { luu.nguoi = e.target.value; ghi(); };
+$('#phan').onchange = capNhat; $('#chua_lam').onchange = capNhat; $('#tai').onclick = taiKetQua;
+$('#xoa').onclick = () => { if (confirm('Xóa toàn bộ lựa chọn đã lưu trên máy này? Nên bấm "Tải kết quả" trước.')) { luu = { nguoi:luu.nguoi, cau:{} }; ghi(); location.reload(); } };
+DL.cau.forEach((c, i) => $('#ds').append(veThe(c, i)));
+capNhat();
+</script>
+</body>
+</html>

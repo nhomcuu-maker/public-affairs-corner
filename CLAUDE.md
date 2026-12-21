@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 21/12/2026 (khuya, luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút; bộ 200 câu đánh giá).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 21/12/2026 (khuya, luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút; bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -91,7 +91,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Sửa báo cáo cho khớp mã nguồn; thêm hình, tài liệu tham khảo | PO + Claude | 28/12 |
 | Nút "Tôi vừa bị lừa" ở trang chủ | Claude | 28/12 |
 | Kiểm thử trình duyệt TC01–TC36, đo tốc độ thật | Nhóm + Claude | 28/12 |
-| **Bộ 200 câu đánh giá** `data/eval200/` (Claude soạn 21/12, đề xuất thay `eval100` vì bộ cũ sinh theo khuôn): 7 nhóm (một nguồn 90, nhiều nguồn 20, cần làm rõ 20, kho thiếu 25, ngoài phạm vi 20, khẩn cấp 15, biến thể 10), chia dev 31/test 169, chọn sẵn 40 và 50 câu chấm tay. Tài liệu đúng mới là dự kiến theo tên (mã đã khớp web thật 21/12). Nhóm: xác nhận tài liệu và chép đoạn căn cứ, soạn đáp án cho 50 câu, thêm 30–50 câu của người ngoài nhóm. PO quyết định có dùng thay bộ cũ không | Nhóm + PO | 24/12 |
+| **Bộ 200 câu đánh giá** `data/eval200/` (Claude soạn 21/12, đề xuất thay `eval100` vì bộ cũ sinh theo khuôn): 7 nhóm (một nguồn 90, nhiều nguồn 20, cần làm rõ 20, kho thiếu 25, ngoài phạm vi 20, khẩn cấp 15, biến thể 10), chia dev 31/test 169, chọn sẵn 40 và 50 câu chấm tay. Tài liệu đúng mới là dự kiến theo tên (mã đã khớp web thật 21/12). Nhóm: xác nhận tài liệu và chép đoạn căn cứ trên **trang kiểm tra** (`python data/eval200/tao_trang_kiem_tra.py` tạo `.agent-workspace/eval200/trang_kiem_tra.html`; gộp kết quả bằng `kiem_tra_bo_cau_hoi.py --gop`, đã thử trên bản sao), soạn đáp án cho 50 câu, thêm 30–50 câu của người ngoài nhóm. PO quyết định có dùng thay bộ cũ không. **Phát hiện 21/12:** kho trên web rất mỏng: 14 văn bản pháp luật được hỏi chỉ có tên và link, không có điều khoản; thủ tục chưa có giấy tờ, lệ phí, nơi nộp (`requirements`, `fees`, `offices` rỗng); nên trợ lý chưa thể trả lời câu hỏi nội dung luật dù tìm đúng tài liệu | Nhóm + PO | 24/12 |
 | Công cụ đo Context Recall@3/@5 trên bộ 200 câu (chạy phần tìm kiếm, không tốn lượt AI) | Claude | 24/12 |
 | Đáp án chuẩn, chạy thực nghiệm với AI thật | PO + Claude | 31/12 |
 | Hai người chấm độc lập; 5 người dùng thử | Nhóm | 02/01 |

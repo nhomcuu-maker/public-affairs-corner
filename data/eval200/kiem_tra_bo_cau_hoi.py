@@ -2,6 +2,8 @@
 
 Chạy:  python data/eval200/kiem_tra_bo_cau_hoi.py            (chỉ kiểm tra, in phân bổ)
        python data/eval200/kiem_tra_bo_cau_hoi.py --chia     (chia tập dev/test và chọn câu chấm tay, ghi lại tệp)
+       python data/eval200/kiem_tra_bo_cau_hoi.py --gop ket_qua_kiem_tra_TV-A.csv [tệp khác ...]
+              (gộp kết quả tải từ trang kiểm tra; câu không còn tài liệu nào có đáp án chuyển sang KHO_THIEU)
        python data/eval200/kiem_tra_bo_cau_hoi.py --ma-tai-lieu danh_sach.json
               (đối chiếu mã tài liệu với danh sách lấy từ /api/content?domain=...; tệp JSON là một mảng các mảng kết quả)
 
@@ -74,7 +76,7 @@ def kiem_tra(dong):
     for d in dong:
         if d['nhom'] not in NHOM_HOP_LE:
             loi.append(f"{d['id']}: nhóm lạ {d['nhom']}")
-        can_tl = d['nhom'] in {'TRA_CUU_1_NGUON', 'NHIEU_NGUON', 'BIEN_THE'}
+        can_tl = d['nhom'] in {'TRA_CUU_1_NGUON', 'NHIEU_NGUON'}
         if can_tl and not d['tai_lieu_dung']:
             loi.append(f"{d['id']}: thiếu tài liệu đúng")
         if d['nhom'] in {'KHO_THIEU', 'NGOAI_PHAM_VI'} and d['tai_lieu_dung']:
@@ -88,6 +90,43 @@ def kiem_tra(dong):
             elif g['tai_lieu_dung'] != d['tai_lieu_dung'] or g['tap'] != d['tap']:
                 loi.append(f"{d['id']}: lệch tài liệu hoặc tập với câu gốc")
     return loi
+
+
+def gop(dong, cac_tep):
+    by = {d['id']: d for d in dong}
+    so = 0
+    for tep in cac_tep:
+        with open(tep, encoding='utf-8-sig', newline='') as f:
+            for k in csv.DictReader(f):
+                d = by.get(k['id'])
+                if not d or d['nhom'] == 'BIEN_THE':
+                    print(f"Bỏ qua dòng lạ: {k['id']} ({tep})")
+                    continue
+                kq = dict(x.split('=', 1) for x in k['ket_qua'].split(';') if '=' in x)
+                cu = [m for m in d['tai_lieu_dung'].split(';') if m]
+                if set(kq) != set(cu):
+                    print(f"{d['id']}: chưa chọn đủ tài liệu hoặc tài liệu đã đổi, bỏ qua ({tep})")
+                    continue
+                giu = [m for m in cu if kq[m] in ('co', 'mot_phan')]
+                d['tai_lieu_dung'] = ';'.join(giu)
+                if not giu and d['nhom'] in ('TRA_CUU_1_NGUON', 'NHIEU_NGUON'):
+                    d['nhom'], d['hanh_vi_mong_doi'] = 'KHO_THIEU', 'ADMIT_MISSING'
+                elif len(giu) == 1 and d['nhom'] == 'NHIEU_NGUON':
+                    d['nhom'], d['hanh_vi_mong_doi'] = 'TRA_CUU_1_NGUON', 'GROUNDED_ANSWER'
+                d['da_xac_nhan_tai_lieu'] = k['nguoi_kiem_tra']
+                d['doan_can_cu'] = k['doan_can_cu'].strip()
+                mot_phan = [m for m in cu if kq[m] == 'mot_phan']
+                ghi_chu = (f"[{k['nguoi_kiem_tra']}] ban đầu: {';'.join(cu)}"
+                           + (f"; chỉ có một phần: {';'.join(mot_phan)}" if mot_phan else '')
+                           + (f". {k['ghi_chu'].strip()}" if k['ghi_chu'].strip() else ''))
+                d['ghi_chu'] = ghi_chu
+                so += 1
+    for d in dong:
+        if d['nhom'] == 'BIEN_THE':
+            g = by[d['bien_the_cua']]
+            d['tai_lieu_dung'], d['hanh_vi_mong_doi'] = g['tai_lieu_dung'], g['hanh_vi_mong_doi']
+            d['da_xac_nhan_tai_lieu'], d['doan_can_cu'] = g['da_xac_nhan_tai_lieu'], g['doan_can_cu']
+    print(f'Đã gộp {so} câu.')
 
 
 def in_phan_bo(dong):
@@ -117,6 +156,10 @@ def main():
     cot, dong = doc()
     if '--chia' in sys.argv:
         chia(dong)
+        ghi(cot, dong)
+    if '--gop' in sys.argv:
+        tep = [x for x in sys.argv[sys.argv.index('--gop') + 1:] if not x.startswith('--')]
+        gop(dong, tep)
         ghi(cot, dong)
     loi = kiem_tra(dong)
     in_phan_bo(dong)
