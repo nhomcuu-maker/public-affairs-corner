@@ -228,7 +228,6 @@
   function welcome() {
     const block = el('div', 'gds-chat-bubble gds-chat-bot', undefined, feed);
     el('p', '', 'Xin chào! Bạn cần tìm hiểu về quyền lợi, thủ tục hành chính hay nhận diện lừa đảo?', block);
-    if (isStaticHost) { el('p', 'gds-chat-static-note', 'Bản trình diễn tĩnh — trợ lý cần máy chủ để trả lời. Bạn vẫn có thể xem hướng dẫn khẩn cấp hoặc tìm trong Thư viện.', block); }
     scroll();
   }
   function clearChat() { recentQuestions = []; savedConversationId = null; if (expandLink) expandLink.href = './tro-ly-ai.html'; clientToken = makeClientToken(); deleteSavedBtn.hidden = true; sequence++; if (aborter) { aborter.abort(); aborter = null; } waiting = false; submit.disabled = false; cancelBtn.hidden = true; input.disabled = false; input.value = ''; notice.textContent = ''; feed.replaceChildren(); welcome(); }
