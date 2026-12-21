@@ -27,6 +27,91 @@
   const clear = el('button', 'gds-chat-clear', full ? 'Cuộc trò chuyện mới' : 'Đoạn mới', actions); clear.type = 'button'; clear.title = 'Bắt đầu một đoạn hội thoại mới'; clear.setAttribute('aria-label', 'Cuộc trò chuyện mới');
   let toggle; let expandLink = null;
   if (!full) {
+    // Inject CSS directly so the GDS logo and sliding bubble always look right
+    if (!document.getElementById('gds-ai-fab-style')) {
+      const style = document.createElement('style');
+      style.id = 'gds-ai-fab-style';
+      style.textContent = `
+        .gds-chat-launch.gds-ai-fab-wrapper {
+          position: fixed !important;
+          right: 20px !important;
+          bottom: 20px !important;
+          z-index: 9999 !important;
+          display: inline-flex !important;
+          flex-direction: row !important;
+          align-items: center !important;
+          gap: 10px !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          width: auto !important;
+          height: auto !important;
+          background: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+          cursor: pointer !important;
+          font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        }
+        .gds-ai-bubble-clip {
+          display: inline-block !important;
+          overflow: hidden !important;
+          max-width: 260px !important;
+          border-radius: 999px !important;
+        }
+        .gds-ai-bubble {
+          display: inline-flex !important;
+          align-items: center !important;
+          white-space: nowrap !important;
+          background: #ffffff !important;
+          color: #0f172a !important;
+          font-size: 13.5px !important;
+          font-weight: 600 !important;
+          padding: 9px 15px !important;
+          border-radius: 999px !important;
+          border: 1px solid #cbd5e1 !important;
+          box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12) !important;
+          animation: gdsSlideInOut 6s ease-in-out infinite !important;
+        }
+        .gds-ai-fab-wrapper:hover .gds-ai-bubble {
+          animation-play-state: paused !important;
+          transform: translateX(0) !important;
+          opacity: 1 !important;
+        }
+        .gds-ai-logo-btn {
+          width: 54px !important;
+          height: 54px !important;
+          min-width: 54px !important;
+          min-height: 54px !important;
+          border-radius: 50% !important;
+          background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+          color: #ffffff !important;
+          font-size: 15px !important;
+          font-weight: 800 !important;
+          letter-spacing: 0.8px !important;
+          border: 2px solid #ffffff !important;
+          box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35) !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          flex-shrink: 0 !important;
+          transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+        }
+        .gds-ai-fab-wrapper:hover .gds-ai-logo-btn {
+          transform: scale(1.06) !important;
+          box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45) !important;
+        }
+        @keyframes gdsSlideInOut {
+          0%, 10% { transform: translateX(110%); opacity: 0; }
+          20%, 70% { transform: translateX(0); opacity: 1; }
+          82%, 100% { transform: translateX(110%); opacity: 0; }
+        }
+        @media (max-width: 480px) {
+          .gds-chat-launch.gds-ai-fab-wrapper { right: 12px !important; bottom: 12px !important; gap: 8px !important; }
+          .gds-ai-bubble { font-size: 12.5px !important; padding: 8px 12px !important; }
+          .gds-ai-logo-btn { width: 48px !important; height: 48px !important; min-width: 48px !important; min-height: 48px !important; font-size: 14px !important; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
     expandLink = el('a', 'gds-chat-expand', '↗', actions); expandLink.href = './tro-ly-ai.html'; expandLink.target = '_blank'; expandLink.rel = 'noopener noreferrer'; expandLink.title = 'Mở rộng ra tab mới'; expandLink.setAttribute('aria-label', 'Mở rộng ra tab mới');
     const minimize = el('button', 'gds-chat-close', '—', actions); minimize.type = 'button'; minimize.title = 'Thu nhỏ xuống góc màn hình'; minimize.setAttribute('aria-label', 'Thu nhỏ trò chuyện');
     minimize.addEventListener('click', () => setOpen(false));
@@ -36,30 +121,12 @@
     toggle.type = 'button';
     toggle.setAttribute('aria-controls', 'gds-chat-panel');
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-label', 'Hỏi trợ lý AI: Bạn cần tra cứu thông tin gì?');
+    toggle.setAttribute('aria-label', 'GDS - Bạn cần tra cứu thông tin gì?');
     toggle.innerHTML = `
       <span class="gds-ai-bubble-clip">
         <span class="gds-ai-bubble">Bạn cần tra cứu thông tin gì?</span>
       </span>
-      <span class="gds-ai-robot-btn" aria-hidden="true">
-        <svg class="gds-robot-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <line x1="32" y1="8" x2="32" y2="16" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="32" cy="6" r="3" fill="#FDE047"/>
-          <rect x="16" y="16" width="32" height="22" rx="8" fill="#FFFFFF"/>
-          <circle cx="26" cy="27" r="3.5" fill="#1D4ED8"/>
-          <circle cx="38" cy="27" r="3.5" fill="#1D4ED8"/>
-          <circle cx="27" cy="26" r="1" fill="#FFFFFF"/>
-          <circle cx="39" cy="26" r="1" fill="#FFFFFF"/>
-          <path d="M27 33C29 35 35 35 37 33" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round"/>
-          <rect x="20" y="40" width="24" height="16" rx="6" fill="#E0E7FF"/>
-          <circle cx="32" cy="48" r="3" fill="#2563EB"/>
-          <rect x="46" y="42" width="6" height="10" rx="3" fill="#FFFFFF"/>
-          <g class="gds-robot-arm">
-            <path d="M20 43H6" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
-            <path d="M6 43L2 40M6 43L2 46" stroke="#FDE047" stroke-width="2.5" stroke-linecap="round"/>
-          </g>
-        </svg>
-      </span>
+      <span class="gds-ai-logo-btn" aria-hidden="true">GDS</span>
     `;
     toggle.addEventListener('click', () => setOpen(wrap.hidden));
   }
@@ -287,7 +354,7 @@
     waiting = true; input.disabled = true; submit.disabled = true; cancelBtn.hidden = false;
     const ticket = ++sequence; aborter = new AbortController();
     try {
-      const payload={question:q,domain,history,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
+      const payload = { question: q, domain, history, saveConversation: wantSave, consentGiven: wantSave, consentVersion: 'v1-180d' };
       if (wantSave) { payload.clientToken = clientToken; if (savedConversationId) payload.conversationId = savedConversationId; }
       const r = await fetch(staff ? '/api/admin/assistant/ask' : '/api/assistant/ask', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
