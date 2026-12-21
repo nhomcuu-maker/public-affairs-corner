@@ -164,6 +164,38 @@ let total=0;async function run(name,cb){await cb();console.log('PASS '+(++total)
    assert.deepEqual(await ask([limited('600')]),['PROVIDER_UNAVAILABLE',1]);
    assert.deepEqual(await ask([limited(null)]),['PROVIDER_UNAVAILABLE',1]);
  });
+ await run('AI rejects all sources: show safe guidance, never the unrelated document',async()=>{
+   lookup={...search,results:[doc('published')]};let calls=0;
+   global.fetch=async()=>{calls++;return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({summary:'Kho chưa có tài liệu phù hợp.',citationIds:[]})}}]})};};
+   const a=await svc.ask({question:'Tôi nghỉ việc có trợ cấp không?'},false);
+   assert.equal(a.status,'RETRIEVAL_ONLY');assert.equal(calls,2);assert.deepEqual(a.evidence,[]);assert.deepEqual(a.answer.citationIds,[]);
+   assert(!a.answer.summary.includes('Quyền lợi BHTN'),a.answer.summary);
+ });
+ await run('Per-item citation marks: keep real ones, drop invented ones, list documents',async()=>{
+   lookup={...search,results:[doc('published')]};
+   global.fetch=async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({
+     summary:'Cần đối chiếu điều kiện trước khi nộp [S1].',documents:['Tờ khai đề nghị [S1]'],
+     nextSteps:['Kiểm tra điều kiện [S1]','Bước tự bịa [S9]'],citationIds:[]})}}]})});
+   const a=await svc.ask({question:'Tôi nghỉ việc có trợ cấp không?'},false);
+   assert.equal(a.status,'AI_GENERATED');assert.deepEqual(a.answer.citationIds,['S1']);
+   assert.deepEqual(a.answer.nextSteps,['Kiểm tra điều kiện [S1]','Bước tự bịa']);
+   assert.deepEqual(a.answer.documents,['Tờ khai đề nghị [S1]']);
+ });
+ await run('Fake VNeID app call: anti-scam steps at once, no AI call',async()=>{
+   global.fetch=async()=>{throw Error('must not call AI');};
+   const a=await svc.ask({question:'Có người gọi bảo cài app VNeID giả để cập nhật định danh, tôi phải làm sao?'},false);
+   assert.equal(a.status,'SAFETY_GUIDANCE');assert(a.answer.nextSteps.length>=3);
+   assert.equal(triage.fakeAppScamGuidance('Cách cài VNeID để đăng ký tạm trú trực tuyến'),null);
+   assert.equal(triage.fakeAppScamGuidance('Giá vé xe buýt bao nhiêu?'),null);
+ });
+ await run('Red-light fine: unrelated fee circular is not evidence; topic guidance instead',async()=>{
+   const circular={id:'S1',businessCode:'TT-117',domain:'LEGAL',title:'Thông tư 117/2026/TT-BTC miễn, giảm phí, lệ phí',summary:'Miễn giảm phí lệ phí phát triển công dân số',excerpt:'Mức thu phí, lệ phí và tiền phạt chậm nộp',sourceStatus:'accepted',editorialStatus:'published'};
+   assert.equal(triage.gdsEvidenceFits('Vượt đèn đỏ bị phạt bao nhiêu tiền?',circular),false);
+   assert.equal(triage.evidenceMatchesQuestion('Vượt đèn đỏ bị phạt bao nhiêu tiền?',circular),false);
+   const g=triage.gdsSafeGuidance('Vượt đèn đỏ bị phạt bao nhiêu tiền?');
+   assert(g&&/phạt/.test(g.summary)&&!/\d/.test(g.summary));
+   assert(logic.createSystemPrompt(false).includes('TRẢ LỜI THẲNG'));
+ });
  console.log('STEP 11 PROVIDER MOCK: '+total+'/'+total+' PASS; no external AI costs.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>{
  for(const key of ['AI_PROVIDER','AI_API_KEY','AI_MODEL','AI_ALLOW_STAFF_DRAFTS','AI_BASE_URL']){

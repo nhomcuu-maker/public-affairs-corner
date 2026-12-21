@@ -4,9 +4,9 @@ import { SearchService } from '../search/search.service';
 import { catalogEvidence } from './assistant.catalog';
 import {
   AssistantEvidence, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
-  parseModelAnswer, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
+  modelFoundNoSupport, parseModelAnswer, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
 } from './assistant.logic';
-import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { fakeAppScamGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 import { ConversationStoreService } from './conversation-store.service';
 import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
 
@@ -84,6 +84,13 @@ export class AssistantService {
       modelActive: false, intent: 'SAFETY', urgentSafety: true,
       missingInformation: otpSafety.conditions, evidence: [], links: [], answer: otpSafety,
       disclaimer: 'Hướng dẫn bảo vệ tài khoản ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức đã lừa đảo.',
+    };
+    const fakeApp = fakeAppScamGuidance(safeQuestion);
+    if (fakeApp) return {
+      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+      modelActive: false, intent: 'SAFETY', urgentSafety: true,
+      missingInformation: fakeApp.conditions, evidence: [], links: [], answer: fakeApp,
+      disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
     };
     if (scope !== 'IN_SCOPE') return {
       mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
@@ -206,6 +213,7 @@ if (!parsedBase) {
 
 // Nếu AI thiếu dẫn chứng, thử tạo lại một lần.
 // Không tự động gán S1 cho nội dung chưa được chứng minh.
+let retryRaw: string | null = null;
 if (!parsedBase && evidence.length > 0) {
   const validCitationIds = usedEvidence.map(e => e.id);
 
@@ -221,7 +229,7 @@ if (!parsedBase && evidence.length > 0) {
     'thời hạn hoặc quyền lợi cụ thể thì không được tự suy đoán.\n' +
     'Không tự tạo mã dẫn chứng mới.';
 
-  const retryRaw = await this.generate(
+  retryRaw = await this.generate(
     citationReminder,
     recent,
     usedEvidence,
@@ -260,6 +268,14 @@ if (process.env.AI_DEBUG_FORMAT === '1') {
 
 this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
 }
+      // AI đọc tài liệu và trả lời rằng không tài liệu nào chứng minh được (citationIds rỗng):
+      // không đem các tài liệu đó ra làm câu trả lời dự phòng, vì chúng không liên quan.
+      if (!parsedBase && !staff && (modelFoundNoSupport(retryRaw) || (retryRaw === null && modelFoundNoSupport(raw)))) {
+        const guided = gdsSafeGuidance(contextualQuestion) || retrievalFallback(contextualQuestion, [], staff);
+        return { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
+          answer: { ...guided, citationIds: [] },
+          notice: 'Kho dữ liệu chưa có tài liệu đã kiểm duyệt trả lời đúng câu hỏi này; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
+      }
       // Nếu AI vẫn không tạo được câu trả lời có dẫn chứng hợp lệ,
       // chỉ hiển thị tài liệu tham khảo, không tự suy đoán.
       if (!parsedBase && evidence.length) {

@@ -34,7 +34,7 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 - **Backend:** NestJS 11, TypeScript, trong `src/`. Một máy chủ phục vụ cả `public/` và `/api`.
 - **Giao diện:** HTML/CSS/JavaScript thuần trong `public/`, không dùng framework.
 - **CSDL chạy được trên hai hệ:** SQL Server (`sql/`, máy cá nhân) và PostgreSQL/Supabase (`db/postgres/`, web thật). Đổi bảng hay thủ tục ở một bên thì **phải đổi cả bên kia**.
-- **Trợ lý:** `src/assistant`. Tìm tài liệu bằng từ khóa trong CSDL (`src/search`), kết hợp bộ phân loại ý định. Nối được mô hình qua Ollama hoặc API tương thích OpenAI, nhưng **web thật chưa cấu hình mô hình AI nào**.
+- **Trợ lý:** `src/assistant`. Tìm tài liệu bằng từ khóa trong CSDL (`src/search`), kết hợp bộ phân loại ý định. Nối được mô hình qua Ollama hoặc API tương thích OpenAI. **Web thật dùng Groq `qwen/qwen3.8-27b` từ 21/12** (4 biến `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` trên Render).
 - **RAG bằng Python** (BM25, Chroma, kết hợp) nằm riêng ở `tools/law_rag`, **chưa nối vào web**. Không mô tả trong báo cáo là web đã dùng phần này.
   - Mô hình nhúng mặc định là MiniLM. Ngày 20/12 đã thêm lựa chọn `--embedding nemotron` (NVIDIA Nemotron-3.5-Embed-1B, mô hình mở, chạy trên máy, không qua NVIDIA NIM), khai báo ở `embedding_models.py`. Đã có mã, đã kiểm thử, đã tải mô hình (3,1 GB) về máy PO; chạy bằng `float32` vì `bfloat16` chậm hơn khoảng 6 lần trên CPU máy này (khoảng 3 giây so với 20 giây mỗi đoạn). Đã lập chỉ mục riêng đủ 389 đoạn trên máy PO (khoảng 20 phút).
   - Đo ngày 21/12 trên 12 câu dev (Hit@5): chỉ BM25 11/12; chỉ vector: MiniLM 7/12, Nemotron 12/12; kết hợp: MiniLM 8–9/12, Nemotron 11–12/12. Nemotron mất khoảng 0,4 giây mỗi câu sau khi nạp, cần khoảng 6 GB RAM. Đây là thử nhanh trên bộ quá nhỏ và nhiều câu có sẵn số hiệu văn bản: không dùng làm kết quả thực nghiệm.
@@ -79,12 +79,11 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 |---|---|---|
 | Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
 | Sửa phần mềm cho khớp quy trình 5 bước đã chốt, gồm nút duyệt và phân quyền ([mục 6](#6-trang-quản-trị-việc-đang-bàn)) | Claude | Chờ PO cho phép sửa mã; cần xong trước 26/12 |
-| Cập nhật thư viện npm theo `npm audit` | Claude | 21/12 |
-| Phiếu khảo sát 1 | Nhóm | 22/12 |
+| Cập nhật thư viện npm theo `npm audit` (14 lỗ hổng: 7 cao, 7 trung bình). Chỉ chạy `npm audit fix`; để sau 05/01 phần cần nâng bản lớn `mssql`, `@nestjs/cli` | PO chạy theo hướng dẫn, hoặc Claude khi được phép | 21/12 |
+| Phiếu khảo sát 1: nội dung và mã tự tạo Google Form có ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md` (21/12 thêm lựa chọn giao thông, ứng dụng giả); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
 | Ô nhập giấy tờ, lệ phí, nơi nộp cho thủ tục | Claude | 23/12 |
 | Thay tài liệu mẫu bằng văn bản thật, người thật duyệt; tra lại ngày hiệu lực | Nhóm | 26/12 |
 | Điền đủ 10 thủ tục phổ biến | Nhóm | 26/12 |
-| Nối Groq: điền khóa vào `.env` rồi Render, thử 10 câu. Đã thử trên máy, chưa lên Render | PO + Claude | 27/12 |
 | Sửa báo cáo cho khớp mã nguồn; thêm hình, tài liệu tham khảo | PO + Claude | 28/12 |
 | Nút "Tôi vừa bị lừa" ở trang chủ | Claude | 28/12 |
 | Kiểm thử trình duyệt TC01–TC36, đo tốc độ thật | Nhóm + Claude | 28/12 |
@@ -105,14 +104,28 @@ Cả 10 câu đều `RETRIEVAL_ONLY` (không có AI), mỗi câu mất 5–10 gi
 5. Kho chưa có bài trả lời được câu về nợ lương, mức phạt vượt đèn đỏ, ly hôn thuận tình.
 6. `gold_answer` của 50 câu đánh giá chỉ có 5 câu mẫu chung, link chỉ là trang chủ: chưa phải đáp án chuẩn.
 
-**Đã sửa trên máy 20/12, chưa commit, chưa đưa lên web:** `selectModelEvidence` trong `assistant.logic.ts` chỉ gửi cho AI tối đa 3 tài liệu có tên sát câu hỏi nhất, mỗi tài liệu một nguồn, luôn giữ kết quả tìm kiếm đứng đầu; AI trích nguồn không được gửi thì câu trả lời bị loại; không gửi mã nội bộ `GDS-...` cho AI; hết hạn mức phút thì chờ tối đa 20 giây rồi gọi lại một lần. Câu trả lời tra cứu (khi không có AI) vẫn theo thứ tự cũ, nên điểm 2 chỉ được khắc phục ở phần AI.
+**Đã commit, đã lên web thật (21/12):** `selectModelEvidence` trong `assistant.logic.ts` chỉ gửi cho AI tối đa 3 tài liệu có tên sát câu hỏi nhất, mỗi tài liệu một nguồn, luôn giữ kết quả tìm kiếm đứng đầu; AI trích nguồn không được gửi thì câu trả lời bị loại; không gửi mã nội bộ `GDS-...` cho AI; hết hạn mức phút thì chờ tối đa 20 giây rồi gọi lại một lần. Câu trả lời tra cứu (khi không có AI) vẫn theo thứ tự cũ, nên điểm 2 chỉ được khắc phục ở phần AI.
 
 **Thử Groq thật trên máy tối 20/12** (10 câu, mỗi mô hình 2 lượt, chỉ đọc CSDL; đây là thử nhanh, không phải kết quả thực nghiệm). 3 câu không gọi AI vì kho thiếu bài (điểm 5). Với 7 câu còn lại:
 - `qwen/qwen3.8-27b`: bám nguồn, thiếu thông tin thì nói thiếu; khoảng 2.200 token mỗi câu. Lỗi nhỏ: nhắc tên cơ quan lao động cũ.
 - `openai/gpt-oss-120b`: tự thêm giấy tờ không có trong nguồn (kể cả sổ hộ khẩu) mà vẫn kèm trích dẫn; bộ kiểm tra con số không bắt được.
 - Đo thêm Qwen: gói miễn phí chỉ cho **1.000 token viết ra mỗi phút** (trang hạn mức không ghi), tức khoảng 2–3 câu mỗi phút cho toàn web. Hỏi dồn 14 lượt: 11 lượt có AI, 3 lượt hiện kết quả tra cứu, có lượt chờ hơn 20 giây.
 - Qwen vẫn có lúc thêm ý ngoài nguồn: 3 lượt hỏi trợ cấp thất nghiệp có thêm phần "trừ trường hợp..." mà tài liệu trong kho không có. Chưa có bước chặn loại lỗi này (điểm 4).
-- PO đã chốt Qwen tối 20/12; `.env` trên máy đã đổi. Chưa điền cấu hình lên Render. Không dùng NVIDIA NIM: gói miễn phí không cho phục vụ người dùng thật và được dùng câu hỏi để cải thiện AI.
+- PO đã chốt Qwen tối 20/12; `.env` trên máy đã đổi, Render đã cấu hình sáng 21/12. Không dùng NVIDIA NIM: gói miễn phí không cho phục vụ người dùng thật và được dùng câu hỏi để cải thiện AI.
+
+### Thử 10 câu trên web thật có AI, sáng 21/12 (chưa sửa)
+
+Mỗi câu 6–12 giây, gửi cách nhau 25 giây, không lưu hội thoại. 5 câu AI trả lời có trích dẫn (thường trú, khai sinh, điều kiện và hồ sơ trợ cấp thất nghiệp, lương tối thiểu); câu lộ OTP vào luồng sơ cứu; 4 câu không có AI vì kho thiếu bài hoặc AI không trích dẫn hợp lệ. Chưa đối chiếu từng ý với văn bản gốc. Lỗi thấy được:
+1. Hỏi mức phạt vượt đèn đỏ: AI bị loại, phần dự phòng in nguyên đầu văn bản Thông tư 117/2026/TT-BTC (miễn giảm phí, không liên quan) làm câu trả lời.
+2. Hỏi VNeID giả: chỉ trả "chưa đủ căn cứ", không có lời khuyên chống lừa đảo nào, dù đây là lĩnh vực SCAM.
+3. Trợ cấp thất nghiệp: vẫn thêm phần "trừ trường hợp..." ngoài nguồn (điểm 4 ở trên).
+4. Lương tối thiểu: AI nói đúng là chưa có con số, nhưng khuyên hỏi "Bộ/Phòng Lao động - Thương binh và Xã hội", tên cơ quan cũ.
+
+**Đã có mã và kiểm thử ngày 21/12, chưa commit, chưa lên web thật** (`test-assistant-ai-mock.cjs` 17/17, cả 3 lệnh kiểm tra đạt):
+- Lỗi 1: thêm chủ đề giao thông vào bộ lọc tài liệu; khi AI trả JSON không trích nguồn nào (sau một lần hỏi lại) thì hiện hướng dẫn an toàn, không đem tài liệu sai chủ đề ra làm câu trả lời. Có hướng dẫn soạn sẵn cho câu hỏi mức phạt giao thông.
+- Lỗi 2: `fakeAppScamGuidance` trả hướng dẫn chống lừa cài ứng dụng giả ngay, không gọi AI.
+- Trả lời thẳng: lời nhắc AI yêu cầu câu đầu trả lời đúng điều được hỏi, hỏi quy trình thì liệt kê từng bước, hỏi giấy tờ thì điền trường mới `documents`; mỗi ý kết thúc bằng `[S1]`, mã bịa bị bỏ. `gds-chat.js` hiện mục "Giấy tờ cần chuẩn bị", bước đánh số (tối đa 8) và liên kết `[1]` tới nguồn. Lỗi 3, 4 mới chỉ thêm quy tắc vào lời nhắc, chưa có bước kiểm tra.
+- Phương án phát triển AI từ nguồn chính thống: [docs/DU_LIEU_VA_DONG_BO.md, Phần 7](docs/DU_LIEU_VA_DONG_BO.md#phần-7-phương-án-phát-triển-ai-từ-nguồn-chính-thống-21122026).
 
 ### Số liệu chưa được dùng làm kết quả
 
