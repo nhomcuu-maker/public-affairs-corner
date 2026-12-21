@@ -196,6 +196,22 @@ let total=0;async function run(name,cb){await cb();console.log('PASS '+(++total)
    assert(g&&/phạt/.test(g.summary)&&!/\d/.test(g.summary));
    assert(logic.createSystemPrompt(false).includes('TRẢ LỜI THẲNG'));
  });
+ await run('Outdated agency names are replaced; divorce guidance is consistent',async()=>{
+   const r=logic.replaceOutdatedAgencies;
+   assert.equal(r('Tra cứu trên Cổng Chính phủ hoặc Bộ Lao động - Thương binh và Xã hội.'),'Tra cứu trên Cổng Chính phủ hoặc Bộ Nội vụ.');
+   assert.equal(r('Liên hệ Phòng Lao động – Thương binh và Xã hội tại địa phương'),'Liên hệ Ủy ban nhân dân cấp xã tại địa phương');
+   assert.equal(r('Hỏi Sở LĐTBXH'),'Hỏi Sở Nội vụ');
+   assert(!/Thương binh/i.test(r('Hỏi Bộ/Phòng Lao động - Thương binh và Xã hội')));
+   assert.equal(r('Trung tâm Dịch vụ việc làm tiếp nhận hồ sơ'),'Trung tâm Dịch vụ việc làm tiếp nhận hồ sơ');
+   lookup={...search,results:[doc('published')]};
+   global.fetch=async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({
+     summary:'Mức lương do Chính phủ quy định [S1].',nextSteps:['Hỏi Phòng Lao động - Thương binh và Xã hội [S1]'],citationIds:['S1']})}}]})});
+   const a=await svc.ask({question:'Tôi nghỉ việc có trợ cấp không?'},false);
+   assert.equal(a.status,'AI_GENERATED');assert(!JSON.stringify(a.answer).includes('Thương binh'),JSON.stringify(a.answer));
+   const g=triage.gdsSafeGuidance('Thủ tục ly hôn thuận tình như thế nào?');
+   assert(g&&/Tòa án/.test(g.summary));
+   assert(!g.warnings.some(w=>/không tự khẳng định/.test(w)),'warning contradicts listed steps');
+ });
  console.log('STEP 11 PROVIDER MOCK: '+total+'/'+total+' PASS; no external AI costs.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>{
  for(const key of ['AI_PROVIDER','AI_API_KEY','AI_MODEL','AI_ALLOW_STAFF_DRAFTS','AI_BASE_URL']){

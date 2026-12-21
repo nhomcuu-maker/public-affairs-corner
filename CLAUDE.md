@@ -131,7 +131,19 @@ Mỗi câu 6–12 giây, gửi cách nhau 25 giây, không lưu hội thoại. 5
 
 Cùng 10 câu, cách nhau 25 giây, không lưu hội thoại. 5 câu có AI và trích dẫn (6–11 giây); VNeID giả và lộ OTP trả hướng dẫn an toàn ngay (dưới 0,4 giây); nợ lương, vượt đèn đỏ, ly hôn thuận tình trả hướng dẫn soạn sẵn vì kho thiếu bài. Đã xem giao diện bằng trình duyệt: có mục "Giấy tờ cần chuẩn bị", bước đánh số, số `[1]` bấm được.
 - Đã khắc phục: đèn đỏ không còn in Thông tư 117; VNeID giả có 4 bước chống lừa; trợ cấp thất nghiệp lần này không thêm "trừ trường hợp…". Câu thường trú có mẫu CT01, 07 ngày: khớp bảng `procedure_step` trong CSDL, không bịa.
-- Còn lỗi: lương tối thiểu vẫn khuyên hỏi "Bộ/Phòng Lao động - Thương binh và Xã hội" (lời nhắc không đủ, cần bước lọc tự động). Hướng dẫn soạn sẵn cho ly hôn tự liệt kê giấy tờ, phiên hòa giải trong khi cảnh báo ngay dưới ghi "không tự khẳng định danh mục giấy tờ" (`assistant.triage.ts`). Liên kết nguồn của nhiều thủ tục chỉ là trang chủ dichvucong.gov.vn (lỗi dữ liệu, nhóm sửa khi thay tài liệu thật). Câu khai sinh: kho chưa ghi danh sách giấy tờ.
+- **Đã sửa mã ngày 21/12 (chưa lên web thật):** `replaceOutdatedAgencies` trong `assistant.logic.ts` tự thay "Bộ/Sở/Phòng Lao động - Thương binh và Xã hội" bằng Bộ Nội vụ, Sở Nội vụ, UBND cấp xã trước khi hiện câu trả lời AI. Hướng dẫn soạn sẵn cho ly hôn thuận tình và cảnh báo chung của `gdsSafeGuidance` không còn tự mâu thuẫn. `test-assistant-ai-mock.cjs` 18/18.
+- Lỗi ghi nhận trước khi sửa: lương tối thiểu vẫn khuyên hỏi "Bộ/Phòng Lao động - Thương binh và Xã hội" (lời nhắc không đủ, cần bước lọc tự động). Hướng dẫn soạn sẵn cho ly hôn tự liệt kê giấy tờ, phiên hòa giải trong khi cảnh báo ngay dưới ghi "không tự khẳng định danh mục giấy tờ" (`assistant.triage.ts`). Liên kết nguồn của nhiều thủ tục chỉ là trang chủ dichvucong.gov.vn (lỗi dữ liệu, nhóm sửa khi thay tài liệu thật). Câu khai sinh: kho chưa ghi danh sách giấy tờ.
+
+### Rà link trích dẫn của 105 tài liệu công bố, 21/12 (đã có tệp sửa, CHƯA chạy trên CSDL thật)
+
+Mở từng link bằng trình duyệt. 54 văn bản trên Công báo và Bộ luật Lao động trên chinhphu.vn: đúng. Sai:
+- 9 thủ tục thêm ở `db/postgres/15_...sql` (lương hưu, kết hôn có yếu tố nước ngoài, người cao tuổi...) mang **tên và link một bài cảnh báo lừa đảo** vì gắn vào "nguồn đầu tiên trong bảng".
+- Trang chi tiết đọc link từ `source.canonical_url`, còn tệp 15 chỉ sửa `source_snapshot.captured_url`, nên vẫn hiện link cũ đã chết. Trợ lý AI đọc `captured_url` nên lệch với trang chi tiết.
+- 19 tài liệu trỏ trang chủ dichvucong.gov.vn; 1 trỏ trang chủ Công báo; 2 bài lừa đảo trỏ trang 404; trợ cấp thất nghiệp trỏ nhầm "Chi trả trợ cấp thất nghiệp", khiếu nại cấp xã trỏ nhầm khiếu nại cấp Bộ Quốc phòng, sổ đỏ dự án bất động sản trỏ nhầm thủ tục cấp lần đầu cho tổ chức; thẻ BHYT (VssID) trỏ bài cảnh báo giả mạo BHXH.
+
+Đã làm (chưa lên web thật): `db/postgres/16_sua_link_nguon_21122026.sql` gắn 47 tài liệu vào nguồn đúng (thêm bản lưu và xác minh mới, giữ bản lưu cũ, chạy lại không sinh thêm dữ liệu); `content.service.ts`, `procedures.service.ts` đọc `COALESCE(captured_url, canonical_url)` giống trợ lý; `kiem-thu-postgres.mjs` chạy thêm tệp 15, 16 và kiểm 4 điều. Chỉ có bản PostgreSQL vì các tài liệu này chỉ có ở web thật (giống tệp 12, 15). **PO cần sao lưu rồi chạy tệp 16 trong Supabase SQL Editor.**
+
+Còn lại cho nhóm: chưa có trang riêng trên Cổng cho khiếu nại lần đầu cấp xã, lương hưu BHXH tự nguyện, sổ đỏ dự án bất động sản (chỉ có bản từng tỉnh), nên tạm trỏ trang tra cứu thủ tục. Thẻ BHYT (VssID) tạm trỏ "Thủ tục cấp thẻ BHYT" của BHXH. Bài lừa đảo trúng thưởng, shipper, lừa tình cảm chưa có bài Bộ Công an sát chủ đề (đang dùng bài "25 kịch bản").
 
 ### Số liệu chưa được dùng làm kết quả
 

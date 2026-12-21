@@ -114,7 +114,7 @@ export class ContentService {
     const sources = await this.db.request()
       .input('versionId', sql.BigInt, record.versionId)
       .query(`
-        SELECT DISTINCT s.title, s.canonical_url AS url
+        SELECT DISTINCT s.title, COALESCE(ss.captured_url, s.canonical_url) AS url
         FROM ${d.tbl('knowledge_version_source')} AS kvs
         JOIN ${d.tbl('source_snapshot')} AS ss ON ss.id = kvs.snapshot_id
         JOIN ${d.tbl('source')} AS s ON s.id = ss.source_id

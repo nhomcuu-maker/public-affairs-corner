@@ -66,6 +66,26 @@ function keepValidMarks(text: string, ids: Set<string>, used: Set<string>): stri
     return ok.length ? ' [' + ok.join(', ') + ']' : '';
   }).trim();
 }
+/**
+ * Tên cơ quan đã đổi từ 2025: Bộ Lao động - Thương binh và Xã hội hợp nhất vào Bộ Nội vụ (01/3/2025),
+ * Sở LĐTBXH vào Sở Nội vụ, cấp huyện bỏ từ 01/7/2025 nên Phòng LĐTBXH không còn.
+ * AI vẫn hay nhắc tên cũ dù lời nhắc đã dặn, nên thay tự động trước khi hiện cho người dân.
+ */
+const LDTBXH = String.raw`(?:Lao\s*động\s*[-–—]\s*Thương\s*binh\s*(?:và|&)\s*Xã\s*hội|LĐ[-–]?TB[-–]?XH|LĐTBXH)`;
+const OUTDATED_AGENCIES: Array<[RegExp, string]> = [
+  [new RegExp(String.raw`(?:Bộ|Sở|Phòng)(?:\s*/\s*(?:Bộ|Sở|Phòng))+\s*${LDTBXH}`, 'giu'), 'cơ quan quản lý lao động (Sở Nội vụ hoặc Ủy ban nhân dân cấp xã)'],
+  [new RegExp(String.raw`Bộ\s*${LDTBXH}`, 'giu'), 'Bộ Nội vụ'],
+  [new RegExp(String.raw`Sở\s*${LDTBXH}`, 'giu'), 'Sở Nội vụ'],
+  [new RegExp(String.raw`Phòng\s*${LDTBXH}`, 'giu'), 'Ủy ban nhân dân cấp xã'],
+  [new RegExp(String.raw`(?:cơ\s*quan|ngành)\s*${LDTBXH}`, 'giu'), 'cơ quan quản lý lao động'],
+];
+export function replaceOutdatedAgencies(text: string): string {
+  let out = text;
+  for (const [re, name] of OUTDATED_AGENCIES) out = out.replace(re, name);
+  return out.replace(/(Bộ Nội vụ)(?:\s*(?:hoặc|,|và)\s*Bộ Nội vụ)+/g, '$1')
+    .replace(/(Sở Nội vụ)(?:\s*(?:hoặc|,|và)\s*Sở Nội vụ)+/g, '$1');
+}
+
 /** AI trả JSON hợp lệ nhưng không trích nguồn nào: tức là AI đánh giá các tài liệu được gửi không trả lời được câu hỏi. */
 export function modelFoundNoSupport(raw: string | null | undefined): boolean {
   if (typeof raw !== 'string') return false;
@@ -241,8 +261,8 @@ export function parseModelAnswer(raw: string, evidence: AssistantEvidence[], sta
   const ids = new Set(evidence.map(e => e.id));
   const used = new Set<string>((Array.isArray(obj.citationIds) ? obj.citationIds : [])
     .filter((id): id is string => typeof id === 'string' && ids.has(id)));
-  const clean = (items: string[]) => items.map(x => keepValidMarks(x, ids, used)).filter(Boolean);
-  const summary = keepValidMarks(trim(obj.summary, 900), ids, used);
+  const clean = (items: string[]) => items.map(x => replaceOutdatedAgencies(keepValidMarks(x, ids, used))).filter(Boolean);
+  const summary = replaceOutdatedAgencies(keepValidMarks(trim(obj.summary, 900), ids, used));
   const nextSteps = clean(list(obj.nextSteps, 8));
   const documents = clean(list(obj.documents, 10));
   const warnings = clean(list(obj.warnings));
@@ -272,7 +292,7 @@ export function createSystemPrompt(staff: boolean): string {
   - Hỏi quy trình, thủ tục, các bước, cách làm, làm sao: summary nói ngắn gồm mấy bước và nộp ở đâu/bằng cách nào; nextSteps liệt kê TỪNG BƯỚC theo đúng thứ tự trong nguồn, mỗi bước một mục, bắt đầu bằng động từ, ghi rõ nơi nộp, cách nộp, thời hạn nếu nguồn có.
   - Hỏi giấy tờ, hồ sơ, cần chuẩn bị gì: documents liệt kê TỪNG giấy tờ một mục, đúng tên như trong nguồn; không thêm giấy tờ nguồn không ghi.
   - Mỗi mục trong documents, nextSteps, warnings và mỗi câu có số liệu trong summary phải kết thúc bằng mã nguồn chứng minh nó trong ngoặc vuông, ví dụ "Nộp tờ khai CT01 tại Công an cấp xã [S1]". Câu nào không có nguồn chứng minh thì bỏ, không gắn mã.
-  - Không thêm ngoại lệ, trường hợp đặc biệt hay chế tài mà nguồn không ghi (ví dụ tự thêm "trừ trường hợp..."). Chỉ nêu tên cơ quan có trong nguồn; nếu nguồn không ghi cơ quan, dùng cách gọi chung như "cơ quan có thẩm quyền tại địa phương".
+  - Không thêm ngoại lệ, trường hợp đặc biệt hay chế tài mà nguồn không ghi (ví dụ tự thêm "trừ trường hợp..."). Chỉ nêu tên cơ quan có trong nguồn; nếu nguồn không ghi cơ quan, dùng cách gọi chung như "cơ quan có thẩm quyền tại địa phương". Không dùng tên Bộ/Sở/Phòng Lao động - Thương binh và Xã hội: từ năm 2025 việc quản lý lao động, tiền lương thuộc Bộ Nội vụ và Sở Nội vụ, cấp huyện không còn.
 
   Quy tắc điền nội dung:
   - summary: Trả lời trực tiếp câu hỏi của người dân bằng tiếng Việt tự nhiên, rõ ràng, đúng trọng tâm.

@@ -460,7 +460,7 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   const q = fold(question);
   const answer = (summary: string, nextSteps: string[], conditions: string[] = []): AssistantAnswer => ({
     summary, nextSteps, conditions,
-    warnings: ['Chưa có nguồn đã kiểm chứng cho trường hợp này; không tự khẳng định điều kiện, danh mục giấy tờ, mức phí hoặc thời hạn.'],
+    warnings: ['Đây là hướng dẫn chung, chưa dựa trên văn bản đã kiểm duyệt trong kho. Điều kiện, giấy tờ, mức phí và thời hạn chính xác cần hỏi lại cơ quan tiếp nhận hồ sơ.'],
     citationIds: [],
   });
   const fakeApp = fakeAppScamGuidance(question);
@@ -529,11 +529,11 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
     ['Có tranh chấp về quyền nuôi con, cấp dưỡng, tài sản chung hoặc yếu tố nước ngoài hay không?']);
 
   if (isMutualDivorce) return answer(
-    'Thuận tình ly hôn là trường hợp cả hai vợ chồng cùng tự nguyện yêu cầu Tòa án công nhận việc ly hôn và đã thỏa thuận được về con chung, tài sản chung. Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
+    'Thuận tình ly hôn là khi cả hai vợ chồng cùng tự nguyện yêu cầu Tòa án công nhận việc ly hôn và đã thỏa thuận được về con chung, tài sản chung. Hai bên cùng nộp đơn tại Tòa án nhân dân có thẩm quyền. Kho dữ liệu chưa có bài hướng dẫn đã kiểm duyệt cho thủ tục này, nên dưới đây chỉ là các bước chung.',
     [
-      'Chuẩn bị đơn yêu cầu công nhận thuận tình ly hôn có chữ ký của cả hai vợ chồng và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh con chung, thỏa thuận về con và tài sản nếu có).',
-      'Nộp đơn tại Tòa án nhân dân có thẩm quyền nơi một trong hai bên cư trú hoặc làm việc.',
-      'Tham gia phiên hòa giải và thực hiện lệ phí giải quyết việc dân sự theo thông báo của Tòa án.',
+      'Hỏi Tòa án nhân dân nơi một trong hai bên cư trú hoặc làm việc về mẫu đơn và danh sách giấy tờ đang áp dụng.',
+      'Chuẩn bị đơn có chữ ký của cả hai vợ chồng cùng các giấy tờ Tòa án yêu cầu; thường có giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh của con chung và bản thỏa thuận về con, tài sản (nếu có).',
+      'Nộp đơn, nộp tạm ứng án phí theo thông báo của Tòa án, rồi đến Tòa án theo giấy triệu tập.',
     ]);
 
   if (asksChildCustody) return answer(

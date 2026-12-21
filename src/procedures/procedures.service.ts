@@ -78,7 +78,7 @@ export class ProceduresService {
           WHERE kb.knowledge_version_id = @versionId ORDER BY ld.issued_on, ld.id;
         `),
         this.database.request().input('versionId', sql.BigInt, versionId).query(`
-          SELECT s.title AS "sourceTitle", s.canonical_url AS "sourceUrl",
+          SELECT s.title AS "sourceTitle", COALESCE(ss.captured_url, s.canonical_url) AS "sourceUrl",
                  k.evidence_role AS "evidenceRole", k.locator,
                  fa.storage_key AS "storageKey"
           FROM knowledge_version_source AS k
