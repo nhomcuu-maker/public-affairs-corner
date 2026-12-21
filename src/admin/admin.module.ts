@@ -11,10 +11,11 @@ import { OfficialFeedService } from './official-feed.service';
 import { AdminManagementController } from './admin-management.controller';
 import { AdminManagementService } from './admin-management.service';
 import { AdminDiagnosticsService } from './admin-diagnostics.service';
+import { ValidityRefreshService } from './validity-refresh.service';
 
 @Module({
   imports: [AuthModule],
   controllers: [AdminController, OfficialFeedController, AdminManagementController],
-  providers: [AdminGuard, AdminService, WorkflowService, OfficialFeedService, EvidenceIntakeService, AutoCheckService, AdminManagementService, AdminDiagnosticsService],
+  providers: [AdminGuard, AdminService, WorkflowService, OfficialFeedService, EvidenceIntakeService, AutoCheckService, AdminManagementService, AdminDiagnosticsService, ValidityRefreshService],
 })
 export class AdminModule {}

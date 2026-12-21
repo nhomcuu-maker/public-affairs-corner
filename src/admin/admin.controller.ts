@@ -109,6 +109,13 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.saveDraft(id,await this.auth.profile(getToken(req)), body ?? {});
   }
+  // Giao diện sửa tài liệu gọi POST .../save-draft; giữ cả PUT .../draft cho công cụ cũ.
+  @Post('content/:versionId/save-draft')
+  async saveDraftPost(@Param('versionId') id: string, @Body() body: Record<string,unknown>,
+                      @Req() req:Request, @Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.saveDraft(id,await this.auth.profile(getToken(req)), body ?? {});
+  }
   @Post('content/:versionId/submit')
   async submit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {
@@ -151,19 +158,19 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.undoWithdraw(id, await this.auth.profile(getToken(req)), body ?? {});
   }
+  // Bước 2-3: kiểm tra tự động trên dữ liệu đã lưu trong CSDL (không tin dữ liệu trình duyệt gửi lên) rồi phân loại rủi ro.
   @Post('content/:versionId/auto-check')
-  async saveAutoCheck(@Param('versionId') id: string, @Body() body: Record<string, unknown>,
+  async saveAutoCheck(@Param('versionId') id: string,
                       @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     checkSameOrigin(req); noCache(res);
     const actor = await this.auth.profile(getToken(req));
-    const report = await this.autoCheck.evaluate(body ?? {});
-    const risk = this.autoCheck.classifyRisk(body ?? {});
-    const saved = await this.workflow.saveRiskAssessment(id, actor, {
-      riskLevel: risk.riskLevel,
-      reviewTrack: risk.reviewTrack,
-      summaryNote: `Kiểm tra tự động: ${report.passed ? 'Đạt' : 'Cần rà soát'} · Rủi ro=${risk.riskLevel} · Luồng=${risk.reviewTrack}`,
-    });
-    return { report, risk, saved };
+    return this.workflow.runAutoCheck(id, actor, (input) => this.autoCheck.classifyRisk(input));
+  }
+  @Post('content/:versionId/evidence-verify-link')
+  async evidenceVerifyLink(@Param('versionId') id: string, @Body() body: Record<string,unknown>,
+                           @Req() req: Request, @Res({passthrough:true}) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.evidence.verifyLink(id, await this.auth.profile(getToken(req)), body ?? {});
   }
   @Post('content/:versionId/new-version')
   async createNewVersion(@Param('versionId') id:string,

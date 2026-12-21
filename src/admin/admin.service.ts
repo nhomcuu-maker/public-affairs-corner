@@ -255,6 +255,9 @@ export class AdminService {
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
           cat.category_id AS "categoryId", cat.category_code AS "categoryCode", cat.category_name AS "categoryName",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
+          kv.content_checked_by AS "contentCheckedBy",
+          (SELECT ${d.top1Head} sc.scope_kind FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeKind",
+          (SELECT ${d.top1Head} sc.admin_unit_id FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeAdminUnitId",
           (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
             ORDER BY me.occurred_at DESC, me.id DESC ${d.limit1Tail}) AS "submittedBy",
@@ -345,7 +348,7 @@ export class AdminService {
           FROM procedure_fee WHERE version_id=@id ORDER BY fee_kind;
         `),
         this.db.request().input('id', sql.BigInt, versionId).query(`
-          SELECT o.name AS "organizationName", po.office_role AS "officeRole",
+          SELECT po.organization_id AS "organizationId", o.name AS "organizationName", po.office_role AS "officeRole",
                  po.submission_channel AS "submissionChannel", po.instructions
           FROM procedure_office po
           JOIN organization o ON o.id=po.organization_id

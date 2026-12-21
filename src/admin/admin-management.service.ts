@@ -60,45 +60,108 @@ export class AdminManagementService {
     const effectiveFrom = body.effectiveFrom ? String(body.effectiveFrom).trim() : null;
     const effectiveTo = body.effectiveTo ? String(body.effectiveTo).trim() : null;
     for (const dt of [effectiveFrom, effectiveTo]) {
-      if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
-        throw new BadRequestException('Ngày hiệu lực phải theo định dạng YYYY-MM-DD');
+      if (dt && (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || new Date(dt + 'T00:00:00Z').toISOString().slice(0, 10) !== dt)) {
+        throw new BadRequestException('Ngày hiệu lực phải theo định dạng YYYY-MM-DD hợp lệ');
       }
+    }
+    if (effectiveFrom && effectiveTo && effectiveTo <= effectiveFrom) {
+      throw new BadRequestException('Ngày hết hiệu lực phải sau ngày hiệu lực');
+    }
+    if (note.length < 10) {
+      throw new BadRequestException('Ghi chú rà soát: cần ít nhất 10 ký tự (đã đối chiếu văn bản nào, kết luận ra sao)');
     }
 
     const d = this.db.dialect;
-    return this.db.transaction(async (req) => {
-      const verRes = await req().input('id', sql.BigInt, versionId).query(`
-        SELECT ${d.top1Head} id, editorial_status AS status FROM ${d.tbl('knowledge_version')} WHERE id=@id ${d.limit1Tail};
-      `);
-      if (!verRes.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
-      const status = String(verRes.recordset[0].status ?? 'published');
+    const today = new Date().toISOString().slice(0, 10);
+    const verRes = await this.db.request().input('id', sql.BigInt, versionId).query(`
+      SELECT ${d.top1Head} id, editorial_status AS status, withdrawn_at AS "withdrawnAt"
+      FROM ${d.tbl('knowledge_version')} WHERE id=@id ${d.limit1Tail};
+    `);
+    if (!verRes.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+    const status = String(verRes.recordset[0].status);
+    const fullNote = `[Rà soát hiệu lực: ${conclusion}] ${note}`.trim().slice(0, 1000);
 
-      if (effectiveFrom || effectiveTo) {
-        await req()
-          .input('id', sql.BigInt, versionId)
-          .input('effFrom', sql.Date, effectiveFrom)
-          .input('effTo', sql.Date, effectiveTo)
+    // Bản nháp: chưa công bố nên sửa thẳng ngày của phiên bản.
+    if (status === 'draft' || status === 'rejected') {
+      await this.db.transaction(async (req) => {
+        if (effectiveFrom || effectiveTo) {
+          await req().input('id', sql.BigInt, versionId)
+            .input('effFrom', sql.Date, effectiveFrom).input('effTo', sql.Date, effectiveTo)
+            .query(`
+              UPDATE ${d.tbl('knowledge_version')}
+              SET effective_from = COALESCE(@effFrom, effective_from), effective_to = COALESCE(@effTo, effective_to)
+              WHERE id=@id;
+            `);
+        }
+        await req().input('ver', sql.BigInt, versionId).input('actor', sql.BigInt, actor.id)
+          .input('st', sql.NVarChar(20), status).input('note', sql.NVarChar(1000), fullNote)
           .query(`
-            UPDATE ${d.tbl('knowledge_version')}
+            INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+            VALUES (@ver, @actor, 'content_check', @st, @st, @note, ${d.now});
+          `);
+      });
+      return { ok: true, versionId, conclusion, reviewedBy: actor.displayName, reviewedAt: new Date().toISOString() };
+    }
+    if (status !== 'published') {
+      throw new ConflictException('Tài liệu đang trong quy trình duyệt; chờ công bố xong rồi mới lập phiếu rà soát');
+    }
+    if (verRes.recordset[0].withdrawnAt) {
+      throw new ConflictException('Tài liệu đã gỡ công bố; không cần rà soát hiệu lực');
+    }
+
+    // Bản đã công bố: nội dung bị khóa (trigger 53005). Ngày hiệu lực là thuộc tính của VĂN BẢN CĂN CỨ,
+    // nên ghi vào văn bản căn cứ rồi để CSDL tự tính lại hiệu lực, gửi cảnh báo và đưa vào hàng hậu kiểm.
+    const basisRes = await this.db.request().input('id', sql.BigInt, versionId).query(`
+      SELECT kb.legal_document_id AS id FROM ${d.tbl('knowledge_basis_document')} kb
+      WHERE kb.knowledge_version_id=@id ORDER BY CASE WHEN kb.basis_role='primary' THEN 0 ELSE 1 END, kb.legal_document_id;
+    `);
+    const basisIds = (basisRes.recordset as Array<{ id: number }>).map(r => Number(r.id));
+    const endDate = effectiveTo ?? (conclusion === 'het_hieu_luc' ? today : null);
+    if ((effectiveFrom || endDate) && !basisIds.length) {
+      throw new BadRequestException('Tài liệu này không có văn bản căn cứ để ghi ngày hiệu lực. Hãy tạo phiên bản cập nhật để sửa ngày.');
+    }
+    await this.db.transaction(async (req) => {
+      if (effectiveFrom || endDate) {
+        const primary = basisIds[0];
+        const cur = await req().input('doc', sql.BigInt, primary).query(`
+          SELECT effective_from AS "effectiveFrom" FROM ${d.tbl('legal_document')} WHERE id=@doc;
+        `);
+        const curFrom = cur.recordset[0]?.effectiveFrom;
+        const curFromIso = curFrom instanceof Date
+          ? `${curFrom.getFullYear()}-${String(curFrom.getMonth() + 1).padStart(2, '0')}-${String(curFrom.getDate()).padStart(2, '0')}`
+          : (curFrom ? String(curFrom).slice(0, 10) : null);
+        const fromCheck = effectiveFrom ?? curFromIso;
+        if (endDate && fromCheck && endDate <= fromCheck) {
+          throw new BadRequestException(`Ngày hết hiệu lực (${endDate}) phải sau ngày hiệu lực của văn bản căn cứ (${fromCheck})`);
+        }
+        await req().input('doc', sql.BigInt, primary)
+          .input('effFrom', sql.Date, effectiveFrom).input('effTo', sql.Date, endDate)
+          .query(`
+            UPDATE ${d.tbl('legal_document')}
             SET effective_from = COALESCE(@effFrom, effective_from),
                 effective_to = COALESCE(@effTo, effective_to)
-            WHERE id=@id;
+            WHERE id=@doc;
           `);
+        await req().query(d.isPg ? `SELECT usp_refresh_legal_validity(NULL);` : `EXEC dbo.usp_refresh_legal_validity @as_of=NULL;`);
       }
-
-      const fullNote = `[Rà soát hiệu lực: ${conclusion}] ${note}`.trim().slice(0, 1000);
-      await req()
-        .input('ver', sql.BigInt, versionId)
-        .input('actor', sql.BigInt, actor.id)
-        .input('st', sql.NVarChar(20), status)
+      // Ghi kết quả hậu kiểm bằng thủ tục của CSDL: "còn phù hợp" hẹn lần sau sau 180 ngày,
+      // các kết luận khác đưa bài vào hàng "cần cập nhật" ngay hôm nay.
+      const outcome = conclusion === 'con_hieu_luc' ? 'con_phu_hop' : 'can_cap_nhat';
+      const next = new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10);
+      await req().input('id', sql.BigInt, versionId).input('actor', sql.BigInt, actor.id)
+        .input('outcome', sql.NVarChar(16), outcome).input('next', sql.Date, outcome === 'con_phu_hop' ? next : null)
         .input('note', sql.NVarChar(1000), fullNote)
-        .query(`
-          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@ver, @actor, 'content_check', @st, @st, @note, ${d.now});
-        `);
-
-      return { ok: true, versionId, conclusion, reviewedBy: actor.displayName, reviewedAt: new Date().toISOString() };
+        .query(d.isPg
+          ? `SELECT usp_record_post_review(@id, @actor, @outcome, @next, @note);`
+          : `EXEC dbo.usp_record_post_review @version_id=@id, @actor_user_id=@actor, @outcome=@outcome, @next_review_at=@next, @note=@note;`);
     });
+
+    return {
+      ok: true, versionId, conclusion,
+      updatedLegalDocument: (effectiveFrom || endDate) ? basisIds[0] : null,
+      needsWithdraw: conclusion === 'het_hieu_luc',
+      reviewedBy: actor.displayName, reviewedAt: new Date().toISOString(),
+    };
   }
 
   async resolvePostReviewReport(rawId: string, actor: Identity, body: Record<string, unknown>) {

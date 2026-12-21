@@ -4,7 +4,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash } from 'crypto';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
@@ -339,6 +338,13 @@ export class AdminDiagnosticsService {
     const d = this.db.dialect;
 
     const result = await this.db.transaction(async (req) => {
+      // Nguồn đổi thì kết quả kiểm tra tự động cũ không còn đúng: Biên tập viên phải kiểm tra lại trước khi gửi duyệt.
+      await req().input('ver', sql.BigInt, targetVersionId).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
+            risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
+        WHERE id=@ver AND editorial_status IN ('draft','rejected');
+      `);
       let oldUrl = '';
       if (oldSnapshotId && Number.isInteger(oldSnapshotId) && oldSnapshotId > 0) {
         const oldRes = await req()
@@ -371,61 +377,15 @@ export class AdminDiagnosticsService {
           .input('note', sql.NVarChar(1000), `Gỡ liên kết nguồn ${oldUrl || `#${oldSnapshotId}`}: ${reason}`)
           .query(`
             INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-            VALUES (@ver, @actor, 'update_link', 'draft', 'draft', @note, ${d.now});
+            VALUES (@ver, @actor, 'edit', 'draft', 'draft', @note, ${d.now});
           `);
         return { action: 'remove', newSnapshotId: null, oldUrl };
       }
 
-      const host = new URL(newUrl).hostname;
-      const existingSrc = await req().input('url', sql.NVarChar(1000), newUrl).query(`
-        SELECT ${d.top1Head} id FROM ${d.tbl('source')} WHERE canonical_url=@url ${d.limit1Tail};
-      `);
-      let sourceId: number;
-      if (existingSrc.recordset.length) {
-        sourceId = Number(existingSrc.recordset[0].id);
-      } else {
-        const trustTier = host.endsWith('.gov.vn') || host.endsWith('.vn') ? 'official' : 'secondary';
-        const insSrc = await req()
-          .input('title', sql.NVarChar(300), sourceTitle || `Nguồn tham chiếu (${host})`)
-          .input('url', sql.NVarChar(1000), newUrl)
-          .input('tier', sql.NVarChar(30), trustTier)
-          .query(
-            d.isPg
-              ? `INSERT INTO source(source_kind, title, canonical_url, trust_tier, is_active, created_at) VALUES ('official_web', @title, @url, @tier, TRUE, NOW()) RETURNING id;`
-              : `INSERT INTO dbo.source(source_kind, title, canonical_url, trust_tier, is_active, created_at) OUTPUT INSERTED.id VALUES ('official_web', @title, @url, @tier, 1, SYSUTCDATETIME());`,
-          );
-        sourceId = Number(insSrc.recordset[0].id);
-      }
-
-      const urlHash = createHash('sha256').update(newUrl).digest('hex');
-      const insSnap = await req()
-        .input('srcId', sql.BigInt, sourceId)
-        .input('url', sql.NVarChar(1000), newUrl)
-        .input('sha', sql.NVarChar(64), urlHash)
-        .query(
-          d.isPg
-            ? `INSERT INTO source_snapshot(source_id, captured_url, capture_method, content_sha256, captured_at) VALUES (@srcId, @url, 'web', decode(@sha, 'hex'), NOW()) RETURNING id;`
-            : `INSERT INTO dbo.source_snapshot(source_id, captured_url, capture_method, content_sha256, captured_at) OUTPUT INSERTED.id VALUES (@srcId, @url, 'web', CONVERT(VARBINARY(32), @sha, 2), SYSUTCDATETIME());`,
-        );
-      const newSnapshotId = Number(insSnap.recordset[0].id);
-
-      await req()
-        .input('snapId', sql.BigInt, newSnapshotId)
-        .input('actor', sql.BigInt, actor.id)
-        .input('note', sql.NVarChar(1000), `Cần xác minh URL mới: ${reason}`)
-        .query(`
-          INSERT INTO ${d.tbl('source_verification')}(source_snapshot_id, reviewer_id, decision, evidence_note, verified_at)
-          VALUES (@snapId, @actor, 'needs_review', @note, ${d.now});
-        `);
-
-      await req()
-        .input('ver', sql.BigInt, targetVersionId)
-        .input('snapId', sql.BigInt, newSnapshotId)
-        .input('role', sql.NVarChar(40), evidenceRole)
-        .query(`
-          INSERT INTO ${d.tbl('knowledge_version_source')}(version_id, snapshot_id, evidence_role, locator)
-          VALUES (@ver, @snapId, @role, NULL);
-        `);
+      // Dùng chung cách gắn nguồn với bước tiếp nhận: mức tin cậy theo tên miền, bản lưu, trạng thái "cần xác minh".
+      const newSnapshotId = await this.workflow.attachSourceUrl(
+        req, targetVersionId, newUrl, sourceTitle, actor, null, evidenceRole,
+      );
 
       await req()
         .input('ver', sql.BigInt, targetVersionId)
@@ -433,7 +393,7 @@ export class AdminDiagnosticsService {
         .input('note', sql.NVarChar(1000), `Cập nhật URL (${oldUrl || 'mới'} -> ${newUrl}): ${reason}`)
         .query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@ver, @actor, 'update_link', 'draft', 'draft', @note, ${d.now});
+          VALUES (@ver, @actor, 'evidence_attach', 'draft', 'draft', @note, ${d.now});
         `);
 
       return { action, newSnapshotId, oldUrl };

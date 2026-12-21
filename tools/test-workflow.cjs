@@ -54,7 +54,8 @@ function fixture(patch={}){
       input(...args){log.push(['input',args[0]]);return this},
       async query(q){
         log.push(['query',q]);
-        if(q.includes('FROM dbo.knowledge_version')&&q.includes('editorial_status'))return {recordset:[{editorial_status:patch.status??sample.status,title:'Tieu de hop le',body_markdown:'Noi dung hop le du 10 ky tu',created_by:patch.createdBy??sample.createdBy,approved_by:patch.approvedBy??sample.approvedBy}],rowsAffected:[1]};
+        if(q.includes('AS "scopes"'))return {recordset:[{kind:'scam',categories:1,scopes:patch.scopes??1,sources:1,bases:0,procDetail:0,steps:0,offices:0,benDetail:0,conditions:0,scamDetail:1,indicators:1}],rowsAffected:[1]};
+        if(q.includes('FROM dbo.knowledge_version')&&q.includes('editorial_status'))return {recordset:[{editorial_status:patch.status??sample.status,title:'Tieu de hop le',body_markdown:'Noi dung hop le du 10 ky tu',created_by:patch.createdBy??sample.createdBy,approved_by:patch.approvedBy??sample.approvedBy,auto_check_result:'autoCheck' in patch?patch.autoCheck:'canh_bao',auto_check_note:'CẢNH BÁO: thử',risk_level:'autoCheck' in patch&&!patch.autoCheck?null:'cao'}],rowsAffected:[1]};
         if(q.includes('SELECT TOP (1) actor_id')||q.includes('actor_id FROM'))return {recordset:[{actor_id:patch.submittedBy??sample.submittedBy}],rowsAffected:[1]};
         return {recordset:[{ok:1}],rowsAffected:[1]};
       }
@@ -83,6 +84,16 @@ async function run(){
     const {service,log}=fixture();
     const result=await service.submit('17',author,{reason:'Synthetic approval request for a test'});
     assert.equal(result.status,'review');assert.ok(hasQuery(log,'moderation_event'));
+  });
+  await t('Submit is blocked until the automatic check has run',async()=>{
+    await fails(()=>fixture({autoCheck:null}).service.submit('17',author,{reason:'Synthetic approval request for a test'}),400,'no auto check');
+  });
+  await t('Submit is blocked when the automatic check failed (khong_dat)',async()=>{
+    await fails(()=>fixture({autoCheck:'khong_dat'}).service.submit('17',author,{reason:'Synthetic approval request for a test'}),400,'auto check failed');
+  });
+  await t('Submit is blocked when required structured data is missing',async()=>{
+    const {service}=fixture({scopes:0});
+    await assert.rejects(()=>service.submit('17',author,{reason:'Synthetic approval request for a test'}),err=>err.status===400&&/phạm vi áp dụng/.test(err.message));
   });
   await t('Reviewer role alone cannot submit',async()=>{
     await fails(()=>fixture().service.submit('17',reviewer,{reason:'Synthetic approval request for a test'}),403,'role');

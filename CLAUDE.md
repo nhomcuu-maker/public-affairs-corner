@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 21/12/2026 (tối).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 21/12/2026 (khuya).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -62,7 +62,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
+Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
 
 ### Đã có
 
@@ -79,8 +79,9 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Việc | Ai | Hạn |
 |---|---|---|
 | Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
-| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql` trong Supabase SQL Editor** (sau khi sao lưu): tạo bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com` | PO | Sau khi push mã phân quyền |
-| Sửa phần mềm cho khớp quy trình 5 bước đã chốt: **phân quyền đã có mã 21/12**, còn 7 lỗi nút duyệt và CSDL ([mục 6](#6-trang-quản-trị-việc-đang-bàn)); thiết kế chi tiết ở [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md#thiết-kế-trang-quản-trị-theo-quy-trình-5-bước-đề-xuất-21122026) | Claude | PO đã cho phép sửa mã 21/12; cần xong trước 26/12 |
+| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql` rồi `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
+| Sửa phần mềm cho khớp quy trình 5 bước: phân quyền và **7 lỗi nút duyệt, CSDL đã có mã và kiểm thử 21/12** ([mục 6](#6-trang-quản-trị-việc-đang-bàn)), chưa lên web thật, chưa bấm thử bằng trình duyệt. Còn "luồng duyệt nhanh" (rủi ro thấp bỏ qua Kiểm duyệt viên) và "Người phê duyệt trả lại chỉnh sửa" chưa có mã | Claude | Cần xong trước 26/12 |
+| Sau khi push và chạy tệp 18: nhóm bấm thử trọn quy trình trên web thật với 1 bài nháp (TV-A nhập, TV-B đối chiếu nguồn và phê duyệt, TV-C công bố) | Nhóm | 23/12 |
 | Phiếu khảo sát 2 (5 người dùng thử, có thang SUS): đã soạn 21/12, mã riêng `.agent-workspace/TAO_PHIEU_KHAO_SAT_2.gs` (`taoPhieu2` tạo Form, `tongHopPhieu2` in số liệu); nội dung ở mục 4 của `KHAO_SAT_NGUOI_DUNG.md` | TV-C | 30/12–02/01 |
 | Cập nhật [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md): vẫn là bản 16/12 (ghi "0 bản published" trong khi web có 126) | PO + Claude | 28/12 |
 | Phiếu khảo sát 1: nội dung ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md`, mã Apps Script riêng ở `.agent-workspace/TAO_PHIEU_KHAO_SAT.gs` (dán cả tệp .md vào sẽ lỗi cú pháp); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
@@ -158,9 +159,19 @@ Không tự điền số liệu khảo sát, điểm chấm hay kết quả th�
 
 ## 6. Trang quản trị: việc đang bàn
 
-PO đã gửi bản mô tả 4 nhóm, 9 mục và ma trận phân quyền. Kết luận ngày 19/12: **cấu trúc menu hợp lý, giữ nguyên**. **Ngày 21/12 PO cho phép sửa mã.** Phân quyền (mục 8 dưới đây và bảng đề xuất) đã có mã và kiểm thử, chưa lên web thật; lỗi 1–7 **chưa sửa**:
+PO đã gửi bản mô tả 4 nhóm, 9 mục và ma trận phân quyền. Kết luận ngày 19/12: **cấu trúc menu hợp lý, giữ nguyên**. **Ngày 21/12 PO cho phép sửa mã.** Phân quyền (mục 8 dưới đây và bảng đề xuất) và lỗi 1–7 **đã có mã và kiểm thử 21/12, chưa lên web thật, chưa bấm thử bằng trình duyệt**.
 
-**Lỗi (đọc mã ngày 19–20/12; mục 2 đến 6 đã chạy lệnh tương ứng trên PGlite trừ chỗ ghi khác; chưa thử trên web thật).**
+**Đã sửa tối 21/12** (chi tiết luồng mới: [docs/KIEM_DUYET_VA_TAI_KHOAN.md](docs/KIEM_DUYET_VA_TAI_KHOAN.md#sửa-nút-duyệt-và-csdl-21122026-tối-đã-kiểm-thử-chưa-lên-web-thật)). `tools/test-admin-workflow-e2e.mjs` chạy trọn quy trình bằng chính mã máy chủ trên PGlite, 15/15 bước đạt; SQL Server chạy tệp 17 hai lần trên CSDL tạm, 13/13 kịch bản đạt (mã máy chủ chỉ thử trên PostgreSQL).
+- Lỗi 1: hộp thoại mới `askForm` trong `gds-admin.js` bắt nhập lý do (15/30/30 ký tự), tích ô xác nhận, gõ `CONG_BO`; gửi đúng `reason`, `verifiedLegal`, `verifiedEvidence`.
+- Lỗi 2: phiếu rà soát bài đã công bố ghi ngày vào văn bản căn cứ, gọi `usp_refresh_legal_validity` và `usp_record_post_review`; ghi chú bắt buộc ≥ 10 ký tự.
+- Lỗi 3: ô Phạm vi, Các bước + Cơ quan tiếp nhận, Điều kiện hưởng, Dấu hiệu nhận biết ở cả form tiếp nhận và trang sửa; URL nguồn tự thành chứng cứ "cần xác minh"; Kiểm duyệt viên có nút "Đối chiếu nguồn này" (`POST .../evidence-verify-link`, chạy được trên web, không cần tệp trên máy).
+- Lỗi 4: `runAutoCheck` gọi `usp_run_auto_check`, ghi `classified_by`; gửi duyệt bị chặn nếu chưa kiểm tra, "chưa đạt" hoặc thiếu dữ liệu; sửa nội dung/nguồn thì phải kiểm tra lại.
+- Lỗi 5: quan hệ văn bản vào bảng chờ `pending_document_relation`, chỉ ghi thật khi công bố.
+- Lỗi 6: tệp 18 (PostgreSQL) / 17 (SQL Server) thêm `undo_withdraw`, `update_link`, `dismiss_issue` vào `CK_gds_moderation_action`.
+- Lỗi 7: `validity-refresh.service.ts` tính lại hiệu lực khi máy chủ khởi động (sau 45 giây) và mỗi 6 giờ.
+- Lỗi phát hiện thêm khi viết kiểm thử, đã sửa: nút "Lưu bản nháp" gọi `POST .../save-draft` mà máy chủ không có; "Thêm/Thay đường dẫn nguồn" ghi `trust_tier` dạng chữ nên luôn lỗi; tiếp nhận cảnh báo lừa đảo ghi loại văn bản `canh_bao` bị CSDL từ chối; "Tạo phiên bản cập nhật" đọc sai ngày hiệu lực ("Thu Jan 01") và không chép nguồn chứng cứ.
+
+**Lỗi ghi nhận ngày 19–20/12 (để đối chiếu, đã sửa như trên).**
 1. Các nút Gửi kiểm duyệt, Phê duyệt, Công bố trong `public/js/gds-admin.js` gửi trường `note`, còn `workflow.service.ts` bắt buộc `reason` (tối thiểu 15, 30, 30 ký tự). Nút Công bố còn thiếu `verifiedLegal` và `verifiedEvidence`. Nên cho người dùng nhập lý do thật, không điền sẵn câu mẫu.
 2. Phiếu rà soát hiệu lực: nhập ngày cho bài đã công bố thì bị trigger `53005` chặn; không nhập ngày thì chỉ ghi lịch sử (đọc mã).
 3. Tài liệu mới nhập qua web không duyệt được: thiếu `item_scope`, và `procedure_step`/`procedure_office`, `benefit_condition` hoặc `scam_indicator`; trang quản trị chưa có ô nhập.

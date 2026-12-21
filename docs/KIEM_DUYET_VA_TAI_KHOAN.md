@@ -196,7 +196,21 @@ Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) 
 | 7 | Vai trò nào cũng thấy đủ 9 mục menu | `public/admin.html`, `public/js/gds-admin.js` (chỉ ẩn nút sửa trong mục 8) | Dễ nhầm, lộ giao diện mục không có quyền |
 | 8 | Đồng bộ AI cho phép cả Kiểm duyệt viên và Người phê duyệt | `OPERATORS` trong `src/admin/admin-diagnostics.service.ts` | Khác đề xuất "chỉ Admin" |
 
-Các lỗi nút duyệt và CSDL đã liệt kê ở CLAUDE.md mục 6 (thiếu `reason`, `classified_by`, `undo_withdraw`...) vẫn còn, sửa cùng đợt.
+Các lỗi nút duyệt và CSDL ở CLAUDE.md mục 6 (thiếu `reason`, `classified_by`, `undo_withdraw`...) đã sửa tối 21/12/2026, xem mục "Sửa nút duyệt và CSDL" ngay dưới.
+
+### Sửa nút duyệt và CSDL (21/12/2026 tối, đã kiểm thử, chưa lên web thật)
+
+Luồng một bài mới sau khi sửa, đúng từng nút trên trang:
+
+1. **Biên tập viên** nhập ở "Tiếp nhận": thêm ô Phạm vi áp dụng; thủ tục có Các bước (mỗi dòng một bước) và Cơ quan tiếp nhận; quyền lợi có Điều kiện hưởng; lừa đảo có Dấu hiệu nhận biết. URL nguồn tự thành chứng cứ "cần xác minh" (mức tin cậy 1 nếu là `*.gov.vn`, `chinhphu.vn`, `vbpl.vn`). Quan hệ thay thế/bãi bỏ chỉ vào bảng chờ `pending_document_relation`.
+2. Mở bài, bấm **Kiểm tra tự động & phân loại rủi ro**: chạy `usp_run_auto_check` trên dữ liệu đã lưu, cộng kiểm tra đủ dữ liệu để duyệt, rồi ghi mức rủi ro kèm `classified_by`. Sửa nội dung hoặc nguồn thì kết quả cũ bị xóa, phải kiểm tra lại.
+3. **Gửi kiểm duyệt**: hộp thoại bắt nhập ghi chú ≥ 15 ký tự; máy chủ chặn nếu chưa kiểm tra, kiểm tra "chưa đạt" hoặc còn thiếu dữ liệu.
+4. **Kiểm duyệt viên** thấy danh sách nguồn, bấm **Đối chiếu nguồn này** (mở link, tích xác nhận, ghi chú ≥ 20 ký tự). Nút Phê duyệt chỉ bật khi mọi nguồn đã đối chiếu; cần biên bản ≥ 30 ký tự và 2 ô xác nhận.
+5. **Người phê duyệt** bấm **Công bố**: lý do ≥ 30 ký tự, 2 ô xác nhận, gõ `CONG_BO`. Lúc này văn bản căn cứ mới được công bố theo, quan hệ chờ được ghi thật và CSDL tính lại hiệu lực văn bản cũ.
+
+Phiếu rà soát hiệu lực bài đã công bố: ngày nhập được ghi vào văn bản căn cứ (không sửa nội dung đã khóa), kết quả ghi bằng `usp_record_post_review`; "Còn hiệu lực" hẹn lại sau 180 ngày, kết luận khác đưa bài vào hàng hậu kiểm ngay. Hiệu lực theo ngày tự tính lại khi máy chủ khởi động và mỗi 6 giờ (`validity-refresh.service.ts`).
+
+Tệp CSDL: `db/postgres/18_sua_quy_trinh_duyet_21122026.sql`, `sql/17_Sua_Quy_Trinh_Duyet.sql`. Kiểm thử: `tools/test-admin-workflow-e2e.mjs` chạy trọn luồng trên bằng chính mã máy chủ trên PGlite (15 bước).
 
 ### Đã làm (21/12/2026, đã kiểm thử, chưa lên web thật)
 
