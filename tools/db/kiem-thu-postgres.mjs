@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pgDir = path.join(root, 'db', 'postgres');
-const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql'];
-const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql'];
+const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql'];
+const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql'];
 const testFile = path.join(pgDir, 'tests', 'kiem_thu_quy_trinh_5_buoc.sql');
 
 const db = await PGlite.create({ extensions: { pgcrypto } });
@@ -24,6 +24,69 @@ const run = async (label, file) => {
 for (const f of scripts) await run(f, path.join(pgDir, f));
 for (const f of rerun) await run(`${f} (chay lai)`, path.join(pgDir, f));
 if (failed) { console.log(`\nKET QUA: ${failed} script loi`); process.exit(1); }
+
+// Tep 16: trang chi tiet (doc source.canonical_url) va tro ly (doc captured_url) phai cung link dung;
+// moi ban cong bo chi gan 1 ban luu; chay lai khong sinh them ban luu.
+{
+  const links = (await db.query(`SELECT ki.business_code AS code, s.title, s.canonical_url AS canon, ss.captured_url AS cap
+    FROM knowledge_item ki JOIN knowledge_version kv ON kv.item_id = ki.id AND kv.editorial_status = 'published'
+    JOIN knowledge_version_source kvs ON kvs.version_id = kv.id
+    JOIN source_snapshot ss ON ss.id = kvs.snapshot_id JOIN source s ON s.id = ss.source_id
+    WHERE ki.business_code IN ('GDS-ADMIN-08-THUONG-TRU','GDS-DVC-HT-CAN-BO-XA','GDS-SCAM-01-GIA-DANH')`)).rows;
+  const want = {
+    'GDS-ADMIN-08-THUONG-TRU': '01a0e614-34b3-7355-929c-9f54d24e6bc0',
+    'GDS-DVC-HT-CAN-BO-XA': '019d2bfc-d9d2-72ad-a33e-dae4ebb492df',
+    'GDS-SCAM-01-GIA-DANH': '25-kich-ban-lua-dao',
+  };
+  for (const [code, part] of Object.entries(want)) {
+    const r = links.filter(x => x.code === code);
+    const titleOk = code.startsWith('GDS-SCAM') ? /25 kịch bản/.test(r[0]?.title || '') : !/lừa đảo/i.test(r[0]?.title || '');
+    const ok = r.length === 1 && r[0].canon === r[0].cap && r[0].canon.includes(part) && titleOk;
+    if (!ok) failed++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  link-16 ${code}: ${r.map(x => x.title + ' -> ' + x.canon).join(' ; ') || 'khong co'}`);
+  }
+  const before = (await db.query(`SELECT count(*)::int AS n FROM source_snapshot`)).rows[0].n;
+  await db.exec(fs.readFileSync(path.join(pgDir, '16_sua_link_nguon_21122026.sql'), 'utf8'));
+  const after = (await db.query(`SELECT count(*)::int AS n FROM source_snapshot`)).rows[0].n;
+  if (after !== before) failed++;
+  console.log(`${after === before ? 'PASS' : 'FAIL'}  link-16 chay lai khong them ban luu: ${before} -> ${after}`);
+}
+
+// Tep 17: Quan tri cao nhat chi giu vai tro admin; tai khoan khac giu nguyen; bang nhat ky ghi duoc.
+{
+  const ids = (await db.query(`INSERT INTO app_user(display_name, email, account_status, created_at)
+    VALUES ('Quan tri thu', 'GocDanSinh@gmail.com', 'active', NOW()), ('Nhan su thu', 'nhansu17@example.invalid', 'active', NOW())
+    RETURNING id`)).rows.map(r => r.id);
+  await db.query(`INSERT INTO user_role(user_id, role_id, granted_at)
+    SELECT u.id, r.id, NOW() FROM app_user u JOIN role r ON r.role_code IN ('admin','author','editor','reviewer','publisher')
+    WHERE u.id = $1
+    UNION ALL
+    SELECT u.id, r.id, NOW() FROM app_user u JOIN role r ON r.role_code IN ('author','reviewer')
+    WHERE u.id = $2
+    ON CONFLICT DO NOTHING`, ids);
+  await db.exec(fs.readFileSync(path.join(pgDir, '17_nhat_ky_tai_khoan_va_quan_tri.sql'), 'utf8'));
+  const rolesOf = async id => (await db.query(`SELECT string_agg(r.role_code, ',' ORDER BY r.role_code) AS v
+    FROM user_role ur JOIN role r ON r.id = ur.role_id WHERE ur.user_id = $1`, [id])).rows[0].v;
+  const a = await rolesOf(ids[0]), b = await rolesOf(ids[1]);
+  const okA = a === 'admin', okB = b === 'author,reviewer';
+  if (!okA) failed++; if (!okB) failed++;
+  console.log(`${okA ? 'PASS' : 'FAIL'}  quan-tri-17 Quan tri cao nhat chi con admin: ${a}`);
+  console.log(`${okB ? 'PASS' : 'FAIL'}  quan-tri-17 tai khoan khac giu nguyen vai tro: ${b}`);
+  let okLog = true;
+  try {
+    await db.query(`INSERT INTO account_admin_log(action, target_user_id, actor_id, before_value, after_value, reason_note)
+      VALUES ('roles', $2, $1, 'author', 'author,reviewer', 'Kiem thu ghi nhat ky')`, ids);
+  } catch (e) { okLog = false; }
+  let okCheck = false;
+  try { await db.query(`INSERT INTO account_admin_log(action, target_user_id, actor_id) VALUES ('xoa_tai_khoan', $1, $1)`, [ids[0]]); }
+  catch { okCheck = true; }
+  if (!okLog) failed++; if (!okCheck) failed++;
+  console.log(`${okLog ? 'PASS' : 'FAIL'}  quan-tri-17 ghi duoc nhat ky doi quyen`);
+  console.log(`${okCheck ? 'PASS' : 'FAIL'}  quan-tri-17 chan thao tac la (CHECK action)`);
+  await db.query(`DELETE FROM account_admin_log`);
+  await db.query(`DELETE FROM user_role WHERE user_id = ANY($1)`, [ids]);
+  await db.query(`DELETE FROM app_user WHERE id = ANY($1)`, [ids]);
+}
 
 const results = await db.exec(fs.readFileSync(testFile, 'utf8'));
 const rows = results.flatMap(r => r.rows).filter(r => r.label !== undefined);

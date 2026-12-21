@@ -57,7 +57,7 @@
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "@types/pg": "^8.23.1",
-    "mssql": "^11.0.0",
+    "mssql": "^12.8.9",
     "nodemailer": "^10.6.7",
     "pdf-parse": "^2.4.5",
     "pg": "^8.23.1",
@@ -66,7 +66,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "@nestjs/cli": "^11.0.0",
+    "@nestjs/cli": "^12.0.15",
     "@types/express": "^5.0.0",
     "@types/mssql": "^9.1.7",
     "@types/node": "^22.14.0",
@@ -75,5 +75,10 @@
   },
   "optionalDependencies": {
     "msnodesqlv8": "^5.1.5"
+  },
+  "overrides": {
+    "@nestjs/cli": {
+      "minimatch": "^11.0.20"
+    }
   }
 }

@@ -4,11 +4,14 @@ import { SearchService } from '../search/search.service';
 import { catalogEvidence } from './assistant.catalog';
 import {
   AssistantEvidence, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
-  parseModelAnswer, redactSecrets, retrievalFallback, validateQuestion,
+  modelFoundNoSupport, parseModelAnswer, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
 } from './assistant.logic';
-import { citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { fakeAppScamGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 import { ConversationStoreService } from './conversation-store.service';
 import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
+
+/** Chờ tối đa bấy nhiêu giây khi nhà cung cấp AI báo hết hạn mức phút; lâu hơn thì hiện kết quả tra cứu. */
+const MAX_RATE_LIMIT_WAIT_SECONDS = 20;
 
 @Injectable()
 export class AssistantService {
@@ -81,6 +84,13 @@ export class AssistantService {
       modelActive: false, intent: 'SAFETY', urgentSafety: true,
       missingInformation: otpSafety.conditions, evidence: [], links: [], answer: otpSafety,
       disclaimer: 'Hướng dẫn bảo vệ tài khoản ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức đã lừa đảo.',
+    };
+    const fakeApp = fakeAppScamGuidance(safeQuestion);
+    if (fakeApp) return {
+      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+      modelActive: false, intent: 'SAFETY', urgentSafety: true,
+      missingInformation: fakeApp.conditions, evidence: [], links: [], answer: fakeApp,
+      disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
     };
     if (scope !== 'IN_SCOPE') return {
       mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
@@ -182,11 +192,12 @@ export class AssistantService {
         notice: staff && !draftsEnabled ? 'AI chưa được phép sử dụng bản nháp; bật AI_ALLOW_STAFF_DRAFTS chỉ khi thử nghiệm nội bộ.'
           : 'Chưa cấu hình mô hình AI. Hãy chạy tools/ai/start-gds.ps1; hiện chỉ tra cứu dữ liệu.' };
     }
+    // AI chỉ nhận vài tài liệu sát nhất. Người dân: chỉ lấy tài liệu đã đủ điều kiện làm căn cứ, nếu có.
+    const usedEvidence = selectModelEvidence(contextualQuestion, !staff && gdsVerified.length ? gdsVerified : evidence);
     try {
-      const raw = await this.generate(safeQuestion, recent, evidence, staff, key, model);
+      const raw = await this.generate(safeQuestion, recent, usedEvidence, staff, key, model);
 
-let usedEvidence = evidence;
-let parsedBase = parseModelAnswer(raw, evidence, staff);
+let parsedBase = parseModelAnswer(raw, usedEvidence, staff);
 
 // Thử loại bỏ phần văn bản thừa bao quanh đối tượng JSON.
 // Vẫn phải qua parseModelAnswer để kiểm tra cấu trúc và citationIds.
@@ -196,14 +207,15 @@ if (!parsedBase) {
 
   if (start >= 0 && end > start) {
     const candidate = raw.slice(start, end + 1);
-    parsedBase = parseModelAnswer(candidate, evidence, staff);
+    parsedBase = parseModelAnswer(candidate, usedEvidence, staff);
   }
 }
 
 // Nếu AI thiếu dẫn chứng, thử tạo lại một lần.
 // Không tự động gán S1 cho nội dung chưa được chứng minh.
+let retryRaw: string | null = null;
 if (!parsedBase && evidence.length > 0) {
-  const validCitationIds = evidence.map(e => e.id);
+  const validCitationIds = usedEvidence.map(e => e.id);
 
   const citationReminder =
     safeQuestion +
@@ -217,16 +229,16 @@ if (!parsedBase && evidence.length > 0) {
     'thời hạn hoặc quyền lợi cụ thể thì không được tự suy đoán.\n' +
     'Không tự tạo mã dẫn chứng mới.';
 
-  const retryRaw = await this.generate(
+  retryRaw = await this.generate(
     citationReminder,
     recent,
-    evidence,
+    usedEvidence,
     staff,
     key,
     model,
   );
 
-  parsedBase = parseModelAnswer(retryRaw, evidence, staff);
+  parsedBase = parseModelAnswer(retryRaw, usedEvidence, staff);
 }
 
 // Chỉ bật khi kiểm thử nội bộ.
@@ -249,13 +261,21 @@ if (process.env.AI_DEBUG_FORMAT === '1') {
   format,
   keys,
   citations,
-  expectedCitationIds: evidence.map(e => e.id),
+  expectedCitationIds: usedEvidence.map(e => e.id),
   acceptedAfterRetry: parsedBase !== null,
   responseLength: raw.length,
 };
 
 this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
 }
+      // AI đọc tài liệu và trả lời rằng không tài liệu nào chứng minh được (citationIds rỗng):
+      // không đem các tài liệu đó ra làm câu trả lời dự phòng, vì chúng không liên quan.
+      if (!parsedBase && !staff && (modelFoundNoSupport(retryRaw) || (retryRaw === null && modelFoundNoSupport(raw)))) {
+        const guided = gdsSafeGuidance(contextualQuestion) || retrievalFallback(contextualQuestion, [], staff);
+        return { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
+          answer: { ...guided, citationIds: [] },
+          notice: 'Kho dữ liệu chưa có tài liệu đã kiểm duyệt trả lời đúng câu hỏi này; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
+      }
       // Nếu AI vẫn không tạo được câu trả lời có dẫn chứng hợp lệ,
       // chỉ hiển thị tài liệu tham khảo, không tự suy đoán.
       if (!parsedBase && evidence.length) {
@@ -292,12 +312,12 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
       const parsed = parsedBase ? enforceSafetyFloor(safeQuestion, parsedBase) : null;
       if (!parsed) return { ...base, status: 'PROVIDER_UNAVAILABLE', answer: fallback, modelActive: false,
         notice: 'Mô hình không trả về JSON hợp lệ hoặc không dẫn nguồn phù hợp; đang hiển thị kết quả tra cứu dự phòng.' };
-      if (!staff && gdsUnsupportedClaim(safeQuestion, parsed, evidence)) {
+      if (!staff && gdsUnsupportedClaim(safeQuestion, parsed, usedEvidence)) {
         return { ...base, status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
           notice: 'Chi tiet dinh luong trong cau tra loi AI chua duoc chung minh boi tai lieu; su dung ket qua tra cuu.' };
       }
       return { ...base, status: 'AI_GENERATED', answer: parsed, modelActive: true,
-        evidence: usedEvidence.length ? base.evidence : [], links: usedEvidence.length ? base.links : [],
+        evidence: usedEvidence.map(({ excerpt, ...rest }) => rest), links: usedEvidence.length ? base.links : [],
         notice: usedEvidence.length
           ? 'AI tổng hợp từ tài liệu liên quan. Liên kết tham khảo bên ngoài chưa qua quy trình xác minh/công bố SQL; cần kiểm tra hiệu lực và nội dung tại nguồn.'
           : 'AI trả lời hướng dẫn chung; kho dữ liệu hiện chưa có nguồn đã kiểm chứng cho câu hỏi này.' };
@@ -315,7 +335,9 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
     const url = new URL(base.replace(/\/+$/, '') + '/chat/completions');
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(url.hostname)))
       throw new ServiceUnavailableException('AI_BASE_URL không hợp lệ.');
-    const context = evidence.map(e => ({ id: e.id, domain: e.domain, businessCode: e.businessCode, title: e.title,
+    // Chỉ gửi mã thủ tục thật (ví dụ 1.014748). Mã nội bộ GDS-... từng bị AI chép ra như mã thủ tục nhà nước.
+    const context = evidence.map(e => ({ id: e.id, domain: e.domain,
+      ...(/^\d+(?:\.\d+)+$/.test(e.businessCode) ? { businessCode: e.businessCode } : {}), title: e.title,
       summary: e.summary, excerpt: e.excerpt, sourceTitle: e.sourceTitle, sourceUrl: e.sourceUrl,
       sourceStatus: e.sourceStatus, editorialStatus: e.editorialStatus }));
     const payload = { model, messages: [
@@ -326,8 +348,18 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
     // Local CPU inference can take longer than a remote model.
     const timeout = setTimeout(() => controller.abort(), process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 180000 : 30000);
     try {
-      const response = await fetch(url.toString(), { method: 'POST', signal: controller.signal,
+      const call = () => fetch(url.toString(), { method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(payload) });
+      let response = await call();
+      // Gói miễn phí giới hạn token mỗi phút: nếu chỉ phải chờ ngắn thì chờ rồi gọi lại đúng một lần.
+      if (response.status === 429) {
+        const header = response.headers?.get('retry-after');
+        const seconds = header ? Number(header) : NaN;
+        if (seconds >= 0 && seconds <= MAX_RATE_LIMIT_WAIT_SECONDS) {
+          await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 300));
+          response = await call();
+        }
+      }
       if (!response.ok) throw new Error('AI provider HTTP error');
       const json: unknown = await response.json();
       const content = (json as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;

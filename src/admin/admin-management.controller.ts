@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from '../auth/auth.service';
 import { AdminGuard } from './admin.guard';
 import { AdminManagementService } from './admin-management.service';
+import { AdminDiagnosticsService } from './admin-diagnostics.service';
 
 function getToken(req: Request): string {
   const key = 'gds_session=';
@@ -37,6 +38,7 @@ function noCache(res: Response) {
 export class AdminManagementController {
   constructor(
     private readonly mgmt: AdminManagementService,
+    private readonly diag: AdminDiagnosticsService,
     private readonly auth: AuthService,
   ) {}
 
@@ -53,9 +55,9 @@ export class AdminManagementController {
   }
 
   @Get('users')
-  listUsers(@Query() query: { q?: string; role?: string; status?: string }, @Res({ passthrough: true }) res: Response) {
+  async listUsers(@Query() query: { q?: string; role?: string; status?: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     noCache(res);
-    return this.mgmt.listUsers(query);
+    return this.mgmt.listUsers(await this.auth.profile(getToken(req)), query);
   }
 
   @Post('users/:id/roles')
@@ -77,9 +79,9 @@ export class AdminManagementController {
   }
 
   @Get('system/overview')
-  systemOverview(@Res({ passthrough: true }) res: Response) {
+  async systemOverview(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     noCache(res);
-    return this.mgmt.systemOverview();
+    return this.mgmt.systemOverview(await this.auth.profile(getToken(req)));
   }
 
   @Post('system/categories/:id/toggle')
@@ -92,5 +94,67 @@ export class AdminManagementController {
   ragOverview(@Res({ passthrough: true }) res: Response) {
     noCache(res);
     return this.mgmt.ragOverview();
+  }
+
+  @Post('rag/resync')
+  async ragResync(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.diag.ragResync(await this.auth.profile(getToken(req)));
+  }
+
+  @Get('content/:versionId/links')
+  getLinks(@Param('versionId') id: string, @Res({ passthrough: true }) res: Response) {
+    noCache(res);
+    return this.diag.getLinks(id);
+  }
+
+  @Post('content/:versionId/links/check')
+  async checkLinks(
+    @Param('versionId') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    checkSameOrigin(req); noCache(res);
+    return this.diag.checkLinks(id, await this.auth.profile(getToken(req)), body ?? {});
+  }
+
+  @Post('content/:versionId/links/update')
+  async updateLink(
+    @Param('versionId') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    checkSameOrigin(req); noCache(res);
+    return this.diag.updateLink(id, await this.auth.profile(getToken(req)), body ?? {});
+  }
+
+  @Get('content/:versionId/issues')
+  getIssues(@Param('versionId') id: string, @Res({ passthrough: true }) res: Response) {
+    noCache(res);
+    return this.diag.getIssues(id);
+  }
+
+  @Post('content/:versionId/issues/apply')
+  async applyIssue(
+    @Param('versionId') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    checkSameOrigin(req); noCache(res);
+    return this.diag.applyIssueSuggestion(id, await this.auth.profile(getToken(req)), body ?? {});
+  }
+
+  @Post('content/:versionId/issues/dismiss')
+  async dismissIssue(
+    @Param('versionId') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    checkSameOrigin(req); noCache(res);
+    return this.diag.dismissIssue(id, await this.auth.profile(getToken(req)), body ?? {});
   }
 }

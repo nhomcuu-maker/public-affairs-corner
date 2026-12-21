@@ -10,9 +10,18 @@ import * as path from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
+import { isSuperAdmin } from '../auth/super-admin';
 
 const ALLOWED_ROLES = new Set(['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']);
 const ALLOWED_USER_STATUS = new Set(['active', 'locked']);
+const WRITER_ROLES = ['author', 'editor'];
+const APPROVER_ROLES = ['reviewer', 'publisher'];
+
+function optionalReason(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || value.trim().length > 500) throw new BadRequestException('Lý do tối đa 500 ký tự');
+  return value.trim() || null;
+}
 
 function ensureId(raw: string, label = 'ID'): number {
   if (!/^[1-9]\d{0,14}$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
@@ -111,13 +120,37 @@ export class AdminManagementService {
   }
 
   // --- 5.8 Tài khoản & phân quyền ---
+  // Chỉ tài khoản Quản trị cao nhất (SUPER_ADMIN_EMAIL, có vai trò admin) được xem và đổi tài khoản, phân quyền, hệ thống.
   private requireAdmin(actor: Identity) {
-    if (!actor.roles.includes('admin')) {
-      throw new ForbiddenException('Chỉ Quản trị viên (Admin) mới được thực hiện thao tác quản lý tài khoản & phân quyền');
+    if (!isSuperAdmin(actor)) {
+      throw new ForbiddenException('Chỉ Quản trị viên cao nhất mới được xem và thực hiện quản lý tài khoản, phân quyền, hệ thống');
     }
   }
 
-  async listUsers(query: { q?: string; role?: string; status?: string }) {
+  // Ghi nhật ký quản trị tài khoản. Chạy sau khi thao tác đã lưu; nếu CSDL chưa có bảng (chưa chạy tệp nâng cấp) thì báo lại, không làm hỏng thao tác.
+  private async logAccountAction(actor: Identity, action: 'roles' | 'status' | 'revoke_sessions', targetId: number,
+    before: string | null, after: string | null, reason: string | null): Promise<boolean> {
+    const d = this.db.dialect;
+    try {
+      await this.db.request()
+        .input('action', sql.NVarChar(30), action)
+        .input('target', sql.BigInt, targetId)
+        .input('actor', sql.BigInt, actor.id)
+        .input('before', sql.NVarChar(400), before)
+        .input('after', sql.NVarChar(400), after)
+        .input('reason', sql.NVarChar(500), reason)
+        .query(`
+          INSERT INTO ${d.tbl('account_admin_log')}(action, target_user_id, actor_id, before_value, after_value, reason_note, occurred_at)
+          VALUES (@action, @target, @actor, @before, @after, @reason, ${d.now});
+        `);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async listUsers(actor: Identity, query: { q?: string; role?: string; status?: string }) {
+    this.requireAdmin(actor);
     const q = (query.q ?? '').trim();
     const role = (query.role ?? '').trim().toLowerCase();
     const status = (query.status ?? '').trim().toLowerCase();
@@ -161,7 +194,9 @@ export class AdminManagementService {
         roles: rolesByUser.get(Number(u.id)) ?? [],
       }));
 
-    if (role) {
+    if (role === 'user') {
+      items = items.filter((u) => u.roles.includes('user') || u.roles.length === 0);
+    } else if (role) {
       items = items.filter((u) => u.roles.includes(role));
     }
 
@@ -180,6 +215,14 @@ export class AdminManagementService {
     if (targetId === actor.id && !uniqueRoles.includes('admin')) {
       throw new ForbiddenException('Không được tự thu hồi quyền Admin của chính mình');
     }
+    if (targetId !== actor.id && uniqueRoles.includes('admin')) {
+      throw new ForbiddenException('Không được cấp vai trò Admin cho tài khoản khác: hệ thống chỉ có một Quản trị viên cao nhất');
+    }
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 10 || reason.length > 500) {
+      throw new BadRequestException('Cần ghi lý do đổi quyền (từ 10 đến 500 ký tự)');
+    }
+    const conflict = uniqueRoles.some((r) => WRITER_ROLES.includes(r)) && uniqueRoles.some((r) => APPROVER_ROLES.includes(r));
 
     const d = this.db.dialect;
     return this.db.transaction(async (req) => {
@@ -187,6 +230,11 @@ export class AdminManagementService {
         SELECT ${d.top1Head} id, email FROM ${d.tbl('app_user')} WHERE id=@id ${d.limit1Tail};
       `);
       if (!userRes.recordset.length) throw new NotFoundException('Không tìm thấy tài khoản');
+      const beforeRes = await req().input('id', sql.BigInt, targetId).query(`
+        SELECT r.role_code AS "roleCode" FROM ${d.tbl('user_role')} ur
+        JOIN ${d.tbl('role')} r ON r.id=ur.role_id WHERE ur.user_id=@id;
+      `);
+      const beforeRoles = (beforeRes.recordset as Array<{ roleCode: string }>).map((x) => x.roleCode).sort();
 
       // Ensure at least one active admin remains
       if (!uniqueRoles.includes('admin')) {
@@ -218,7 +266,19 @@ export class AdminManagementService {
         `);
       }
 
-      return { ok: true, userId: targetId, roles: uniqueRoles };
+      return { userId: targetId, roles: uniqueRoles, beforeRoles };
+    }).then(async (done) => {
+      const logged = await this.logAccountAction(actor, 'roles', targetId, done.beforeRoles.join(',') || 'user',
+        [...done.roles].sort().join(',') || 'user', reason);
+      return {
+        ok: true,
+        userId: done.userId,
+        roles: done.roles,
+        logged,
+        warning: conflict
+          ? 'Tài khoản này vừa có vai trò nhập bài vừa có vai trò duyệt. Hệ thống vẫn chặn duyệt bài do chính họ nhập, nhưng nên giữ mỗi người một vai trò chính.'
+          : undefined,
+      };
     });
   }
 
@@ -230,6 +290,7 @@ export class AdminManagementService {
     if (targetId === actor.id && status === 'locked') {
       throw new ForbiddenException('Không thể tự khóa tài khoản của chính mình');
     }
+    const reason = optionalReason(body.reason);
     const d = this.db.dialect;
     return this.db.transaction(async (req) => {
       if (status === 'locked') {
@@ -258,6 +319,9 @@ export class AdminManagementService {
         `).catch(() => {});
       }
       return { ok: true, userId: targetId, accountStatus: status };
+    }).then(async (done) => {
+      const logged = await this.logAccountAction(actor, 'status', targetId, null, status, reason);
+      return { ...done, logged };
     });
   }
 
@@ -268,13 +332,15 @@ export class AdminManagementService {
     await this.db.request().input('id', sql.BigInt, targetId).query(`
       UPDATE ${d.tbl('auth_session')} SET revoked_at=${d.now} WHERE user_id=@id AND revoked_at IS NULL;
     `);
-    return { ok: true, userId: targetId, message: 'Đã thu hồi toàn bộ phiên đăng nhập' };
+    const logged = await this.logAccountAction(actor, 'revoke_sessions', targetId, null, null, null);
+    return { ok: true, userId: targetId, message: 'Đã thu hồi toàn bộ phiên đăng nhập', logged };
   }
 
   // --- 5.9 Quản lý hệ thống ---
-  async systemOverview() {
+  async systemOverview(actor: Identity) {
+    this.requireAdmin(actor);
     const d = this.db.dialect;
-    const [categories, adminUnits, organizations, logs] = await Promise.all([
+    const [categories, adminUnits, organizations, logs, accountLogs] = await Promise.all([
       this.db.request().query(`
         SELECT c.id, d.code AS "domainCode", c.code, c.name, c.is_active AS "isActive"
         FROM ${d.tbl('category')} c
@@ -282,16 +348,16 @@ export class AdminManagementService {
         ORDER BY d.code, c.id;
       `),
       this.db.request().query(`
-        SELECT id, official_code AS "officialCode", name, unit_level AS "unitLevel"
+        SELECT id, official_code AS "officialCode", name, level AS "unitLevel"
         FROM ${d.tbl('admin_unit')}
         WHERE parent_id IS NULL
         ORDER BY name;
-      `),
+      `).catch(() => ({ recordset: [] })),
       this.db.request().query(`
-        SELECT id, name, org_kind AS "orgKind"
+        SELECT id, name, organization_type AS "orgKind"
         FROM ${d.tbl('organization')}
         ORDER BY id;
-      `),
+      `).catch(() => ({ recordset: [] })),
       this.db.request().query(`
         SELECT ${d.topHead(40)} me.id, me.version_id AS "versionId", ki.business_code AS "businessCode",
                me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
@@ -301,7 +367,16 @@ export class AdminManagementService {
         JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
         LEFT JOIN ${d.tbl('app_user')} au ON au.id=me.actor_id
         ORDER BY me.occurred_at DESC, me.id DESC ${d.limitTail(40)};
-      `),
+      `).catch(() => ({ recordset: [] })),
+      this.db.request().query(`
+        SELECT ${d.topHead(40)} l.id, l.action, l.before_value AS "beforeValue", l.after_value AS "afterValue",
+               l.reason_note AS "reasonNote", l.occurred_at AS "occurredAt",
+               ac.display_name AS "actorName", tg.email AS "targetEmail"
+        FROM ${d.tbl('account_admin_log')} l
+        LEFT JOIN ${d.tbl('app_user')} ac ON ac.id=l.actor_id
+        LEFT JOIN ${d.tbl('app_user')} tg ON tg.id=l.target_user_id
+        ORDER BY l.occurred_at DESC, l.id DESC ${d.limitTail(40)};
+      `).then((r) => ({ recordset: r.recordset, ready: true })).catch(() => ({ recordset: [], ready: false })),
     ]);
     return {
       database: { engine: this.db.engine, connected: true },
@@ -311,6 +386,8 @@ export class AdminManagementService {
       adminUnits: adminUnits.recordset,
       organizations: organizations.recordset,
       logs: logs.recordset,
+      accountLogs: accountLogs.recordset,
+      accountLogReady: accountLogs.ready,
     };
   }
 

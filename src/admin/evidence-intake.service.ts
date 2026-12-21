@@ -8,8 +8,9 @@ import type { Identity } from '../auth/auth.service';
 
 // Server-side, local-file-only evidence intake. This does NOT verify sources, accept
 // snapshots, approve knowledge or publish. A second human must verify the original.
-const WRITERS = new Set(['author','editor','admin']);
-const REVIEWERS = new Set(['reviewer','admin']);
+// Quản trị không nhập, xác minh nội dung (thiết kế 21/12/2026).
+const WRITERS = new Set(['author','editor']);
+const REVIEWERS = new Set(['reviewer']);
 const REVIEW_ROOT = resolve(process.cwd(), 'evidence', 'review');
 const MAX_FILE = 25 * 1024 * 1024;
 function versionId(v: string): number {
@@ -100,7 +101,7 @@ export class EvidenceIntakeService {
     const locator=string(body.locator,'Vị trí trích dẫn',4,400);
     const ctx=await this.context(version);
     if (!['draft','rejected'].includes(ctx.status)) throw new ConflictException('Chỉ được liên kết chứng cứ khi nội dung là draft/rejected');
-    if (!actor.roles.some(r=>['editor','admin'].includes(r)) && actor.id!==ctx.createdBy)
+    if (!actor.roles.some(r=>r==='editor') && actor.id!==ctx.createdBy)
       throw new ForbiddenException('Không có quyền biên tập bài viết này');
     const source=await this.db.request().input('item',sql.BigInt,ctx.itemId).input('source',sql.BigInt,sourceId).query(`
       SELECT ${this.db.dialect.top1Head} src.canonical_url AS url
@@ -250,7 +251,7 @@ export class EvidenceIntakeService {
 
       const roleRes = await req().input('actor', sql.BigInt, actor.id).query(`
         SELECT 1 FROM ${d.tbl('user_role')} ur JOIN ${d.tbl('role')} r ON r.id=ur.role_id JOIN ${d.tbl('app_user')} u ON u.id=ur.user_id
-        WHERE ur.user_id=@actor AND r.role_code IN ('reviewer','admin') AND u.account_status='active';
+        WHERE ur.user_id=@actor AND r.role_code='reviewer' AND u.account_status='active';
       `);
       if (!roleRes.recordset.length) throw new ForbiddenException('Thiếu quyền kiểm duyệt');
 

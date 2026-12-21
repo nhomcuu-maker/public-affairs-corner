@@ -115,7 +115,7 @@ export function evidenceMatchesQuestion(question: string, evidence: AssistantEvi
       [/\b(?:mai tang|khai tu|tu tuat)\b/, /\b(?:mai tang|khai tu|tu tuat)\b/],
       [/\b(?:tien coc|dat coc|nha tro|chu tro|thue tro)\b/, /\b(?:tien coc|dat coc|nha tro|thue nha|hop dong thue)\b/],
       [/\b(?:sang ten xe|xe may cu|dang ky xe)\b/, /\b(?:sang ten|dang ky xe|xe may|phuong tien)\b/],
-      [/\b(?:nong do con|phat.*xe|vi pham giao thong)\b/, /\b(?:nong do con|giao thong|xu phat|nghi dinh 168)\b/],
+      [/\b(?:nong do con|phat.*xe|vi pham giao thong|vuot den|den do|den tin hieu|phat nguoi|mu bao hiem|vuot toc do|chay qua toc do|lan duong|nguoc chieu|csgt|canh sat giao thong)\b/, /\b(?:nong do con|giao thong|duong bo|nghi dinh 168)\b/],
     ];
     for (const [questionTopic, sourceTopic] of intents) {
       if (questionTopic.test(q)) {
@@ -408,7 +408,7 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
     [/(?:tuyen sinh|nhap hoc|hoc phi|lop mot|lop 1)/, /(?:giao duc|tuyen sinh|nhap hoc|hoc phi|hoc sinh)/],
     [/(?:tien coc|dat coc|nha tro|chu tro|thue tro)/, /(?:tien coc|dat coc|nha tro|thue nha|hop dong thue)/],
     [/(?:sang ten xe|xe may cu)/, /(?:sang ten|dang ky xe|xe may|phuong tien)/],
-    [/(?:nong do con|vi pham giao thong)/, /(?:nong do con|giao thong|xu phat|nghi dinh 168)/],
+    [/(?:nong do con|vi pham giao thong|vuot den|den do|den tin hieu|phat nguoi|mu bao hiem|chay qua toc do|vuot toc do|lan duong|nguoc chieu|xu phat giao thong|phat giao thong|csgt|canh sat giao thong)/, /(?:nong do con|giao thong|duong bo|nghi dinh 168)/],
   ];
   // Specific cases take precedence over broad shared-category matching.
   for (const [asked, required] of tests) {
@@ -433,13 +433,45 @@ export function gdsTrustedEvidence(evidence: AssistantEvidence): boolean {
   return true;
 }
 
+/**
+ * Lừa cài ứng dụng giả (VNeID giả, "cập nhật định danh", link lạ). Trả lời ngay, không cần tìm tài liệu hay gọi AI:
+ * đây là hướng dẫn tự bảo vệ phổ quát, không khẳng định quy định pháp luật nào.
+ */
+export function fakeAppScamGuidance(question: string): AssistantAnswer | null {
+  const q = fold(question);
+  const appTopic = /(?:vneid|dinh danh|ung dung|\bapp\b|phan mem|duong link|\blink\b|duong dan|cai dat)/.test(q);
+  const scamSignal = /(?:\bgia\b|gia mao|gia danh|nguoi la|so la|tu xung|goi dien|co nguoi goi|ho goi|goi bao|nhan tin|bao cai|bat cai|yeu cau cai|huong dan cai|gui link|gui duong link|lua dao|nghi lua)/.test(q);
+  if (!appTopic || !scamSignal) return null;
+  return {
+    summary: 'Đây là dấu hiệu lừa đảo thường gặp: kẻ gian xưng là công an hoặc cán bộ, gọi điện hay nhắn tin bảo cài ứng dụng hoặc bấm đường link để "cập nhật định danh", rồi chiếm quyền điều khiển điện thoại và rút tiền trong tài khoản. Bạn đừng cài ứng dụng hay bấm link theo hướng dẫn của người lạ.',
+    nextSteps: [
+      'Ngừng cuộc gọi. Không cài ứng dụng, không bấm đường link, không cấp quyền trợ năng hay điều khiển điện thoại, không đọc mã OTP hoặc mật khẩu.',
+      'Chỉ tải VNeID từ App Store hoặc Google Play. Muốn làm thủ tục định danh thì tự đến công an xã/phường nơi cư trú, hoặc gọi số điện thoại công khai của đơn vị đó để hỏi lại.',
+      'Nếu đã lỡ cài hoặc bấm link: tắt wifi và dữ liệu di động, gỡ ứng dụng lạ, gọi ngay tổng đài chính thức của ngân hàng để khóa tài khoản, rồi đổi mật khẩu bằng một thiết bị khác.',
+      'Lưu lại số điện thoại, tin nhắn, đường link và trình báo cơ quan công an gần nhất.',
+    ],
+    conditions: ['Bạn đã cài ứng dụng hoặc bấm vào đường link đó chưa? (Không gửi mã OTP hay mật khẩu vào đây.)'],
+    warnings: ['Hãy coi mọi yêu cầu cài ứng dụng qua đường link trong tin nhắn hoặc cuộc gọi là dấu hiệu lừa đảo, kể cả khi người gọi xưng là công an.'],
+    citationIds: [],
+  };
+}
+
 export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   const q = fold(question);
   const answer = (summary: string, nextSteps: string[], conditions: string[] = []): AssistantAnswer => ({
     summary, nextSteps, conditions,
-    warnings: ['Chưa có nguồn đã kiểm chứng cho trường hợp này; không tự khẳng định điều kiện, danh mục giấy tờ, mức phí hoặc thời hạn.'],
+    warnings: ['Đây là hướng dẫn chung, chưa dựa trên văn bản đã kiểm duyệt trong kho. Điều kiện, giấy tờ, mức phí và thời hạn chính xác cần hỏi lại cơ quan tiếp nhận hồ sơ.'],
     citationIds: [],
   });
+  const fakeApp = fakeAppScamGuidance(question);
+  if (fakeApp) return fakeApp;
+  if (/(?:nong do con|vi pham giao thong|vuot den|den do|den tin hieu|phat nguoi|mu bao hiem|chay qua toc do|vuot toc do|lan duong|nguoc chieu|xu phat giao thong|phat giao thong|csgt|canh sat giao thong)/.test(q)) return { ...answer(
+    'Mức phạt phụ thuộc loại phương tiện (xe máy, ô tô...) và hành vi cụ thể, theo nghị định xử phạt vi phạm giao thông đường bộ đang có hiệu lực. Kho dữ liệu hiện chưa có văn bản đã kiểm duyệt về xử phạt giao thông, nên mình chưa nêu con số để tránh sai.',
+    ['Tra nghị định xử phạt vi phạm hành chính về giao thông đường bộ đang có hiệu lực trên Cổng thông tin điện tử Chính phủ hoặc Cơ sở dữ liệu quốc gia về văn bản pháp luật.',
+      'Nếu đã bị lập biên bản, xem hành vi, điều khoản và mức phạt ghi trong biên bản hoặc quyết định xử phạt.',
+      'Chỉ tra cứu và nộp phạt qua kênh chính thức như Cổng Dịch vụ công Quốc gia hoặc trực tiếp tại cơ quan xử phạt.'],
+    ['Bạn đi xe máy hay ô tô?']),
+    warnings: ['Cảnh giác tin nhắn hoặc cuộc gọi báo "phạt nguội" kèm đường link hay số tài khoản để nộp tiền: đây là thủ đoạn lừa đảo phổ biến.'] };
   if (/(?:mang thai|co bau|thai san)/.test(q) && /(?:ep nghi|ap luc.*nghi|buoc nghi|sa thai|cho thoi viec|nghi viec)/.test(q)) return answer(
     'Bạn đang hỏi về việc bị gây áp lực chấm dứt việc làm trong thời gian mang thai. Đây là vấn đề quyền lợi lao động, không phải mặc nhiên là thủ tục hưởng trợ cấp thất nghiệp.',
     ['Giữ hợp đồng lao động, tin nhắn, thư điện tử và các thông báo từ công ty.', 'Không vội ký giấy xin nghỉ hoặc thỏa thuận nếu bạn chưa rõ hậu quả.', 'Đề nghị công ty giải thích yêu cầu bằng văn bản; có thể hỏi tổ chức đại diện người lao động hoặc cơ quan lao động có thẩm quyền.'],
@@ -497,11 +529,11 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
     ['Có tranh chấp về quyền nuôi con, cấp dưỡng, tài sản chung hoặc yếu tố nước ngoài hay không?']);
 
   if (isMutualDivorce) return answer(
-    'Thuận tình ly hôn là trường hợp cả hai vợ chồng cùng tự nguyện yêu cầu Tòa án công nhận việc ly hôn và đã thỏa thuận được về con chung, tài sản chung. Kho dữ liệu hiện chưa có bài hướng dẫn đã kiểm duyệt chi tiết cho thủ tục này.',
+    'Thuận tình ly hôn là khi cả hai vợ chồng cùng tự nguyện yêu cầu Tòa án công nhận việc ly hôn và đã thỏa thuận được về con chung, tài sản chung. Hai bên cùng nộp đơn tại Tòa án nhân dân có thẩm quyền. Kho dữ liệu chưa có bài hướng dẫn đã kiểm duyệt cho thủ tục này, nên dưới đây chỉ là các bước chung.',
     [
-      'Chuẩn bị đơn yêu cầu công nhận thuận tình ly hôn có chữ ký của cả hai vợ chồng và giấy tờ liên quan (giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh con chung, thỏa thuận về con và tài sản nếu có).',
-      'Nộp đơn tại Tòa án nhân dân có thẩm quyền nơi một trong hai bên cư trú hoặc làm việc.',
-      'Tham gia phiên hòa giải và thực hiện lệ phí giải quyết việc dân sự theo thông báo của Tòa án.',
+      'Hỏi Tòa án nhân dân nơi một trong hai bên cư trú hoặc làm việc về mẫu đơn và danh sách giấy tờ đang áp dụng.',
+      'Chuẩn bị đơn có chữ ký của cả hai vợ chồng cùng các giấy tờ Tòa án yêu cầu; thường có giấy chứng nhận kết hôn, giấy tờ tùy thân, giấy khai sinh của con chung và bản thỏa thuận về con, tài sản (nếu có).',
+      'Nộp đơn, nộp tạm ứng án phí theo thông báo của Tòa án, rồi đến Tòa án theo giấy triệu tập.',
     ]);
 
   if (asksChildCustody) return answer(
@@ -567,7 +599,7 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
 export function gdsUnsupportedClaim(question: string, answer: AssistantAnswer, evidence: AssistantEvidence[]): boolean {
   const q = fold(question);
   if (!/(?:luat|thu tuc|dieu kien|ho so|le phi|thoi han|bao hiem|tro cap|quyen loi|luong|cu tru|dang ky)/.test(q)) return false;
-  const text = [answer.summary, ...answer.conditions, ...answer.nextSteps, ...answer.warnings].join(' ');
+  const text = [answer.summary, ...answer.conditions, ...answer.nextSteps, ...answer.warnings, ...(answer.documents || [])].join(' ');
   const source = evidence.map(x => [x.title, x.summary, x.excerpt].join(' ')).join(' ');
   const nums = text.match(/\b\d{1,4}(?:[.,]\d{1,3})?\b/g) || [];
   return nums.some(n => !new RegExp('(^|[^0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9])').test(source));

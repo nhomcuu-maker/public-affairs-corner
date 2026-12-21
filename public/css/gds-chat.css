@@ -41,7 +41,7 @@
 .gds-chat-summary{white-space:pre-line;font-weight:510}
 .gds-chat-section{margin-top:13px}
 .gds-chat-section strong,.gds-chat-sources strong{display:block;font-size:13px;font-weight:740;margin:0 0 5px;color:#174c60}
-.gds-chat-section ul{padding-left:18px;margin:6px 0 0;display:grid;gap:5px}
+.gds-chat-section ul,.gds-chat-section ol{padding-left:18px;margin:6px 0 0;display:grid;gap:5px}
 .gds-chat-sources{display:flex;flex-direction:column;gap:5px;padding-top:12px;border-top:1px solid #e4eaf0;margin-top:14px}
 .gds-chat-sources a{font-size:13px;font-weight:550;color:#086f83!important;text-decoration:underline;text-underline-offset:2px;word-break:break-word}
 .gds-chat-subtle,.gds-chat-draft{font-size:12px;color:#667a89;margin-top:10px!important}

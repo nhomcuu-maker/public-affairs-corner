@@ -8,7 +8,7 @@ const testFiles=[
   'test-project-integrity.cjs','test-knowledge-static.cjs','test-search.cjs',
   'test-assistant.cjs','test-assistant-ai-mock.cjs','test-ai-intent.cjs','test-tinh-huong.cjs','test-otp-context.cjs','test-financial-emergency.cjs','test-scam-handbook.cjs','test-redesign-integration.cjs','test-domain-assistant.cjs','test-feedback.cjs',
   'test-recovery-patch.cjs','test-nationwide.cjs','test-source-sync.cjs','test-official-public-library.cjs','test-official-download-and-task.cjs','test-official-feed-admin.cjs','test-public-start.cjs','test-evidence-intake.cjs','ui-smoke-test.cjs','test-public-reference-visibility.cjs','test-scam-categories.cjs','test-scam-article-flow.cjs','test-file-consistency.cjs','test-source-evidence.cjs','test-sql-feedback-status.cjs','test-sql-harness-safety.cjs',
-  'test-security-and-ops.cjs','test-4-pages-and-roles.cjs','test-e2e-5steps-http.mjs','test-repo-secrets.cjs','test-no-offtopic.cjs','test-review-label.cjs',
+  'test-security-and-ops.cjs','test-4-pages-and-roles.cjs','test-e2e-5steps-http.mjs','test-repo-secrets.cjs','test-no-offtopic.cjs','test-review-label.cjs','test-admin-upgrade.cjs','test-admin-permissions.cjs',
 ];
 const more=[
   ['tools/source/collect-sources.cjs','--self-test'],

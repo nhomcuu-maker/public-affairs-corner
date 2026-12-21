@@ -45,17 +45,14 @@ export class PublicFeedbackController {
 export class FeedbackAdminController {
   constructor(private readonly service:FeedbackService,private readonly auth:AuthService){}
   @Get()
-  list(@Req() req:Request,@Res({passthrough:true}) res:Response){
+  list(@Res({passthrough:true}) res:Response){
     res.setHeader('Cache-Control','no-store');
-    const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
-    if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem phản hồi.');
+    // Mọi nhân sự (AdminGuard) được xem; xử lý vẫn chỉ Kiểm duyệt viên và Quản trị.
     return this.service.overview();
   }
   @Get('public')
-  listPublic(@Query('status') status: string | undefined, @Query('kind') kind: string | undefined, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  listPublic(@Query('status') status: string | undefined, @Query('kind') kind: string | undefined, @Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'no-store');
-    const actor = (req as Request & { gdsActor?: { roles?: string[] } }).gdsActor;
-    if (actor && !actor.roles?.some(r => r === 'reviewer' || r === 'admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem góp ý người dùng.');
     return this.service.listPublicFeedback(status, kind);
   }
   @Post('public/:id/reply')

@@ -1,3 +1,4 @@
+-- [LẦN CHỈNH SỬA 1 - 2026-12-20] Đã kiểm chứng an toàn chạy lại nhiều lần trên Supabase
 -- Đảm bảo vai trò admin tồn tại và cấp quyền quản trị cho tài khoản gocdansinh@gmail.com (sau khi đã đăng ký qua register.html)
 INSERT INTO role (role_code, role_name)
 VALUES ('admin', 'Quản trị viên hệ thống')

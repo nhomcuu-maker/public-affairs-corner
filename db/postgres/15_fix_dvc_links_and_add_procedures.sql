@@ -1,3 +1,4 @@
+-- [LẦN CHỈNH SỬA 1 - 2026-12-20] Đã kiểm chứng an toàn chạy lại nhiều lần trên Supabase
 -- Cập nhật link Cổng Dịch vụ công Quốc gia sang URL mới hoạt động và bổ sung 9 thủ tục (Hưu trí / BHXH & Kết hôn)
 BEGIN;
 

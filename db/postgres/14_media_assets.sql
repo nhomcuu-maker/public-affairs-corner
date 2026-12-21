@@ -1,4 +1,5 @@
 -- ============================================================================
+-- [LẦN CHỈNH SỬA 1 - 2026-12-20] Đã kiểm chứng an toàn chạy lại nhiều lần trên Supabase
 -- 14_media_assets.sql  -  GocDanSinh (PostgreSQL / Supabase)
 -- Đồng bộ với: sql/15_Quan_Ly_Hinh_Anh_Minh_Hoa.sql
 -- Tái sử dụng bảng file_asset cho ảnh minh họa (thumbnail / inline),

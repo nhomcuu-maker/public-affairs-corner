@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 _THIS_DIR = Path(__file__).resolve().parent
@@ -16,6 +17,7 @@ if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 from bm25_search import BM25Index, load_chunks, tokenize
+from embedding_models import MODELS, encode_documents, encode_query, get_spec, load_model
 from eval_hit5 import compute_hit_at_k, compute_hit_rank, evaluate, parse_gold_ids
 from hybrid_search import DenseChromaRetriever, RetrievalError, rrf_fuse
 from search import count_filtered_corpus, format_empty_info, run_semantic_search
@@ -232,7 +234,7 @@ def _make_fake_dense(collection=None, available=True, count=2, status_note="Fake
     r = DenseChromaRetriever.__new__(DenseChromaRetriever)
     r.chroma_path = Path("fake-chroma")
     r.collection_name = "gds_legal_v1"
-    r.model_name = "fake-model"
+    r.spec = get_spec("minilm")
     r._collection = collection
     r._model = _FakeModel()
     r.available = available
@@ -507,6 +509,68 @@ class TestF2CountFilteredCorpus(unittest.TestCase):
         with self.assertRaises(RetrievalError):
             run_semantic_search("trợ cấp", retriever=empty_dense, only_verified=True)
         self.assertEqual(col.get_calls, 0)
+
+
+class _RecordingModel:
+    def __init__(self):
+        self.calls = []
+        self.max_seq_length = None
+
+    def encode(self, value, **kwargs):
+        self.calls.append((value, kwargs))
+
+        class _Vec:
+            def tolist(self_inner):
+                return [0.0]
+
+        return _Vec()
+
+
+class TestEmbeddingModels(unittest.TestCase):
+    def test_collections_are_separate_and_default_unchanged(self) -> None:
+        self.assertEqual(get_spec("minilm").collection, "gds_legal_v1")
+        self.assertEqual(len({s.collection for s in MODELS.values()}), len(MODELS))
+        with self.assertRaises(ValueError):
+            get_spec("unknown")
+
+    def test_nemotron_uses_query_and_passage_prompts(self) -> None:
+        model = _RecordingModel()
+        spec = get_spec("nemotron")
+        encode_query(model, spec, "câu hỏi")
+        encode_documents(model, spec, ["đoạn"])
+        self.assertEqual([kw["prompt"] for _, kw in model.calls], ["query: ", "passage: "])
+
+    def test_minilm_sends_no_prompt(self) -> None:
+        model = _RecordingModel()
+        encode_query(model, get_spec("minilm"), "câu hỏi")
+        self.assertNotIn("prompt", model.calls[0][1])
+
+    def test_nemotron_downloads_only_when_allowed(self) -> None:
+        calls = []
+        loaded = _RecordingModel()
+
+        def fake(name, **kwargs):
+            calls.append(kwargs)
+            if kwargs.get("local_files_only"):
+                raise OSError("not cached")
+            return loaded
+
+        module = mock.Mock(SentenceTransformer=fake)
+        spec = get_spec("nemotron")
+        with mock.patch.dict(sys.modules, {"sentence_transformers": module}):
+            with self.assertRaises(RuntimeError):
+                load_model(spec)
+            self.assertEqual(len(calls), 1)
+            self.assertIs(load_model(spec, allow_download=True), loaded)
+        self.assertEqual(calls[-1]["revision"], spec.revision)
+        self.assertEqual(loaded.max_seq_length, spec.max_seq_length)
+
+    def test_missing_model_is_reported_as_retrieval_error(self) -> None:
+        dense = _make_fake_dense(collection=_FakeCollection())
+        dense._model = None
+        with mock.patch("hybrid_search.load_model", side_effect=RuntimeError("chưa tải")):
+            with self.assertRaises(RetrievalError):
+                dense.search("trợ cấp")
 
 
 if __name__ == "__main__":

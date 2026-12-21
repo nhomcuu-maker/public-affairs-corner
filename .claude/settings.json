@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/claude/dong-bo-tien-do.cjs\" start",
+            "timeout": 40,
+            "statusMessage": "Đang kiểm tiến độ dự án..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/claude/dong-bo-tien-do.cjs\" stop",
+            "timeout": 30,
+            "statusMessage": "Đang kiểm CLAUDE.md..."
+          }
+        ]
+      }
+    ]
+  }
+}

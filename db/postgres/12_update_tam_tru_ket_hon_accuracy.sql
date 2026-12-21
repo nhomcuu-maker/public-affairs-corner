@@ -1,3 +1,4 @@
+-- [LẦN CHỈNH SỬA 1 - 2026-12-20] Đã kiểm chứng an toàn chạy lại nhiều lần trên Supabase
 -- Cập nhật chuẩn hóa nội dung Thủ tục Đăng ký tạm trú và Đăng ký kết hôn trong nước
 -- (An toàn chạy lại nhiều lần trên Supabase SQL Editor)
 

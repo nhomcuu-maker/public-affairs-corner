@@ -10,6 +10,7 @@ Gom các hướng dẫn nạp thư viện, nạp hàng loạt, suy diễn AI khi
 4. [Phần 4. Đồng bộ RSS Công báo Chính phủ – hàng chờ kiểm duyệt](#phần-4-đồng-bộ-rss-công-báo-chính-phủ--hàng-chờ-kiểm-duyệt)
 5. [Phần 5. Góc Dân Sinh — Đồng bộ RSS Công báo lúc 08:00 mỗi ngày (Windows)](#phần-5-góc-dân-sinh--đồng-bộ-rss-công-báo-lúc-0800-mỗi-ngày-windows)
 6. [Phần 6. Góc Dân Sinh — kiến trúc dữ liệu 34 tỉnh/thành phố](#phần-6-góc-dân-sinh--kiến-trúc-dữ-liệu-34-tỉnhthành-phố)
+7. [Phần 7. Phương án phát triển AI từ nguồn chính thống (21/12/2026)](#phần-7-phương-án-phát-triển-ai-từ-nguồn-chính-thống-21122026)
 
 ---
 ## Phần 1. Thư viện PDF tham khảo – Góc Dân Sinh
@@ -381,3 +382,37 @@ Nếu có yêu cầu ngừng sử dụng RSS từ Cổng Công báo, **tắt tá
 ### Lộ trình tiếp theo
 
 Chốt chứng cứ 3 bản nháp LEGAL/ADMIN/SCAM; xây quy trình xác minh điểm tiếp nhận riêng theo tỉnh; bổ sung mẫu đơn số 10 được đối chiếu; có dữ liệu đã được xuất bản mới kiểm thử end-to-end UI/API cho nhiều tỉnh.
+
+---
+## Phần 7. Phương án phát triển AI từ nguồn chính thống (21/12/2026)
+
+**Mục tiêu:** trợ lý chỉ trả lời từ văn bản do cơ quan nhà nước ban hành, đã qua quy trình duyệt 5 bước và còn hiệu lực; trả lời thẳng vào điều được hỏi; mỗi ý có dẫn nguồn. Chỉ dùng dịch vụ miễn phí. Nguyên tắc chung: muốn AI trả lời tốt hơn thì phải bổ sung đúng tài liệu, không nới quy tắc chặn.
+
+### 7.1. Hiện trạng (kiểm tra trên web thật ngày 21/12)
+
+- **Đã có:** 126 tài liệu công bố; AI Groq `qwen/qwen3.8-27b` chỉ đọc tối đa 3 tài liệu sát câu hỏi nhất. AI không trích được nguồn thì câu trả lời bị loại.
+- **Đã có mã ngày 21/12:** AI trả lời thẳng (hỏi quy trình thì liệt kê từng bước, hỏi giấy tờ thì liệt kê từng giấy tờ); mỗi ý có dấu `[S1]` bấm được tới nguồn. Khi AI xác nhận không tài liệu nào phù hợp, không đem tài liệu sai chủ đề ra làm câu trả lời. Có hướng dẫn an toàn soạn sẵn cho lừa cài ứng dụng giả và câu hỏi mức phạt giao thông.
+- **Kho còn thiếu**, thấy qua 10 câu thử: xử phạt giao thông, nợ lương và khiếu nại lao động, ly hôn, lương tối thiểu vùng có con số, lừa đảo bằng ứng dụng hoặc đường link giả.
+- **Lỗi dữ liệu:** phần tóm tắt của Thông tư 117/2026/TT-BTC trong kho đang là dòng chữ ký số ở đầu tệp PDF ("Ký bởi: CÔNG BÁO..."), không phải nội dung. Cần rà các tài liệu nạp từ PDF có lỗi tương tự.
+
+### 7.2. Nguồn được dùng
+
+Chỉ lấy từ danh sách ở [DANH_SACH_NGUON_TIN_CAY.md](DANH_SACH_NGUON_TIN_CAY.md), mục 1: Công báo, Cổng Thông tin điện tử Chính phủ, CSDL quốc gia về văn bản pháp luật (`vbpl.vn`), Cổng Dịch vụ công Quốc gia, BHXH Việt Nam. Nguồn ở mục 3–4 của tệp đó (Bộ Công an, cơ quan an toàn thông tin...) phải kiểm tra rồi đưa vào danh sách cho phép trước khi dùng. Không dùng trang tư nhân tổng hợp luật làm căn cứ.
+
+### 7.3. Việc làm theo thứ tự (khớp mốc đồ án)
+
+| # | Việc | Ai | Hạn |
+|---|---|---|---|
+| 1 | Nạp bài cho 5 chủ đề còn thiếu ở 7.1. Mỗi bài lấy từ văn bản gốc, ghi số hiệu, ngày hiệu lực, đường dẫn nguồn, rồi đi qua 5 bước duyệt | Nhóm (TV-A nhập, TV-B, TV-C duyệt) | 24–26/12 |
+| 2 | Viết bài theo khuôn để AI trích đúng: mỗi dòng một ý, có nhãn `[Bước 1]`, `[Hồ sơ]`, `[Thời hạn]`, `[Lệ phí]`, `[Nơi nộp]`, `[Điều kiện]`. Phần tra cứu dự phòng đã đọc được `[Bước n]`, `[Thời hạn]`, `[Điều kiện]` | Nhóm + Claude (ô nhập giấy tờ, lệ phí, nơi nộp) | 23–26/12 |
+| 3 | Sửa tóm tắt hỏng của tài liệu nạp từ PDF (7.1) | Nhóm | 26/12 |
+| 4 | Thử lại 10 câu trên web thật sau mỗi đợt nạp bài, ghi lại câu nào AI trả lời có nguồn | PO + Claude | Mỗi đợt |
+| 5 | Kiểm từng ý của AI có nằm trong đoạn trích hay không (hiện mới so con số), để chặn lỗi tự thêm "trừ trường hợp..." | Claude | Trước 29/12 nếu kịp |
+| 6 | Tác vụ hằng ngày tính lại hiệu lực văn bản, để văn bản hết hiệu lực tự rời khỏi câu trả lời | Claude, chờ PO cho phép | Trước 29/12 |
+| 7 | Đáp án chuẩn và thực nghiệm C0, C1, C2, C4 với AI thật | PO + Claude | 31/12 |
+
+### 7.4. Sau khi nộp đồ án (không làm trước 05/01/2027)
+
+- **Tìm theo ý nghĩa:** Nemotron-3.5-Embed-1B tìm đúng 12/12 câu thử so với 7/12 của MiniLM, nhưng cần khoảng 6 GB RAM nên không chạy được trên gói Render miễn phí. Chỉ mô tả trong báo cáo là thử nghiệm ngoài web.
+- **Đồng bộ tự động:** bật lịch đồng bộ RSS Công báo (Phần 5) để văn bản mới vào hàng chờ duyệt, không tự công bố.
+- **Mở rộng địa phương:** thêm thủ tục của các tỉnh ngoài TP.HCM theo Phần 6.
