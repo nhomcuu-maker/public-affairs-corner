@@ -5,6 +5,7 @@ Gom quy trình duyệt tài liệu, hướng dẫn rà soát nguồn và tạo t
 ## Mục lục
 
 - [Quy trình duyệt tài liệu 5 bước (bản chốt 20/12/2026)](#quy-trình-duyệt-tài-liệu-5-bước-bản-chốt-20122026)
+- [Thiết kế trang quản trị theo quy trình 5 bước (đề xuất 21/12/2026)](#thiết-kế-trang-quản-trị-theo-quy-trình-5-bước-đề-xuất-21122026)
 
 1. [Phần 1. Hướng dẫn rà soát và xác minh nguồn dữ liệu](#phần-1-hướng-dẫn-rà-soát-và-xác-minh-nguồn-dữ-liệu)
 2. [Phần 2. Góc Dân Sinh — Tạo đủ tài khoản nhân sự một lần](#phần-2-góc-dân-sinh--tạo-đủ-tài-khoản-nhân-sự-một-lần)
@@ -135,6 +136,77 @@ Kiểm tra ngày 20/12/2026 bằng cách đọc mã và chạy một số lệnh
 | 5 | Phiếu rà soát không đổi được ngày của bài đã công bố. Trạng thái theo ngày chỉ tính lại khi có người mở trang quản trị hoặc ghi quan hệ văn bản. Hoàn tác gỡ công bố bị CSDL từ chối |
 
 Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) ghi dữ liệu và gọi thủ tục duyệt thẳng trong CSDL, không bấm nút trên trang quản trị, nên không phát hiện các lỗi trên.
+
+---
+
+## Thiết kế trang quản trị theo quy trình 5 bước (đề xuất 21/12/2026)
+
+**Trạng thái: đề xuất, chưa sửa mã** (chờ PO cho phép). Yêu cầu của PO ngày 21/12: tài khoản `gocdansinh@gmail.com` là Quản trị cao nhất và là **tài khoản duy nhất được phân quyền**; tài khoản khác không được xem trang phân quyền.
+
+### Nguyên tắc
+
+1. **Chặn ở máy chủ, không chỉ ẩn nút.** Mỗi API kiểm tra quyền; giao diện ẩn mục không có quyền để đỡ rối, nhưng ẩn không thay cho chặn.
+2. **Quản trị cao nhất xác định bằng email cấu hình**, không chỉ bằng vai trò `admin`: biến môi trường `SUPER_ADMIN_EMAIL=gocdansinh@gmail.com` trên Render và `.env`. Ai có vai trò `admin` trong CSDL mà không đúng email này thì vẫn không vào được trang phân quyền. Không ai, kể cả Quản trị, cấp được vai trò `admin` cho tài khoản khác qua giao diện.
+3. **Quản trị không duyệt nội dung.** Tài khoản Quản trị chỉ giữ vai trò `admin`; muốn duyệt phải được cấp thêm vai trò như mọi người (đúng dòng "Admin duyệt, công bố" đã đề xuất ở CLAUDE.md mục 6). Ngoại lệ duy nhất: gỡ công bố khẩn cấp, có ghi lý do.
+4. **Mỗi người một vai trò chính** để giữ nguyên tắc "không ai duyệt bài mình nhập". Hệ thống cảnh báo khi một tài khoản vừa có vai trò nhập vừa có vai trò duyệt.
+5. **Mọi thay đổi quyền đều ghi nhật ký**: ai đổi, đổi cho ai, từ vai trò gì sang vai trò gì, lúc nào, lý do.
+
+### 9 mục menu và ai thấy (giữ cấu trúc đã chốt 19/12)
+
+✔ = dùng đầy đủ · 👁 = chỉ xem · trống = không thấy mục này trên menu và API trả 403.
+
+| # | Mục | Bước | Biên tập viên (TV-A) | Kiểm duyệt viên (TV-B) | Người phê duyệt (TV-C) | Quản trị (PO) |
+|---|---|---|---|---|---|---|
+| 1 | Tổng quan: "việc của tôi", số bài chờ ở từng bước, bài sắp hết hạn rà soát | — | ✔ | ✔ | ✔ | ✔ |
+| 2 | Kho tri thức: danh sách, tìm, lọc, xem lịch sử phiên bản | — | ✔ (sửa bài của mình) | 👁 | 👁 | 👁 |
+| 3 | Tiếp nhận & nguồn: nhập tài liệu, đối chiếu bản gốc, gắn bằng chứng | 1 | ✔ | | | 👁 |
+| 4 | Kiểm duyệt & công bố: kết quả kiểm tra tự động, phân loại rủi ro, hàng chờ theo vai trò | 2, 3, 4 | Gửi duyệt, xem bài bị trả lại | Xác minh bài rủi ro cao, trả lại | Công bố, trả lại | 👁 |
+| 5 | Hiệu lực & hậu kiểm: phiếu rà soát, quan hệ văn bản, gỡ công bố | 5 | Đề xuất gỡ | Rà soát, đề xuất gỡ | Gỡ công bố, hoàn tác | Gỡ khẩn cấp |
+| 6 | AI & phản hồi (đổi tên từ "Quản lý RAG"): tài liệu AI đang dùng, tài liệu bị loại vì hết hiệu lực | — | 👁 | 👁 | 👁 | ✔ (đồng bộ lại) |
+| 7 | Phản hồi người dùng: góp ý, câu AI trả lời sai | — | 👁 | ✔ (xử lý) | 👁 | ✔ |
+| 8 | **Tài khoản & phân quyền** | — | | | | **✔ chỉ `gocdansinh@gmail.com`** |
+| 9 | Quản lý hệ thống: danh mục, lĩnh vực, nhật ký hệ thống | — | | | | ✔ |
+
+### Chức năng của Quản trị (`gocdansinh@gmail.com`)
+
+**Mục 8 — Tài khoản & phân quyền**
+- Danh sách tài khoản: tìm theo email, lọc theo vai trò và trạng thái; cột "lần đăng nhập cuối".
+- Gán vai trò Biên tập viên, Kiểm duyệt viên, Người phê duyệt; bắt buộc ghi lý do; cảnh báo khi một người giữ hai vai trò xung đột.
+- Khóa / mở khóa tài khoản; đăng xuất tài khoản khỏi mọi thiết bị (thu hồi phiên).
+- Không có nút cấp `admin`. Không tự gỡ quyền của chính mình (mã đã có).
+- Lịch sử phân quyền: bảng ai đổi quyền của ai, khi nào, lý do.
+
+**Mục 9 — Quản lý hệ thống**
+- Bật / tắt danh mục, lĩnh vực.
+- Nhật ký hệ thống: mọi thao tác duyệt, công bố, gỡ, đổi quyền; lọc theo người và ngày; xuất CSV cho báo cáo.
+- Tình trạng hệ thống: kết nối CSDL, AI (Groq) có hoạt động không, lần sao lưu gần nhất (nhập tay), lần tính lại hiệu lực gần nhất.
+
+**Mục 5, 6 — quyền riêng của Quản trị:** gỡ công bố khẩn cấp (bắt buộc lý do, có hoàn tác 10 giây); đồng bộ lại dữ liệu AI.
+
+### Hiện trạng mã so với thiết kế (đọc mã ngày 21/12/2026, chưa thử trên web thật)
+
+| # | Chưa khớp | Chỗ trong mã | Hậu quả |
+|---|---|---|---|
+| 1 | Xem danh sách tài khoản không kiểm tra quyền Quản trị | `listUsers` trong `src/admin/admin-management.service.ts` (API `GET /api/admin/users`) | Mọi nhân sự xem được email và vai trò của tất cả tài khoản |
+| 2 | Tổng quan hệ thống và nhật ký không kiểm tra quyền Quản trị | `systemOverview` (API `GET /api/admin/system/overview`) | Mọi nhân sự xem được nhật ký |
+| 3 | Quyền Quản trị chỉ xét vai trò `admin`, không xét email; Quản trị cấp được `admin` cho người khác | `requireAdmin`, `updateUserRoles` | Có thể xuất hiện Quản trị thứ hai |
+| 4 | `gocdansinh@gmail.com` đang được cấp đủ 5 vai trò | `db/postgres/13_grant_admin_role.sql` | Một người làm được cả nhập, kiểm duyệt, công bố (chỉ bị chặn duyệt bài do chính mình nhập) |
+| 5 | `admin` nằm trong nhóm được nhập, kiểm duyệt, công bố | `WRITERS`, `REVIEWERS`, `PUBLISHERS` trong `src/admin/workflow.service.ts` | Trái nguyên tắc 3 |
+| 6 | Đổi quyền không ghi nhật ký | `updateUserRoles` chỉ xóa rồi thêm `user_role` | Không truy vết được ai cấp quyền |
+| 7 | Vai trò nào cũng thấy đủ 9 mục menu | `public/admin.html`, `public/js/gds-admin.js` (chỉ ẩn nút sửa trong mục 8) | Dễ nhầm, lộ giao diện mục không có quyền |
+| 8 | Đồng bộ AI cho phép cả Kiểm duyệt viên và Người phê duyệt | `OPERATORS` trong `src/admin/admin-diagnostics.service.ts` | Khác đề xuất "chỉ Admin" |
+
+Các lỗi nút duyệt và CSDL đã liệt kê ở CLAUDE.md mục 6 (thiếu `reason`, `classified_by`, `undo_withdraw`...) vẫn còn, sửa cùng đợt.
+
+### Cách làm khi PO cho phép (ước tính 1 buổi, gồm kiểm thử)
+
+1. Thêm `SUPER_ADMIN_EMAIL` vào `.env.example`, `render.yaml`; hàm `isSuperAdmin(actor)` = có vai trò `admin` **và** email trùng biến này (không phân biệt hoa thường). Thiếu biến thì không ai vào được mục 8 (an toàn hơn mở cho mọi admin).
+2. Gắn `isSuperAdmin` vào mọi API `users*`, `system/*`, `rag/resync`; `listUsers` và `systemOverview` thêm kiểm tra.
+3. `updateUserRoles`: từ chối vai trò `admin`; bắt buộc lý do; ghi nhật ký đổi quyền (bảng mới, cả SQL Server và PostgreSQL).
+4. API `/api/auth/me` trả thêm `canManageUsers`; `gds-admin.js` ẩn mục menu theo bảng trên.
+5. Bỏ `admin` khỏi `WRITERS`, `REVIEWERS`, `PUBLISHERS`; giữ gỡ khẩn cấp.
+6. Tệp SQL mới (cả hai hệ): gỡ 4 vai trò thừa khỏi `gocdansinh@gmail.com`, chỉ giữ `admin`. **PO chạy trên Supabase sau khi sao lưu.**
+7. Kiểm thử: mỗi vai trò gọi từng API, đúng 403/200 theo bảng; chạy đủ 3 lệnh kiểm tra.
 
 ---
 
