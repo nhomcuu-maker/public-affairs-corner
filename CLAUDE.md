@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 21/12/2026 (khuya, luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút; bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 22/12/2026 (ô nhập giấy tờ, lệ phí cho thủ tục; trước đó 21/12: luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút, bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -62,7 +62,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 23 bước; PostgreSQL 32 kịch bản, SQL Server 17 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
+Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 24 bước (22/12 thêm bước giấy tờ, lệ phí); PostgreSQL 32 kịch bản, SQL Server 17 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
 
 ### Đã có
 
@@ -85,7 +85,7 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 | Phiếu khảo sát 2 (5 người dùng thử, có thang SUS): đã soạn 21/12, mã riêng `.agent-workspace/TAO_PHIEU_KHAO_SAT_2.gs` (`taoPhieu2` tạo Form, `tongHopPhieu2` in số liệu); nội dung ở mục 4 của `KHAO_SAT_NGUOI_DUNG.md` | TV-C | 30/12–02/01 |
 | Cập nhật [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md): vẫn là bản 16/12 (ghi "0 bản published" trong khi web có 126) | PO + Claude | 28/12 |
 | Phiếu khảo sát 1: nội dung ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md`, mã Apps Script riêng ở `.agent-workspace/TAO_PHIEU_KHAO_SAT.gs` (dán cả tệp .md vào sẽ lỗi cú pháp); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
-| Ô nhập giấy tờ, lệ phí, nơi nộp cho thủ tục | Claude | 23/12 |
+| ~~Ô nhập giấy tờ, lệ phí cho thủ tục~~ **Đã có mã và kiểm thử 22/12, chưa lên web thật, chưa bấm thử bằng trình duyệt.** Trang quản trị (tiếp nhận và trang sửa, thủ tục ADMIN) có 2 ô: "Giấy tờ cần chuẩn bị" (mỗi dòng `Tên \| bản chính \| bản sao \| trường hợp áp dụng`, "(nếu có)" = không bắt buộc) và "Lệ phí" (`Mô tả \| số tiền`). Không đổi CSDL: ghi vào `procedure_requirement` (số bản và trường hợp trong `condition_note`), `document_type`, `procedure_fee` (`src/admin/procedure-docs.ts`). Trợ lý nhận thêm dòng `[Giấy tờ]`, `[Lệ phí]` (`search.service.ts`), câu trả lời dự phòng liệt kê giấy tờ và lệ phí; trang chi tiết hiện số tiền dạng "20.000 đồng". Bài đã công bố phải "Tạo phiên bản cập nhật" rồi điền, duyệt lại. Nơi nộp đã có ô từ 21/12. Mã máy chủ chỉ thử trên PostgreSQL | Claude | 23/12 |
 | Thay tài liệu mẫu bằng văn bản thật, người thật duyệt; tra lại ngày hiệu lực | Nhóm | 26/12 |
 | Điền đủ 10 thủ tục phổ biến | Nhóm | 26/12 |
 | Sửa báo cáo cho khớp mã nguồn; thêm hình, tài liệu tham khảo | PO + Claude | 28/12 |

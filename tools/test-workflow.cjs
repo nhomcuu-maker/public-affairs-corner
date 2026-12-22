@@ -33,6 +33,13 @@ vm.runInNewContext(compiled.outputText,{
     if(name==='@nestjs/common')return common;
     if(name==='mssql'||name==='../database/db-types')return stubSql;
     if(name==='../database/database.service')return {DatabaseService:class {}};
+    if(name==='./procedure-docs'){
+      const src=fs.readFileSync(path.join(__dirname,'..','src','admin','procedure-docs.ts'),'utf8');
+      const out=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+      const m={exports:{}};
+      vm.runInNewContext(out,{exports:m.exports,module:m,require:n=>n==='@nestjs/common'?common:require(n)},{filename:'procedure-docs.transpiled.js'});
+      return m.exports;
+    }
     throw new Error('Unexpected imported module: '+name);
   },
   Reflect:{decorate:(decorators,klass)=>klass}

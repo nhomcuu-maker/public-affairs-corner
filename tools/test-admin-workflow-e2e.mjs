@@ -63,7 +63,18 @@ const mods = {
   '../database/database.service': dbServiceMock,
   '../auth/super-admin': loadTs('src/auth/super-admin.ts'),
 };
+const procedureDocs = loadTs('src/admin/procedure-docs.ts', mods);
+mods['./procedure-docs'] = procedureDocs;
 const { WorkflowService } = loadTs('src/admin/workflow.service.ts', mods);
+const searchLogic = loadTs('src/search/search.logic.ts', { '../database/sql-dialect': dialectMod });
+const { SearchService } = loadTs('src/search/search.service.ts', {
+  ...mods, './search.logic': searchLogic,
+  '../procedures/procedures.queries': loadTs('src/procedures/procedures.queries.ts', { '../database/sql-dialect': dialectMod }),
+});
+const { retrievalFallback } = loadTs('src/assistant/assistant.logic.ts', { ...mods, '../search/search.logic': searchLogic });
+// Hàm đọc ngược ô "Giấy tờ cần chuẩn bị" của trang quản trị, lấy nguyên văn từ gds-admin.js.
+const adminJs = fs.readFileSync(path.join(ROOT, 'public/js/gds-admin.js'), 'utf8');
+const requirementLine = new Function(`${adminJs.match(/function requirementLine\(x\) \{[\s\S]*?\n  \}/)[0]}; return requirementLine;`)();
 const { EvidenceIntakeService } = loadTs('src/admin/evidence-intake.service.ts', mods);
 const { AutoCheckService } = loadTs('src/admin/auto-check.service.ts', mods);
 const { AdminService } = loadTs('src/admin/admin.service.ts', mods);
@@ -291,6 +302,43 @@ async function run() {
     assert.equal(row.auto_check_result, null, 'sửa nội dung phải xóa kết quả kiểm tra cũ');
     assert.equal(row.steps, 2);
     await rejects(() => workflow.submit(String(v2), tvA, { reason: 'Cap nhat kenh nop ho so qua VNeID' }), /Kiểm tra tự động/, 'chưa kiểm tra lại');
+  });
+
+  await step('Giấy tờ cần chuẩn bị và lệ phí: lưu, đọc lại để sửa, gửi cho trợ lý', async () => {
+    const d = await admin.detail(String(v2));
+    const requirements = [
+      'Tờ khai thay đổi thông tin cư trú (mẫu CT01) | 1 | 0',
+      'Giấy tờ chứng minh chỗ ở hợp pháp | 0 | 1 | Chỗ ở thuộc quyền sở hữu của mình',
+      'Văn bản đồng ý của chủ hộ (nếu có) | 1 | 0 | Đăng ký vào nhà người khác',
+    ].join('\n');
+    const base = { title: d.title, summary: d.summary, bodyMarkdown: d.bodyMarkdown, effectiveFrom: '2026-01-01' };
+    await rejects(() => workflow.saveDraft(String(v2), tvA, { ...base, fees: 'Nộp trực tiếp | hai mươi nghìn' }), /không phải số tiền/, 'số tiền sai');
+    await rejects(() => workflow.saveDraft(String(v2), tvA, { ...base, requirements: 'To khai | mot' }), /không phải số bản/, 'số bản sai');
+    await workflow.saveDraft(String(v2), tvA, { ...base, requirements, fees: 'Nộp hồ sơ trực tiếp | 20.000\nNộp trực tuyến | 10.000 đồng\nNgười cao tuổi: miễn lệ phí' });
+    const rows = (await pg.query(`SELECT dt.name, pr.quantity, pr.is_required, pr.condition_note FROM procedure_requirement pr
+      JOIN document_type dt ON dt.id=pr.document_type_id WHERE pr.version_id=$1 ORDER BY pr.requirement_no`, [v2])).rows;
+    assert.equal(rows.length, 3);
+    assert.equal(rows[1].condition_note, 'Áp dụng: Chỗ ở thuộc quyền sở hữu của mình. Bản chính: 0; bản sao: 1.');
+    assert.equal(rows[2].is_required, false, '"(nếu có)" là không bắt buộc');
+    const fees = (await pg.query(`SELECT fee_kind, amount::text AS amount, pricing_rule FROM procedure_fee WHERE version_id=$1 ORDER BY fee_kind`, [v2])).rows;
+    assert.deepEqual(fees.map((f) => [f.fee_kind, f.amount]), [['muc_01', '20000.00'], ['muc_02', '10000.00'], ['muc_03', null]]);
+    // Trang sửa đọc ngược ra đúng nội dung đã nhập: lưu lại không làm đổi dữ liệu.
+    const d2 = await admin.detail(String(v2));
+    assert.equal(d2.requirements.map(requirementLine).join('\n'), requirements);
+    // Cùng tên giấy tờ dùng chung một loại giấy tờ, không sinh thêm.
+    const types = Number((await pg.query(`SELECT count(*) AS n FROM document_type`)).rows[0].n);
+    await workflow.saveDraft(String(v2), tvA, { ...base, requirements });
+    assert.equal(Number((await pg.query(`SELECT count(*) AS n FROM document_type`)).rows[0].n), types);
+    // Trợ lý nhận được giấy tờ và lệ phí; câu trả lời dự phòng (không có AI) liệt kê giấy tờ.
+    const search = new SearchService(db);
+    const ex = (await search.excerptsForAssistant([{ versionId: v2 }], true)).get(Number(v2));
+    assert.match(ex, /\[Giấy tờ\] Tờ khai thay đổi thông tin cư trú \(mẫu CT01\) \(Bản chính: 1; bản sao: 0\)/);
+    assert.match(ex, /\[Giấy tờ\] Văn bản đồng ý của chủ hộ \(nếu có\).*\[nếu có\]/);
+    assert.match(ex, /\[Lệ phí\] Nộp hồ sơ trực tiếp: 20\.000 đồng/);
+    const ev = [{ id: 'S1', title: d.title, summary: d.summary, excerpt: ex, domain: 'ADMIN', businessCode: 'x' }];
+    const fb = retrievalFallback('Đăng ký thường trú cần giấy tờ gì?', ev, false);
+    assert.equal(fb.documents.length, 3);
+    assert.match(retrievalFallback('Lệ phí đăng ký thường trú bao nhiêu?', ev, false).summary, /^.*Lệ phí: Nộp hồ sơ trực tiếp: 20\.000 đồng/);
   });
 
   await step('Thêm đường dẫn nguồn (trước đây lỗi kiểu dữ liệu) chạy được và đánh dấu cần xác minh', async () => {

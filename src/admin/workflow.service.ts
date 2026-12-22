@@ -5,6 +5,7 @@ import {
 import * as sql from '../database/db-types';
 import { DatabaseService, type DbRequest } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
+import { documentTypeCode, parseFees, parseRequirements } from './procedure-docs';
 
 // Thiết kế 21/12/2026: Quản trị (admin) không nhập, kiểm duyệt hay công bố nội dung;
 // muốn làm phải được cấp thêm vai trò như mọi người. Ngoại lệ: gỡ công bố khẩn cấp (EMERGENCY_WITHDRAW).
@@ -156,6 +157,39 @@ export class WorkflowService {
           .input('ch', sql.NVarChar(40), channel).input('ins', sql.NVarChar(2000), instructions || null)
           .query(`INSERT INTO ${d.tbl('procedure_office')}(version_id, organization_id, office_role, submission_channel, instructions)
                   VALUES (@v, @o, 'receiving', @ch, @ins);`);
+      }
+      // Giấy tờ cần chuẩn bị và lệ phí: không bắt buộc để duyệt (có thủ tục không thu phí,
+      // có thủ tục chưa tra được), nhưng có thì trợ lý trả lời được câu hỏi "cần giấy tờ gì", "phí bao nhiêu".
+      const requirements = parseRequirements(body.requirements);
+      if (requirements) {
+        await req().input('v', sql.BigInt, versionId).query(`DELETE FROM ${d.tbl('procedure_requirement')} WHERE version_id=@v;`);
+        for (let i = 0; i < requirements.length; i++) {
+          const r = requirements[i];
+          const code = documentTypeCode(r.name);
+          let typeId = Number((await req().input('c', sql.NVarChar(60), code)
+            .query(`SELECT ${d.top1Head} id FROM ${d.tbl('document_type')} WHERE code=@c ${d.limit1Tail};`)).recordset[0]?.id ?? 0);
+          if (!typeId) {
+            const ins = await req().input('c', sql.NVarChar(60), code).input('n', sql.NVarChar(220), r.name)
+              .query(d.isPg
+                ? `INSERT INTO document_type(code, name) VALUES (@c, @n) RETURNING id;`
+                : `INSERT INTO dbo.[document_type](code, name) VALUES (@c, @n); SELECT CONVERT(BIGINT,SCOPE_IDENTITY()) AS id;`);
+            typeId = Number(ins.recordset[0].id);
+          }
+          await req().input('v', sql.BigInt, versionId).input('n', sql.Int, i + 1).input('t', sql.BigInt, typeId)
+            .input('q', sql.Int, r.quantity).input('r', sql.Bit, r.isRequired).input('c', sql.NVarChar(1200), r.conditionNote)
+            .query(`INSERT INTO ${d.tbl('procedure_requirement')}(version_id, requirement_no, document_type_id, is_required, quantity, condition_note)
+                    VALUES (@v, @n, @t, @r, @q, @c);`);
+        }
+      }
+      const fees = parseFees(body.fees);
+      if (fees) {
+        await req().input('v', sql.BigInt, versionId).query(`DELETE FROM ${d.tbl('procedure_fee')} WHERE version_id=@v;`);
+        for (const f of fees) {
+          await req().input('v', sql.BigInt, versionId).input('k', sql.NVarChar(30), f.feeKind)
+            .input('a', sql.NVarChar(20), f.amount === null ? null : String(f.amount)).input('p', sql.NVarChar(1000), f.rule)
+            .query(`INSERT INTO ${d.tbl('procedure_fee')}(version_id, fee_kind, amount, currency_code, pricing_rule)
+                    VALUES (@v, @k, @a, 'VND', @p);`);
+        }
       }
     } else if (domainCode === 'LEGAL') {
       const conditions = parseLines(body.conditions, 'Điều kiện hưởng');

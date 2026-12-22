@@ -751,6 +751,12 @@
           { value: 'nhieu_cach', label: 'Nhiều cách' },
         ], values.submissionChannel || 'truc_tiep').lb,
         mkText('Hướng dẫn nộp', 'officeInstructions', values.officeInstructions, 0, 'VD: Nộp tại bộ phận Một cửa UBND cấp xã'),
+        mkText('Giấy tờ cần chuẩn bị (mỗi dòng một giấy tờ: Tên giấy tờ | số bản chính | số bản sao | trường hợp áp dụng; ghi "(nếu có)" nếu không bắt buộc)',
+          'requirements', values.requirements, 4,
+          'Tờ khai thay đổi thông tin cư trú (mẫu CT01) | 1 | 0 | Mọi trường hợp\nGiấy tờ chứng minh chỗ ở hợp pháp | 0 | 1 | Chỗ ở thuộc sở hữu của mình\nVăn bản đồng ý của chủ hộ | 1 | 0 | Đăng ký vào nhà người khác'),
+        mkText('Lệ phí (mỗi dòng một mức: Mô tả | số tiền đồng; không thu thì ghi "Miễn lệ phí")', 'fees', values.fees, 2,
+          'Nộp hồ sơ trực tiếp | 20.000\nNộp trực tuyến | 10.000'),
+        el('p', 'Chép nguyên văn từ Cổng Dịch vụ công. Hai ô này không bắt buộc để duyệt, nhưng thiếu thì trợ lý không trả lời được câu hỏi "cần giấy tờ gì", "phí bao nhiêu".', 'span-full muted'),
       );
     } else if (domainCode === 'LEGAL') {
       box.append(mkText('Điều kiện hưởng * (mỗi dòng một điều kiện)', 'conditions', values.conditions, 3,
@@ -761,6 +767,15 @@
     }
     container.append(box);
     return box;
+  }
+
+  // Đọc ngược condition_note do máy chủ ghi (src/admin/procedure-docs.ts) thành một dòng của ô "Giấy tờ cần chuẩn bị".
+  function requirementLine(x) {
+    const note = String(x.conditionNote || '');
+    const m = note.match(/^(?:Áp dụng: ([\s\S]*?)\. )?Bản chính: (\d+); bản sao: (\d+)\.$/);
+    const parts = m ? [x.documentName, m[2], m[3], m[1] || ''] : [x.documentName, String(x.quantity || 1), '0', note];
+    while (parts.length > 1 && !parts[parts.length - 1]) parts.pop();
+    return parts.join(' | ');
   }
 
   function renderIntakeStructure() {
@@ -1176,6 +1191,8 @@
         officeOrganizationId: d.offices?.[0]?.organizationId || '',
         submissionChannel: d.offices?.[0]?.submissionChannel || 'truc_tiep',
         officeInstructions: d.offices?.[0]?.instructions || '',
+        requirements: (d.requirements || []).map(requirementLine).join('\n'),
+        fees: (d.fees || []).map((x) => (x.amount !== null && x.amount !== undefined && x.amount !== '' ? `${x.pricingRule || x.feeKind} | ${Number(x.amount)}` : (x.pricingRule || x.feeKind))).join('\n'),
         conditions: (d.conditions || []).map((x) => x.conditionText).join('\n'),
         indicators: (d.indicators || []).map((x) => x.description).join('\n'),
       });

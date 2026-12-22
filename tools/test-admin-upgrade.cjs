@@ -43,6 +43,7 @@ function loadTs(relPath, extraMocks = {}) {
   };
   const customRequire = (name) => {
     if (Object.prototype.hasOwnProperty.call(mocks, name)) return mocks[name];
+    if (name === './procedure-docs') return loadTs('src/admin/procedure-docs.ts');
     throw new Error(`Unexpected import in test-admin-upgrade: ${name}`);
   };
   vm.runInNewContext(out, {

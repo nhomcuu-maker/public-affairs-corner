@@ -350,8 +350,9 @@
       }
       if (data.processingTime) box.append(el('p','', 'Thời gian xử lý: ' + data.processingTime));
       section(box,'Các bước thực hiện',(data.steps || []).map(x => `${x.stepNo}. ${x.title}: ${x.instruction}`),true);
-      section(box,'Thành phần hồ sơ',(data.requirements || []).map(x => `${x.documentName}${x.conditionNote ? ' — '+x.conditionNote : ''}`));
-      section(box,'Lệ phí (tùy điều kiện áp dụng)',(data.fees || []).map(x => `${x.feeKind}: ${x.amount} ${x.currency || 'VND'} — ${x.pricingRule || 'Kiểm tra điều kiện'}`));
+      section(box,'Thành phần hồ sơ',(data.requirements || []).map(x => `${x.documentName}${x.isRequired === false ? ' (nếu có)' : ''}${x.conditionNote ? ' — '+x.conditionNote : ''}`));
+      const money = x => (x.amount === null || x.amount === undefined || x.amount === '') ? '' : Number(x.amount).toLocaleString('vi-VN') + ' ' + (!x.currency || x.currency === 'VND' ? 'đồng' : x.currency);
+      section(box,'Lệ phí (tùy điều kiện áp dụng)',(data.fees || []).map(x => [x.pricingRule || '', money(x)].filter(Boolean).join(': ') || 'Kiểm tra điều kiện tại cơ quan tiếp nhận'));
       const relatedItems = Array.isArray(data.relatedItems) ? data.relatedItems : [];
       const relatedDocs = Array.isArray(validity.relatedDocuments) ? validity.relatedDocuments : [];
       if (relatedItems.length || relatedDocs.length) {

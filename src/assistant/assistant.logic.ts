@@ -189,6 +189,8 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   const extractedSteps = lines
     .filter(l => /^\[Bước \d+\]/i.test(l) || /^\[Hướng dẫn\]/i.test(l) || /^\[Xử lý ngay\]/i.test(l) || /^\[Nơi trình báo\]/i.test(l))
     .map(l => l.replace(/^\[(Bước \d+|Hướng dẫn|Xử lý ngay|Nơi trình báo)\]\s*/i, (_, tag) => /^Bước/i.test(tag) ? `${tag}: ` : ''));
+  const extractedDocs = lines.filter(l => /^\[Giấy tờ\]/i.test(l)).map(l => l.replace(/^\[Giấy tờ\]\s*/i, ''));
+  const feeInfo = lines.filter(l => /^\[Lệ phí\]/i.test(l)).map(l => l.replace(/^\[Lệ phí\]\s*/i, ''));
   const timeInfo = lines.find(l => /^\[Thời hạn\]/i.test(l))?.replace(/^\[Thời hạn\]\s*/i, 'Thời hạn giải quyết: ');
   const entitlementInfo = lines.find(l => /^\[Quyền lợi\]/i.test(l))?.replace(/^\[Quyền lợi\]\s*/i, '');
   const extractedConds = lines
@@ -199,9 +201,12 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   const askDuration = /(?:bao lau|thoi han|may ngay|khi nao xong)/.test(q);
   const askDocs = /(?:giay to|ho so|dieu kien|can gi|chuan bi gi)/.test(q);
   const askSteps = /(?:quy trinh|cac buoc|lam sao|the nao|cach lam|huong dan)/.test(q);
+  const askFee = /\b(?:le phi|phi|bao nhieu tien|mat tien|ton tien)\b/.test(q);
 
   const focusedLead = askDuration && timeInfo
     ? `${timeInfo}.`
+    : askFee && feeInfo.length
+      ? `Lệ phí: ${feeInfo.join('; ')}.`
     : askDocs && extractedConds.length
       ? `Điều kiện / yêu cầu chính: ${extractedConds[0]}`
       : '';
@@ -250,7 +255,9 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
     : [];
   if (staff) warnings.push('BẢN NHÁP NỘI BỘ: nguồn đang chờ kiểm chứng; không sử dụng như tư vấn chính thức.');
   if (!items.length) warnings.push('KHÔNG ĐỦ CĂN CỨ: hệ thống không tự tạo ra quy định, thời hạn, số tiền hoặc kết luận.');
-  return { summary, conditions, nextSteps, warnings, citationIds: items.map(x => x.id).slice(0, 3) };
+  const out: AssistantAnswer = { summary, conditions, nextSteps, warnings, citationIds: items.map(x => x.id).slice(0, 3) };
+  if (askDocs && extractedDocs.length) out.documents = extractedDocs.slice(0, 10);
+  return out;
 }
 export function parseModelAnswer(raw: string, evidence: AssistantEvidence[], staff: boolean): AssistantAnswer | null {
   let x: unknown;
