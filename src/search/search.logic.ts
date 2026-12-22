@@ -8,6 +8,7 @@ export type SearchRow = {
   category: string | null; title: string; summary: string; sample: string;
   editorialStatus: string; effectiveFrom: string | null; effectiveTo: string | null;
   publishedAt: string | null;
+  reviewTrack?: string | null; approvedByEmail?: string | null;
 };
 export type SearchLink = {
   fromId: number; toId: number; fromCode: string; toCode: string;
@@ -15,6 +16,16 @@ export type SearchLink = {
 };
 
 const STOP = new Set('toi ban cua la va co khong duoc cho voi mot nhung thi the nao hay gi ve de khi o tai nay kia nguoi muon vua dau cac da minh bi den tu tren trong duoi theo tim hieu chu xin hoi thong tin nen giup toi hoi dap van de'.split(' '));
+
+// Tài khoản nạp sẵn (seed-...@gocdansinh.local) duyệt = chưa có người thật đối chiếu.
+// Chỉ trả cờ đúng/sai ra ngoài, không trả email người duyệt qua API công khai.
+export function isSeedApprover(email: unknown): boolean {
+  return typeof email === 'string' && /^seed-.*@gocdansinh\.local$/i.test(email.trim());
+}
+
+export function reviewMeta(row: { reviewTrack?: string | null; approvedByEmail?: string | null }) {
+  return { reviewTrack: row.reviewTrack ?? null, seedApproved: isSeedApprover(row.approvedByEmail) };
+}
 
 export function fold(value: unknown): string {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')

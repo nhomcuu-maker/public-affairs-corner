@@ -117,10 +117,10 @@ export class AssistantService {
     const all = [...result.results, ...result.related];
     const excerpts = await this.search.excerptsForAssistant(all, staff);
     const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
-    const metaByCode = new Map<string, { reviewTrack?: string | null; approvedByEmail?: string | null }>();
-    for (const item of all as Array<{ businessCode?: string; reviewTrack?: string | null; approvedByEmail?: string | null; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
+    const metaByCode = new Map<string, { reviewTrack?: string | null; seedApproved: boolean }>();
+    for (const item of all as Array<{ businessCode?: string; reviewTrack?: string | null; seedApproved?: boolean; approvedByEmail?: string | null; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
       if (item.businessCode) {
-        metaByCode.set(item.businessCode, { reviewTrack: item.reviewTrack, approvedByEmail: item.approvedByEmail });
+        metaByCode.set(item.businessCode, { reviewTrack: item.reviewTrack, seedApproved: item.seedApproved === true || /^seed-.*@gocdansinh\.local$/i.test(String(item.approvedByEmail ?? '').trim()) });
         if (Array.isArray(item.amendments) && item.amendments.length) {
           amendByCode.set(item.businessCode, item.amendments);
         }
@@ -133,9 +133,9 @@ export class AssistantService {
       .map(e => {
         const ams = amendByCode.get(e.businessCode);
         const meta = metaByCode.get(e.businessCode);
-        const isSeedApprover = Boolean(meta?.approvedByEmail && /^seed-.*@gocdansinh\.local$/i.test(meta.approvedByEmail));
+        const seedApproved = meta?.seedApproved === true;
         const reviewLabel: 'Đã kiểm duyệt' | 'Phê duyệt nhanh' | 'Nguồn chính thống – chưa có người đối chiếu' =
-          isSeedApprover
+          seedApproved
             ? 'Nguồn chính thống – chưa có người đối chiếu'
             : (meta?.reviewTrack === 'nhanh' || meta?.reviewTrack === 'fast_track')
               ? 'Phê duyệt nhanh'

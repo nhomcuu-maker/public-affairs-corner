@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { publicVisibility } from '../procedures/procedures.queries';
-import { SearchLink, SearchParams, SearchRow, searchGraph } from './search.logic';
+import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph } from './search.logic';
 
 // Giống requirementText/feeText trong src/admin/procedure-docs.ts (chép lại để mô-đun tìm kiếm không phụ thuộc mô-đun quản trị).
 function requirementText(r: { documentName: string; conditionNote?: string | null; isRequired?: boolean | number | null }): string {
@@ -199,6 +199,7 @@ const displayed = [...graph.primary, ...graph.related];
       editorialStatus: item.editorialStatus, effectiveFrom: item.effectiveFrom,
       effectiveTo: item.effectiveTo, publishedAt: item.publishedAt,
       score: item.score, matchedTerms: item.hits,
+      ...reviewMeta(item),
       sources: refs.get(Number(item.versionId)) ?? [],
       amendments: amendmentsMap.get(Number(item.versionId)) ?? [],
     });

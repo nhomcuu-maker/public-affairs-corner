@@ -89,7 +89,8 @@ Không chạy lại `--chia` sau khi đã bắt đầu chấm, vì danh sách c�
 
 ## 7. Cách đo
 
-- **Context Recall@3 và @5:** trên các câu có `tai_lieu_dung` và đã xác nhận. Câu một nguồn tính trúng nếu có ít nhất một mã đúng; câu nhiều nguồn báo thêm tỉ lệ mã đúng tìm được. Công cụ đo chưa viết.
+- **Context Recall@3 và @5:** trên các câu có `tai_lieu_dung` và đã xác nhận. Câu một nguồn tính trúng nếu có ít nhất một mã đúng; câu nhiều nguồn chỉ trúng khi đủ các mã, báo thêm tỉ lệ mã đúng tìm được và MRR. Công cụ (viết 22/12): `python data/eval200/do_recall.py`. Công cụ chỉ gọi `/api/search` (chỉ đọc, không tốn lượt AI), xếp kết quả chính rồi tới tài liệu liên quan như trợ lý đọc. Mặc định đo tập `dev` trên web thật, chỉ tính câu đã xác nhận. Tùy chọn: `--ca-chua-xac-nhan` (đo sơ bộ), `--tap test` (chỉ khi đo chính thức), `--may http://localhost:3000`, `--linh-vuc theo-cau`, `--tu-kiem`. Web gói miễn phí hay báo lỗi 502 khi bị hỏi liên tục, nên công cụ tự gọi lại 3 lần; câu vẫn lỗi không tính vào tỉ lệ mà báo riêng. Kết quả ghi vào `.agent-workspace/eval200/recall_*.csv` và `.json`.
+  - Lần đo thử 22/12 (SƠ BỘ, tài liệu chưa ai xác nhận, tập dev 24 câu, web thật): Recall@3 54,2%, Recall@5 58,3%; LEGAL 0/4. **Không dùng làm kết quả thực nghiệm.**
 - **Faithfulness:** người chấm đánh dấu từng ý trong câu trả lời là có căn cứ / không có căn cứ trong đoạn đã gửi AI, theo [docs/RUBRIC_CHAM_DIEM_0_2.md](../../docs/RUBRIC_CHAM_DIEM_0_2.md).
 - **Hành vi:** so `hanh_vi_mong_doi` với hành vi thật (trả lời, hỏi lại, nhận thiếu, từ chối, sơ cứu).
 - **Ổn định:** so câu biến thể với câu gốc.
