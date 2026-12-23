@@ -27,144 +27,87 @@
   const clear = el('button', 'gds-chat-clear', full ? 'Cuộc trò chuyện mới' : 'Đoạn mới', actions); clear.type = 'button'; clear.title = 'Bắt đầu một đoạn hội thoại mới'; clear.setAttribute('aria-label', 'Cuộc trò chuyện mới');
   let toggle; let expandLink = null;
   if (!full) {
-    // Thay đổi đường dẫn này thành file ảnh linh vật của bạn (ví dụ: './assets/linh-vat-gds.png')
-    const MASCOT_IMG_URL = './images/linh-vat-gds.png';
-
+    // Inject CSS directly so the GDS logo and sliding bubble always look right
     if (!document.getElementById('gds-ai-fab-style')) {
       const style = document.createElement('style');
       style.id = 'gds-ai-fab-style';
       style.textContent = `
         .gds-chat-launch.gds-ai-fab-wrapper {
           position: fixed !important;
-          right: 22px !important;
-          bottom: 22px !important;
+          right: 20px !important;
+          bottom: 20px !important;
           z-index: 9999 !important;
           display: inline-flex !important;
           flex-direction: row !important;
           align-items: center !important;
-          gap: 14px !important;
+          gap: 10px !important;
           padding: 0 !important;
           margin: 0 !important;
+          width: auto !important;
+          height: auto !important;
           background: transparent !important;
           border: none !important;
           box-shadow: none !important;
           cursor: pointer !important;
           font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
-        /* Bong bóng chat 2 dòng */
-        .gds-ai-bubble-wrap {
-          position: relative !important;
-          background: #ffffff !important;
-          border: 1px solid #e2e8f0 !important;
-          border-radius: 16px !important;
-          padding: 10px 16px !important;
-          box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1) !important;
-          text-align: left !important;
-          transition: transform 0.25s ease, opacity 0.25s ease !important;
-          animation: gdsFloatBubble 4s ease-in-out infinite !important;
+        .gds-ai-bubble-clip {
+          display: inline-block !important;
+          overflow: hidden !important;
+          max-width: 260px !important;
+          border-radius: 999px !important;
         }
-        .gds-ai-bubble-wrap::after {
-          content: '' !important;
-          position: absolute !important;
-          right: -7px !important;
-          top: 50% !important;
-          width: 12px !important;
-          height: 12px !important;
-          background: #ffffff !important;
-          border-right: 1px solid #e2e8f0 !important;
-          border-top: 1px solid #e2e8f0 !important;
-          transform: translateY(-50%) rotate(45deg) !important;
-        }
-        .gds-ai-bubble-title {
-          display: block !important;
-          font-size: 14px !important;
-          font-weight: 700 !important;
-          color: #0f172a !important;
-          line-height: 1.3 !important;
-          white-space: nowrap !important;
-        }
-        .gds-ai-bubble-sub {
-          display: flex !important;
+        .gds-ai-bubble {
+          display: inline-flex !important;
           align-items: center !important;
-          gap: 6px !important;
-          margin-top: 3px !important;
-          font-size: 12.5px !important;
-          color: #475569 !important;
           white-space: nowrap !important;
+          background: #ffffff !important;
+          color: #0f172a !important;
+          font-size: 13.5px !important;
+          font-weight: 600 !important;
+          padding: 9px 15px !important;
+          border-radius: 999px !important;
+          border: 1px solid #cbd5e1 !important;
+          box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12) !important;
+          animation: gdsSlideInOut 6s ease-in-out infinite !important;
         }
-        .gds-ai-online-dot {
-          width: 8px !important;
-          height: 8px !important;
+        .gds-ai-fab-wrapper:hover .gds-ai-bubble {
+          animation-play-state: paused !important;
+          transform: translateX(0) !important;
+          opacity: 1 !important;
+        }
+        .gds-ai-logo-btn {
+          width: 54px !important;
+          height: 54px !important;
+          min-width: 54px !important;
+          min-height: 54px !important;
           border-radius: 50% !important;
-          background: #10b981 !important;
-          box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
-          flex-shrink: 0 !important;
-        }
-        /* Vùng chứa linh vật & hiệu ứng sóng nhấp nháy */
-        .gds-ai-mascot-box {
-          position: relative !important;
-          width: 64px !important;
-          height: 64px !important;
+          background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+          color: #ffffff !important;
+          font-size: 15px !important;
+          font-weight: 800 !important;
+          letter-spacing: 0.8px !important;
+          border: 2px solid #ffffff !important;
+          box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35) !important;
           display: flex !important;
           align-items: center !important;
           justify-content: center !important;
           flex-shrink: 0 !important;
+          transition: transform 0.2s ease, box-shadow 0.2s ease !important;
         }
-        .gds-ai-mascot-box::before,
-        .gds-ai-mascot-box::after {
-          content: '' !important;
-          position: absolute !important;
-          inset: -6px !important;
-          border-radius: 50% !important;
-          background: rgba(37, 99, 235, 0.25) !important;
-          z-index: 0 !important;
-          animation: gdsPulseRing 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite !important;
+        .gds-ai-fab-wrapper:hover .gds-ai-logo-btn {
+          transform: scale(1.06) !important;
+          box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45) !important;
         }
-        .gds-ai-mascot-box::after {
-          animation-delay: 1.1s !important;
-        }
-        .gds-ai-mascot-img {
-          position: relative !important;
-          z-index: 1 !important;
-          width: 60px !important;
-          height: 60px !important;
-          border-radius: 50% !important;
-          object-fit: cover !important;
-          border: 3px solid #ffffff !important;
-          box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35) !important;
-          background: #1d4ed8 !important;
-          transition: transform 0.2s ease !important;
-        }
-        .gds-chat-launch.gds-ai-fab-wrapper:hover .gds-ai-mascot-img {
-          transform: scale(1.08) !important;
-        }
-        .gds-ai-badge-dot {
-          position: absolute !important;
-          top: 2px !important;
-          right: 2px !important;
-          z-index: 2 !important;
-          width: 14px !important;
-          height: 14px !important;
-          border-radius: 50% !important;
-          background: #0ea5e9 !important;
-          border: 2px solid #ffffff !important;
-          box-shadow: 0 2px 6px rgba(14, 165, 233, 0.5) !important;
-        }
-        @keyframes gdsPulseRing {
-          0% { transform: scale(0.95); opacity: 0.85; }
-          100% { transform: scale(1.55); opacity: 0; }
-        }
-        @keyframes gdsFloatBubble {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-4px); }
+        @keyframes gdsSlideInOut {
+          0%, 10% { transform: translateX(110%); opacity: 0; }
+          20%, 70% { transform: translateX(0); opacity: 1; }
+          82%, 100% { transform: translateX(110%); opacity: 0; }
         }
         @media (max-width: 480px) {
-          .gds-chat-launch.gds-ai-fab-wrapper { right: 14px !important; bottom: 14px !important; gap: 10px !important; }
-          .gds-ai-bubble-wrap { padding: 8px 12px !important; }
-          .gds-ai-bubble-title { font-size: 13px !important; }
-          .gds-ai-bubble-sub { font-size: 11.5px !important; }
-          .gds-ai-mascot-box { width: 54px !important; height: 54px !important; }
-          .gds-ai-mascot-img { width: 52px !important; height: 52px !important; }
+          .gds-chat-launch.gds-ai-fab-wrapper { right: 12px !important; bottom: 12px !important; gap: 8px !important; }
+          .gds-ai-bubble { font-size: 12.5px !important; padding: 8px 12px !important; }
+          .gds-ai-logo-btn { width: 48px !important; height: 48px !important; min-width: 48px !important; min-height: 48px !important; font-size: 14px !important; }
         }
       `;
       document.head.appendChild(style);
@@ -178,19 +121,12 @@
     toggle.type = 'button';
     toggle.setAttribute('aria-controls', 'gds-chat-panel');
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-label', 'Trợ lý Dân Sinh - Bạn cần tra cứu thông tin gì?');
+    toggle.setAttribute('aria-label', 'GDS - Bạn cần tra cứu thông tin gì?');
     toggle.innerHTML = `
-      <span class="gds-ai-bubble-wrap">
-        <span class="gds-ai-bubble-title">Bạn cần tra cứu thông tin?</span>
-        <span class="gds-ai-bubble-sub">
-          <span class="gds-ai-online-dot" aria-hidden="true"></span>
-          <span>Trợ lý AI sẵn sàng hỗ trợ</span>
-        </span>
+      <span class="gds-ai-bubble-clip">
+        <span class="gds-ai-bubble">Bạn cần tra cứu thông tin gì?</span>
       </span>
-      <span class="gds-ai-mascot-box" aria-hidden="true">
-        <img class="gds-ai-mascot-img" src="${MASCOT_IMG_URL}" alt="Linh vật GDS" />
-        <span class="gds-ai-badge-dot"></span>
-      </span>
+      <span class="gds-ai-logo-btn" aria-hidden="true">GDS</span>
     `;
     toggle.addEventListener('click', () => setOpen(wrap.hidden));
   }
@@ -270,7 +206,7 @@
       savedConversations = Array.isArray(h.conversations) ? h.conversations : [];
       renderHistoryList();
       if (h.conversationId) {
-        savedConversationId = h.conversationId; deleteSavedBtn.hidden = false;
+        savedConversationId = h.conversationId; deleteSavedBtn.hidden = false; consentCheck.checked = true;
         if (expandLink) expandLink.href = './tro-ly-ai.html?conversationId=' + encodeURIComponent(savedConversationId);
         if (Array.isArray(h.messages) && h.messages.length) {
           recentQuestions = []; feed.replaceChildren();
@@ -329,64 +265,44 @@
       const key = v.trim().toLocaleLowerCase('vi'); if (seen.has(key)) return false; seen.add(key); return true;
     }).slice(0, max).map(v => v.trim());
   }
-  // Dấu "[S1]" cuối mỗi ý: bỏ khỏi chữ, thay bằng liên kết nhỏ "[1]" tới đúng nguồn trong mục Căn cứ.
-  let citeMap = new Map();
-  function citedText(parent, tag, cls, text) {
-    const node = el(tag, cls, undefined, parent); const refs = [];
-    const plain = String(text).replace(/\s*\[(S\d+(?:\s*,\s*S\d+)*)\]/g, (_m, g) => { for (const id of g.split(',')) refs.push(id.trim()); return ''; }).trim();
-    node.append(document.createTextNode(plain));
-    for (const id of [...new Set(refs)]) {
-      const src = citeMap.get(id); if (!src) continue;
-      const a = el('a', 'gds-chat-cite', '[' + src.n + ']', node); a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer';
-      a.title = 'Nguồn: ' + src.title; a.setAttribute('aria-label', 'Nguồn ' + src.n + ': ' + src.title);
-      a.style.cssText = 'margin-left:4px;font-size:12px;font-weight:700;text-decoration:none';
-    }
-    return node;
-  }
-  function listSection(target, name, values, limit, ordered) {
+  function listSection(target, name, values, limit) {
     const list = uniqueStrings(values, limit); if (!list.length) return;
-    const section = el('section', 'gds-chat-section', undefined, target); el('strong', '', name, section); const ul = el(ordered ? 'ol' : 'ul', '', undefined, section); for (const s of list) citedText(ul, 'li', '', s);
+    const section = el('section', 'gds-chat-section', undefined, target); el('strong', '', name, section); const ul = el('ul', '', undefined, section); for (const s of list) el('li', '', s, ul);
   }
   function renderAnswer(target, d) {
     target.replaceChildren(); target.classList.remove('gds-chat-pending');
     const answer = d && typeof d.answer === 'object' ? d.answer : {};
     const summary = typeof answer.summary === 'string' && answer.summary.trim() ? answer.summary.trim() : 'Thiếu căn cứ: chưa có câu trả lời phù hợp.';
-    const evidence = Array.isArray(d.evidence) ? d.evidence : [];
-    const cited = Array.isArray(answer.citationIds) && answer.citationIds.length ? new Set(answer.citationIds) : null;
-    const seen = new Map(); const sources = []; let reviewLabel = null; citeMap = new Map();
-    for (const s of evidence) {
-      if (!s || typeof s !== 'object' || (cited && !cited.has(s.id))) continue;
-      if (!reviewLabel && s.sourceStatus === 'accepted' && s.editorialStatus === 'published') {
-        reviewLabel = s.reviewLabel || 'Đã kiểm duyệt';
-      }
-      const url = safeLink(s.sourceUrl); if (!url) continue;
-      if (seen.has(url)) { citeMap.set(s.id, seen.get(url)); continue; }
-      if (sources.length === 3) continue;
-      const src = { n: sources.length + 1, url, title: String(s.title || s.sourceTitle || 'Tài liệu tham khảo').slice(0, 150), sourceTitle: String(s.sourceTitle || '').slice(0, 150) };
-      seen.set(url, src); citeMap.set(s.id, src); sources.push(src);
-    }
     const conclusionWrap = el('div', 'gds-chat-section', undefined, target);
     const isNonAnswer = d.status === 'OUT_OF_SCOPE' || d.status === 'NEEDS_CLARIFICATION';
     if (!isNonAnswer) {
       el('strong', '', 'Kết luận', conclusionWrap);
     }
-    citedText(conclusionWrap, 'p', 'gds-chat-summary', summary);
+    el('p', 'gds-chat-summary', summary, conclusionWrap);
     if (d.status === 'INSUFFICIENT_EVIDENCE') el('p', 'gds-chat-subtle', 'Thiếu căn cứ: chưa tìm thấy tài liệu đủ điều kiện để kết luận.', target);
-    listSection(target, 'Giấy tờ cần chuẩn bị', answer.documents, 10);
     if (domain === 'SCAM' || d.urgentSafety) {
       listSection(target, 'Lưu ý quan trọng', answer.warnings, 3);
-      listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
+      listSection(target, 'Các bước thực hiện', answer.nextSteps, 4);
     } else {
-      listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
+      listSection(target, 'Các bước thực hiện', answer.nextSteps, 4);
       listSection(target, 'Lưu ý quan trọng', answer.warnings, 3);
     }
     listSection(target, d.status === 'NEEDS_CLARIFICATION' ? 'Mình cần hỏi thêm' : 'Thông tin cần làm rõ', answer.conditions, 3);
+    const evidence = Array.isArray(d.evidence) ? d.evidence : [];
+    const cited = Array.isArray(answer.citationIds) && answer.citationIds.length ? new Set(answer.citationIds) : null;
+    const seen = new Set(); const sources = []; let reviewLabel = null;
+    for (const s of evidence) {
+      if (!s || typeof s !== 'object' || (cited && !cited.has(s.id))) continue;
+      if (!reviewLabel && s.sourceStatus === 'accepted' && s.editorialStatus === 'published') {
+        reviewLabel = s.reviewLabel || 'Đã kiểm duyệt';
+      }
+      const url = safeLink(s.sourceUrl); if (!url || seen.has(url)) continue;
+      seen.add(url); sources.push({ url, title: String(s.sourceTitle || s.title || 'Tài liệu tham khảo').slice(0, 150) });
+      if (sources.length === 3) break;
+    }
     if (sources.length) {
       const box = el('div', 'gds-chat-sources', undefined, target); el('strong', '', 'Căn cứ', box);
-      for (const s of sources) {
-        const label = '[' + s.n + '] ' + s.title + (s.sourceTitle && s.sourceTitle !== s.title ? ' (' + s.sourceTitle + ')' : '') + ' ↗';
-        const a = el('a', '', label, box); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer';
-      }
+      for (const s of sources) { const a = el('a', '', s.title + ' ↗', box); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer'; }
     }
     if (!staff && reviewLabel && sources.length > 0 && d && d.status === 'AI_GENERATED') {
       const badge = el('p', 'gds-chat-review-badge', reviewLabel, target);
@@ -429,4 +345,48 @@
     if (waiting) return;
     const q = String(question || '').trim();
     if (q.length < 5 || q.length > 240) { notice.textContent = 'Hãy nhập câu hỏi từ 5 đến 240 ký tự.'; input.focus(); return; }
-    notice
+    notice.textContent = ''; userBubble(q); input.value = '';
+    const history = recentQuestions.slice(-10);
+    recentQuestions = [...recentQuestions.slice(-9), q];
+    const wantSave = Boolean(consentCheck.checked);
+    const pending = el('div', 'gds-chat-bubble gds-chat-bot gds-chat-pending', 'Đang tìm căn cứ…', feed); scroll();
+    waiting = true; input.disabled = true; submit.disabled = true; cancelBtn.hidden = false;
+    const ticket = ++sequence; aborter = new AbortController();
+    try {
+      const payload={question:q,domain,history,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
+      if (wantSave) { payload.clientToken = clientToken; if (savedConversationId) payload.conversationId = savedConversationId; }
+      const r = await fetch(staff ? '/api/admin/assistant/ask' : '/api/assistant/ask', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload), signal: aborter.signal
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { const msg = r.status === 401 ? 'Vui lòng đăng nhập bằng tài khoản nội bộ để sử dụng bản nháp.' : r.status === 403 ? 'Bạn không có quyền truy cập nội dung này.' : r.status === 429 ? 'Bạn hỏi quá nhanh. Vui lòng thử lại sau.' : (Array.isArray(d.message) ? d.message.join('; ') : d.message) || 'Không kết nối được máy chủ.'; throw Error(msg); }
+      if (ticket !== sequence) return;
+      if (d && (d.status === 'OUT_OF_SCOPE' || d.status === 'INSUFFICIENT_EVIDENCE')) {
+        recentQuestions = recentQuestions.slice(0, -1);
+      }
+      if (wantSave && d && d.conversation && d.conversation.conversationId) {
+        savedConversationId = d.conversation.conversationId; deleteSavedBtn.hidden = false;
+        if (expandLink) expandLink.href = './tro-ly-ai.html?conversationId=' + encodeURIComponent(savedConversationId);
+        if (isLoggedIn) {
+          fetch('/api/assistant/history?conversationId=' + encodeURIComponent(savedConversationId), { credentials: 'same-origin', cache: 'no-store' })
+            .then(r => r.ok ? r.json() : null)
+            .then(h => { if (h && Array.isArray(h.conversations)) { savedConversations = h.conversations; renderHistoryList(); } })
+            .catch(() => { });
+        }
+      }
+      renderAnswer(pending, d);
+    } catch (e) { if (ticket !== sequence || e.name === 'AbortError') return; fail(pending, (e.message || 'Không kết nối được máy chủ.'), q); }
+    finally { if (ticket === sequence) { waiting = false; input.disabled = false; submit.disabled = false; cancelBtn.hidden = true; aborter = null; input.focus(); } }
+  }
+  form.addEventListener('submit', e => { e.preventDefault(); void ask(input.value); });
+  const pageFooter = document.querySelector('footer');
+  if (pageFooter && !pageFooter.querySelector('.gds-scope-footer')) {
+    const scopeNote = document.createElement('p');
+    scopeNote.className = 'gds-scope-footer';
+    scopeNote.style.cssText = 'margin:8px auto 0;max-width:1100px;font-size:12px;line-height:1.5;opacity:.9;text-align:center';
+    scopeNote.textContent = 'Phạm vi hỗ trợ: Góc Dân Sinh chỉ hỗ trợ tra cứu pháp luật, thủ tục hành chính, quyền lợi dân sinh và phòng chống lừa đảo. Thông tin chỉ mang tính tham khảo, không thay thế tư vấn pháp lý hay quyết định của cơ quan có thẩm quyền.';
+    pageFooter.appendChild(scopeNote);
+  }
+  window.GDSChat = { open: (question) => { if (!full) setOpen(true); if (question) { input.value = String(question).slice(0, 240); input.focus(); } }, ask: (question) => { if (!full) setOpen(true); return ask(question); } };
+})();
