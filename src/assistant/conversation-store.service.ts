@@ -119,7 +119,7 @@ export class ConversationStoreService {
     return {
       conversationId,
       retentionDays: CONVERSATION_RETENTION_DAYS,
-      anonymous: true,
+      anonymous: !userId,
     };
   }
 

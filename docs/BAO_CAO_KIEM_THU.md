@@ -5,6 +5,24 @@
 
 ---
 
+## Cập nhật 22/12/2026 (bản mới nhất, đọc trước)
+
+Các mục 1–4 bên dưới là kết quả ngày 18/12, giữ để đối chiếu. Số 0,06 ms và 1,27 ms ở đó đo trên dữ liệu giả lập, không dùng trong báo cáo.
+
+| Lệnh | Kết quả 22/12 |
+|---|---|
+| `npx tsc --noEmit` | Không lỗi |
+| `npm run test:offline` | 61/61 bộ đạt (chạy song song) |
+| `npm run test:db-postgres` | 32/32 kịch bản; 67/67 bảng bật RLS; 37 trigger; 9/9 thủ tục từng báo lỗi mở được |
+| Nạp lại bản sao lưu trong bộ nhớ | 69/69 bảng, 2.324 dòng khớp; chưa thử trên Supabase mới |
+| Tốc độ tìm kiếm, 50 câu, 126 tài liệu, máy phát triển | Trung vị 746,7 → 20,0 ms; p95 1.015 → 29 ms; lớn nhất 1.056 → 300 ms |
+
+**Lỗi tìm thấy và đã sửa 22/12 (có trên web thật sau khi push):** tìm kiếm chậm; danh sách chỉ hiện 50 mục mỗi lĩnh vực; 9 thủ tục báo không tìm thấy; ô đồng ý lưu hội thoại tự chọn sẵn; chính sách bảo mật chưa khớp phần mềm; số trích dẫn hiện mã thô `[S2]`, mất mục "Giấy tờ cần chuẩn bị"; 4 bộ kiểm thử hỏng.
+
+**Chưa làm:** đo tốc độ trên web thật sau sửa, kiểm thử trình duyệt trọn 36 tiêu chí, thực nghiệm với AI thật, khảo sát.
+
+---
+
 ## 1. Kết quả toàn bộ bộ kiểm thử tự động & HTTP / E2E
 
 | STT | Bộ kiểm thử / Lệnh chạy | Kết quả quan sát được | Phạm vi |

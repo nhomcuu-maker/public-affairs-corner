@@ -23,7 +23,7 @@
       $('publicStatus').parentNode.classList.toggle('warning', counts.every(c => c === 0));
       status.textContent = counts.every(c => c === 0)
         ? 'Website đã kết nối kho công khai, nhưng chưa có nội dung nào được kiểm duyệt và phát hành. Bạn vẫn có thể sử dụng tìm kiếm, trợ lý và liên kết đến nguồn chính thức; dữ liệu đang chờ duyệt không được hiển thị.'
-        : 'Kho công khai đang phục vụ các nội dung đã đủ điều kiện phát hành. Con số hiển thị là số bản ghi API trả về (tối đa 50 mỗi lĩnh vực), không bao gồm bản nháp.';
+        : 'Kho công khai đang phục vụ các nội dung đã đủ điều kiện phát hành. Con số hiển thị là số bản ghi API trả về, không bao gồm bản nháp.';
     } catch (err) {
       status.textContent = 'Chưa kết nối được kho nội dung công khai (' + err.message + '). Kiểm tra backend tại /api/health. Không dùng dữ liệu chưa xác minh để thay thế.';
       status.parentNode.classList.add('warning');
@@ -74,7 +74,7 @@
     const dismiss = () => backdrop.remove(); close.addEventListener('click', dismiss);
     backdrop.addEventListener('click', e => { if (e.target === backdrop) dismiss(); });
     document.body.appendChild(backdrop); close.focus();
-    add(modal, 'p', 'Đang đọc bản công khai từ SQL Server…');
+    add(modal, 'p', 'Đang đọc bản đã công bố…');
     try {
       const code = encodeURIComponent(String(item.businessCode || ''));
       const data = await getJson(item.domain === 'ADMIN' ? '/api/procedures/' + code : '/api/content/' + code);
@@ -86,7 +86,7 @@
       for (const [heading, arr, mapper] of [
         ['Trình tự thực hiện', data.steps, x => x.stepNo + '. ' + x.title + ': ' + x.instruction],
         ['Hồ sơ cần chuẩn bị', data.requirements, x => x.documentName + (x.conditionNote ? ': ' + x.conditionNote : '')],
-        ['Phí/lệ phí', data.fees, x => x.feeKind + ': ' + x.amount + ' ' + x.currency]
+        ['Phí/lệ phí', data.fees, x => [x.pricingRule, x.amount === null || x.amount === undefined || x.amount === '' ? '' : Number(x.amount).toLocaleString('vi-VN') + (!x.currency || x.currency === 'VND' ? ' đồng' : ' ' + x.currency)].filter(Boolean).join(': ') || 'Chưa ghi mức thu']
       ]) {
         if (!Array.isArray(arr) || !arr.length) continue;
         add(modal, 'h3', heading);

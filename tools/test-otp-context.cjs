@@ -51,5 +51,7 @@ const svc=new svcModule.AssistantService({search:async()=>{searches++;throw Erro
  assert(!/BHXH|VssID/.test(JSON.stringify(unrelatedBank.answer)));
  assert.equal(searches,1); // only the ordinary non-urgent question reaches SQL
  assert.equal(triage.otpFirstAid('tôi không cung cấp mã otp',[]).summary.includes('đã cung cấp'),false);
+ for(const q of ['tôi lỡ đọc mã OTP cho người tự xưng nhân viên ngân hàng','toi lo gui ma otp cho nguoi la'])assert.equal(triage.otpFirstAid(q,[]).summary.includes('đã cung cấp'),true,q);
+ for(const q of ['nhân viên ngân hàng yêu cầu đọc mã OTP, tôi lo quá','tôi chưa lỡ đọc mã OTP cho ai'])assert.equal(triage.otpFirstAid(q,[]).summary.includes('đã cung cấp'),false,q);
  console.log('OTP SAFETY REGRESSION: PASS (first aid, multi-turn confirmation, no SQL dependency, no invented citations)');
 })().catch(e=>{console.error(e);process.exitCode=1});

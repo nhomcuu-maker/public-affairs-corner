@@ -41,7 +41,9 @@
 <ul>
   <li>Trước khi xử lý và trước khi gửi tới mô hình AI, hệ thống tự động che các thông tin: địa chỉ email, số điện thoại, dãy số dài 12–19 chữ số (như số căn cước, số thẻ) và mã OTP.</li>
   <li>Hội thoại không được lưu vào cơ sở dữ liệu, trừ khi người dùng chọn ô đồng ý lưu. Ô này mặc định không được chọn.</li>
-  <li>Khi người dùng đồng ý, hội thoại được lưu ẩn danh: không gắn với tài khoản nào, hệ thống chỉ giữ giá trị băm SHA-256 của mã phiên cùng thời điểm đồng ý. Hội thoại tự động bị xóa sau 180 ngày, hoặc ngay khi người dùng bấm “Xóa hội thoại của tôi”.</li>
+  <li>Khi người dùng đồng ý và <strong>không đăng nhập</strong>, hội thoại được lưu ẩn danh: không gắn với tài khoản nào, hệ thống chỉ giữ giá trị băm SHA-256 của mã phiên cùng thời điểm đồng ý.</li>
+  <li>Khi người dùng đồng ý và <strong>đã đăng nhập</strong>, hội thoại được gắn với tài khoản để người dùng xem lại lịch sử của mình.</li>
+  <li>Trong cả hai trường hợp, hội thoại tự động bị xóa sau 180 ngày, hoặc ngay khi người dùng bấm “Xóa hội thoại của tôi” (khi đã đăng nhập: “Xóa hội thoại này”).</li>
 </ul>
 
 <h3>1.3. Đánh giá câu trả lời của trợ lý</h3>

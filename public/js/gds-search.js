@@ -21,7 +21,9 @@
     append(node,'p',data.summary);
     append(node,'p','Mã: '+data.businessCode+' · Danh mục: '+(data.category||'Chưa phân loại'),'meta');
     append(node,'p','Từ khóa trùng: '+(data.matchedTerms?.join(', ')||'Liên kết nội dung'),'meta');
-    if(data.effectiveFrom) append(node,'p','Hiệu lực ghi nhận: '+new Date(data.effectiveFrom).toLocaleDateString('vi-VN'),'meta');
+    // Tài liệu nạp sẵn mang ngày nạp, không phải ngày hiệu lực của văn bản: không hiện như ngày hiệu lực.
+    if(data.seedApproved) append(node,'p','Ngày hiệu lực của văn bản: chưa có người đối chiếu, vui lòng xem tại nguồn','meta');
+    else if(data.effectiveFrom) append(node,'p','Hiệu lực ghi nhận: '+new Date(data.effectiveFrom).toLocaleDateString('vi-VN'),'meta');
     const refs=append(node,'div',undefined,'refs');
     append(refs,'strong','Nguồn ('+(data.sources?.length||0)+')');
     if(!data.sources?.length) { append(refs,'p','Chưa có nguồn được xác minh/ghi nhận.');return; }

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
+import { stripInternalCode } from '../search/search.logic';
 import { detailSql, publicListSql } from './procedures.queries';
 import { parseProvinceCode } from './provinces.catalog';
 
@@ -94,6 +95,7 @@ export class ProceduresService {
 
     return {
       ...main,
+      bodyMarkdown: stripInternalCode(main.bodyMarkdown),
       steps: steps.recordset,
       requirements: requirements.recordset,
       fees: fees.recordset,

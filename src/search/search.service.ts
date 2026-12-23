@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { publicVisibility } from '../procedures/procedures.queries';
-import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph } from './search.logic';
+import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode } from './search.logic';
 
 // Giống requirementText/feeText trong src/admin/procedure-docs.ts (chép lại để mô-đun tìm kiếm không phụ thuộc mô-đun quản trị).
 function requirementText(r: { documentName: string; conditionNote?: string | null; isRequired?: boolean | number | null }): string {
@@ -332,7 +332,7 @@ const displayed = [...graph.primary, ...graph.related];
       if (row.reportingGuidance) parts.push(`[Nơi trình báo] ${String(row.reportingGuidance)}`);
       // Trợ lý cắt mỗi tài liệu còn khoảng 2.200 ký tự: rút ngắn phần nội dung dài để không mất bước, giấy tờ, lệ phí.
       const structured = parts.filter(Boolean).join('\n');
-      const body = String(row.excerpt ?? '').slice(0, Math.max(600, 2100 - structured.length));
+      const body = stripInternalCode(row.excerpt).slice(0, Math.max(600, 2100 - structured.length));
       result.set(vid, [body, structured].filter(Boolean).join('\n'));
     }
     return result;

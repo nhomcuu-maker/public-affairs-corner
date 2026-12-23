@@ -13,6 +13,7 @@ from metrics import (
     cohen_kappa,
     compute_grading_metrics,
     compute_inter_rater_kappa,
+    split_by_config,
     wilson_ci,
 )
 
@@ -139,6 +140,17 @@ class TestGradingMetrics(unittest.TestCase):
         res = compute_inter_rater_kappa(rows_a, rows_b, column="accuracy_0_2")
         self.assertEqual(res["paired"], 10)
         self.assertAlmostEqual(res["kappa"], 0.5833, places=4)
+
+    def test_blinded_rows_are_kept_apart(self) -> None:
+        rows = [{"id": "Q1", "blind_config": "CFG_A", "accuracy_0_2": "2"}, {"id": "Q1", "blind_config": "CFG_B", "accuracy_0_2": "0"}]
+        self.assertEqual(compute_inter_rater_kappa(rows, rows)["paired"], 2)
+        key = [{"id": "Q1", "blind_config": "CFG_A", "real_config": "C4"}, {"id": "Q1", "blind_config": "CFG_B", "real_config": "C2"}]
+        groups = split_by_config(rows, key)
+        self.assertEqual(list(groups), ["C2", "C4"])
+        self.assertEqual(compute_grading_metrics(groups["C4"])["accuracy"]["strict_full"]["rate"], 1.0)
+        self.assertEqual(compute_grading_metrics(groups["C2"])["accuracy"]["strict_full"]["rate"], 0.0)
+        with self.assertRaises(ValueError):
+            compute_inter_rater_kappa(rows + rows[:1], rows)
 
 
 if __name__ == "__main__":

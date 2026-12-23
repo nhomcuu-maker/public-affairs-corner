@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 22/12/2026 trưa (mã đến commit `91ed49b` đã lên web thật; sửa nhãn "chưa có người đối chiếu"; công cụ đo Context Recall; trước đó 22/12 sáng: ô nhập giấy tờ, lệ phí cho thủ tục; trước đó 21/12: luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút, bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 22/12/2026 khuya (quét lại lần nữa, thêm Q15–Q18 ở mục 5; sửa các lỗi tìm thấy khi quét, chưa commit; viết lại báo cáo theo quy cách Khoa và xuất Word; sửa công cụ chấm; trước đó: quét toàn dự án, thêm danh sách phát hiện mới ở mục 5; chiều: trang kiểm tra 200 câu dễ dùng hơn, sẵn sàng phát cho nhóm; bỏ Phiếu 1, sửa Chương 1 báo cáo; Phiếu 2 đổi thành phiếu tự điền; sao lưu CSDL web thật xong; tệp SQL 17, 18, 19 đã chạy từ 21/12; mã đến commit `91ed49b` đã lên web thật; sửa nhãn "chưa có người đối chiếu"; công cụ đo Context Recall; trước đó 22/12 sáng: ô nhập giấy tờ, lệ phí cho thủ tục; trước đó 21/12: luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút, bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -23,7 +23,6 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 
 | Hạn | Mốc |
 |---|---|
-| 22/12/2026 | Phát xong Phiếu khảo sát 1 (cần ít nhất 30 phiếu) |
 | 24/12 | Đủ tài liệu thật, AI trả lời có trích dẫn |
 | 29/12 | Đóng băng mã nguồn, gắn nhãn `freeze-v1` |
 | 02/01/2027 | Có kết quả thực nghiệm |
@@ -62,7 +61,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 24 bước (22/12 thêm bước giấy tờ, lệ phí); PostgreSQL 32 kịch bản, SQL Server 17 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
+**22/12 khuya:** `tsc` không lỗi, offline **61/61 bộ** (chạy song song), PostgreSQL 32 kịch bản và 9/9 thủ tục. Số cũ: Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 24 bước (22/12 thêm bước giấy tờ, lệ phí); PostgreSQL 32 kịch bản, SQL Server 17 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
 
 ### Đã có
 
@@ -78,33 +77,55 @@ Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44
 
 | Việc | Ai | Hạn |
 |---|---|---|
-| Sao lưu CSDL web thật, gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
-| **Ghi chú 22/12:** đã đối chiếu `public/js/gds-admin.js` trên web thật với bản trong kho: giống nhau (có hộp nhập lý do, "Khôi phục công bố", "Đề xuất gỡ công bố", ô giấy tờ, lệ phí). Mọi commit đến `91ed49b` đã push. Claude không kiểm được PO đã chạy tệp SQL 17, 18, 19 hay chưa; chưa chạy thì các nút mới hiện trên web nhưng báo lỗi khi bấm | — | — |
-| **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql`, `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` rồi `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 19: Người phê duyệt duyệt tài liệu rủi ro thấp, trả lại bản đã xác minh; bảng đề xuất gỡ công bố. Chưa chạy thì 3 nút này báo lỗi. Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
+| ~~Sao lưu CSDL web thật~~ **Xong 22/12:** `node tools/db/sao-luu-postgres.mjs` (chỉ đọc, xem [docs/VAN_HANH.md mục 6.1](docs/VAN_HANH.md)), 69 bảng, 2.324 dòng, đếm lại khớp hết, lưu ở `.agent-workspace/sao-luu/`. Còn: gắn nhãn mã nguồn | PO | Quá hạn 19/12 |
+| **Ghi chú 22/12:** đã đối chiếu `public/js/gds-admin.js` trên web thật với bản trong kho: giống nhau (có hộp nhập lý do, "Khôi phục công bố", "Đề xuất gỡ công bố", ô giấy tờ, lệ phí). Mọi commit đến `91ed49b` đã push. Bảng `schema_migration` trên web thật (đọc khi sao lưu 22/12) cho thấy tệp 17, 18, 19 **đã chạy chiều 21/12** | — | — |
+| ~~Chạy tệp SQL 17, 18, 19~~ **Đã chạy trên web thật 21/12** (ghi trong `schema_migration`: M17, M18, M19). Nội dung cũ để tham khảo: **PO chạy `db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql`, `db/postgres/18_sua_quy_trinh_duyet_21122026.sql` rồi `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql` trong Supabase SQL Editor** (sau khi sao lưu). Tệp 19: Người phê duyệt duyệt tài liệu rủi ro thấp, trả lại bản đã xác minh; bảng đề xuất gỡ công bố. Chưa chạy thì 3 nút này báo lỗi. Tệp 17: bảng nhật ký tài khoản, gỡ 4 vai trò thừa của `gocdansinh@gmail.com`. Tệp 18: cho ghi "hoàn tác gỡ công bố", bảng quan hệ văn bản chờ công bố. Chưa chạy tệp 18 thì 3 thao tác báo lỗi: tiếp nhận có chọn "Quan hệ văn bản", hoàn tác gỡ công bố, bỏ qua gợi ý lỗi | PO | Sau khi push mã |
 | Sửa phần mềm cho khớp quy trình 5 bước: phân quyền và **7 lỗi nút duyệt, CSDL đã có mã và kiểm thử 21/12** ([mục 6](#6-trang-quản-trị-việc-đang-bàn)), mã đã lên web thật 22/12, chưa bấm thử bằng trình duyệt. "Luồng duyệt nhanh", "Người phê duyệt trả lại / chuyển sang xác minh", "Quản trị chỉ gỡ khẩn cấp": **đã có mã và kiểm thử 21/12 khuya**, cùng tình trạng. Nút "Đề xuất gỡ công bố" cho TV-A, TV-B (TV-C gỡ hoặc không gỡ): cũng đã có mã và kiểm thử 21/12 khuya | Claude | Cần xong trước 26/12 |
 | Sau khi push và chạy tệp 18: nhóm bấm thử trọn quy trình trên web thật với 1 bài nháp (TV-A nhập, TV-B đối chiếu nguồn và xác minh, TV-C công bố) và 1 bài rủi ro thấp (TV-A nhập, TV-C tự đối chiếu nguồn rồi phê duyệt công bố) | Nhóm | 23/12 |
-| Phiếu khảo sát 2 (5 người dùng thử, có thang SUS): đã soạn 21/12, mã riêng `.agent-workspace/TAO_PHIEU_KHAO_SAT_2.gs` (`taoPhieu2` tạo Form, `tongHopPhieu2` in số liệu); nội dung ở mục 4 của `KHAO_SAT_NGUOI_DUNG.md` | TV-C | 30/12–02/01 |
-| Cập nhật [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md): vẫn là bản 16/12 (ghi "0 bản published" trong khi web có 126) | PO + Claude | 28/12 |
-| Phiếu khảo sát 1: nội dung ở `.agent-workspace/KHAO_SAT_NGUOI_DUNG.md`, mã Apps Script riêng ở `.agent-workspace/TAO_PHIEU_KHAO_SAT.gs` (dán cả tệp .md vào sẽ lỗi cú pháp); PO chạy mã, nhóm phát link | Nhóm | 22/12 |
+| Phiếu khảo sát 2: **viết lại 22/12 thành phiếu người dùng tự điền** (bỏ mã U1–U6, bấm giờ, các chỗ nhắc Phiếu 1; 4 việc làm thử, 2 câu kiểm chứng, SUS, 8 câu hài lòng; mục tiêu 15–30 phiếu, phục vụ TC23). Mã `.agent-workspace/TAO_PHIEU_KHAO_SAT_2.gs` đã chạy thử với Form giả lập; **rà lại 22/12 khuya, Form PO đã tạo phải thay bằng Form mới**; phát rộng từ 31/12, sau khi mã lên web; nội dung ở mục 4 của `KHAO_SAT_NGUOI_DUNG.md` | TV-C | 30/12–02/01 |
+| ~~Cập nhật [docs/CHECKLIST_TC01_TC36.md](docs/CHECKLIST_TC01_TC36.md)~~ **Claude đối chiếu xong 22/12:** 3 đạt, 25 một phần, 8 chưa. Còn: nhóm điền "Người kiểm", "Ngày kiểm"; đổi trạng thái thì đổi cả Bảng 4.11 của báo cáo | Nhóm | 02/01 |
+| ~~Phiếu khảo sát 1~~ **PO chốt bỏ 22/12.** Bảng 1.1 và Chương 1 của báo cáo đã thay bằng số liệu đã công bố (Bộ Công an, NCA, PAPI 2024) có trích dẫn; mục 4.4, 4.5, 5.2, 5.3, phụ lục D đã sửa theo. Không viết là nhóm đã khảo sát nhu cầu | — | — |
 | ~~Ô nhập giấy tờ, lệ phí cho thủ tục~~ **Đã có mã và kiểm thử 22/12, mã đã lên web thật 22/12, chưa bấm thử bằng trình duyệt.** Trang quản trị (tiếp nhận và trang sửa, thủ tục ADMIN) có 2 ô: "Giấy tờ cần chuẩn bị" (mỗi dòng `Tên \| bản chính \| bản sao \| trường hợp áp dụng`, "(nếu có)" = không bắt buộc) và "Lệ phí" (`Mô tả \| số tiền`). Không đổi CSDL: ghi vào `procedure_requirement` (số bản và trường hợp trong `condition_note`), `document_type`, `procedure_fee` (`src/admin/procedure-docs.ts`). Trợ lý nhận thêm dòng `[Giấy tờ]`, `[Lệ phí]` (`search.service.ts`), câu trả lời dự phòng liệt kê giấy tờ và lệ phí; trang chi tiết hiện số tiền dạng "20.000 đồng". Bài đã công bố phải "Tạo phiên bản cập nhật" rồi điền, duyệt lại. Nơi nộp đã có ô từ 21/12. Mã máy chủ chỉ thử trên PostgreSQL | Claude | 23/12 |
 | Thay tài liệu mẫu bằng văn bản thật, người thật duyệt; tra lại ngày hiệu lực | Nhóm | 26/12 |
-| Điền đủ 10 thủ tục phổ biến | Nhóm | 26/12 |
-| Sửa báo cáo cho khớp mã nguồn; thêm hình, tài liệu tham khảo | PO + Claude | 28/12 |
-| Nút "Tôi vừa bị lừa" ở trang chủ | Claude | 28/12 |
+| Điền đủ 10 thủ tục phổ biến. **PO chốt 22/12: bổ sung giấy tờ, lệ phí vào kho trước, rồi tạo lại trang kiểm tra và mới xác nhận tài liệu cho các câu hỏi về thủ tục** (TV-B, TV-C làm trước câu lừa đảo, khẩn cấp). Đọc web thật 22/12: cả 10 thủ tục đều có 0 giấy tờ, 0 lệ phí, 0 nơi nộp | Nhóm | 26/12 |
+| **Báo cáo viết lại 22/12:** `docs/BAO_CAO_DO_AN.md` là bản nguồn, bố cục theo Phụ lục 8 của Khoa (phần giới thiệu, 4 chương, kết luận), 39 bảng, 12 hình (`docs/hinh/`), 21 tài liệu tham khảo. Xuất Word: `.venv/Scripts/python.exe tools/docs/xuat_bao_cao_word.py` (ghi đè `docs/BAO_CAO_DO_AN.docx`). 65 trang, phần chính 48 trang (Khoa yêu cầu 50–70, sẽ tăng khi thêm kết quả). Chỗ còn trống ghi `[...]`, tô vàng: thực nghiệm, khảo sát, đo web thật, ảnh trang quản trị, thông tin bìa (chỉ điền ở bản Word nộp, lưu ngoài kho mã). PO chưa duyệt bố cục | PO + Claude | 03/01 |
+| ~~Nút "Tôi vừa bị lừa" ở trang chủ~~ đã có mã và kiểm thử 22/12, **chưa commit, chưa lên web thật** | Claude | 28/12 |
 | Kiểm thử trình duyệt TC01–TC36, đo tốc độ thật | Nhóm + Claude | 28/12 |
-| **Bộ 200 câu đánh giá** `data/eval200/` (Claude soạn 21/12, đề xuất thay `eval100` vì bộ cũ sinh theo khuôn): 7 nhóm (một nguồn 90, nhiều nguồn 20, cần làm rõ 20, kho thiếu 25, ngoài phạm vi 20, khẩn cấp 15, biến thể 10), chia dev 31/test 169, chọn sẵn 40 và 50 câu chấm tay. Tài liệu đúng mới là dự kiến theo tên (mã đã khớp web thật 21/12). Nhóm: xác nhận tài liệu và chép đoạn căn cứ trên **trang kiểm tra** (`python data/eval200/tao_trang_kiem_tra.py` tạo `.agent-workspace/eval200/trang_kiem_tra.html`; gộp kết quả bằng `kiem_tra_bo_cau_hoi.py --gop`, đã thử trên bản sao), soạn đáp án cho 50 câu, thêm 30–50 câu của người ngoài nhóm. PO quyết định có dùng thay bộ cũ không. **Phát hiện 21/12:** kho trên web rất mỏng: 14 văn bản pháp luật được hỏi chỉ có tên và link, không có điều khoản; thủ tục chưa có giấy tờ, lệ phí, nơi nộp (`requirements`, `fees`, `offices` rỗng); nên trợ lý chưa thể trả lời câu hỏi nội dung luật dù tìm đúng tài liệu | Nhóm + PO | 24/12 |
-| ~~Công cụ đo Context Recall@3/@5~~ **Đã có mã 22/12 (chưa push):** `python data/eval200/do_recall.py` (chỉ gọi `/api/search`, không tốn lượt AI; mặc định tập dev, chỉ câu đã xác nhận; tự gọi lại khi web báo 502; `--tu-kiem` đạt). Đo thử SƠ BỘ trên web thật (dev 24 câu, tài liệu chưa xác nhận): Recall@3 54,2%, @5 58,3%, LEGAL 0/4. Không dùng làm kết quả | Claude | 24/12 |
-| Đáp án chuẩn, chạy thực nghiệm với AI thật | PO + Claude | 31/12 |
-| Hai người chấm độc lập; 5 người dùng thử | Nhóm | 02/01 |
+| **Bộ 200 câu đánh giá** `data/eval200/` (Claude soạn 21/12, đề xuất thay `eval100` vì bộ cũ sinh theo khuôn): 7 nhóm (một nguồn 90, nhiều nguồn 20, cần làm rõ 20, kho thiếu 25, ngoài phạm vi 20, khẩn cấp 15, biến thể 10), chia dev 31/test 169, chọn sẵn 40 và 50 câu chấm tay. Tài liệu đúng mới là dự kiến theo tên (mã đã khớp web thật 21/12). Nhóm: xác nhận tài liệu và chép đoạn căn cứ trên **trang kiểm tra** (`python data/eval200/tao_trang_kiem_tra.py` tạo `.agent-workspace/eval200/trang_kiem_tra.html`; gộp kết quả bằng `kiem_tra_bo_cau_hoi.py --gop`, đã thử trên bản sao; 22/12 thêm nút "Chép đoạn đang bôi đen", ví dụ mẫu, nhắc khi thiếu, tạo trang còn khoảng 1 phút, làm rõ "đúng chủ đề mà không có điều được hỏi" là **Không có**; đã phát trang thì không tạo lại trước khi gộp đủ 3 phần; chưa ai xác nhận câu nào), soạn đáp án cho 50 câu, thêm 30–50 câu của người ngoài nhóm. PO quyết định có dùng thay bộ cũ không. **Phát hiện 21/12:** kho trên web rất mỏng: 14 văn bản pháp luật được hỏi chỉ có tên và link, không có điều khoản; thủ tục chưa có giấy tờ, lệ phí, nơi nộp (`requirements`, `fees`, `offices` rỗng); nên trợ lý chưa thể trả lời câu hỏi nội dung luật dù tìm đúng tài liệu | Nhóm + PO | 24/12 |
+| ~~Công cụ đo Context Recall@3/@5~~ **Đã có mã 22/12, đã push (`8c327ca`):** `python data/eval200/do_recall.py` (chỉ gọi `/api/search`, không tốn lượt AI; mặc định tập dev, chỉ câu đã xác nhận; tự gọi lại khi web báo 502; `--tu-kiem` đạt). Đo thử SƠ BỘ trên web thật (dev 24 câu, tài liệu chưa xác nhận): Recall@3 54,2%, @5 58,3%, LEGAL 0/4. Không dùng làm kết quả | Claude | 24/12 |
+| Đáp án chuẩn, chạy thực nghiệm với AI thật. Công cụ `tools/eval/chay_that.mjs` đã viết và tự kiểm bằng AI giả 22/12, **chưa chạy thật**; cách chạy: `data/eval200/README.md` mục 8 | PO + Claude | 31/12 |
+| ~~Sửa công cụ chấm~~ **Xong 22/12:** phiếu có đoạn trích đúng như mô hình nhận, có cột từ chối `missing_info_label`; `metrics.py --khoa` tính riêng C2 và C4; kappa ghép theo câu và cấu hình. Đã thử bằng dữ liệu giả | Claude | — |
+| Hai người chấm độc lập; thu Phiếu 2 | Nhóm | 02/01 |
 | Slide, video, hoàn thiện báo cáo | Nhóm | 04/01 |
 
 **Nếu trễ:** bỏ nút "Tôi vừa bị lừa" trước, rồi giảm còn 5 thủ tục, rồi chấm 30 câu thay vì 40. Không bỏ: văn bản thật, AI thật, đáp án chuẩn, thực nghiệm, sửa báo cáo.
+
+### Quét toàn dự án 22/12 và kết quả sửa
+
+Danh sách đủ Q1–Q14: Phần 0 của `.agent-workspace/CHECKLIST_HOAN_THIEN_DO_AN.md` (trên máy PO). Các mục sau đã có mã và kiểm thử 22/12, **chưa commit, chưa lên web thật**, không cần chạy SQL mới:
+- Tìm kiếm chậm (web thật 1–7 giây): lưu sẵn bản chuẩn hóa. Máy PO, 50 câu, 126 tài liệu: trung vị 746,7 → 20,0 ms. Phải đo lại trên web thật.
+- `/api/content` trả tối đa 500 mục (trước là 50, thiếu khoảng 21 văn bản LEGAL).
+- 9 thủ tục `GDS-DVC-*` mở được; mã nội bộ không còn hiện như "Số hiệu".
+- Ô đồng ý lưu hội thoại không tự chọn sẵn; chính sách bảo mật khớp phần mềm.
+- `gds-chat.js`: khôi phục số nguồn `[1]` bấm được và mục "Giấy tờ cần chuẩn bị", bị commit `0d56f40` (21/12) chép đè làm mất. **Web thật còn hiện mã thô `[S2]` cho tới khi push.** Đã thêm kiểm thử.
+- Trợ lý nhận ra "lỡ đọc mã OTP" là đã lộ mã và hướng dẫn xử lý ngay (trước đó hỏi lại "đã cung cấp chưa?").
+- 4 bộ kiểm thử hỏng đã sửa; GitHub chạy thêm `test:db-postgres`.
+- Công cụ: `tools/db/sao-luu-postgres.mjs` (sửa lệch múi giờ, **cần sao lưu lại**), `tools/db/nap-lai-sao-luu.mjs` (thử trong RAM khớp 69/69 bảng, chưa thử trên Supabase mới).
+
+Quét lại tối 22/12 (3 lệnh kiểm tra đạt, tự kiểm công cụ thực nghiệm đạt, web thật vẫn là bản `8c327ca`), việc mới, **chưa sửa**:
+- Q15: tệp Word báo cáo và tệp khóa `docs/~$O_CAO_DO_AN.docx` chứa tên người dùng máy. Phải gỡ trước khi commit.
+- Q16: `/api/search` còn lạc đề ("tiền cọc thuê nhà", "vượt đèn đỏ") và xếp bài liên thông trên bài đăng ký thường trú, khai sinh.
+- Q17: 103/105 bài đọc được trên web dưới 600 ký tự; SCAM trung vị 150 ký tự.
+- Q18: 3 trang nội bộ còn mở được trên web thật.
+- Chưa có nhãn git nào; bộ 200 câu: 0 tài liệu xác nhận, 0 đáp án chuẩn; 4 quyết định D22-1 đến D22-4 chờ PO trong `.agent-workspace/CAN_NGUOI_DUNG_DUYET.md`.
+
+Còn lại, thuộc dữ liệu: văn bản chưa có điều khoản, 118/127 phiên bản ghi hiệu lực 18/12/2026, chưa thủ tục nào có giấy tờ và lệ phí. Thực nghiệm 160 lượt cần ít nhất 2 ngày hạn mức Groq, dùng chung với web.
 
 ### Chất lượng trợ lý: đã thử 10 câu trên web thật ngày 20/12, chưa sửa
 
 Cả 10 câu đều `RETRIEVAL_ONLY` (không có AI), mỗi câu mất 5–10 giây. Sáu điểm dưới đây chưa sửa:
 
-1. **Đã sửa mã 22/12 (chưa push):** `project()` trong `src/search/search.service.ts` nay trả `reviewTrack` và cờ `seedApproved` (hàm `reviewMeta` trong `search.logic.ts`), không trả email người duyệt ra API công khai; trợ lý dùng cờ này để hiện nhãn "chưa có người đối chiếu". `test-review-label.cjs` 9/9, kiểm cả dạng dữ liệu thật của `project()`. (Trước khi sửa: nhãn không bao giờ hiện, kiểm thử vẫn đạt vì dùng dữ liệu giả.)
+1. **Đã sửa mã 22/12, đã lên web thật (commit `8c327ca`, `/api/search` trả `seedApproved`):** `project()` trong `src/search/search.service.ts` nay trả `reviewTrack` và cờ `seedApproved` (hàm `reviewMeta` trong `search.logic.ts`), không trả email người duyệt ra API công khai; trợ lý dùng cờ này để hiện nhãn "chưa có người đối chiếu". `test-review-label.cjs` 9/9, kiểm cả dạng dữ liệu thật của `project()`. (Trước khi sửa: nhãn không bao giờ hiện, kiểm thử vẫn đạt vì dùng dữ liệu giả.)
 2. Hỏi đăng ký thường trú hoặc khai sinh thì bài liên thông cho trẻ em đứng đầu; bài đăng ký thường trú chỉ đứng thứ hai.
 3. Câu về VNeID giả bị trích kèm thủ tục chứng thực bản sao; câu về lương tối thiểu không có con số và dẫn link Luật Việc làm.
 4. `gdsUnsupportedClaim` chỉ so con số và bỏ qua câu hỏi không có từ khóa định sẵn; chưa kiểm từng ý có đúng với đoạn trích hay không.
@@ -234,6 +255,7 @@ npm run test:db-postgres
 - Quy trình 5 bước thay cho cách cũ (không còn tự động công bố nguồn nhà nước khi chưa có người duyệt).
 - Thực nghiệm so sánh các cấu hình C0, C1, C2, C4. Người chấm điểm 40 câu cho C2 và C4, hai người chấm độc lập.
 - Người soạn đáp án chuẩn không chấm câu mình soạn.
+- Chỉ làm Phiếu khảo sát 2 (sau dùng thử), không làm Phiếu 1 (PO chốt 22/12/2026).
 - Dữ liệu cá nhân theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, không dùng Nghị định 13/2023.
 - Không dùng Antigravity nữa. Tài liệu cũ có nhắc tới thì chỉ để tham khảo.
 

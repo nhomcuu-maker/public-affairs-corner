@@ -73,8 +73,11 @@ Phân bổ khác (chạy `python data/eval200/kiem_tra_bo_cau_hoi.py` để xem 
 
 1. **Xác nhận tài liệu (22–24/12), làm trên trang kiểm tra:**
    - PO tạo trang (cần mạng, chỉ đọc web thật): `python data/eval200/tao_trang_kiem_tra.py`. Trang nằm ở `.agent-workspace/eval200/trang_kiem_tra.html`, mở bằng trình duyệt, không cần cài gì. Gửi tệp này cho TV-A, TV-B, TV-C.
-   - Trang có 138 câu (bỏ câu biến thể, câu biến thể tự theo câu gốc), chia sẵn 3 phần, mỗi người một phần.
-   - Với từng tài liệu chọn **Có đáp án / Một phần / Không có**, dán câu chứa đáp án vào "Đoạn căn cứ". **Chỉ tính chữ trong khung tài liệu**, vì trợ lý chỉ đọc được phần đó; không tính trang nguồn bên ngoài.
+   - Trang có 138 câu (bỏ câu biến thể, câu biến thể tự theo câu gốc), chia sẵn 3 phần, mỗi phần 46 câu: Phần 1 là A001–L001 (thủ tục), Phần 2 là L002–M002 (pháp luật, lừa đảo), Phần 3 là M003–E015 (nhiều nguồn, cần làm rõ, khẩn cấp).
+   - Mỗi người chọn tên mình ở "Người kiểm tra" và chọn đúng "Phần" trước khi làm.
+   - **Không tạo lại trang khi đã phát cho nhóm** cho tới khi gộp xong cả 3 phần: sau khi gộp, số câu thay đổi nên ranh giới các phần cũng đổi.
+   - **Có đáp án:** đủ trả lời câu hỏi. **Một phần:** trả lời được một ý, còn thiếu ý khác. **Không có:** không nói gì về điều được hỏi, kể cả khi đúng chủ đề hoặc chỉ ghi "theo quy định" (sửa cách hiểu 22/12, vì lệnh gộp tính "Một phần" là tài liệu đúng). Câu nhiều nguồn: chọn Có cho từng tài liệu góp được ít nhất một ý.
+   - Chọn Có hoặc Một phần thì bôi đen câu chứa đáp án, bấm "Chép đoạn đang bôi đen" (hoặc tự dán vào "Đoạn căn cứ"). **Chỉ tính chữ trong khung tài liệu**, vì trợ lý chỉ đọc được phần đó; không tính trang nguồn bên ngoài.
    - Bấm **Tải kết quả**, gửi tệp `ket_qua_kiem_tra_TV-x_....csv` cho PO.
    - PO gộp: `python data/eval200/kiem_tra_bo_cau_hoi.py --gop <tệp 1> <tệp 2> <tệp 3>`. Lệnh giữ lại tài liệu chọn Có hoặc Một phần; câu không còn tài liệu nào chuyển sang `KHO_THIEU`; câu nhiều nguồn chỉ còn một tài liệu chuyển sang `TRA_CUU_1_NGUON`; ghi tài liệu ban đầu vào `ghi_chu` để đối chiếu.
 2. **Đáp án chuẩn:** bắt buộc cho 50 câu `cham_tay_50`; các câu khác nếu kịp. Câu khẩn cấp ghi các bước an toàn vào `y_bat_buoc`.
@@ -95,3 +98,14 @@ Không chạy lại `--chia` sau khi đã bắt đầu chấm, vì danh sách c�
 - **Hành vi:** so `hanh_vi_mong_doi` với hành vi thật (trả lời, hỏi lại, nhận thiếu, từ chối, sơ cứu).
 - **Ổn định:** so câu biến thể với câu gốc.
 - Đối chiếu mã tài liệu với web thật trước khi đo: lưu kết quả `/api/content?domain=LEGAL|ADMIN|SCAM` thành một mảng JSON 3 phần tử rồi chạy `python data/eval200/kiem_tra_bo_cau_hoi.py --ma-tai-lieu <tệp>`. Lần chạy 21/12: mọi mã đều có trên web.
+
+## 8. Chạy thực nghiệm với AI thật (công cụ viết 22/12, chưa chạy)
+
+Chỉ chạy sau khi PO chốt bộ câu hỏi, cấu hình C0, C1, C2, C4, và nhóm đã duyệt xong tài liệu.
+
+1. Sao lưu lại: `node tools/db/sao-luu-postgres.mjs`.
+2. Kiểm tra công cụ, không gọi AI: `node tools/eval/chay_that.mjs --tu-kiem`, rồi `--du-tinh`.
+3. Ngày 1: `node tools/eval/chay_that.mjs --ten chinh-thuc --cau-hinh C2,C4 --so-luot 80`. Ngày 2: đổi thành `--cau-hinh C0,C1`. Bị ngắt thì chạy lại đúng lệnh, công cụ làm tiếp.
+4. Xuất hai phiếu chấm: `node tools/eval/chay_that.mjs --ten chinh-thuc --xuat-phieu`.
+
+Hạn mức Groq 100 lượt mỗi ngày dùng chung với web thật.

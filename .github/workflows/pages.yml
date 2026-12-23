@@ -29,6 +29,7 @@ jobs:
           npm ci
           npx tsc --noEmit
           npm run test:offline
+          npm run test:db-postgres
       - name: Chuan bi thu muc site
         run: |
           mkdir _site

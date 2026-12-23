@@ -340,7 +340,9 @@ export function otpFirstAid(question: string, priorQuestions: string[] = []): As
     };
   }
   const currentOtp = otp.test(q) && requested.test(q);
-  const given = /(?:\bda\b|\bvua\b|\bco\b).{0,32}(?:cung cap|gui|doc|chia se|nhap|dua|cho|bao)(?:\s+(?:ma|otp))?|(?:cung cap|gui|doc|chia se|nhap|dua|cho|bao)(?:\s+\w+){0,3}\s+roi\b/.test(q);
+  // "lỡ đọc mã" cũng là đã lộ mã; chỉ nhận khi "lỡ" đứng ngay trước động từ, để không nhầm với "lo lắng".
+  const given = /\blo (?:tay |mieng |dai )?(?:cung cap|gui|doc|chia se|nhap|dua|cho|bao)\b/.test(q)
+    || /(?:\bda\b|\bvua\b|\bco\b).{0,32}(?:cung cap|gui|doc|chia se|nhap|dua|cho|bao)(?:\s+(?:ma|otp))?|(?:cung cap|gui|doc|chia se|nhap|dua|cho|bao)(?:\s+\w+){0,3}\s+roi\b/.test(q);
   const negated = /(?:chua|khong|chua tung|khong he).{0,15}(?:cung cap|gui|doc|chia se|nhap|dua|cho|bao)/.test(q);
   const affirmativeFollowUp = earlierOtp && (given || /^(?:toi|minh|em|tui) (?:lam vay roi|tro roi)$/.test(q)) && !negated;
   const detailRequest = /(?:huong dan|chi tiet|cu the|tung buoc|tiep tuc|tiep theo|lam gi|bay gio|giai thich|noi ro|xu ly|giup toi)/.test(q);

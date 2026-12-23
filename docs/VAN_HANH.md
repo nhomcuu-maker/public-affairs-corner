@@ -110,7 +110,28 @@ npm run start
   powershell -NoProfile -File tools/db/restore-demo.ps1
   ```
 
+### 6.1. Sao lưu dữ liệu web thật (PostgreSQL/Supabase), thêm 22/12/2026
+Zip thư mục mã nguồn **không** sao lưu được dữ liệu web thật: dữ liệu nằm trên Supabase. Gói miễn phí không cho tải bản sao lưu, máy cũng không cần cài `pg_dump`:
+```powershell
+node tools/db/sao-luu-postgres.mjs
+```
+- Đọc `DATABASE_URL` trong `.env`, chạy trong giao dịch **chỉ đọc** (REPEATABLE READ READ ONLY), mọi bảng chụp cùng một thời điểm.
+- Ghi mỗi bảng thành `<bảng>.jsonl` và `danh_muc.json` (số dòng, cột) vào `.agent-workspace/sao-luu/postgres_<ngày giờ>/`; cuối cùng đếm lại `COUNT(*)` từng bảng để chắc đủ dòng.
+- Chỉ sao lưu dữ liệu; cấu trúc bảng tạo lại từ `db/postgres/*.sql`. Chưa có công cụ nạp lại tự động.
+- Bản sao lưu chứa email, mã băm mật khẩu và phiên đăng nhập: **không gửi cho ai, không đưa lên mạng**.
+- Chạy trước mỗi lần chạy tệp SQL mới trên Supabase. Lần đầu 22/12/2026: 69 bảng, 2.324 dòng, khớp hết.
+
 ---
+
+### 6.2. Nạp lại bản sao lưu (thêm 22/12/2026)
+
+Thử bản sao lưu trong bộ nhớ, không đụng CSDL nào:
+
+```powershell
+node tools/db/nap-lai-sao-luu.mjs
+```
+
+Cách nạp vào một CSDL PostgreSQL trống được ghi ở đầu tệp công cụ. Không nạp đè lên CSDL đang có dữ liệu. Bản sao lưu trước 22/12 tối bị lệch múi giờ ở cột ngày: hãy sao lưu lại bằng công cụ đã sửa.
 
 ## 7. Kiểm thử trước khi bàn giao
 ```powershell

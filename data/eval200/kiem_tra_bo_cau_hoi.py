@@ -153,6 +153,7 @@ def doi_chieu_ma(dong, tep):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8')  # tránh lỗi chữ tiếng Việt trên Windows
     cot, dong = doc()
     if '--chia' in sys.argv:
         chia(dong)

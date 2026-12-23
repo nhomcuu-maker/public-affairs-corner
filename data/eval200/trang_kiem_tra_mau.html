@@ -40,6 +40,10 @@
   .o_nhap { margin-top:10px; }
   .o_nhap span { font-size:13px; color:var(--mo); }
   .an { display:none; }
+  .huong_dan details { margin-top:8px; }
+  .huong_dan summary { cursor:pointer; font-weight:600; }
+  .huong_dan ul { margin:6px 0 0 18px; padding:0; }
+  button.nho { padding:3px 10px; font-size:13px; margin:0 0 4px 10px; }
 </style>
 </head>
 <body>
@@ -61,11 +65,20 @@
     <b>Cách làm.</b> Mỗi khung là một câu hỏi, bên dưới là tài liệu dự kiến chứa đáp án, đúng nội dung đang công bố trên web.
     <ol>
       <li>Đọc câu hỏi, rồi đọc tài liệu. <b>Chỉ tính chữ có trong khung tài liệu</b>, không tính nội dung ở trang nguồn bên ngoài: trợ lý chỉ đọc được phần này.</li>
-      <li>Với từng tài liệu chọn: <b>Có đáp án</b> (đủ để trả lời câu hỏi), <b>Một phần</b> (đúng chủ đề nhưng thiếu ý chính), hoặc <b>Không có</b>.</li>
-      <li>Nếu chọn Có hoặc Một phần: bôi đen câu chứa đáp án, sao chép, dán vào ô "Đoạn căn cứ".</li>
+      <li>Với từng tài liệu chọn: <b>Có đáp án</b> (đủ để trả lời câu hỏi), <b>Một phần</b> (trả lời được một ý của câu hỏi, còn thiếu ý khác), hoặc <b>Không có</b> (không nói gì về điều được hỏi, <b>kể cả khi đúng chủ đề</b>).</li>
+      <li>Nếu chọn Có hoặc Một phần: bôi đen câu chứa đáp án rồi bấm nút <b>Chép đoạn đang bôi đen</b> (hoặc tự sao chép, dán vào ô "Đoạn căn cứ").</li>
       <li>Thấy điều gì lạ (tài liệu sai chủ đề, link hỏng, câu hỏi khó hiểu) thì ghi vào ô "Ghi chú".</li>
       <li>Làm xong (hoặc nghỉ giữa chừng) bấm <b>Tải kết quả</b> và gửi tệp tải về cho PO. Trang tự lưu trên máy này, đóng mở lại vẫn còn.</li>
     </ol>
+    <details>
+      <summary>Xem 4 ví dụ mẫu</summary>
+      <ul>
+        <li>Hỏi "bao lâu có kết quả", tài liệu ghi "07 ngày làm việc": <b>Có đáp án</b>.</li>
+        <li>Hỏi "cần giấy tờ gì và lệ phí bao nhiêu", tài liệu chỉ có giấy tờ: <b>Một phần</b>.</li>
+        <li>Hỏi "thử việc tối đa bao lâu", tài liệu chỉ ghi tên Bộ luật Lao động và đường link: <b>Không có</b>.</li>
+        <li>Tài liệu chỉ ghi "theo quy định", "xem tại Cổng Dịch vụ công": <b>Không có</b>.</li>
+      </ul>
+    </details>
   </div>
   <div id="ds"></div>
 </main>
@@ -106,7 +119,18 @@ function veThe(c, i) {
   }
   for (const [k, nhan] of [['can_cu','Đoạn căn cứ (dán câu chứa đáp án)'], ['ghi_chu','Ghi chú']]) {
     const o = tao('div', 'o_nhap'); const ta = tao('textarea'); ta.value = s[k] || c[k === 'can_cu' ? 'doan_can_cu' : ''] || '';
-    ta.oninput = () => { s[k] = ta.value; ghi(); }; o.append(tao('span', '', nhan), ta); the.append(o);
+    ta.oninput = () => { s[k] = ta.value; ghi(); }; o.append(tao('span', '', nhan));
+    if (k === 'can_cu') {
+      const n = tao('button', 'phu nho', 'Chép đoạn đang bôi đen'); n.type = 'button';
+      n.onmousedown = e => e.preventDefault(); // giữ nguyên phần đang bôi đen
+      n.onclick = () => {
+        const b = getSelection(), chu = b.toString().trim();
+        if (!chu || !the.contains(b.anchorNode)) { alert('Hãy bôi đen câu chứa đáp án trong tài liệu của câu này trước, rồi bấm lại.'); return; }
+        ta.value = s.can_cu = (ta.value.trim() ? ta.value.trim() + '\n' : '') + chu; ghi();
+      };
+      o.append(n);
+    }
+    o.append(ta); the.append(o);
   }
   return the;
 }
@@ -133,6 +157,12 @@ function taiKetQua() {
     dong.push([c.id, luu.nguoi, kq, s.can_cu, s.ghi_chu].map(q).join(','));
   }
   if (dong.length === 1) { alert('Chưa có câu nào được chọn.'); return; }
+  const thieuChon = DL.cau.filter(c => Object.keys(luu.cau[c.id]?.chon || {}).length && !xong(c)).map(c => c.id);
+  const thieuCanCu = DL.cau.filter(c => { const s = luu.cau[c.id]; return s && Object.values(s.chon).some(v => v !== 'khong') && !s.can_cu.trim(); }).map(c => c.id);
+  const nhac = [];
+  if (thieuChon.length) nhac.push('Chưa chọn đủ cho mọi tài liệu (sẽ không được gộp): ' + thieuChon.join(', '));
+  if (thieuCanCu.length) nhac.push('Chưa có đoạn căn cứ: ' + thieuCanCu.join(', '));
+  if (nhac.length && !confirm(nhac.join('\n\n') + '\n\nVẫn tải kết quả?')) return;
   const a = tao('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + dong.join('\r\n')], { type:'text/csv' }));
   a.download = `ket_qua_kiem_tra_${luu.nguoi}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
 }

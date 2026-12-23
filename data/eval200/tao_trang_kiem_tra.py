@@ -7,7 +7,8 @@ Trang lấy nội dung tài liệu đang công bố trên web thật (chỉ đ�
 Người kiểm tra đọc, chọn "Có đáp án / Một phần / Không có", dán đoạn căn cứ, rồi bấm "Tải kết quả".
 Gộp kết quả vào cau_hoi_200.csv bằng:  python data/eval200/kiem_tra_bo_cau_hoi.py --gop <tệp kết quả>
 """
-import csv, json, sys, urllib.request
+import csv, json, sys, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 GOC = 'https://goc-dan-sinh.onrender.com'
@@ -16,11 +17,18 @@ RA = THU_MUC.parent.parent / '.agent-workspace' / 'eval200' / 'trang_kiem_tra.ht
 
 
 def lay(duong_dan):
-    try:
-        with urllib.request.urlopen(GOC + duong_dan, timeout=60) as r:
-            return json.loads(r.read().decode('utf-8'))
-    except Exception:
-        return None
+    for lan in range(3):  # web gói miễn phí hay báo lỗi tạm thời, nên gọi lại
+        try:
+            with urllib.request.urlopen(GOC + duong_dan, timeout=60) as r:
+                return json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429:
+                return None
+        except Exception:
+            pass
+        if lan < 2:
+            time.sleep(3 * (lan + 1))
+    return None
 
 
 def tai_lieu(ma):
@@ -46,11 +54,14 @@ def tai_lieu(ma):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8')  # tránh lỗi chữ tiếng Việt trên Windows
     with open(THU_MUC / 'cau_hoi_200.csv', encoding='utf-8-sig', newline='') as f:
         dong = [d for d in csv.DictReader(f) if d['tai_lieu_dung'] and d['nhom'] != 'BIEN_THE']
     ma = sorted({x for d in dong for x in d['tai_lieu_dung'].split(';')})
     print(f'Đang đọc {len(ma)} tài liệu từ web thật...')
-    tl = {m: tai_lieu(m) for m in ma}
+    lay('/api/health')  # đánh thức web nếu đang ngủ
+    with ThreadPoolExecutor(4) as nhom:  # chỉ 4 lượt cùng lúc để không làm quá tải web
+        tl = dict(zip(ma, nhom.map(tai_lieu, ma)))
     loi = [m for m, v in tl.items() if v.get('loi')]
     cau = [{k: d[k] for k in ['id', 'nhom', 'linh_vuc', 'cau_hoi', 'hanh_vi_mong_doi', 'tai_lieu_dung', 'doan_can_cu', 'da_xac_nhan_tai_lieu']}
            for d in dong]

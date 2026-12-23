@@ -1,8 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
+import { stripInternalCode } from '../search/search.logic';
 import { publicVisibility } from '../procedures/procedures.queries';
 
+/** Trần an toàn cho danh sách công khai. Trước đây là 50 nên hơn 20 văn bản LEGAL không hiện. */
+const LIST_LIMIT = 500;
 const DOMAINS = ['LEGAL', 'ADMIN', 'SCAM'] as const;
 function checkDomain(domain?: string): string {
   if (!domain || !DOMAINS.includes(domain as typeof DOMAINS[number])) {
@@ -70,9 +73,9 @@ export class ContentService {
                  OR kv.summary ${d.like} @pattern ESCAPE '\\')
             ${publicVisibility(d)}
         )
-        SELECT ${d.topHead(50)} "businessCode", kind, "versionId", title, summary,
+        SELECT ${d.topHead(LIST_LIMIT)} "businessCode", kind, "versionId", title, summary,
                "effectiveFrom", "primaryCategoryCode", "primaryCategoryName"
-        FROM visible WHERE rn = 1 ORDER BY title ${d.limitTail(50)};
+        FROM visible WHERE rn = 1 ORDER BY title ${d.limitTail(LIST_LIMIT)};
       `);
     return result.recordset;
   }
@@ -109,6 +112,7 @@ export class ContentService {
       `);
     if (!result.recordset.length) throw new NotFoundException('Published content not found');
     const record = result.recordset[0];
+    record.bodyMarkdown = stripInternalCode(record.bodyMarkdown);
     // Only show sources that are linked to THIS published version and whose latest
     // independent verification is accepted and still valid. Never expose draft candidates.
     const sources = await this.db.request()
