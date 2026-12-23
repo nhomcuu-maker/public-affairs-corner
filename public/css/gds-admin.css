@@ -779,3 +779,14 @@ tr:last-child td { border-bottom: none; }
   font-weight: 600;
   margin-top: 3px;
 }
+
+.workflow {
+  border: 2px solid #93c5fd !important;
+  background: #f0f7ff !important;
+}
+.workflow .wf-head {
+  font-size: 14.5px;
+  color: #1e3a8a;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #dbeafe;
+}

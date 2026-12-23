@@ -151,7 +151,7 @@
       if (pair) b.textContent = t(pair[0], pair[1]);
     }
     const dTabs = {
-      overview: ['1. Tổng quan', '1. Overview'],
+      overview: ['1. Xem nội dung', '1. View Content'],
       content: ['2. Nội dung & Chỉnh sửa', '2. Content & Edit'],
       validity: ['3. Hiệu lực & Văn bản liên quan', '3. Validity & Legal Bases'],
       links: ['4. Đường dẫn & Minh chứng', '4. Links & Evidence'],
@@ -1786,7 +1786,11 @@
     const isReviewer = hasAnyRole('reviewer');
     const isPublisher = hasAnyRole('publisher');
 
-    const info = el('div', `${t('Trạng thái hiện tại', 'Current status')}: ${statusLabel(st)}`);
+    const info = el('div', undefined, 'wf-head');
+    info.append(
+      el('strong', t('Thao tác kiểm duyệt & công bố', 'Review & Publishing Actions')),
+      el('span', ` — ${t('Trạng thái hiện tại', 'Current status')}: ${statusLabel(st)}`),
+    );
     box.append(info);
     if (st === 'draft' || st === 'rejected' || st === 'review' || st === 'approved') {
       const ac = d.autoCheckResult;
@@ -1862,7 +1866,7 @@
         a.textContent = e.sourceTitle || e.sourceUrl || `Nguồn #${e.snapshotId}`;
         line.append(a, el('span', e.isVerified ? ' · Đã đối chiếu' : ` · ${e.verificationDecision === 'rejected' ? 'Không khớp' : 'Chưa đối chiếu'}`, e.isVerified ? 'badge published' : 'badge rejected'));
         if (!e.isVerified) {
-          const bv = el('button', 'Đối chiếu nguồn này', 'btn-compact');
+          const bv = el('button', '1. Đối chiếu nguồn này', 'btn-compact primary');
           bv.type = 'button';
           bv.onclick = async () => {
             const f = await askForm({
@@ -1953,14 +1957,17 @@
 
     if (st === 'review' && !fastTrack && isReviewer) {
       if (notIndependent) {
-        row.append(el('span', 'Bị chặn tự kiểm duyệt (người tạo/gửi duyệt phải độc lập với người duyệt).', 'badge rejected'));
+        row.append(el('span', 'Bị chặn tự kiểm duyệt: bạn là người tạo/gửi duyệt bài này nên phải có Kiểm duyệt viên khác xác minh.', 'badge rejected'));
       } else {
         const pendingCount = renderEvidence();
 
-        const btnApprove = el('button', 'Xác minh đạt, chuyển Người phê duyệt', 'primary');
+        const btnApprove = el('button', '2. Xác nhận đã kiểm duyệt (Chuyển công bố)', 'primary');
         btnApprove.type = 'button';
         btnApprove.disabled = pendingCount > 0;
-        if (btnApprove.disabled) btnApprove.title = 'Cần đối chiếu xong mọi nguồn trước khi xác nhận';
+        if (btnApprove.disabled) {
+          btnApprove.title = 'Cần bấm "1. Đối chiếu nguồn này" ở trên trước khi xác nhận';
+          box.append(el('div', 'Hướng dẫn: Bấm nút "1. Đối chiếu nguồn này" ở trên để xác nhận nguồn khớp bản gốc, sau đó nút "2. Xác nhận đã kiểm duyệt" sẽ mở khóa.', 'notice warn'));
+        }
         btnApprove.onclick = async () => {
           const f = await askForm({
             title: 'Xác minh đạt',
@@ -2004,12 +2011,12 @@
         row.append(btnApprove, btnReject);
       }
     } else if (st === 'review' && !fastTrack) {
-      box.append(el('div', 'Rủi ro cao: chờ Kiểm duyệt viên xác minh trước khi tới Người phê duyệt.', 'notice'));
+      box.append(el('div', 'Bài đang chờ Kiểm duyệt viên (vai trò reviewer) xác minh. Tài khoản hiện tại của bạn chưa có vai trò reviewer — hãy đăng nhập bằng tài khoản Kiểm duyệt viên (VD: seed-reviewer@gocdansinh.local) hoặc cấp thêm vai trò reviewer ở mục Tài khoản & phân quyền.', 'notice warn'));
     }
 
     if (st === 'review' && fastTrack) {
       if (!isPublisher) {
-        box.append(el('div', 'Rủi ro thấp (duyệt nhanh): đi thẳng tới Người phê duyệt, không qua Kiểm duyệt viên.', 'notice'));
+        box.append(el('div', 'Luồng nhanh: bài đang chờ Người phê duyệt (vai trò publisher) đối chiếu và công bố. Tài khoản hiện tại của bạn chưa có vai trò publisher — hãy đăng nhập bằng tài khoản Người phê duyệt (VD: seed-publisher@gocdansinh.local) hoặc cấp thêm vai trò publisher.', 'notice warn'));
       } else if (notIndependent) {
         row.append(el('span', 'Bị chặn: Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt.', 'badge rejected'));
       } else {
@@ -2048,7 +2055,7 @@
         row.append(btnPublish(false), btnApproverReturn());
       }
     } else if (st === 'approved') {
-      box.append(el('div', 'Đã được Kiểm duyệt viên xác minh: chờ Người phê duyệt công bố.', 'notice'));
+      box.append(el('div', 'Bài đã được Kiểm duyệt viên xác nhận đạt, đang chờ Người phê duyệt (vai trò publisher) bấm Công bố. Tài khoản hiện tại của bạn chưa có vai trò publisher — hãy đăng nhập bằng tài khoản Người phê duyệt (VD: seed-publisher@gocdansinh.local) hoặc cấp thêm vai trò publisher.', 'notice warn'));
     }
 
     if (st === 'published') {
