@@ -275,10 +275,11 @@ export class AdminManagementService {
     for (const r of uniqueRoles) {
       if (!ALLOWED_ROLES.has(r)) throw new BadRequestException(`Vai trò "${r}" không hợp lệ`);
     }
-    if (targetId === actor.id && !uniqueRoles.includes('admin')) {
+    const actorId = Number(actor.id);
+    if (targetId === actorId && !uniqueRoles.includes('admin')) {
       throw new ForbiddenException('Không được tự thu hồi quyền Admin của chính mình');
     }
-    if (targetId !== actor.id && uniqueRoles.includes('admin')) {
+    if (targetId !== actorId && uniqueRoles.includes('admin')) {
       throw new ForbiddenException('Không được cấp vai trò Admin cho tài khoản khác: hệ thống chỉ có một Quản trị viên cao nhất');
     }
     const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
@@ -350,7 +351,8 @@ export class AdminManagementService {
     const targetId = ensureId(rawUserId, 'Mã tài khoản');
     const status = String(body.status ?? '').trim().toLowerCase();
     if (!ALLOWED_USER_STATUS.has(status)) throw new BadRequestException('Trạng thái phải là active hoặc locked');
-    if (targetId === actor.id && status === 'locked') {
+    const actorId = Number(actor.id);
+    if (targetId === actorId && status === 'locked') {
       throw new ForbiddenException('Không thể tự khóa tài khoản của chính mình');
     }
     const reason = optionalReason(body.reason);
