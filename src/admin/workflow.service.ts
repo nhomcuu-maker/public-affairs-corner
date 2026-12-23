@@ -145,6 +145,10 @@ export class WorkflowService implements OnModuleInit {
     string,
     { versionId: number; actorId: number; expiresAtMs: number; submittedAtMs: number; previousStatus: 'draft' | 'published' }
   >();
+  private readonly undoApproveTokens = new Map<
+    string,
+    { versionId: number; actorId: number; expiresAtMs: number; approvedAtMs: number }
+  >();
   private readonly undoReturnTokens = new Map<
     string,
     {
@@ -193,6 +197,7 @@ export class WorkflowService implements OnModuleInit {
         '25_mau_don_dinh_kem.sql',
         '26_kiem_duyet_chi_tiet.sql',
         '27_chuan_hoa_5_vai_tro.sql',
+        '28_hoan_tac_kiem_duyet.sql',
       ];
       for (const fname of files) {
         const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
@@ -1778,7 +1783,7 @@ export class WorkflowService implements OnModuleInit {
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!submitter) throw new ConflictException('Không có lịch sử gửi duyệt');
-      if (Number(submitter) === actor.id) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
+      if (sameId(submitter, actor.id)) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
@@ -1789,7 +1794,88 @@ export class WorkflowService implements OnModuleInit {
             : `EXEC dbo.usp_approve_knowledge_version @version_id=@id, @reviewer_user_id=@actor, @reason_note=@note;`
         );
     });
-    return {ok:true,status:'approved',versionId:id};
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoApproveTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoApproveTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoApproveTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      expiresAtMs,
+      approvedAtMs: nowMs,
+    });
+    return {
+      ok: true,
+      status: 'approved',
+      reviewResult: 'Đạt',
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Hoàn tác thao tác Thông qua kiểm duyệt trong vòng 30 giây (approved -> review).
+  async undoApprove(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, REVIEWERS);
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    const tokenEntry = this.undoApproveTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (!sameId(actor.id, tokenEntry.actorId)) {
+      throw new ForbiddenException('Chỉ Người kiểm duyệt vừa thông qua tài liệu này mới có thể hoàn tác.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoApproveTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi thông qua kiểm duyệt; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, approved_by AS "approvedBy"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; approvedBy?: number | string | null } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== 'approved') {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu không còn ở trạng thái Chờ phê duyệt (có thể Người phê duyệt đã xử lý).');
+      }
+      if (!sameId(cur.approvedBy, actor.id)) {
+        throw new ConflictException('Không thể hoàn tác vì thông tin người kiểm duyệt đã thay đổi.');
+      }
+      const laterRes = await req()
+        .input('id', sql.BigInt, id)
+        .input('since', sql.NVarChar(40), new Date(tokenEntry.approvedAtMs - 1000).toISOString())
+        .query(
+          d.isPg
+            ? `SELECT id FROM moderation_event WHERE version_id=@id AND action IN ('publish','reject','withdraw','revise') AND occurred_at >= @since::timestamptz LIMIT 1;`
+            : `SELECT TOP 1 id FROM dbo.moderation_event WHERE version_id=@id AND action IN (N'publish',N'reject',N'withdraw',N'revise') AND occurred_at >= CONVERT(DATETIME2, @since, 127);`,
+        );
+      if (laterRes.recordset.length > 0) {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu đã phát sinh thao tác xử lý mới.');
+      }
+      const upd = await req().input('id', sql.BigInt, id).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='review', approved_by=NULL, approved_at=NULL
+        WHERE id=@id AND editorial_status='approved';
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái; vui lòng tải lại.');
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'approved', 'review', 'Hoàn tác thông qua kiểm duyệt trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoApproveTokens.delete(undoToken);
+    return { ok: true, status: 'review', versionId: id };
   }
 
   // Đọc tiến độ đánh giá bộ tiêu chí kiểm duyệt đã lưu của phiên bản.

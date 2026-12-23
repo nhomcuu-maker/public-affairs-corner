@@ -185,6 +185,12 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.approve(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/undo-approve')
+  async undoApprove(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                    @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoApprove(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Get('content/:versionId/review-progress')
   async getReviewProgress(@Param('versionId') id:string,@Req() req:Request,@Res({passthrough:true}) res:Response) {
     noCache(res);

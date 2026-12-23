@@ -318,17 +318,18 @@
       localUndoSlot.hidden = true;
       localUndoSlot.replaceChildren();
     };
-    const showReturnUndoBanner = (res) => {
+    const showLocalUndoBanner = (res, opts) => {
       clearLocalUndo();
       if (!res?.undoToken) {
-        showMsg('Đã trả lại tài liệu thành công.', 'ok');
+        showMsg(opts.title, 'ok');
         return;
       }
+      localUndoSlot.className = `editor-local-toast ${opts.tone || 'ok'}`;
       const expiresMs = new Date(res.undoExpiresAt).getTime();
       const copy = el('div', undefined, 'toast-copy');
       copy.append(
-        el('strong', 'Đã trả lại tài liệu thành công.'),
-        el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+        el('strong', opts.title),
+        el('span', opts.subtitle),
       );
       const badge = el('span', '30s', 'undo-countdown');
       const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
@@ -336,16 +337,16 @@
       btnUndo.onclick = async () => {
         btnUndo.disabled = true;
         try {
-          await api(`/api/admin/content/${d.versionId}/undo-reject`, {
+          await api(`/api/admin/content/${d.versionId}/${opts.undoPath}`, {
             method: 'POST',
             body: JSON.stringify({ undoToken: res.undoToken }),
           });
           clearLocalUndo();
-          showMsg('Đã hoàn tác thao tác trả lại tài liệu.', 'ok');
+          showMsg(opts.undoneMessage, 'ok');
           if (typeof onStatusChanged === 'function') await onStatusChanged({ preserveScroll: true, versionId: d.versionId });
         } catch (err) {
           clearLocalUndo();
-          showMsg(err.message || 'Không thể hoàn tác thao tác trả lại tài liệu.', 'err');
+          showMsg(err.message || opts.undoFailMessage, 'err');
         }
       };
       const btnClose = el('button', '✕', 'btn-compact');
@@ -384,7 +385,14 @@
         });
         btnApprove.disabled = true;
         btnSaveProg.disabled = true;
-        showReturnUndoBanner(res);
+        showLocalUndoBanner(res, {
+          tone: 'warn',
+          title: 'Đã trả lại tài liệu thành công.',
+          subtitle: 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.',
+          undoPath: 'undo-reject',
+          undoneMessage: 'Đã hoàn tác thao tác trả lại tài liệu.',
+          undoFailMessage: 'Không thể hoàn tác thao tác trả lại tài liệu.',
+        });
       } catch (err) {
         btnReturn.disabled = !canAct;
         showMsg(err.message || 'Không thể trả lại tài liệu.', 'err');
@@ -406,12 +414,23 @@
           method: 'POST',
           body: JSON.stringify({ criteria: evalState, overallNote: overallTa.value }),
         }).catch(() => {});
-        await api(`/api/admin/content/${d.versionId}/approve`, {
+        const res = await api(`/api/admin/content/${d.versionId}/approve`, {
           method: 'POST',
           body: JSON.stringify({ reason: summary, verifiedLegal: true, verifiedEvidence: true }),
         });
-        showMsg('Đã thông qua kiểm duyệt. Tài liệu đã chuyển sang trạng thái Chờ phê duyệt.', 'ok');
-        if (typeof onStatusChanged === 'function') await onStatusChanged();
+        btnApprove.disabled = true;
+        btnReturn.disabled = true;
+        btnSaveProg.disabled = true;
+        btnApprove.hidden = true;
+        btnReturn.hidden = true;
+        showLocalUndoBanner(res, {
+          tone: 'ok',
+          title: 'Đã thông qua kiểm duyệt thành công.',
+          subtitle: 'Tài liệu đã được chuyển đến Người phê duyệt.',
+          undoPath: 'undo-approve',
+          undoneMessage: 'Đã hoàn tác thông qua kiểm duyệt. Tài liệu đã quay về trạng thái Chờ kiểm duyệt.',
+          undoFailMessage: 'Không thể hoàn tác thông qua kiểm duyệt.',
+        });
       } catch (err) {
         syncApproveEligibility();
         showMsg(err.message || 'Không thể thông qua kiểm duyệt.', 'err');

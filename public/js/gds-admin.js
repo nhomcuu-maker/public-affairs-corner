@@ -42,7 +42,7 @@
     draft: 'Bản nháp',
     review: 'Chờ kiểm duyệt',
     rejected: 'Cần chỉnh sửa',
-    approved: 'Đã xác minh, chờ phê duyệt công bố',
+    approved: 'Chờ phê duyệt',
     cho_xac_minh: 'Chờ xác minh',
     cho_phe_duyet: 'Chờ phê duyệt công bố',
     published: 'Đã công bố',
@@ -1514,6 +1514,68 @@
       showAlert(err.message, 'error');
       return false;
     }
+  }
+
+  function startApproveUndoCountdown(versionId, approveRes) {
+    stopUndoBanner();
+    const slot = byId('detailUndoSlot');
+    if (!slot || !approveRes?.undoToken) {
+      showContextualUndoMessage(
+        'Đã thông qua kiểm duyệt thành công.',
+        'Tài liệu đã được chuyển đến Người phê duyệt.',
+        'ok',
+      );
+      return;
+    }
+    const expiresMs = new Date(approveRes.undoExpiresAt).getTime();
+    slot.className = 'detail-undo-toast ok';
+    const copy = el('div', undefined, 'undo-copy');
+    copy.append(
+      el('strong', 'Đã thông qua kiểm duyệt thành công.'),
+      el('span', 'Tài liệu đã được chuyển đến Người phê duyệt. Bạn có thể hoàn tác trong vòng 30 giây.'),
+    );
+    const countBadge = el('span', '30s', 'undo-countdown');
+    const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+    btnUndo.type = 'button';
+    btnUndo.onclick = async () => {
+      btnUndo.disabled = true;
+      try {
+        await api(`/api/admin/content/${versionId}/undo-approve`, {
+          method: 'POST',
+          body: JSON.stringify({ undoToken: approveRes.undoToken }),
+        });
+        stopUndoBanner();
+        await openDetail(versionId, 'overview', { preserveScroll: true });
+        void loadKnowledge();
+        void loadWorkflowQueue();
+        showContextualUndoMessage(
+          'Đã hoàn tác thông qua kiểm duyệt.',
+          `Tài liệu #${versionId} đã quay về trạng thái Chờ kiểm duyệt; giữ nguyên kết quả xác minh và nhận xét.`,
+          'ok',
+          null,
+          6000,
+        );
+      } catch (err) {
+        stopUndoBanner();
+        showContextualUndoMessage('Không thể hoàn tác thông qua kiểm duyệt', err.message, 'err', null, 8000);
+      }
+    };
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = () => stopUndoBanner();
+    const actions = el('div', undefined, 'undo-actions');
+    actions.append(countBadge, btnUndo, btnClose);
+    slot.replaceChildren(copy, actions);
+    slot.hidden = false;
+
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      countBadge.textContent = `${rem}s`;
+      if (rem <= 0) stopUndoBanner();
+    };
+    tick();
+    undoCountdownTimer = setInterval(tick, 250);
   }
 
   function startReturnUndoCountdown(versionId, returnRes, isApprover) {
@@ -3310,14 +3372,16 @@
           });
           if (!f) return;
           try {
-            await api(`/api/admin/content/${d.versionId}/approve`, {
+            const res = await api(`/api/admin/content/${d.versionId}/approve`, {
               method: 'POST',
               body: JSON.stringify({ verifiedLegal: f.verifiedLegal, verifiedEvidence: f.verifiedEvidence, reason: f.reason }),
             });
-            showAlert('Đã xác minh đạt; tài liệu chuyển sang Người phê duyệt.', 'ok');
-            await openDetail(d.versionId);
+            await openDetail(d.versionId, 'overview', { preserveScroll: true });
+            void loadKnowledge();
+            void loadWorkflowQueue();
+            startApproveUndoCountdown(d.versionId, res);
           } catch (err) {
-            showAlert(err.message, 'error');
+            showContextualUndoMessage('Không thể thông qua kiểm duyệt', err.message, 'err', null, 7000);
           }
         };
         const btnReject = el('button', 'Trả lại chỉnh sửa', 'danger');
@@ -3343,12 +3407,12 @@
         row.append(btnApprove, btnReject);
       }
     } else if (st === 'review' && !fastTrack) {
-      box.append(el('div', 'Bài đang chờ Kiểm duyệt viên (vai trò reviewer) xác minh. Tài khoản hiện tại của bạn chưa có vai trò reviewer — hãy đăng nhập bằng tài khoản Kiểm duyệt viên (VD: seed-reviewer@gocdansinh.local) hoặc cấp thêm vai trò reviewer ở mục Tài khoản & phân quyền.', 'notice warn'));
+      box.append(el('div', 'Tài liệu đang ở trạng thái Chờ kiểm duyệt.', 'notice'));
     }
 
     if (st === 'review' && fastTrack) {
       if (!isPublisher) {
-        box.append(el('div', 'Luồng nhanh: bài đang chờ Người phê duyệt (vai trò publisher) đối chiếu và công bố. Tài khoản hiện tại của bạn chưa có vai trò publisher — hãy đăng nhập bằng tài khoản Người phê duyệt (VD: seed-publisher@gocdansinh.local) hoặc cấp thêm vai trò publisher.', 'notice warn'));
+        box.append(el('div', 'Tài liệu thuộc luồng nhanh và đang ở trạng thái Chờ phê duyệt.', 'notice'));
       } else if (notIndependent) {
         row.append(el('span', 'Bị chặn: Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt.', 'badge rejected'));
       } else {
@@ -3387,7 +3451,27 @@
         row.append(btnPublish(false), btnApproverReturn());
       }
     } else if (st === 'approved') {
-      box.append(el('div', 'Bài đã được Kiểm duyệt viên xác nhận đạt, đang chờ Người phê duyệt (vai trò publisher) bấm Công bố. Tài khoản hiện tại của bạn chưa có vai trò publisher — hãy đăng nhập bằng tài khoản Người phê duyệt (VD: seed-publisher@gocdansinh.local) hoặc cấp thêm vai trò publisher.', 'notice warn'));
+      const approveEvents = Array.isArray(d.history)
+        ? d.history.filter((ev) => ev && ev.action === 'approve')
+        : [];
+      const latestApprove = approveEvents.length ? approveEvents[0] : null;
+      const summary = el('div', undefined, 'panel');
+      summary.style.marginTop = '8px';
+      summary.append(
+        el('div', 'Kết quả kiểm duyệt: Đạt — Trạng thái: Chờ phê duyệt', 'badge published'),
+      );
+      const grid = el('div', undefined, 'kv-grid');
+      grid.style.marginTop = '8px';
+      const addKv = (k, v) => {
+        const cell = el('div', undefined, 'kv-item');
+        cell.append(el('div', k, 'k'), el('div', v || '—', 'v'));
+        grid.append(cell);
+      };
+      addKv('Người kiểm duyệt', d.approvedByName || latestApprove?.actorName || (d.approvedBy ? `ID ${d.approvedBy}` : '—'));
+      addKv('Thời gian hoàn thành', fmtVnDateTime(d.approvedAt || latestApprove?.occurredAt));
+      addKv('Nhận xét kiểm duyệt', latestApprove?.reasonNote || '—');
+      summary.append(grid);
+      box.append(summary);
     }
 
     if (st === 'published') {
