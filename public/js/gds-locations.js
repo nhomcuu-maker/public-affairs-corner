@@ -132,6 +132,15 @@
       } else if (docList) {
         for (const doc of docList) {
           const p = create('p', '• ' + doc.name + ' (Bản chính: ' + (doc.originals ?? 0) + ', bản sao: ' + (doc.copies ?? 0) + ')' + (doc.conditionNote ? ' — ' + doc.conditionNote : ''));
+          if (Array.isArray(doc.files)) {
+            for (const f of doc.files) {
+              const a = document.createElement('a');
+              a.href = f.url || ('/api/form-templates/' + encodeURIComponent(f.id));
+              a.target = '_blank'; a.rel = 'noopener noreferrer';
+              text(a, ' [Tải xuống: ' + (f.name || 'mẫu đơn') + ']');
+              p.appendChild(a);
+            }
+          }
           if (doc.templateUrl && /^https?:\/\//i.test(doc.templateUrl)) {
             const a = document.createElement('a');
             a.href = doc.templateUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';

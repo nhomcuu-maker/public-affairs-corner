@@ -164,6 +164,7 @@ export class WorkflowService implements OnModuleInit {
         '22_quan_ly_phien_ban_duy_nhat.sql',
         '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
         '24_tai_cau_truc_thu_tuc_hanh_chinh.sql',
+        '25_mau_don_dinh_kem.sql',
       ];
       for (const fname of files) {
         const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);

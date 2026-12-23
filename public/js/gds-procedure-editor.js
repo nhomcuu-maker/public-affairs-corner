@@ -378,9 +378,55 @@
     cbNoDocs.checked = Boolean(meta.noDocumentsRequired);
     noDocsWrap.append(cbNoDocs, document.createTextNode('Xác nhận thủ tục không yêu cầu thành phần hồ sơ'));
 
+    const formatBytes = (n) => {
+      const b = Number(n || 0);
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    };
+
+    const uploadSingleTemplate = (file, versionId, onProgress) => new Promise((resolve, reject) => {
+      const maxBytes = 10 * 1024 * 1024;
+      const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+      if (!['pdf', 'doc', 'docx', 'xls', 'xlsx'].includes(ext)) {
+        reject(new Error('Chỉ hỗ trợ PDF, DOC, DOCX, XLS, XLSX.'));
+        return;
+      }
+      if (file.size === 0 || file.size > maxBytes) {
+        reject(new Error('Dung lượng tệp phải từ 1 byte đến tối đa 10 MB.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không thể đọc tệp từ thiết bị.'));
+      reader.onload = () => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/api/admin/content/${encodeURIComponent(versionId)}/form-templates`);
+        xhr.withCredentials = true;
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && typeof onProgress === 'function') {
+            onProgress(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Lỗi kết nối khi tải tệp lên.'));
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText || '{}'); } catch { /* ignore */ }
+          if (xhr.status >= 200 && xhr.status < 300 && data.file) {
+            if (typeof onProgress === 'function') onProgress(100);
+            resolve(data.file);
+          } else {
+            reject(new Error(data.message || `Tải tệp thất bại (HTTP ${xhr.status}).`));
+          }
+        };
+        xhr.send(JSON.stringify({ fileName: file.name, dataBase64: String(reader.result || '') }));
+      };
+      reader.readAsDataURL(file);
+    });
+
     // Chuyển đổi dữ liệu cũ từ procedure_requirement sang bảng động (không yêu cầu cú pháp |).
     let docsState = Array.isArray(meta.documentsMeta) && meta.documentsMeta.length
-      ? meta.documentsMeta.map((x) => ({ ...x }))
+      ? meta.documentsMeta.map((x) => ({ ...x, files: Array.isArray(x.files) ? x.files.map((f) => ({ ...f })) : [] }))
       : (d.requirements || []).map((r) => ({
           name: r.documentName || '',
           originals: r.quantity || 1,
@@ -388,13 +434,14 @@
           isRequired: r.isRequired !== false,
           conditionNote: r.conditionNote || '',
           templateUrl: '',
+          files: [],
         }));
 
     const docTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
     const docTable = el('table', undefined, 'proc-dyn-table');
     const docHead = el('thead');
     const dhRow = el('tr');
-    for (const h of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng', 'Mẫu đơn, tờ khai (URL)', 'Thao tác']) {
+    for (const h of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng', 'Mẫu đơn, tờ khai (Tải tệp / URL)', 'Thao tác']) {
       dhRow.append(el('th', h));
     }
     docHead.append(dhRow);
@@ -435,17 +482,118 @@
         reqLb.append(cbReq, document.createTextNode('Bắt buộc'));
         condCell.append(iCond, reqLb);
 
-        const iTpl = mkInput('url', doc.templateUrl || '', 'https://... (PDF/DOC/DOCX)');
+        const tplTd = el('td');
+        tplTd.style.minWidth = '230px';
+        if (!Array.isArray(doc.files)) doc.files = [];
+
+        const statusLine = el('div', '', 'proc-tpl-status');
+        statusLine.hidden = true;
+        const progWrap = el('div', undefined, 'proc-tpl-progress');
+        progWrap.hidden = true;
+        const progBar = el('div');
+        progWrap.append(progBar);
+
+        const doUploadFiles = async (fileList, replaceIdx = -1) => {
+          const arr = Array.from(fileList || []);
+          if (!arr.length) return;
+          for (const file of arr) {
+            statusLine.hidden = false;
+            statusLine.className = 'proc-tpl-status';
+            statusLine.textContent = `Đang tải lên: ${file.name}...`;
+            progWrap.hidden = false;
+            progBar.style.width = '10%';
+            try {
+              const uploaded = await uploadSingleTemplate(file, d.versionId, (pct) => {
+                progBar.style.width = `${pct}%`;
+              });
+              if (replaceIdx >= 0 && replaceIdx < doc.files.length) {
+                doc.files[replaceIdx] = uploaded;
+              } else {
+                doc.files.push(uploaded);
+              }
+              markDirty();
+              statusLine.className = 'proc-tpl-status ok';
+              statusLine.textContent = `Đã tải lên "${uploaded.name}" thành công.`;
+              renderDocRows();
+            } catch (err) {
+              statusLine.className = 'proc-tpl-status err';
+              statusLine.textContent = err.message || 'Tải tệp thất bại.';
+              progWrap.hidden = true;
+            }
+          }
+        };
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.multiple = true;
+        fileInput.accept = '.pdf,.doc,.docx,.xls,.xlsx';
+        fileInput.hidden = true;
+        fileInput.onchange = () => {
+          void doUploadFiles(fileInput.files);
+          fileInput.value = '';
+        };
+
+        const dropzone = el('div', 'Tải tệp lên hoặc kéo thả (PDF/DOC/DOCX/XLS/XLSX ≤ 10MB)', 'proc-tpl-dropzone');
+        dropzone.onclick = () => fileInput.click();
+        dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
+        dropzone.ondragleave = () => dropzone.classList.remove('dragover');
+        dropzone.ondrop = (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+          if (e.dataTransfer?.files?.length) void doUploadFiles(e.dataTransfer.files);
+        };
+
+        const filesListEl = el('div', undefined, 'proc-tpl-list');
+        doc.files.forEach((f, fIdx) => {
+          const item = el('div', undefined, 'proc-tpl-item');
+          const fMeta = el('div', undefined, 'proc-tpl-meta');
+          fMeta.append(
+            el('span', f.name || 'tep-mau-don', 'proc-tpl-name'),
+            el('span', `${String(f.ext || '').toUpperCase()} · ${formatBytes(f.sizeBytes)}`, 'proc-tpl-size'),
+          );
+          const fActs = el('div', undefined, 'proc-tpl-actions');
+          const aView = document.createElement('a');
+          aView.href = f.url || `/api/form-templates/${f.id}`;
+          aView.target = '_blank';
+          aView.rel = 'noopener noreferrer';
+          aView.textContent = 'Xem / Tải xuống';
+          aView.className = 'btn-compact';
+          const bRep = el('button', 'Thay thế', 'btn-compact');
+          bRep.type = 'button';
+          bRep.onclick = () => {
+            const repInp = document.createElement('input');
+            repInp.type = 'file';
+            repInp.accept = '.pdf,.doc,.docx,.xls,.xlsx';
+            repInp.onchange = () => { if (repInp.files?.length) void doUploadFiles(repInp.files, fIdx); };
+            repInp.click();
+          };
+          const bRm = el('button', 'Xóa tệp', 'btn-compact danger');
+          bRm.type = 'button';
+          bRm.onclick = () => {
+            doc.files.splice(fIdx, 1);
+            markDirty();
+            renderDocRows();
+          };
+          fActs.append(aView, bRep, bRm);
+          item.append(fMeta, fActs);
+          filesListEl.append(item);
+        });
+
+        const iTpl = mkInput('url', doc.templateUrl || '', 'Hoặc dán URL mẫu đơn bên ngoài (https://...)');
+        iTpl.style.marginTop = '4px';
         iTpl.oninput = () => { doc.templateUrl = iTpl.value; markDirty(); };
+        tplTd.append(fileInput, dropzone, progWrap, statusLine, filesListEl, iTpl);
+
         const bDel = el('button', '✕', 'btn-compact danger');
         bDel.type = 'button';
+        bDel.title = 'Xóa giấy tờ này';
         bDel.onclick = () => { docsState.splice(idx, 1); renderDocRows(); markDirty(); };
         tr.append(
-          Object.assign(el('td'), { }).appendChild ? (() => { const td = el('td'); td.append(iName); return td; })() : el('td'),
+          (() => { const td = el('td'); td.append(iName); return td; })(),
           (() => { const td = el('td'); td.append(iOrig); return td; })(),
           (() => { const td = el('td'); td.append(iCopy); return td; })(),
           condCell,
-          (() => { const td = el('td'); td.append(iTpl); return td; })(),
+          tplTd,
           (() => { const td = el('td'); td.append(bDel); return td; })(),
         );
         docBody.append(tr);
@@ -455,7 +603,7 @@
     btnAddDoc.type = 'button';
     btnAddDoc.style.marginTop = '8px';
     btnAddDoc.onclick = () => {
-      docsState.push({ name: '', originals: 1, copies: 0, isRequired: true, conditionNote: '', templateUrl: '' });
+      docsState.push({ name: '', originals: 1, copies: 0, isRequired: true, conditionNote: '', templateUrl: '', files: [] });
       renderDocRows();
       markDirty();
     };
