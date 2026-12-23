@@ -390,7 +390,7 @@ export class AdminService {
         AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
         AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
              OR kv.title ${d.like} @needle ESCAPE '~')
-      ORDER BY kv.created_at DESC, kv.id DESC
+      ORDER BY CASE WHEN @status='published' THEN COALESCE(kv.published_at, kv.created_at) ELSE kv.created_at END DESC, kv.id DESC
       ${d.paginate('@offset', '@size')};
     `);
     return {

@@ -3,7 +3,7 @@
   'use strict';
 
   function renderPublisherActionBar(opts) {
-    const { d, el, api, askForm, askConfirm, isFast, pubBlocked, hasPublisherApproved, pendingEvidenceCount, onStatusChanged, onBack, onCountsRefresh } = opts;
+    const { d, el, api, askForm, askConfirm, isFast, pubBlocked, hasPublisherApproved, pendingEvidenceCount, onStatusChanged, onBack, onPublished, onCountsRefresh } = opts;
 
     const wrap = el('div', undefined, 'rev-checklist-wrap');
     wrap.style.marginTop = '12px';
@@ -307,6 +307,10 @@
         return;
       }
       clearPubUndo();
+      if (typeof onPublished === 'function') {
+        await onPublished({ versionId: d.versionId, businessCode: d.businessCode, title: d.title });
+        return;
+      }
       btnPublish.hidden = true;
       btnReturn.hidden = true;
       btnTransfer.hidden = true;

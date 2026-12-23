@@ -3351,6 +3351,40 @@
   // Chi tiết phiên bản & renderWorkflow(d)
   let detailReqSeq = 0;
 
+  function showViewportToast(titleText, subText = '', autoHideMs = 5000) {
+    let host = byId('gdsViewportToast');
+    if (!host) {
+      host = el('div', undefined, 'editor-local-toast ok');
+      host.id = 'gdsViewportToast';
+      host.setAttribute('role', 'status');
+      host.setAttribute('aria-live', 'polite');
+      host.style.position = 'fixed';
+      host.style.bottom = '24px';
+      host.style.right = '24px';
+      host.style.zIndex = '9999';
+      document.body.append(host);
+    }
+    const copy = el('div', undefined, 'toast-copy');
+    copy.append(el('strong', titleText));
+    if (subText) copy.append(el('span', subText));
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = () => { host.hidden = true; host.replaceChildren(); };
+    const actions = el('div', undefined, 'toast-actions');
+    actions.append(btnClose);
+    host.className = 'editor-local-toast ok';
+    host.replaceChildren(copy, actions);
+    host.hidden = false;
+    if (host._timer) clearTimeout(host._timer);
+    if (autoHideMs > 0) {
+      host._timer = setTimeout(() => {
+        host.hidden = true;
+        host.replaceChildren();
+      }, autoHideMs);
+    }
+  }
+
   function clearAndCloseDetailPanel() {
     detailReqSeq += 1;
     state.selectedVersionId = null;
@@ -3686,6 +3720,19 @@
             hasPublisherApproved: false,
             pendingEvidenceCount: pendingCount,
             onCountsRefresh: () => void refreshPublisherTabCounts(),
+            onPublished: async (info) => {
+              clearAndCloseDetailPanel();
+              state.wfStatus = 'published';
+              state.wfTrack = '';
+              await loadWorkflowQueue();
+              void loadKnowledge();
+              void refreshPublisherTabCounts();
+              showViewportToast(
+                'Đã công bố tài liệu thành công.',
+                info?.businessCode ? `Tài liệu ${info.businessCode} đã chuyển sang tab Đã công bố.` : 'Tài liệu đã hiển thị công khai trên website.',
+                5500,
+              );
+            },
             onBack: () => {
               clearAndCloseDetailPanel();
               state.wfStatus = 'cho_phe_duyet';
@@ -3713,6 +3760,25 @@
           pubBlocked: pubBlocked && !hasPubApproved,
           hasPublisherApproved: hasPubApproved,
           pendingEvidenceCount: 0,
+          onCountsRefresh: () => void refreshPublisherTabCounts(),
+          onPublished: async (info) => {
+            clearAndCloseDetailPanel();
+            state.wfStatus = 'published';
+            state.wfTrack = '';
+            await loadWorkflowQueue();
+            void loadKnowledge();
+            void refreshPublisherTabCounts();
+            showViewportToast(
+              'Đã công bố tài liệu thành công.',
+              info?.businessCode ? `Tài liệu ${info.businessCode} đã chuyển sang tab Đã công bố.` : 'Tài liệu đã hiển thị công khai trên website.',
+              5500,
+            );
+          },
+          onBack: () => {
+            clearAndCloseDetailPanel();
+            state.wfStatus = hasPubApproved ? 'da_phe_duyet' : 'cho_phe_duyet';
+            void loadWorkflowQueue();
+          },
           onStatusChanged: async () => {
             await openDetail(d.versionId, 'overview', { preserveScroll: true });
             void loadKnowledge();
