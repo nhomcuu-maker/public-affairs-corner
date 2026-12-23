@@ -150,6 +150,18 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.undoRecall(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/delete-draft')
+  async deleteDraft(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                    @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.deleteDraft(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-delete-draft')
+  async undoDeleteDraft(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                        @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoDeleteDraft(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/reject')
   async reject(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {

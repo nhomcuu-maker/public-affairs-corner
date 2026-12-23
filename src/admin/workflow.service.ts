@@ -102,6 +102,17 @@ function samePeople(
 
 @Injectable()
 export class WorkflowService {
+  private readonly undoDeleteDraftTokens = new Map<
+    string,
+    {
+      versionId: number;
+      itemId: number;
+      actorId: number;
+      expiresAtMs: number;
+      previousStatus: 'draft' | 'rejected';
+    }
+  >();
+
   private readonly undoRecallTokens = new Map<
     string,
     {
@@ -1324,6 +1335,155 @@ export class WorkflowService {
         `);
     });
     this.undoRecallTokens.delete(undoToken);
+    return { ok: true, status: tokenEntry.previousStatus, versionId: id };
+  }
+
+  // Xóa mềm bản nháp chỉnh sửa (chỉ cho phép với trạng thái draft hoặc rejected và chưa từng công bố).
+  // Lưu dưới dạng archived (giữ nguyên nội dung để hỗ trợ hoàn tác 30 giây và lưu nhật ký).
+  async deleteDraft(raw: string, actor: Identity, body: Record<string, unknown> = {}) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác xóa bản nháp.');
+    }
+    const id = idOf(raw);
+    const d = this.db.dialect;
+    let itemId = 0;
+    let previousStatus: 'draft' | 'rejected' = 'draft';
+    const note = typeof body.reason === 'string' && body.reason.trim()
+      ? body.reason.trim().slice(0, 900)
+      : 'Xóa bản nháp chỉnh sửa';
+
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT item_id AS "itemId", editorial_status AS status, published_at AS "publishedAt",
+               created_by AS "createdBy"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as {
+        itemId?: number; status?: string; publishedAt?: unknown; createdBy?: number | null;
+      } | undefined;
+      if (!cur || !cur.itemId) throw new NotFoundException('Không tìm thấy phiên bản nội dung.');
+      if (cur.publishedAt) {
+        throw new ConflictException('Tuyệt đối không được xóa phiên bản đã từng công bố hoặc lịch sử phiên bản.');
+      }
+      if (cur.status === 'review' || cur.status === 'approved') {
+        throw new ConflictException('Phiên bản đang chờ kiểm duyệt/phê duyệt. Vui lòng thu hồi về Bản nháp trước khi xóa.');
+      }
+      if (cur.status !== 'draft' && cur.status !== 'rejected') {
+        throw new ConflictException('Chỉ được xóa phiên bản đang ở trạng thái Bản nháp hoặc Trả lại chỉnh sửa.');
+      }
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== cur.createdBy) {
+        throw new ForbiddenException('Chỉ tác giả, biên tập viên hoặc Admin mới được xóa bản nháp này.');
+      }
+      itemId = Number(cur.itemId);
+      previousStatus = cur.status as 'draft' | 'rejected';
+
+      const upd = await req().input('id', sql.BigInt, id).input('old', sql.NVarChar(24), previousStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='archived'
+        WHERE id=@id AND editorial_status=@old AND published_at IS NULL;
+      `);
+      if (upd.rowsAffected[0] !== 1) {
+        throw new ConflictException('Trạng thái bản nháp đã thay đổi; vui lòng tải lại.');
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('old', sql.NVarChar(24), previousStatus)
+        .input('note', sql.NVarChar(1000), note)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'archive', @old, 'archived', @note, ${d.now});
+        `);
+    });
+
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoDeleteDraftTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoDeleteDraftTokens.delete(tok);
+    }
+    const undoToken =
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID().replace(/-/g, '')
+        : `${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoDeleteDraftTokens.set(undoToken, {
+      versionId: id,
+      itemId,
+      actorId: actor.id,
+      expiresAtMs,
+      previousStatus,
+    });
+    return {
+      ok: true,
+      status: 'archived',
+      versionId: id,
+      itemId,
+      previousStatus,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  async undoDeleteDraft(raw: string, actor: Identity, body: Record<string, unknown>) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được hoàn tác thao tác xóa bản nháp.');
+    }
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken).');
+    const tokenEntry = this.undoDeleteDraftTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoDeleteDraftTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi xóa bản nháp; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      await req().input('item', sql.BigInt, tokenEntry.itemId).query(`
+        SELECT id FROM ${d.tbl('knowledge_item')} ${d.updlock} WHERE id=@item ${d.forUpdate};
+      `);
+      const dupRes = await req()
+        .input('item', sql.BigInt, tokenEntry.itemId)
+        .input('id', sql.BigInt, id)
+        .query(`
+          SELECT ${d.top1Head} id, version_no AS "versionNo"
+          FROM ${d.tbl('knowledge_version')}
+          WHERE item_id=@item AND id<>@id AND editorial_status IN ('draft','rejected','review','approved')
+          ${d.limit1Tail};
+        `);
+      if (dupRes.recordset.length) {
+        const dup = dupRes.recordset[0] as { id?: number; versionNo?: number };
+        throw new ConflictException(
+          `Không thể hoàn tác vì tài liệu gốc đã có bản nháp chỉnh sửa mới (#${dup.id} · v${dup.versionNo}).`,
+        );
+      }
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, published_at AS "publishedAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; publishedAt?: unknown } | undefined;
+      if (!cur || cur.status !== 'archived' || cur.publishedAt) {
+        throw new ConflictException('Trạng thái bản nháp đã thay đổi; không thể hoàn tác.');
+      }
+      await req().input('id', sql.BigInt, id).input('to', sql.NVarChar(24), tokenEntry.previousStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status=@to
+        WHERE id=@id AND editorial_status='archived' AND published_at IS NULL;
+      `);
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), tokenEntry.previousStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'archived', @to, 'Hoàn tác xóa bản nháp trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoDeleteDraftTokens.delete(undoToken);
     return { ok: true, status: tokenEntry.previousStatus, versionId: id };
   }
 

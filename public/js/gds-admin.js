@@ -749,6 +749,14 @@
               void handleStartEdit(state.detailData);
             };
             right.append(bView, bEdit);
+            if ((v.editorialStatus === 'draft' || v.editorialStatus === 'rejected') && !v.publishedAt) {
+              const bDel = el('button', '🗑 Xóa bản nháp', 'btn-compact btn-delete-draft');
+              bDel.type = 'button';
+              bDel.onclick = async () => {
+                await handleDeleteDraft(v.versionId, r.businessCode, r.publishedVersion?.versionId || null);
+              };
+              right.append(bDel);
+            }
             vItem.append(left, right);
             subList.append(vItem);
           }
@@ -1370,6 +1378,116 @@
         close(reason);
       };
     });
+  }
+
+  function askConfirmDeleteDraft() {
+    return new Promise((resolve) => {
+      const back = el('div', undefined, 'modal-backdrop');
+      back.setAttribute('role', 'dialog');
+      back.setAttribute('aria-modal', 'true');
+      const card = el('div', undefined, 'modal-card');
+      card.append(
+        el('h3', 'Bạn có chắc chắn muốn xóa bản nháp này không?'),
+        el('p', 'Nội dung chỉnh sửa trong bản nháp sẽ bị loại bỏ. Phiên bản đang công bố không bị ảnh hưởng.'),
+      );
+      const actions = el('div', undefined, 'modal-actions');
+      const cancel = el('button', 'Hủy');
+      cancel.type = 'button';
+      const ok = el('button', 'Xác nhận xóa', 'modal-btn-danger');
+      ok.type = 'button';
+      actions.append(cancel, ok);
+      card.append(actions);
+      back.append(card);
+      document.body.append(back);
+      cancel.focus();
+      const close = (val) => { back.remove(); resolve(val); };
+      cancel.onclick = () => close(false);
+      ok.onclick = () => close(true);
+    });
+  }
+
+  function startDeleteDraftUndoCountdown(versionId, label, delRes, fallbackPublishedVersionId = null) {
+    stopUndoBanner();
+    const slot = byId('detailUndoSlot');
+    if (!slot || !delRes?.undoToken) {
+      showContextualUndoMessage('Đã xóa bản nháp thành công.', 'Phiên bản đang công bố không bị ảnh hưởng.', 'ok');
+      return;
+    }
+    const expiresMs = new Date(delRes.undoExpiresAt).getTime();
+    const copy = el('div', undefined, 'undo-copy');
+    copy.append(
+      el('strong', 'Đã xóa bản nháp thành công.'),
+      el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+    );
+    const countBadge = el('span', '30s', 'undo-countdown');
+    const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+    btnUndo.type = 'button';
+    btnUndo.onclick = async () => {
+      btnUndo.disabled = true;
+      try {
+        await api(`/api/admin/content/${versionId}/undo-delete-draft`, {
+          method: 'POST',
+          body: JSON.stringify({ undoToken: delRes.undoToken }),
+        });
+        stopUndoBanner();
+        void loadKnowledge();
+        void loadWorkflowQueue();
+        await openDetail(versionId, 'content', { preserveScroll: true });
+        showContextualUndoMessage(
+          'Đã khôi phục bản nháp thành công.',
+          `Bản nháp #${versionId} (${label || ''}) và toàn bộ nội dung đã lưu đã được khôi phục.`,
+          'ok',
+          null,
+          6000,
+        );
+      } catch (err) {
+        stopUndoBanner();
+        showContextualUndoMessage('Không thể hoàn tác xóa bản nháp.', err.message, 'err', null, 8000);
+      }
+    };
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = () => stopUndoBanner();
+    const actions = el('div', undefined, 'undo-actions');
+    actions.append(countBadge, btnUndo, btnClose);
+    slot.replaceChildren(copy, actions);
+    slot.hidden = false;
+
+    if (fallbackPublishedVersionId && state.detailPanelOpen !== false) {
+      byId('detailPanel').hidden = false;
+    }
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      countBadge.textContent = `${rem}s`;
+      if (rem <= 0) stopUndoBanner();
+    };
+    tick();
+    undoTimerId = setInterval(tick, 500);
+  }
+
+  async function handleDeleteDraft(versionId, businessCode, fallbackPublishedVersionId = null) {
+    const ok = await askConfirmDeleteDraft();
+    if (!ok) return false;
+    try {
+      const res = await api(`/api/admin/content/${versionId}/delete-draft`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Xóa bản nháp chỉnh sửa' }),
+      });
+      setDetailDirty(false);
+      void loadKnowledge();
+      void loadWorkflowQueue();
+      if (fallbackPublishedVersionId) {
+        await openDetail(fallbackPublishedVersionId, 'overview', { preserveScroll: true });
+      } else if (state.selectedVersionId === versionId) {
+        byId('detailPanel').hidden = true;
+      }
+      startDeleteDraftUndoCountdown(versionId, businessCode, res, fallbackPublishedVersionId);
+      return true;
+    } catch (err) {
+      showAlert(err.message, 'error');
+      return false;
+    }
   }
 
   function startRecallUndoCountdown(versionId, label, recallRes) {
@@ -2119,6 +2237,14 @@
         renderDetailTab('content');
       };
 
+      const canDeleteDraft = (d.editorialStatus === 'draft' || d.editorialStatus === 'rejected') && !d.publishedAt;
+      const btnDeleteDraft = el('button', '🗑 Xóa bản nháp', 'btn-delete-draft');
+      btnDeleteDraft.type = 'button';
+      btnDeleteDraft.hidden = !canDeleteDraft;
+      btnDeleteDraft.onclick = async () => {
+        await handleDeleteDraft(d.versionId, d.businessCode, d.supersedesVersionId || null);
+      };
+
       form.addEventListener('input', syncSubmitBtnState);
       form.addEventListener('change', syncSubmitBtnState);
 
@@ -2269,7 +2395,7 @@
         await doSave();
       };
 
-      bar.append(toastAnchor, btnSave, btnSubmitReview, btnCancel, dirtyHint);
+      bar.append(toastAnchor, btnSave, btnSubmitReview, btnDeleteDraft, btnCancel, dirtyHint);
       form.append(bar);
       split.append(form, preview);
       body.append(split);

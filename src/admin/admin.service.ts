@@ -299,6 +299,9 @@ export class AdminService {
       `);
       const byItem = new Map<number, Array<Record<string, unknown>>>();
       for (const v of versRes.recordset as Array<Record<string, unknown>>) {
+        // Ẩn bản nháp chưa từng công bố đã xóa mềm (editorial_status='archived' AND published_at IS NULL).
+        // Không ẩn lịch sử các phiên bản đã từng công bố.
+        if (String(v.editorialStatus) === 'archived' && !v.publishedAt) continue;
         const iid = Number(v.itemId);
         const listForItem = byItem.get(iid) ?? [];
         listForItem.push({ ...v, reviewTrack: normalizeTrack(v.reviewTrack) });
@@ -401,6 +404,7 @@ export class AdminService {
           kv.body_markdown AS "bodyMarkdown", kv.effective_from AS "effectiveFrom",
           kv.effective_to AS "effectiveTo", kv.created_at AS "createdAt",
           kv.published_at AS "publishedAt", kv.withdrawn_at AS "withdrawnAt",
+          kv.supersedes_version_id AS "supersedesVersionId",
           kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
           kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote",
           kv.next_review_at AS "nextReviewAt", ${d.hex64('kv.content_sha256')} AS "contentSha256",
