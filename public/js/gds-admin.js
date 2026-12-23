@@ -80,7 +80,7 @@
     edit: ['Chỉnh sửa', 'Edit'],
     revise: ['Sửa lại', 'Revise'],
     withdraw: ['Gỡ công bố', 'Withdraw'],
-    undo_withdraw: ['Khôi phục công bố (trong 1 phút)', 'Restore (within 1 minute)'],
+    undo_withdraw: ['Hoàn tác gỡ công bố (trong 30 giây)', 'Undo Withdrawal (within 30s)'],
     propose_withdraw: ['Đề xuất gỡ công bố', 'Propose Withdrawal'],
     decline_withdraw: ['Không gỡ (từ chối đề xuất)', 'Decline Withdrawal'],
     update_link: ['Cập nhật liên kết', 'Update Link'],
@@ -104,6 +104,18 @@
   const statusLabel = (code) => {
     const k = String(code || '').trim().toLowerCase();
     return state.lang === 'en' ? (STATUS_LABEL_EN[k] || code) : (STATUS_LABEL[k] || code);
+  };
+  const docStatusLabel = (editorialStatus, withdrawnAt) => {
+    if (String(editorialStatus || '').trim().toLowerCase() === 'published' && withdrawnAt) {
+      return t('Đã gỡ công bố', 'Unpublished');
+    }
+    return statusLabel(editorialStatus);
+  };
+  const docStatusClass = (editorialStatus, withdrawnAt) => {
+    if (String(editorialStatus || '').trim().toLowerCase() === 'published' && withdrawnAt) {
+      return 'withdrawn';
+    }
+    return String(editorialStatus || '').trim().toLowerCase();
   };
   const riskLabel = (code) => {
     const k = String(code || '').trim().toLowerCase();
@@ -594,7 +606,7 @@
         };
         tdCb.append(cb);
 
-        const stBadge = el('span', statusLabel(r.editorialStatus), 'badge ' + r.editorialStatus);
+        const stBadge = el('span', docStatusLabel(r.editorialStatus, r.withdrawnAt), 'badge ' + docStatusClass(r.editorialStatus, r.withdrawnAt));
         const domBadge = el('span', r.domainCode, 'badge ' + r.domainCode);
 
         const tdTitle = el('td');
@@ -919,6 +931,12 @@
       clearInterval(undoTimerId);
       undoTimerId = null;
     }
+    const slot = byId('detailUndoSlot');
+    if (slot) {
+      slot.hidden = true;
+      slot.classList.remove('ok', 'err');
+      slot.replaceChildren();
+    }
     const banner = byId('undoBanner');
     if (banner) {
       banner.hidden = true;
@@ -926,50 +944,288 @@
     }
   }
 
+  function showContextualUndoMessage(titleText, subText, kind = 'ok', actionBtn = null, autoHideMs = 7000) {
+    stopUndoBanner();
+    const slot = byId('detailUndoSlot');
+    if (!slot) {
+      showAlert(`${titleText} ${subText || ''}`.trim(), kind === 'err' ? 'error' : 'ok');
+      return;
+    }
+    slot.classList.add(kind === 'err' ? 'err' : 'ok');
+    const copy = el('div', undefined, 'undo-copy');
+    copy.append(el('strong', titleText));
+    if (subText) copy.append(el('span', subText));
+    const actions = el('div', undefined, 'undo-actions');
+    if (actionBtn) actions.append(actionBtn);
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = () => stopUndoBanner();
+    actions.append(btnClose);
+    slot.replaceChildren(copy, actions);
+    slot.hidden = false;
+    if (autoHideMs > 0) {
+      const myTimer = setTimeout(() => {
+        if (slot.classList.contains(kind === 'err' ? 'err' : 'ok')) {
+          slot.hidden = true;
+          slot.classList.remove('ok', 'err');
+          slot.replaceChildren();
+        }
+      }, autoHideMs);
+      undoTimerId = myTimer;
+    }
+  }
+
   function startUndoCountdown(versionId, label, withdrawRes) {
     stopUndoBanner();
-    const banner = byId('undoBanner');
-    if (!banner || !withdrawRes?.undoToken) {
-      showAlert('Đã gỡ công bố và loại khỏi chỉ mục công khai.', 'ok');
+    const slot = byId('detailUndoSlot');
+    if (!slot || !withdrawRes?.undoToken) {
+      showContextualUndoMessage(
+        'Đã gỡ công bố tài liệu thành công.',
+        'Tài liệu đã tạm ngừng hiển thị trên giao diện người dân.',
+        'ok',
+      );
       return;
     }
     const expiresMs = new Date(withdrawRes.undoExpiresAt).getTime();
-    const msgSpan = el('span', '');
-    const btnUndo = el('button', 'Khôi phục công bố', 'undo-btn');
+    const copy = el('div', undefined, 'undo-copy');
+    copy.append(
+      el('strong', 'Đã gỡ công bố tài liệu thành công.'),
+      el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+    );
+    const countBadge = el('span', '30s', 'undo-countdown');
+    const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
     btnUndo.type = 'button';
     btnUndo.onclick = async () => {
       btnUndo.disabled = true;
       try {
-        await api(`/api/admin/content/${versionId}/undo-withdraw`, {
+        const res = await api(`/api/admin/content/${versionId}/undo-withdraw`, {
           method: 'POST',
           body: JSON.stringify({ undoToken: withdrawRes.undoToken }),
         });
         stopUndoBanner();
-        showAlert(`Đã khôi phục công bố #${versionId} (${label}); bài hiện lại trên website và trợ lý AI.`, 'ok');
-        if (state.selectedVersionId === versionId) await openDetail(versionId, state.detailTab || 'overview');
-        await loadKnowledge();
+        if (state.selectedVersionId === versionId) {
+          await openDetail(versionId, state.detailTab || 'overview', { preserveScroll: true });
+        }
+        void loadKnowledge();
+        if (res?.preservedDraftVersionId) {
+          const btnDraft = el('button', `Mở bản nháp #${res.preservedDraftVersionId}`, 'undo-btn');
+          btnDraft.type = 'button';
+          btnDraft.onclick = () => {
+            stopUndoBanner();
+            void openDetail(res.preservedDraftVersionId, 'content');
+          };
+          showContextualUndoMessage(
+            'Đã hoàn tác gỡ công bố thành công.',
+            `Phiên bản gốc #${versionId} (${label || ''}) đã được khôi phục. Nội dung bạn đã chỉnh sửa được bảo toàn dưới dạng bản nháp #${res.preservedDraftVersionId} (v${res.preservedDraftVersionNo}).`,
+            'ok',
+            btnDraft,
+            12000,
+          );
+        } else {
+          showContextualUndoMessage(
+            'Đã hoàn tác gỡ công bố thành công.',
+            `Tài liệu #${versionId} (${label || ''}) đã được khôi phục về trạng thái Đã công bố.`,
+            'ok',
+            null,
+            6000,
+          );
+        }
       } catch (err) {
         stopUndoBanner();
-        showAlert(err.message, 'error');
+        showContextualUndoMessage('Không thể hoàn tác', err.message, 'err', null, 8000);
       }
     };
     const btnClose = el('button', '✕', 'btn-compact');
     btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
     btnClose.onclick = () => stopUndoBanner();
-    const right = el('div', undefined, 'inline-actions');
-    right.append(btnUndo, btnClose);
-    banner.replaceChildren(msgSpan, right);
-    banner.hidden = false;
+    const actions = el('div', undefined, 'undo-actions');
+    actions.append(countBadge, btnUndo, btnClose);
+    slot.replaceChildren(copy, actions);
+    slot.hidden = false;
 
     const tick = () => {
       const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
-      msgSpan.textContent = `Đã gỡ công bố #${versionId} (${label || ''}). Bấm "Khôi phục công bố" nếu gỡ nhầm (còn ${rem} giây).`;
+      countBadge.textContent = `${rem}s`;
       if (rem <= 0) {
         stopUndoBanner();
       }
     };
     tick();
     undoTimerId = setInterval(tick, 500);
+  }
+
+  // Hộp thoại lựa chọn 2 phương án khi Admin nhấn Chỉnh sửa đối với tài liệu Đã công bố.
+  function askPublishedEditChoice(d) {
+    return new Promise((resolve) => {
+      const back = el('div', undefined, 'modal-backdrop');
+      back.setAttribute('role', 'dialog');
+      back.setAttribute('aria-modal', 'true');
+      const card = el('div', undefined, 'modal-card');
+      card.append(
+        el('h3', 'Chỉnh sửa tài liệu đã công bố'),
+        el('p', `Tài liệu #${d.versionId} (${d.businessCode}) hiện đang hiển thị công khai trên giao diện người dân. Vui lòng chọn phương thức chỉnh sửa:`),
+      );
+
+      const list = el('div', undefined, 'edit-choice-list');
+
+      const opt1 = el('button', undefined, 'edit-choice-card danger-opt');
+      opt1.type = 'button';
+      opt1.append(
+        el('strong', 'Gỡ công bố và chỉnh sửa'),
+        el('span', 'Tạm ngừng hiển thị tài liệu trên giao diện người dân để thực hiện chỉnh sửa trực tiếp.', 'desc'),
+      );
+
+      const opt2 = el('button', undefined, 'edit-choice-card');
+      opt2.type = 'button';
+      opt2.append(
+        el('strong', 'Tạo bản nháp chỉnh sửa'),
+        el('span', 'Tạo một bản nháp từ phiên bản đang công bố để chỉnh sửa mà không ảnh hưởng đến tài liệu người dân đang tra cứu.', 'desc'),
+      );
+      if (d.openDraftVersionId) {
+        opt2.append(
+          el('span', `Đã có bản nháp chỉnh sửa #${d.openDraftVersionId} (v${d.openDraftVersionNo}) — nhấn để tiếp tục chỉnh sửa bản nháp hiện có.`, 'existing-draft-note'),
+        );
+      }
+
+      list.append(opt1, opt2);
+      const actions = el('div', undefined, 'modal-actions');
+      const cancel = el('button', 'Hủy');
+      cancel.type = 'button';
+      actions.append(cancel);
+      card.append(list, actions);
+      back.append(card);
+      document.body.append(back);
+
+      const close = (val) => { back.remove(); resolve(val); };
+      cancel.onclick = () => close(null);
+      opt1.onclick = () => close('withdraw_and_edit');
+      opt2.onclick = () => close('create_draft');
+      opt2.focus();
+    });
+  }
+
+  // Hộp thoại xác nhận gỡ công bố và chỉnh sửa trực tiếp (Phương án 1).
+  function askWithdrawAndEdit(d) {
+    return new Promise((resolve) => {
+      const back = el('div', undefined, 'modal-backdrop');
+      back.setAttribute('role', 'dialog');
+      back.setAttribute('aria-modal', 'true');
+      const card = el('div', undefined, 'modal-card modal-form');
+      card.append(el('h3', 'Gỡ công bố và chỉnh sửa'));
+
+      const warn = el('div', undefined, 'modal-warning-box');
+      warn.append(
+        el('strong', 'Cảnh báo: '),
+        document.createTextNode('Tài liệu sẽ tạm thời không còn hiển thị trên giao diện tra cứu của người dân cho đến khi được công bố lại hoặc hoàn tác.'),
+      );
+      card.append(warn);
+
+      const lb = el('label', 'Lý do gỡ công bố * (ít nhất 15 ký tự)');
+      const ta = document.createElement('textarea');
+      ta.rows = 3;
+      ta.maxLength = 980;
+      ta.placeholder = 'Nhập lý do gỡ công bố tài liệu (bắt buộc)...';
+      lb.append(ta);
+      card.append(lb);
+
+      const err = el('div', '', 'notice error');
+      err.hidden = true;
+      card.append(err);
+
+      const actions = el('div', undefined, 'modal-actions');
+      const cancel = el('button', 'Hủy');
+      cancel.type = 'button';
+      const ok = el('button', 'Xác nhận gỡ công bố', 'modal-btn-danger');
+      ok.type = 'button';
+      actions.append(cancel, ok);
+      card.append(actions);
+      back.append(card);
+      document.body.append(back);
+      ta.focus();
+
+      const close = (val) => { back.remove(); resolve(val); };
+      cancel.onclick = () => close(null);
+      ok.onclick = () => {
+        const reason = ta.value.trim();
+        if (!reason) {
+          err.textContent = 'Vui lòng nhập lý do gỡ công bố (trường bắt buộc).';
+          err.hidden = false;
+          ta.focus();
+          return;
+        }
+        if (reason.length < 15) {
+          err.textContent = `Lý do gỡ công bố cần ít nhất 15 ký tự (đang có ${reason.length}).`;
+          err.hidden = false;
+          ta.focus();
+          return;
+        }
+        close(reason);
+      };
+    });
+  }
+
+  async function handleStartEdit(d) {
+    if (!d) return;
+    // Chỉ hiển thị hộp thoại 2 phương án khi tài liệu đang ở trạng thái Đã công bố (chưa bị gỡ).
+    if (d.editorialStatus === 'published' && !d.withdrawnAt) {
+      const choice = await askPublishedEditChoice(d);
+      if (!choice) return;
+      if (choice === 'withdraw_and_edit') {
+        const canWithdraw = hasAnyRole('publisher', 'admin');
+        if (!canWithdraw) {
+          showAlert('Tài khoản hiện tại không có quyền gỡ công bố tài liệu.', 'error');
+          return;
+        }
+        const reason = await askWithdrawAndEdit(d);
+        if (!reason) return;
+        const emergencyOnly = !hasAnyRole('publisher') && hasAnyRole('admin');
+        try {
+          const wdRes = await api(`/api/admin/content/${d.versionId}/withdraw`, {
+            method: 'POST',
+            body: JSON.stringify({
+              reason,
+              emergency: emergencyOnly ? true : undefined,
+            }),
+          });
+          await openDetail(d.versionId, 'content', { preserveScroll: true });
+          void loadKnowledge();
+          startUndoCountdown(d.versionId, d.businessCode, wdRes);
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+        return;
+      }
+      if (choice === 'create_draft') {
+        try {
+          const res = await api(`/api/admin/content/${d.versionId}/edit-draft`, { method: 'POST' });
+          await openDetail(res.versionId, 'content', { preserveScroll: true });
+          void loadKnowledge();
+          if (res.reusedExistingDraft) {
+            showContextualUndoMessage(
+              'Đã mở bản nháp hiện có.',
+              `Tiếp tục chỉnh sửa bản nháp #${res.versionId} thay vì tạo trùng lặp. Phiên bản đang công bố #${d.versionId} giữ nguyên.`,
+              'ok',
+              null,
+              7000,
+            );
+          } else {
+            showContextualUndoMessage(
+              'Đã tạo bản nháp chỉnh sửa.',
+              `Bản nháp #${res.versionId} được sao chép từ phiên bản #${d.versionId}. Tài liệu người dân đang tra cứu không bị ảnh hưởng.`,
+              'ok',
+              null,
+              7000,
+            );
+          }
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+        return;
+      }
+    }
+    renderDetailTab('content');
   }
 
   function setDetailDirty(dirty) {
@@ -1028,9 +1284,9 @@
       const boxes = [
         [t('Mã nghiệp vụ', 'Business Code'), d.businessCode],
         [t('Lĩnh vực / Danh mục', 'Domain / Category'), `${d.domainCode} · ${d.categoryName || t('Chưa phân loại', 'Uncategorized')}`],
-        [t('Trạng thái duyệt', 'Editorial Status'), statusLabel(d.editorialStatus)],
+        [t('Trạng thái công bố trên web', 'Publication Status'), docStatusLabel(d.editorialStatus, d.withdrawnAt)],
         [t('Luồng / Rủi ro', 'Track / Risk'), `${trackLabel(d.reviewTrack)} / ${riskLabel(d.riskLevel)}`],
-        [t('Hiệu lực', 'Validity'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
+        [t('Thời gian hiệu lực pháp lý', 'Legal Validity Period'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
         [t('Người tạo / Duyệt', 'Author / Reviewer'), `${d.createdByName || d.createdBy || '—'} / ${d.approvedBy || '—'}`],
       ];
       for (const [k, v] of boxes) {
@@ -1053,13 +1309,43 @@
     }
 
     if (tabName === 'content') {
-      const canEdit = hasAnyRole('author', 'editor');
+      const isWithdrawn = d.editorialStatus === 'published' && Boolean(d.withdrawnAt);
+      const isActivePublished = d.editorialStatus === 'published' && !d.withdrawnAt;
+      const canEdit = isWithdrawn
+        ? hasAnyRole('admin', 'editor')
+        : hasAnyRole('author', 'editor', 'admin');
       if (!canEdit) {
         const msg = hasAnyRole('admin')
           ? 'Tài khoản đang chỉ có vai trò Quản trị (admin). Để sửa nội dung, hãy vào Tài khoản & phân quyền cấp thêm vai trò Tác giả (author) hoặc Biên tập viên (editor).'
           : 'Tài khoản hiện tại chỉ có quyền xem, không có quyền chỉnh sửa.';
         body.append(el('div', msg, 'notice warn'));
         return;
+      }
+      if (isActivePublished) {
+        const lockBox = el('div', undefined, 'notice warn');
+        lockBox.style.display = 'flex';
+        lockBox.style.justifyContent = 'space-between';
+        lockBox.style.alignItems = 'center';
+        lockBox.style.gap = '12px';
+        lockBox.style.flexWrap = 'wrap';
+        const btnChoose = el('button', 'Chọn phương thức chỉnh sửa', 'primary btn-compact');
+        btnChoose.type = 'button';
+        btnChoose.onclick = () => void handleStartEdit(d);
+        lockBox.append(
+          el('span', 'Không được phép chỉnh sửa trực tiếp nội dung của tài liệu đang công bố. Hãy chọn "Gỡ công bố và chỉnh sửa" hoặc "Tạo bản nháp chỉnh sửa".'),
+          btnChoose,
+        );
+        body.append(lockBox);
+        return;
+      }
+      if (isWithdrawn) {
+        body.append(
+          el(
+            'div',
+            'Tài liệu đang ở trạng thái Đã gỡ công bố và tạm ngừng hiển thị trên giao diện người dân. Mọi thay đổi được lưu trực tiếp vào cơ sở dữ liệu.',
+            'notice warn',
+          ),
+        );
       }
       if (d.openDraftVersionId) {
         const draftNotice = el('div', undefined, 'notice warn');
@@ -1076,11 +1362,11 @@
         );
         body.append(draftNotice);
       }
-      if (d.editorialStatus === 'published' || d.editorialStatus === 'approved') {
+      if (d.editorialStatus === 'approved') {
         body.append(
           el(
             'div',
-            'Tài liệu đang công khai/đã duyệt: khi bấm Lưu bản nháp, hệ thống sẽ tự động tạo hoặc mở bản nháp cập nhật mới, giữ nguyên bản đang công bố.',
+            'Tài liệu đã duyệt: khi bấm Lưu bản nháp, hệ thống sẽ tạo hoặc mở bản nháp cập nhật mới, giữ nguyên bản đã duyệt.',
             'notice',
           ),
         );
@@ -1352,7 +1638,7 @@
       const collectPayload = () => {
         const fd = new FormData(form);
         const payload = Object.fromEntries(fd.entries());
-        payload.autoCreateDraft = true;
+        payload.autoCreateDraft = !(d.editorialStatus === 'published' && d.withdrawnAt);
         if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
         if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
           payload.basisItems = Array.from(form.querySelectorAll('.basis-row-item')).map((row) => ({
@@ -1374,6 +1660,19 @@
             body: JSON.stringify(payload),
           });
           setDetailDirty(false);
+          if (res.editedWhileWithdrawn) {
+            showContextualUndoMessage(
+              'Đã lưu thay đổi trực tiếp.',
+              `Nội dung tài liệu #${res.versionId} (Đã gỡ công bố) đã được cập nhật vào cơ sở dữ liệu.`,
+              'ok',
+              null,
+              6000,
+            );
+            if (state.section === 'knowledge') void loadKnowledge();
+            else if (state.section === 'workflow') void loadWorkflowQueue();
+            await openDetail(res.versionId, 'content', { preserveScroll: true });
+            return;
+          }
           const chk = await api(`/api/admin/content/${res.versionId}/auto-check`, {
             method: 'POST',
             body: JSON.stringify({ ...payload, domainCode: d.domainCode }),
@@ -1391,7 +1690,7 @@
           }
           if (state.section === 'knowledge') void loadKnowledge();
           else if (state.section === 'workflow') void loadWorkflowQueue();
-          await openDetail(res.versionId, 'content');
+          await openDetail(res.versionId, 'content', { preserveScroll: true });
         } catch (err) {
           showAlert(err.message, 'error');
         }
@@ -1729,7 +2028,9 @@
   }
 
   // Chi tiết phiên bản & renderWorkflow(d)
-  async function openDetail(versionId, initialTab = 'overview') {
+  async function openDetail(versionId, initialTab = 'overview', opts = {}) {
+    const preserveScroll = Boolean(opts && opts.preserveScroll);
+    const savedScrollY = preserveScroll ? window.scrollY : 0;
     if (state.detailDirty && state.selectedVersionId && state.selectedVersionId !== versionId) {
       const ok = await askConfirm({
         title: 'Chưa lưu thay đổi',
@@ -1744,8 +2045,10 @@
     const tabBody = byId('detailTabBody');
     panel.hidden = false;
     byId('detailId').textContent = `#${versionId}`;
-    tabBody.replaceChildren(el('p', 'Đang tải chi tiết...'));
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!preserveScroll) {
+      tabBody.replaceChildren(el('p', 'Đang tải chi tiết...'));
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
     try {
       const [d, issuesData] = await Promise.all([
@@ -1758,7 +2061,7 @@
       if (metaBadges) {
         metaBadges.replaceChildren(
           el('span', d.domainCode, 'badge ' + d.domainCode),
-          el('span', statusLabel(d.editorialStatus), 'badge ' + d.editorialStatus),
+          el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
           el('span', `v${d.versionNo}`, 'badge badge-info'),
         );
       }
@@ -1770,8 +2073,11 @@
       }
       renderWorkflow(d);
       renderDetailTab(initialTab);
+      if (preserveScroll) {
+        window.scrollTo({ top: savedScrollY, behavior: 'auto' });
+      }
     } catch (err) {
-      tabBody.replaceChildren();
+      if (!preserveScroll) tabBody.replaceChildren();
       showAlert(err.message, 'error');
     }
   }
@@ -1789,7 +2095,7 @@
     const info = el('div', undefined, 'wf-head');
     info.append(
       el('strong', t('Thao tác kiểm duyệt & công bố', 'Review & Publishing Actions')),
-      el('span', ` — ${t('Trạng thái hiện tại', 'Current status')}: ${statusLabel(st)}`),
+      el('span', ` — ${t('Trạng thái công bố trên web', 'Publication status')}: ${docStatusLabel(st, d.withdrawnAt)}`),
     );
     box.append(info);
     if (st === 'draft' || st === 'rejected' || st === 'review' || st === 'approved') {
@@ -2145,8 +2451,9 @@
           const reason = f.reason;
           try {
             const res = await api(`/api/admin/content/${d.versionId}/withdraw`, { method: 'POST', body: JSON.stringify({ reason, emergency: emergencyOnly ? f.emergency === true : undefined }) });
+            await openDetail(d.versionId, state.detailTab || 'overview', { preserveScroll: true });
+            void loadKnowledge();
             startUndoCountdown(d.versionId, d.businessCode, res);
-            await openDetail(d.versionId, state.detailTab || 'overview');
           } catch (err) {
             showAlert(err.message, 'error');
           }
@@ -2782,7 +3089,7 @@
       byId('detailPanel').hidden = true;
     };
     const btnStartEdit = byId('btnStartEdit');
-    if (btnStartEdit) btnStartEdit.onclick = () => renderDetailTab('content');
+    if (btnStartEdit) btnStartEdit.onclick = () => void handleStartEdit(state.detailData);
     for (const btn of document.querySelectorAll('#detailTabs .tab-btn')) {
       btn.onclick = () => renderDetailTab(btn.dataset.dtab || 'overview');
     }

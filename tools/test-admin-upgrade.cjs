@@ -162,9 +162,9 @@ async function run() {
     assert.equal(list.items[0].reviewTrack, 'nhanh');
   });
 
-  // 3. WorkflowService: ensureEditableDraft + saveDraft optimistic concurrency + withdraw/undoWithdraw 60s TTL (khôi phục trong 1 phút)
+  // 3. WorkflowService: ensureEditableDraft + saveDraft optimistic concurrency + withdraw/undoWithdraw 30s TTL
   const adminActor = { id: 1, displayName: 'Admin', email: 'gocdansinh@gmail.com', roles: ['admin', 'editor', 'publisher'] };
-  await t('Withdraw returns 60s undoToken and undoWithdraw restores published', async () => {
+  await t('Withdraw returns 30s undoToken and undoWithdraw restores published', async () => {
     let withdrawnAt = null;
     const events = [];
     const db = {
@@ -208,7 +208,7 @@ async function run() {
     const wf = new WorkflowService(db);
     const wd = await wf.withdraw('55', adminActor, { reason: 'Hết hiệu lực cần kiểm tra lại' });
     assert.equal(wd.ok, true);
-    assert.equal(wd.undoTtlSeconds, 60);
+    assert.equal(wd.undoTtlSeconds, 30);
     assert.ok(wd.undoToken);
     assert.ok(withdrawnAt);
 
@@ -226,7 +226,7 @@ async function run() {
     await assert.rejects(() => wf.undoWithdraw('55', adminActor, { undoToken: wd.undoToken }), /không hợp lệ/);
   });
 
-  await t('UndoWithdraw rejects when backend elapsed time > 1 minute', async () => {
+  await t('UndoWithdraw rejects when backend elapsed time > 30 seconds', async () => {
     const db = {
       dialect: pgDialect,
       request: () => makeReqRunner(() => ({
@@ -237,9 +237,9 @@ async function run() {
           return {
             recordset: [{
               id: 56, itemId: 11, versionNo: 1, status: 'published',
-              withdrawnAt: new Date(Date.now() - 70000).toISOString(),
+              withdrawnAt: new Date(Date.now() - 40000).toISOString(),
               approvedAt: new Date().toISOString(), approvedBy: 3,
-              effectiveFrom: '2025-01-01', elapsedSeconds: 70,
+              effectiveFrom: '2025-01-01', elapsedSeconds: 40,
             }],
           };
         }
@@ -248,7 +248,7 @@ async function run() {
     };
     const wf = new WorkflowService(db);
     const wd = await wf.withdraw('56', adminActor, { reason: 'Gỡ tạm thời để rà soát' });
-    await assert.rejects(() => wf.undoWithdraw('56', adminActor, { undoToken: wd.undoToken }), /quá 1 phút/i);
+    await assert.rejects(() => wf.undoWithdraw('56', adminActor, { undoToken: wd.undoToken }), /quá 30 giây/i);
   });
 
   // 4. Real local HTTP server test for AdminDiagnosticsService.checkUrlStatus

@@ -6,10 +6,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261219">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-admin.js?v=20261219"></script>
+  <script defer src="./js/gds-admin.js?v=20261223"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -420,7 +420,12 @@
                 <button type="button" id="closeDetail">Đóng chi tiết</button>
               </div>
             </div>
-            <div id="workflowActions" class="workflow" aria-live="polite"></div>
+            <div class="detail-action-zone">
+              <div id="workflowActions" class="workflow" aria-live="polite"></div>
+              <div id="detailUndoAnchor" class="detail-undo-anchor">
+                <div id="detailUndoSlot" class="detail-undo-toast" hidden aria-live="polite" role="status"></div>
+              </div>
+            </div>
             <div class="tabs" id="detailTabs" role="tablist">
               <button type="button" class="tab-btn active" data-dtab="overview">1. Xem nội dung</button>
               <button type="button" class="tab-btn" data-dtab="content">2. Nội dung &amp; Chỉnh sửa</button>

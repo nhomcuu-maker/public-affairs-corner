@@ -259,6 +259,7 @@ export class AdminService {
       SELECT kv.id AS "versionId", ki.business_code AS "businessCode",
              d.code AS "domainCode", ki.kind, kv.title, kv.summary,
              kv.version_no AS "versionNo", kv.editorial_status AS "editorialStatus",
+             kv.withdrawn_at AS "withdrawnAt",
              kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
              kv.created_at AS "createdAt",
              COUNT(*) OVER () AS "totalCount"
