@@ -260,21 +260,23 @@
         fields: [
           { name: 'verifiedLegal', kind: 'checkbox', label: 'Đã kiểm lại căn cứ pháp lý và ngày hiệu lực', required: true },
           { name: 'verifiedEvidence', kind: 'checkbox', label: isFast ? 'Đã mở nguồn gốc và đối chiếu nội dung' : 'Đã kiểm lại nguồn và ý kiến xác minh của Người kiểm duyệt', required: true },
-          { name: 'reason', kind: 'textarea', label: 'Lý do công bố', minLength: 30, value: (noteTa.value.trim().length >= 30 ? noteTa.value.trim() : '') },
-          { name: 'publishConfirm', kind: 'text', label: 'Gõ CONG_BO để xác nhận', exact: 'CONG_BO', placeholder: 'CONG_BO' },
         ],
         okText: 'Xác nhận công bố',
       });
       if (!f) return;
+      const defaultReason = (d.publisherApproveNote || noteTa.value || '').trim();
+      const publishReason = defaultReason.length >= 30
+        ? defaultReason
+        : 'Đã xác nhận kiểm lại căn cứ pháp lý, ngày hiệu lực, nguồn và đủ điều kiện công bố trên website.';
       btnPublish.disabled = true;
       try {
         await api(`/api/admin/content/${d.versionId}/publish`, {
           method: 'POST',
           body: JSON.stringify({
-            publishConfirm: f.publishConfirm,
+            publishConfirm: 'CONG_BO',
             verifiedLegal: f.verifiedLegal,
             verifiedEvidence: f.verifiedEvidence,
-            reason: f.reason,
+            reason: publishReason,
           }),
         });
       } catch (err) {
