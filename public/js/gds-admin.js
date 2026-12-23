@@ -3245,6 +3245,32 @@
   }
 
   // Chi tiết phiên bản & renderWorkflow(d)
+  let detailReqSeq = 0;
+
+  function clearAndCloseDetailPanel() {
+    detailReqSeq += 1;
+    state.selectedVersionId = null;
+    state.detailData = null;
+    state.detailIssues = null;
+    state.activeSaveFn = null;
+    setDetailDirty(false);
+    const panel = byId('detailPanel');
+    if (panel) panel.hidden = true;
+    const idEl = byId('detailId');
+    if (idEl) idEl.textContent = '';
+    const badges = byId('detailMetaBadges');
+    if (badges) badges.replaceChildren();
+    const tabBody = byId('detailTabBody');
+    if (tabBody) tabBody.replaceChildren();
+    const wfBox = byId('workflowActions');
+    if (wfBox) wfBox.replaceChildren();
+    const issPill = byId('detailIssuesCount');
+    if (issPill) {
+      issPill.textContent = '0';
+      issPill.hidden = true;
+    }
+  }
+
   async function openDetail(versionId, initialTab = 'overview', opts = {}) {
     const preserveScroll = Boolean(opts && opts.preserveScroll);
     const savedScrollY = preserveScroll ? window.scrollY : 0;
@@ -3252,14 +3278,18 @@
       const ok = await guardUnsavedChanges(async () => {});
       if (!ok) return;
     }
+    const reqSeq = ++detailReqSeq;
     setDetailDirty(false);
     await ensureIntakeOptions();
+    if (reqSeq !== detailReqSeq) return;
     state.selectedVersionId = versionId;
     const panel = byId('detailPanel');
     const tabBody = byId('detailTabBody');
+    const wfBox = byId('workflowActions');
     panel.hidden = false;
     byId('detailId').textContent = `#${versionId}`;
     if (!preserveScroll) {
+      if (wfBox) wfBox.replaceChildren();
       tabBody.replaceChildren(el('p', 'Đang tải chi tiết...'));
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -3269,6 +3299,7 @@
         api('/api/admin/content/' + encodeURIComponent(versionId)),
         api('/api/admin/content/' + encodeURIComponent(versionId) + '/issues').catch(() => null),
       ]);
+      if (reqSeq !== detailReqSeq) return;
       state.detailData = d;
       state.detailIssues = issuesData;
       const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
@@ -3294,6 +3325,7 @@
         window.scrollTo({ top: savedScrollY, behavior: 'auto' });
       }
     } catch (err) {
+      if (reqSeq !== detailReqSeq) return;
       if (!preserveScroll) tabBody.replaceChildren();
       showAlert(err.message, 'error');
     }
@@ -4361,8 +4393,7 @@
     byId('btnGoIntake').onclick = () => switchSection('intake');
     byId('closeDetail').onclick = () => {
       void guardUnsavedChanges(() => {
-        state.activeSaveFn = null;
-        byId('detailPanel').hidden = true;
+        clearAndCloseDetailPanel();
       });
     };
     const btnStartEdit = byId('btnStartEdit');
@@ -4512,21 +4543,40 @@
 
     bindMediaManagerEvents();
 
-    // Workflow tabs
+    // Workflow tabs — luôn đóng và xóa sạch chi tiết phiên bản cũ khi chuyển tab (giữ nguyên thông báo hoàn tác còn hiệu lực).
     for (const btn of document.querySelectorAll('#wfStatusTabs .tab-btn')) {
       btn.onclick = () => {
-        for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.remove('active');
-        btn.classList.add('active');
-        state.wfStatus = btn.dataset.wf || 'cho_xac_minh';
-        void loadWorkflowQueue();
+        const nextStatus = btn.dataset.wf || 'cho_xac_minh';
+        if (nextStatus === state.wfStatus && byId('detailPanel')?.hidden) return;
+        const applyTab = () => {
+          clearAndCloseDetailPanel();
+          for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.remove('active');
+          btn.classList.add('active');
+          state.wfStatus = nextStatus;
+          void loadWorkflowQueue();
+        };
+        if (state.detailDirty && state.selectedVersionId) {
+          void guardUnsavedChanges(applyTab);
+        } else {
+          applyTab();
+        }
       };
     }
     for (const btn of document.querySelectorAll('#wfTrackFilter .tab-btn')) {
       btn.onclick = () => {
-        for (const b of document.querySelectorAll('#wfTrackFilter .tab-btn')) b.classList.remove('active');
-        btn.classList.add('active');
-        state.wfTrack = btn.dataset.track || '';
-        void loadWorkflowQueue();
+        const nextTrack = btn.dataset.track || '';
+        const applyTrack = () => {
+          clearAndCloseDetailPanel();
+          for (const b of document.querySelectorAll('#wfTrackFilter .tab-btn')) b.classList.remove('active');
+          btn.classList.add('active');
+          state.wfTrack = nextTrack;
+          void loadWorkflowQueue();
+        };
+        if (state.detailDirty && state.selectedVersionId) {
+          void guardUnsavedChanges(applyTrack);
+        } else {
+          applyTrack();
+        }
       };
     }
     byId('refreshWorkflow').onclick = () => void loadWorkflowQueue();
