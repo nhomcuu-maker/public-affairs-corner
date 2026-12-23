@@ -1242,8 +1242,41 @@
         if (fEffTo.inp.value !== origSnapshot.effectiveTo) changed.push('Ngày hết hiệu lực');
         diffBox.textContent = changed.length ? `Đã thay đổi: ${changed.join(', ')}` : 'Chưa có trường chính nào thay đổi.';
       };
-      form.addEventListener('input', onEditChange);
-      form.addEventListener('change', onEditChange);
+      const markMissingFields = () => {
+        for (const h of form.querySelectorAll('.field-missing-hint')) h.remove();
+        for (const inp of form.querySelectorAll('.field-missing')) inp.classList.remove('field-missing');
+
+        const reqFields = ['title', 'summary', 'bodyMarkdown', 'effectiveFrom'];
+        if (d.domainCode === 'ADMIN') {
+          reqFields.push('procedureCode', 'processingTime', 'resultDescription', 'steps', 'officeOrganizationId');
+        } else if (d.domainCode === 'LEGAL') {
+          reqFields.push('beneficiaryGroup', 'entitlementText', 'conditions');
+        } else if (d.domainCode === 'SCAM') {
+          reqFields.push('mechanism', 'warningSigns', 'immediateActions', 'reportingGuidance', 'indicators');
+        }
+        if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
+          const basisVal = form.querySelector('[name="basisDocumentId"]')?.value?.trim();
+          const newBasisVal = form.querySelector('[name="newBasisNumber"]')?.value?.trim();
+          if (!basisVal && !newBasisVal) reqFields.push('basisDocumentId');
+        }
+
+        let missingCount = 0;
+        for (const name of reqFields) {
+          const field = form.querySelector(`[name="${name}"]`);
+          if (!field) continue;
+          if (!String(field.value || '').trim()) {
+            missingCount++;
+            field.classList.add('field-missing');
+            const hint = el('div', '* Cần điền thông tin bắt buộc này', 'field-missing-hint');
+            field.parentElement?.append(hint);
+          }
+        }
+        return missingCount;
+      };
+      markMissingFields();
+
+      form.addEventListener('input', () => { onEditChange(); markMissingFields(); });
+      form.addEventListener('change', () => { onEditChange(); markMissingFields(); });
 
       const topBar = el('div', undefined, 'inline-actions');
       topBar.style.justifyContent = 'flex-end';
@@ -1255,8 +1288,6 @@
       const bar = el('div', undefined, 'sticky-action-bar');
       const btnSave = el('button', t('Lưu thay đổi', 'Save Changes'), 'primary');
       btnSave.type = 'submit';
-      const btnCheck = el('button', 'Kiểm tra lại');
-      btnCheck.type = 'button';
       const btnCancel = el('button', 'Hủy thay đổi');
       btnCancel.type = 'button';
 
@@ -1305,20 +1336,7 @@
         }
       };
 
-      btnCheck.onclick = async () => {
-        try {
-          const payload = collectPayload();
-          await api(`/api/admin/content/${d.versionId}/auto-check`, {
-            method: 'POST',
-            body: JSON.stringify({ ...payload, domainCode: d.domainCode }),
-          });
-          await openDetail(d.versionId, 'issues');
-        } catch (err) {
-          showAlert(err.message, 'error');
-        }
-      };
-
-      bar.append(btnSave, btnCheck, btnCancel);
+      bar.append(btnSave, btnCancel);
       form.append(bar);
       split.append(form, preview);
       body.append(split);
