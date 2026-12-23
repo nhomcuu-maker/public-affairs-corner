@@ -21,14 +21,19 @@ Thư mục này là **bản đồng bộ** của CSDL SQL Server trong thư mụ
 | 13 | `13_grant_admin_role.sql` | Cấp full quyền `admin` cho `gocdansinh@gmail.com` | — |
 | 14 | `14_media_assets.sql` | Mở rộng `file_asset` và bảng `knowledge_version_media` cho ảnh minh họa | `sql/15_Quan_Ly_Hinh_Anh_Minh_Hoa.sql` |
 | 15 | `15_fix_dvc_links_and_add_procedures.sql` | Sửa link DVC Quốc gia 404 & bổ sung 9 thủ tục Hưu trí / Kết hôn | — |
-| 16 | `16_seed_provinces_admin_unit.sql` | Nạp danh mục 34 tỉnh/thành phố vào `admin_unit` | — |
+| 16 | `16_sua_link_nguon_21122026.sql` | Sửa tên cơ quan cũ, hướng dẫn ly hôn, link nguồn sai của 47 tài liệu | — |
+| 17 | `17_nhat_ky_tai_khoan_va_quan_tri.sql` | Nhật ký tài khoản & phân quyền quản trị cao nhất | — |
+| 18 | `18_sua_quy_trinh_duyet_21122026.sql` | Sửa hàm/trigger quy trình duyệt 5 bước | — |
+| 19 | `19_luong_duyet_nhanh_va_tra_lai_21122026.sql` | Luồng duyệt nhanh, trả lại & đề xuất gỡ công bố | — |
+| 20 | `20_seed_provinces_admin_unit.sql` | Nạp danh mục 34 tỉnh/thành phố vào `admin_unit` | — |
 
-Toàn bộ các file `01` → `16` đều đã được kiểm chứng chạy lại được nhiều lần (idempotent) mà không báo lỗi.
+Toàn bộ các file `01` → `20` đều đã được kiểm chứng chạy lại được nhiều lần (idempotent) mà không báo lỗi.
 
 ## Lịch sử chỉnh sửa SQL (Ghi nhớ đồng bộ Supabase)
 
 - **Lần chỉnh sửa 2 (23/12/2026)**:
-  - Thêm file `16_seed_provinces_admin_unit.sql` nạp 34 tỉnh/thành phố theo Quyết định 19/2025/QĐ-TTg vào `admin_unit` (chạy lại nhiều lần không lỗi).
+  - Các file mới cần chạy thêm trên Supabase (theo đúng thứ tự sau `15`): `16_sua_link_nguon_21122026.sql` → `17_nhat_ky_tai_khoan_va_quan_tri.sql` → `18_sua_quy_trinh_duyet_21122026.sql` → `19_luong_duyet_nhanh_va_tra_lai_21122026.sql` → `20_seed_provinces_admin_unit.sql`.
+  - Không có file nào trong `01`–`15` bị sửa đổi kể từ Lần chỉnh sửa 1.
 - **Lần chỉnh sửa 1 (20/12/2026)**:
   - Kiểm thử chạy tuần tự **2 lượt liên tiếp** toàn bộ 15 file (`01_schema.sql` → `15_fix_dvc_links_and_add_procedures.sql`): **15/15 file đạt ở cả lượt 1 và lượt 2, 0 lỗi**.
   - Đánh dấu `[LẦN CHỈNH SỬA 1 - 2026-12-20]` ở đầu các file `12`, `13`, `14`, `15`.
