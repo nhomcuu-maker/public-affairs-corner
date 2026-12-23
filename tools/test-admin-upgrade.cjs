@@ -288,8 +288,8 @@ async function run() {
           businessCode: 'ADM-77',
           domainCode: 'ADMIN',
           editorialStatus: 'draft',
-          title: 'OK', // too short
-          summary: 'Ngắn', // too short
+          title: '', // empty NOT NULL field
+          summary: 'Ngắn',
           bodyMarkdown: 'Chưa đủ chi tiết',
           effectiveFrom: null,
           effectiveTo: null,
@@ -308,14 +308,14 @@ async function run() {
     };
     const diag = new AdminDiagnosticsService(mockDb, mockAdmin, {});
     const res = await diag.getIssues('77');
-    assert.ok(res.criticalCount >= 1); // missing evidence
-    assert.ok(res.issues.some((i) => i.code === 'TECH_SHORT_TITLE' && i.tab === 'content' && i.fieldKey === 'title'));
+    assert.ok(res.criticalCount >= 1); // missing evidence / title
+    assert.ok(res.issues.some((i) => i.code === 'TECH_MISSING_TITLE' && i.tab === 'content' && i.fieldKey === 'title'));
     assert.ok(res.issues.some((i) => i.code === 'VAL_MISSING_EFFECTIVE_FROM' && i.suggestedPatch?.effectiveFrom));
     assert.ok(res.issues.some((i) => i.code === 'ADM_MISSING_STEPS'));
 
-    await diag.dismissIssue('77', adminActor, { issueCode: 'TECH_SHORT_TITLE', reason: 'Đã kiểm tra tiêu đề ngắn theo mẫu' });
+    await diag.dismissIssue('77', adminActor, { issueCode: 'TECH_MISSING_TITLE', reason: 'Đã kiểm tra tiêu đề theo mẫu' });
     const res2 = await diag.getIssues('77');
-    const dismissed = res2.issues.find((i) => i.code === 'TECH_SHORT_TITLE');
+    const dismissed = res2.issues.find((i) => i.code === 'TECH_MISSING_TITLE');
     assert.equal(dismissed.dismissed, true);
   });
 

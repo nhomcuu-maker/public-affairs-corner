@@ -435,69 +435,53 @@ export class AdminDiagnosticsService {
     const evidence = Array.isArray(detail.evidence) ? (detail.evidence as Array<Record<string, unknown>>) : [];
     const legalBases = Array.isArray(detail.legalBases) ? (detail.legalBases as Array<Record<string, unknown>>) : [];
 
-    // 1. Technical & Data checks
-    if (title.length < 5) {
+    // 1. Technical & Data checks (only provable NOT NULL / source / HTTP rules)
+    if (!title) {
       addIssue({
-        code: 'TECH_SHORT_TITLE',
-        title: 'Tiêu đề quá ngắn hoặc chưa rõ ràng',
-        severity: 'high',
+        code: 'TECH_MISSING_TITLE',
+        title: 'Thiếu tiêu đề tài liệu',
+        severity: 'critical',
         category: 'technical',
         fieldKey: 'title',
         tab: 'content',
-        currentValue: title || '(Trống)',
-        cause: 'Tiêu đề ít hơn 5 ký tự.',
-        impact: 'Người dân khó nhận diện tài liệu trên kết quả tìm kiếm và chatbot.',
-        suggestion: 'Đặt tiêu đề đầy đủ gồm tên thủ tục/văn bản và đối tượng chính.',
+        currentValue: '(Trống)',
+        cause: 'Trường title (NOT NULL) đang trống.',
+        impact: 'Vi phạm ràng buộc cơ sở dữ liệu và không hiển thị được trên giao diện.',
+        suggestion: 'Nhập tiêu đề đầy đủ của văn bản / thủ tục / cảnh báo.',
         suggestedPatch: null,
-        reference: 'Quy chuẩn biên tập Góc Dân Sinh',
+        reference: 'Ràng buộc NOT NULL knowledge_version.title (01_schema.sql)',
       });
     }
-    if (summary.length < 15) {
+    if (!summary) {
       addIssue({
-        code: 'TECH_SHORT_SUMMARY',
-        title: 'Thiếu tóm tắt ngắn gọn',
-        severity: 'medium',
+        code: 'TECH_MISSING_SUMMARY',
+        title: 'Thiếu tóm tắt tài liệu',
+        severity: 'high',
         category: 'technical',
         fieldKey: 'summary',
         tab: 'content',
-        currentValue: summary || '(Trống)',
-        cause: 'Phần tóm tắt dưới 15 ký tự.',
-        impact: 'Thẻ hiển thị ngoài trang công khai và phần kết luận AI thiếu ngữ cảnh.',
-        suggestion: 'Bổ sung 1-2 câu tóm tắt nêu rõ ai được áp dụng, kết quả hoặc cảnh báo chính.',
+        currentValue: '(Trống)',
+        cause: 'Trường summary (NOT NULL) đang trống.',
+        impact: 'Vi phạm ràng buộc cơ sở dữ liệu và thẻ xem trước thiếu mô tả.',
+        suggestion: 'Nhập phần tóm tắt nội dung chính.',
         suggestedPatch: null,
-        reference: 'Mục 5.2 – Chuẩn metadata tri thức',
+        reference: 'Ràng buộc NOT NULL knowledge_version.summary (01_schema.sql)',
       });
     }
-    if (bodyMd.length < 40) {
+    if (!bodyMd) {
       addIssue({
-        code: 'TECH_SHORT_BODY',
-        title: 'Nội dung chi tiết quá ngắn',
-        severity: 'high',
+        code: 'TECH_MISSING_BODY',
+        title: 'Thiếu nội dung chi tiết',
+        severity: 'critical',
         category: 'technical',
         fieldKey: 'bodyMarkdown',
         tab: 'content',
-        currentValue: `${bodyMd.length} ký tự`,
-        cause: 'Nội dung chi tiết dưới 40 ký tự.',
-        impact: 'RAG không đủ ngữ cảnh để trả lời chính xác câu hỏi của người dân.',
-        suggestion: 'Bổ sung nội dung đầy đủ từ tài liệu nguồn chính thức.',
+        currentValue: '(Trống)',
+        cause: 'Trường body_markdown (NOT NULL) đang trống.',
+        impact: 'RAG không có nội dung để truy hồi và trích dẫn.',
+        suggestion: 'Nhập nội dung chi tiết từ nguồn chính thức.',
         suggestedPatch: null,
-        reference: 'Chuẩn dữ liệu RAG',
-      });
-    }
-    if (!detail.categoryId) {
-      addIssue({
-        code: 'TECH_MISSING_CATEGORY',
-        title: 'Chưa gán danh mục chủ đề',
-        severity: 'medium',
-        category: 'technical',
-        fieldKey: 'categoryId',
-        tab: 'content',
-        currentValue: '(Chưa chọn)',
-        cause: 'Trường category_id đang để trống.',
-        impact: 'Tài liệu không xuất hiện khi người dân lọc theo chủ đề.',
-        suggestion: 'Chọn danh mục phù hợp với lĩnh vực của tài liệu.',
-        suggestedPatch: null,
-        reference: 'Phân loại danh mục Góc Dân Sinh',
+        reference: 'Ràng buộc NOT NULL knowledge_version.body_markdown (01_schema.sql)',
       });
     }
     if (evidence.length === 0) {
@@ -739,25 +723,8 @@ export class AdminDiagnosticsService {
           reference: 'Khung trả lời RAG: Kết luận -> Các bước',
         });
       }
-      if (reqs.length === 0) {
-        addIssue({
-          code: 'ADM_MISSING_REQUIREMENTS',
-          title: 'Chưa có thành phần hồ sơ cần chuẩn bị',
-          severity: 'medium',
-          category: 'domain',
-          fieldKey: 'requirements',
-          tab: 'content',
-          currentValue: '0 giấy tờ',
-          cause: 'Bảng procedure_requirement chưa có dữ liệu.',
-          impact: 'Người dân dễ chuẩn bị thiếu giấy tờ khi đi nộp hồ sơ.',
-          suggestion: 'Liệt kê rõ các giấy tờ bắt buộc hoặc lưu ý khai thác dữ liệu điện tử.',
-          suggestedPatch: null,
-          reference: 'Cấu trúc nhóm ADMIN',
-        });
-      }
     } else if (domain === 'SCAM') {
       const scam = (detail.scam as Record<string, unknown> | null) ?? null;
-      const indicators = Array.isArray(detail.indicators) ? detail.indicators : [];
       if (!scam || !String(scam.warningSigns ?? '').trim()) {
         addIssue({
           code: 'SCM_MISSING_SIGNS',
@@ -788,22 +755,6 @@ export class AdminDiagnosticsService {
           suggestion: 'Ghi rõ hướng dẫn khóa thẻ/tài khoản, đổi mật khẩu, gọi hotline ngân hàng và trình báo Công an.',
           suggestedPatch: null,
           reference: 'An toàn tài chính khẩn cấp',
-        });
-      }
-      if (indicators.length === 0) {
-        addIssue({
-          code: 'SCM_MISSING_INDICATORS',
-          title: 'Chưa có danh sách chỉ dấu (indicators) lừa đảo',
-          severity: 'low',
-          category: 'domain',
-          fieldKey: 'indicators',
-          tab: 'content',
-          currentValue: '0 chỉ dấu',
-          cause: 'Bảng scam_indicator chưa có bản ghi.',
-          impact: 'Giảm khả năng khớp nhanh khi người dân mô tả tin nhắn/cuộc gọi lạ.',
-          suggestion: 'Bổ sung 2-3 chỉ dấu đặc trưng (link giả, yêu cầu OTP, giả danh cơ quan...).',
-          suggestedPatch: null,
-          reference: 'Cấu trúc nhóm SCAM',
         });
       }
     }
