@@ -24,18 +24,18 @@ WHERE d.code = 'ADMIN'
   );
 
 -- 3. Bo sung co quan hanh chinh va don vi thuc hien cac cap (neu chua co)
-INSERT INTO organization (organization_code, name, organization_type, is_official)
-SELECT v.code, v.name, v.org_type, TRUE
+INSERT INTO organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
 FROM (VALUES
-  ('GDS_ORG_BHXH_VN',   'Bảo hiểm xã hội Việt Nam',                       'agency'),
-  ('GDS_ORG_BHXH_TINH', 'Bảo hiểm xã hội tỉnh/thành phố',                 'agency'),
-  ('GDS_ORG_BHXH_HUYEN','Bảo hiểm xã hội cơ sở / cấp huyện',              'agency'),
-  ('GDS_ORG_UBND_TINH', 'Ủy ban nhân dân cấp tỉnh/thành phố',             'agency'),
-  ('GDS_ORG_UBND_XA',   'Ủy ban nhân dân cấp xã/phường/thị trấn',         'agency'),
-  ('GDS_ORG_TTPVHCC',   'Trung tâm Phục vụ hành chính công cấp tỉnh',     'agency'),
-  ('GDS_ORG_MOT_CUA_XA','Bộ phận Một cửa cấp xã/phường/thị trấn',         'agency'),
-  ('GDS_ORG_CA_XA',     'Công an cấp xã/phường/thị trấn',                 'agency'),
-  ('GDS_ORG_VP_DKDD',   'Văn phòng đăng ký đất đai',                      'agency')
+  ('GDS_ORG_BHXH_VN',   'Bảo hiểm xã hội Việt Nam',                       'government_agency'),
+  ('GDS_ORG_BHXH_TINH', 'Bảo hiểm xã hội tỉnh/thành phố',                 'government_agency'),
+  ('GDS_ORG_BHXH_HUYEN','Bảo hiểm xã hội cơ sở / cấp huyện',              'government_agency'),
+  ('GDS_ORG_UBND_TINH', 'Ủy ban nhân dân cấp tỉnh/thành phố',             'local_government'),
+  ('GDS_ORG_UBND_XA',   'Ủy ban nhân dân cấp xã/phường/thị trấn',         'local_government'),
+  ('GDS_ORG_TTPVHCC',   'Trung tâm Phục vụ hành chính công cấp tỉnh',     'local_government'),
+  ('GDS_ORG_MOT_CUA_XA','Bộ phận Một cửa cấp xã/phường/thị trấn',         'local_government'),
+  ('GDS_ORG_CA_XA',     'Công an cấp xã/phường/thị trấn',                 'government_agency'),
+  ('GDS_ORG_VP_DKDD',   'Văn phòng đăng ký đất đai',                      'government_agency')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM organization o WHERE o.organization_code = v.code OR o.name = v.name
