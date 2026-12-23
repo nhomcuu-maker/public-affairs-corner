@@ -1,7 +1,9 @@
 import {
   BadRequestException, ConflictException, ForbiddenException,
-  Injectable, NotFoundException,
+  Injectable, Logger, NotFoundException, OnModuleInit,
 } from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService, type DbRequest } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
@@ -101,7 +103,9 @@ function samePeople(
 }
 
 @Injectable()
-export class WorkflowService {
+export class WorkflowService implements OnModuleInit {
+  private readonly logger = new Logger(WorkflowService.name);
+  private migrationChecked = false;
   private readonly undoDeleteDraftTokens = new Map<
     string,
     {
@@ -143,6 +147,36 @@ export class WorkflowService {
   >();
 
   constructor(private readonly db: DatabaseService) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test' || !this.db?.dialect?.isPg) return;
+    void this.ensureWithdrawnEditMigration();
+  }
+
+  // Tự động áp dụng migration 21 & 22 (idempotent, an toàn) khi chạy trên PostgreSQL/Supabase
+  // để Admin không cần vào SQL Editor chạy tay.
+  private async ensureWithdrawnEditMigration(force = false): Promise<boolean> {
+    if (!this.db?.dialect?.isPg) return false;
+    if (this.migrationChecked && !force) return true;
+    try {
+      const files = [
+        '21_chinh_sua_tai_lieu_da_cong_bo.sql',
+        '22_quan_ly_phien_ban_duy_nhat.sql',
+      ];
+      for (const fname of files) {
+        const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
+        if (!fs.existsSync(sqlPath)) continue;
+        const ddl = fs.readFileSync(sqlPath, 'utf8');
+        await this.db.request().query(ddl);
+      }
+      this.migrationChecked = true;
+      this.logger.log('Đã tự động đảm bảo migration 21 & 22 trên PostgreSQL.');
+      return true;
+    } catch (err) {
+      this.logger.warn(`Không thể tự áp dụng migration 21 & 22: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  }
 
   // Ghi phạm vi áp dụng và dữ liệu có cấu trúc bắt buộc trước khi duyệt:
   // ADMIN: các bước + nơi nộp; LEGAL: điều kiện hưởng; SCAM: dấu hiệu nhận biết.
@@ -738,7 +772,7 @@ export class WorkflowService {
     const expectedSha256 = typeof body.expectedSha256 === 'string' ? body.expectedSha256.trim().toLowerCase() : '';
     const d = this.db.dialect;
     let savedSha256: string | null = null;
-    try {
+    const runSaveTx = async () => {
       await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
         SELECT kv.editorial_status, kv.withdrawn_at AS "withdrawnAt", kv.item_id AS "itemId", ki.kind, d.code AS "domainCode",
@@ -970,13 +1004,23 @@ export class WorkflowService {
         FROM ${d.tbl('knowledge_version')} WHERE id=@id;
       `);
       savedSha256 = shaRes.recordset[0]?.contentSha256 ? String(shaRes.recordset[0].contentSha256) : null;
-    });
+      });
+    };
+    try {
+      await runSaveTx();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       if (isWithdrawnDirectEdit && /immutable|53005|53100|56102/i.test(msg)) {
-        throw new ConflictException('CSDL chưa cập nhật migration 21_chinh_sua_tai_lieu_da_cong_bo.sql nên chưa cho phép sửa trực tiếp bản đã gỡ công bố.');
+        // Thử tự động cập nhật trigger 21 & 22 rồi lưu lại một lần.
+        const applied = await this.ensureWithdrawnEditMigration(true);
+        if (applied) {
+          await runSaveTx();
+        } else {
+          throw new ConflictException('CSDL chưa cập nhật migration 21_chinh_sua_tai_lieu_da_cong_bo.sql nên chưa cho phép sửa trực tiếp bản đã gỡ công bố.');
+        }
+      } else {
+        throw err;
       }
-      throw err;
     }
     if (isWithdrawnDirectEdit) {
       for (const entry of this.undoWithdrawTokens.values()) {
