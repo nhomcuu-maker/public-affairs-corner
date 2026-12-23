@@ -1276,17 +1276,27 @@
       form.onsubmit = async (e) => {
         e.preventDefault();
         try {
+          const payload = collectPayload();
           const res = await api(`/api/admin/content/${d.versionId}/save-draft`, {
             method: 'POST',
-            body: JSON.stringify(collectPayload()),
+            body: JSON.stringify(payload),
           });
           setDetailDirty(false);
-          showAlert(
-            res.createdNewDraft
-              ? `Đã tự động mở bản nháp cập nhật #${res.versionId} và lưu thay đổi. Bản mới đã xuất hiện trong Kho tri thức / Bản nháp.`
-              : `Đã lưu thay đổi vào bản nháp #${res.versionId}.`,
-            'ok',
-          );
+          const chk = await api(`/api/admin/content/${res.versionId}/auto-check`, {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, domainCode: d.domainCode }),
+          }).catch(() => null);
+          if (chk?.report && !chk.report.passed) {
+            const reasons = (chk.report.reasons || []).join('; ') || 'Còn thiếu trường bắt buộc';
+            showAlert(`Đã lưu bản nháp #${res.versionId}. Chưa thể gửi duyệt vì: ${reasons}`, 'warn');
+          } else {
+            showAlert(
+              res.createdNewDraft
+                ? `Đã tạo bản nháp #${res.versionId}, lưu thay đổi và kiểm tra đạt — bạn có thể bấm Gửi duyệt ngay.`
+                : `Đã lưu thay đổi vào bản nháp #${res.versionId} và kiểm tra đạt — có thể bấm Gửi duyệt ngay.`,
+              'ok',
+            );
+          }
           if (state.section === 'knowledge') void loadKnowledge();
           else if (state.section === 'workflow') void loadWorkflowQueue();
           await openDetail(res.versionId, 'content');
