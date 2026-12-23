@@ -81,24 +81,141 @@
       const url = '/api/procedures/' + encodeURIComponent(code) + (q.toString() ? '?' + q : '');
       const item = await api(url);
       if (current !== requestId) return;
+      const meta = (item.structuredMeta && typeof item.structuredMeta === 'object') ? item.structuredMeta : {};
+      const chName = { truc_tiep: 'Trực tiếp', truc_tuyen: 'Trực tuyến', buu_chinh: 'Dịch vụ bưu chính' };
+      const feeText = (st, amt) => {
+        if (st === 'free') return 'Miễn phí / Miễn lệ phí';
+        if (amt && st !== 'unknown') return amt;
+        return 'Chưa có thông tin';
+      };
+
+      // 1. Tên thủ tục hành chính
       text(heading, item.title || 'Chi tiết thủ tục');
       const create = (tag, value) => { const node = document.createElement(tag); text(node, value); results.appendChild(node); return node; };
-      create('p', item.summary || '');
-      create('p', 'Mã thủ tục: ' + (item.procedureCode || 'Đang cập nhật'));
-      create('p', 'Thời hạn: ' + (item.processingTime || 'Chưa có nội dung đã kiểm chứng'));
-      create('p', 'Kết quả: ' + (item.resultDescription || 'Chưa có nội dung đã kiểm chứng'));
-      if (Array.isArray(item.steps) && item.steps.length) {
-        create('h4','Trình tự thực hiện');
-        for (const step of item.steps) create('p', String(step.stepNo) + '. ' + step.title + ': ' + step.instruction);
+
+      // 2. Mã thủ tục, lĩnh vực và số quyết định công bố
+      const line2 = ['Mã thủ tục: ' + (item.procedureCode || 'Chưa có thông tin'), 'Lĩnh vực: Thủ tục hành chính'];
+      if (meta.decisionNumber) line2.push('Số quyết định: ' + meta.decisionNumber);
+      create('p', line2.join(' · '));
+
+      // 3. Tóm tắt thủ tục
+      if (item.summary) create('p', item.summary);
+
+      // 4. Thông tin tổng quan
+      create('h4', 'Thông tin tổng quan');
+      const auds = Array.isArray(meta.targetAudiences) && meta.targetAudiences.length ? meta.targetAudiences.join(', ') : 'Chưa có thông tin';
+      create('p', 'Đối tượng thực hiện: ' + auds);
+      create('p', 'Thời hạn giải quyết: ' + (item.processingTime || 'Chưa có thông tin'));
+      if (meta.executingOrgName) create('p', 'Cơ quan thực hiện: ' + meta.executingOrgName);
+      if (meta.competentOrgName) create('p', 'Cơ quan có thẩm quyền: ' + meta.competentOrgName);
+      const firstMethod = Array.isArray(meta.submissionMethods) && meta.submissionMethods[0] ? meta.submissionMethods[0] : null;
+      if (firstMethod) {
+        create('p', 'Phí: ' + feeText(firstMethod.feeStatus, firstMethod.feeAmount) + ' · Lệ phí: ' + feeText(firstMethod.levyStatus, firstMethod.levyAmount));
+      } else {
+        create('p', 'Phí, lệ phí: Chưa có thông tin');
       }
-      if (Array.isArray(item.requirements) && item.requirements.length) {
-        create('h4','Hồ sơ cần chuẩn bị');
+
+      // 5. Yêu cầu, điều kiện thực hiện
+      if (meta.eligibilityStatus === 'none') {
+        create('h4', 'Yêu cầu, điều kiện thực hiện');
+        create('p', 'Không có yêu cầu, điều kiện');
+      } else if (item.eligibilityNote || meta.eligibilityStatus === 'has_requirements') {
+        create('h4', 'Yêu cầu, điều kiện thực hiện');
+        create('p', item.eligibilityNote || 'Chưa có thông tin');
+      }
+
+      // 6. Thành phần hồ sơ và mẫu đơn tải xuống
+      create('h4', 'Thành phần hồ sơ');
+      const docList = Array.isArray(meta.documentsMeta) && meta.documentsMeta.length ? meta.documentsMeta : null;
+      if (meta.noDocumentsRequired) {
+        create('p', 'Không có yêu cầu thành phần hồ sơ');
+      } else if (docList) {
+        for (const doc of docList) {
+          const p = create('p', '• ' + doc.name + ' (Bản chính: ' + (doc.originals ?? 0) + ', bản sao: ' + (doc.copies ?? 0) + ')' + (doc.conditionNote ? ' — ' + doc.conditionNote : ''));
+          if (doc.templateUrl && /^https?:\/\//i.test(doc.templateUrl)) {
+            const a = document.createElement('a');
+            a.href = doc.templateUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            text(a, ' [Tải mẫu đơn]');
+            p.appendChild(a);
+          }
+        }
+      } else if (Array.isArray(item.requirements) && item.requirements.length) {
         for (const req of item.requirements) create('p', '• ' + req.documentName + (req.conditionNote ? ': ' + req.conditionNote : ''));
+      } else {
+        create('p', 'Chưa có thông tin');
       }
-      create('p', 'Nơi tiếp nhận địa phương: Chưa có thông tin đã xác minh để hiển thị. Vui lòng tra cứu tại cơ quan chức năng.');
+
+      // 7. Trình tự thực hiện theo từng bước
+      create('h4', 'Trình tự thực hiện');
+      if (Array.isArray(item.steps) && item.steps.length) {
+        for (const step of item.steps) create('p', String(step.stepNo) + '. ' + step.title + (step.instruction && step.instruction !== step.title ? ': ' + step.instruction : ''));
+      } else {
+        create('p', 'Chưa có thông tin');
+      }
+
+      // 8. Hình thức và địa điểm nộp hồ sơ
+      create('h4', 'Hình thức và địa điểm nộp hồ sơ');
+      if (Array.isArray(meta.submissionMethods) && meta.submissionMethods.length) {
+        for (const m of meta.submissionMethods) {
+          const p = create('p', '• ' + (chName[m.channel] || m.channel) + (m.processingTime ? ' — ' + m.processingTime : '') + (m.instructions ? ': ' + m.instructions : ''));
+          if (m.channel === 'truc_tuyen' && m.onlineUrl && /^https?:\/\//i.test(m.onlineUrl)) {
+            const a = document.createElement('a');
+            a.href = m.onlineUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            text(a, ' [Mở Cổng dịch vụ công]');
+            p.appendChild(a);
+          }
+        }
+      } else {
+        create('p', 'Chưa có thông tin');
+      }
+      if (meta.receivingAddress) create('p', 'Địa chỉ tiếp nhận: ' + meta.receivingAddress);
+
+      // 9. Kết quả giải quyết
+      create('h4', 'Kết quả giải quyết');
+      if (Array.isArray(meta.results) && meta.results.length) {
+        for (const r of meta.results) create('p', '• ' + r.name + (r.code ? ' (Mã: ' + r.code + ')' : ''));
+      } else {
+        create('p', item.resultDescription || 'Chưa có thông tin');
+      }
+
+      // 10. Căn cứ pháp lý
+      if (Array.isArray(item.legalBases) && item.legalBases.length) {
+        create('h4', 'Căn cứ pháp lý');
+        for (const b of item.legalBases) create('p', '• ' + (b.documentNumber ? b.documentNumber + ' — ' : '') + (b.title || ''));
+      }
+
+      // 11. Thủ tục hành chính liên quan
+      if (Array.isArray(meta.relatedProcedures) && meta.relatedProcedures.length) {
+        create('h4', 'Thủ tục hành chính liên quan');
+        for (const rp of meta.relatedProcedures) {
+          const p = create('p', '• ');
+          const btn = document.createElement('a');
+          btn.href = '#';
+          text(btn, (rp.businessCode ? rp.businessCode + ' — ' : '') + (rp.title || ''));
+          btn.addEventListener('click', (e) => { e.preventDefault(); showDetail(rp.businessCode); });
+          p.appendChild(btn);
+        }
+      }
+
+      // 12. Nội dung bổ sung (nếu có)
+      if (item.bodyMarkdown && item.bodyMarkdown.trim()) {
+        create('h4', 'Nội dung bổ sung');
+        create('p', item.bodyMarkdown);
+      }
+
+      // 13. Nguồn thông tin chính thức
+      if (meta.sourceUrl && /^https?:\/\//i.test(meta.sourceUrl)) {
+        create('h4', 'Nguồn thông tin chính thức');
+        const p = create('p', '');
+        const a = document.createElement('a');
+        a.href = meta.sourceUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        text(a, meta.sourceTitle || meta.sourceUrl);
+        p.appendChild(a);
+      }
+
       const back = document.createElement('button');
-      back.type = 'button'; text(back,'Quay lại danh sách');
-      back.addEventListener('click',()=>search());
+      back.type = 'button'; text(back, 'Quay lại danh sách');
+      back.addEventListener('click', () => search());
       results.appendChild(back);
     } catch (err) {
       text(heading, 'Không thể mở thủ tục (' + err.message + '). Vui lòng tra cứu lại.');

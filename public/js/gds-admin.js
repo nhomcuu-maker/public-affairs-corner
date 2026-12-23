@@ -1892,6 +1892,208 @@
       const split = el('div', undefined, 'editor-split');
       const form = el('form', undefined, 'editor-pane panel');
       form.noValidate = true;
+
+      // Đối với Thủ tục hành chính (ADMIN): dùng trình biên tập 6 nhóm chuyên biệt.
+      if (d.domainCode === 'ADMIN' && window.GdsProcedureEditor) {
+        const procEd = window.GdsProcedureEditor.build({
+          d,
+          opts: state.intakeOptions || {},
+          el,
+          fmtVnDateTime,
+          docStatusLabel,
+          onDirty: () => {
+            setDetailDirty(true);
+            syncProcSubmitState();
+          },
+        });
+        form.append(procEd.root);
+
+        let procToastTimer = null;
+        const pToastAnchor = el('div', undefined, 'editor-action-anchor');
+        const pLocalToast = el('div', undefined, 'editor-local-toast');
+        pLocalToast.hidden = true;
+        pLocalToast.setAttribute('aria-live', 'polite');
+        pLocalToast.setAttribute('role', 'status');
+        pToastAnchor.append(pLocalToast);
+
+        const hideProcToast = () => {
+          if (procToastTimer) {
+            clearInterval(procToastTimer);
+            clearTimeout(procToastTimer);
+            procToastTimer = null;
+          }
+          pLocalToast.hidden = true;
+          pLocalToast.classList.remove('warn', 'err');
+          pLocalToast.replaceChildren();
+        };
+        const showProcToast = (titleText, subText = '', kind = 'ok', autoHideMs = 4500) => {
+          hideProcToast();
+          if (kind === 'warn') pLocalToast.classList.add('warn');
+          else if (kind === 'err') pLocalToast.classList.add('err');
+          const copy = el('div', undefined, 'toast-copy');
+          copy.append(el('strong', titleText));
+          if (subText) copy.append(el('span', subText));
+          const acts = el('div', undefined, 'toast-actions');
+          const bX = el('button', '✕', 'btn-compact');
+          bX.type = 'button'; bX.onclick = hideProcToast;
+          acts.append(bX);
+          pLocalToast.replaceChildren(copy, acts);
+          pLocalToast.hidden = false;
+          if (autoHideMs > 0) procToastTimer = setTimeout(hideProcToast, autoHideMs);
+        };
+        const startProcSubmitUndo = (versionId, submitRes) => {
+          hideProcToast();
+          const expiresMs = new Date(submitRes.undoExpiresAt).getTime();
+          const copy = el('div', undefined, 'toast-copy');
+          copy.append(
+            el('strong', 'Đã gửi kiểm duyệt thành công.'),
+            el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+          );
+          const countBadge = el('span', '30s', 'undo-countdown');
+          const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+          btnUndo.type = 'button';
+          btnUndo.onclick = async () => {
+            btnUndo.disabled = true;
+            try {
+              const undoRes = await api(`/api/admin/content/${versionId}/undo-submit`, {
+                method: 'POST',
+                body: JSON.stringify({ undoToken: submitRes.undoToken }),
+              });
+              hideProcToast();
+              const restored = undoRes?.status || submitRes.previousStatus || 'draft';
+              d.editorialStatus = restored;
+              if (state.detailData) state.detailData.editorialStatus = restored;
+              const mb = byId('detailMetaBadges');
+              if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+              renderWorkflow(d);
+              syncProcSubmitState();
+              if (state.section === 'knowledge') void loadKnowledge();
+              else if (state.section === 'workflow') void loadWorkflowQueue();
+              showProcToast('Đã hoàn tác gửi kiểm duyệt.', 'Nội dung đã lưu được giữ nguyên.', 'ok', 5000);
+            } catch (err) {
+              showProcToast('Không thể hoàn tác gửi kiểm duyệt.', err.message, 'err', 7000);
+            }
+          };
+          const bX = el('button', '✕', 'btn-compact'); bX.type = 'button'; bX.onclick = hideProcToast;
+          const acts = el('div', undefined, 'toast-actions'); acts.append(countBadge, btnUndo, bX);
+          pLocalToast.replaceChildren(copy, acts);
+          pLocalToast.hidden = false;
+          const tick = () => {
+            const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+            countBadge.textContent = `${rem}s`;
+            if (rem <= 0) hideProcToast();
+          };
+          tick();
+          procToastTimer = setInterval(tick, 500);
+        };
+
+        const pBar = el('div', undefined, 'sticky-action-bar');
+        const pBtnSave = el('button', 'Lưu thay đổi', 'primary');
+        pBtnSave.type = 'submit';
+        const pCanSubmit = () => d.editorialStatus === 'draft' || (d.editorialStatus === 'published' && Boolean(d.withdrawnAt));
+        const pBtnSubmit = el('button', 'Gửi kiểm duyệt', 'btn-submit-review');
+        pBtnSubmit.type = 'button';
+        const pHint = el('span', 'Lưu thay đổi mới trước khi gửi kiểm duyệt.', 'save-dirty-hint');
+        const syncProcSubmitState = () => {
+          const ok = pCanSubmit();
+          pBtnSubmit.hidden = !ok;
+          pBtnSubmit.disabled = !ok || state.detailDirty;
+          pHint.hidden = !ok || !state.detailDirty;
+        };
+        syncProcSubmitState();
+
+        const pCanDel = (d.editorialStatus === 'draft' || d.editorialStatus === 'rejected') && !d.publishedAt;
+        const pBtnDel = el('button', '🗑 Xóa bản nháp', 'btn-delete-draft');
+        pBtnDel.type = 'button'; pBtnDel.hidden = !pCanDel;
+        pBtnDel.onclick = async () => { await handleDeleteDraft(d.versionId, d.businessCode, d.supersedesVersionId || null); };
+        const pBtnCancel = el('button', 'Hủy thay đổi');
+        pBtnCancel.type = 'button';
+        pBtnCancel.onclick = () => { setDetailDirty(false); renderDetailTab('content'); };
+
+        const doProcSave = async () => {
+          const payload = procEd.collect();
+          payload.autoCreateDraft = !(d.editorialStatus === 'published' && d.withdrawnAt);
+          if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
+          const tVal = String(payload.title || '').trim();
+          const sVal = String(payload.summary || '').trim();
+          if (tVal.length < 3 || tVal.length > 2000 || sVal.length < 10) {
+            showProcToast('Không thể lưu thay đổi.', 'Tên thủ tục hành chính phải từ 3–2.000 ký tự và Tóm tắt tối thiểu 10 ký tự.', 'err', 6000);
+            return false;
+          }
+          pBtnSave.disabled = true;
+          try {
+            const res = await api(`/api/admin/content/${d.versionId}/save-draft`, {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            setDetailDirty(false);
+            if (res.contentSha256) { d.contentSha256 = res.contentSha256; if (state.detailData) state.detailData.contentSha256 = res.contentSha256; }
+            if (res.lastEditedAt) {
+              d.lastEditedAt = res.lastEditedAt;
+              if (state.detailData) state.detailData.lastEditedAt = res.lastEditedAt;
+              if (d.itemId) {
+                const cell = document.querySelector(`td[data-edited-item="${d.itemId}"]`);
+                if (cell) cell.textContent = fmtVnDateTime(res.lastEditedAt);
+              }
+            }
+            if (!res.editedWhileWithdrawn) {
+              d.editorialStatus = 'draft';
+              if (state.detailData) state.detailData.editorialStatus = 'draft';
+            }
+            const mb = byId('detailMetaBadges');
+            if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+            renderWorkflow(d);
+            syncProcSubmitState();
+            if (state.section === 'knowledge') void loadKnowledge();
+            else if (state.section === 'workflow') void loadWorkflowQueue();
+            showProcToast('Đã lưu thay đổi thành công', '', 'ok', 4500);
+            return true;
+          } catch (err) {
+            setDetailDirty(true);
+            syncProcSubmitState();
+            showProcToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
+            return false;
+          } finally {
+            pBtnSave.disabled = false;
+          }
+        };
+        state.activeSaveFn = doProcSave;
+
+        pBtnSubmit.onclick = async () => {
+          if (state.detailDirty || !pCanSubmit()) return;
+          const ok = await askConfirm({
+            title: 'Xác nhận gửi kiểm duyệt',
+            message: 'Bạn có chắc chắn muốn gửi tài liệu này để kiểm duyệt không?',
+          });
+          if (!ok) return;
+          pBtnSubmit.disabled = true;
+          try {
+            const res = await api(`/api/admin/content/${d.versionId}/submit`, {
+              method: 'POST',
+              body: JSON.stringify({ reason: 'Gửi kiểm duyệt từ biểu mẫu 6 nhóm Thủ tục hành chính', skipAutoCheck: true }),
+            });
+            d.editorialStatus = 'review';
+            if (state.detailData) state.detailData.editorialStatus = 'review';
+            const mb = byId('detailMetaBadges');
+            if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+            renderWorkflow(d);
+            syncProcSubmitState();
+            if (state.section === 'knowledge') void loadKnowledge();
+            else if (state.section === 'workflow') void loadWorkflowQueue();
+            if (res?.undoToken) startProcSubmitUndo(d.versionId, res);
+            else showProcToast('Đã gửi kiểm duyệt thành công.', '', 'ok', 4500);
+          } catch (err) {
+            pBtnSubmit.disabled = state.detailDirty;
+            showProcToast('Không thể gửi kiểm duyệt.', err.message, 'err', 6000);
+          }
+        };
+        form.onsubmit = async (e) => { e.preventDefault(); await doProcSave(); };
+        pBar.append(pToastAnchor, pBtnSave, pBtnSubmit, pBtnDel, pBtnCancel, pHint);
+        form.append(pBar);
+        body.append(form);
+        return;
+      }
+
       const preview = el('div', undefined, 'preview-pane');
       preview.append(el('h3', 'Đối chiếu & Xem trước công khai'));
       const prevTitle = el('h4', d.title || '');

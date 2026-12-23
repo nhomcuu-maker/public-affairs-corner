@@ -1,0 +1,228 @@
+/* ============================================================================
+   Góc Dân Sinh - Giao diện 6 nhóm chỉnh sửa Thủ tục hành chính (ADMIN)
+   Giữ nguyên bảng màu và phong cách hiện tại của trang quản trị.
+   ============================================================================ */
+
+.proc-quick-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.proc-quick-nav button {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  cursor: pointer;
+}
+.proc-quick-nav button:hover,
+.proc-quick-nav button.active {
+  background: var(--navy, #1e3a8a);
+  color: #ffffff;
+  border-color: var(--navy, #1e3a8a);
+}
+
+.proc-group {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.proc-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  background: #f8fafc;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+}
+.proc-group-head:hover { background: #eff6ff; }
+.proc-group.collapsed .proc-group-head { border-bottom: none; }
+.proc-group.collapsed .proc-group-body { display: none; }
+
+.proc-group-body {
+  padding: 14px;
+}
+
+.proc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.proc-grid-2 .full { grid-column: 1 / -1; }
+@media (max-width: 780px) {
+  .proc-grid-2 { grid-template-columns: 1fr; }
+}
+
+.proc-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+.proc-field .req-star { color: #dc2626; margin-left: 2px; }
+.proc-field input[type="text"],
+.proc-field input[type="url"],
+.proc-field input[type="date"],
+.proc-field input[type="number"],
+.proc-field select,
+.proc-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 13.5px;
+  background: #ffffff;
+  color: #0f172a;
+}
+.proc-field textarea { resize: vertical; }
+.proc-field .field-err {
+  color: #dc2626;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.proc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.proc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f8fafc;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.proc-chip input { margin: 0; }
+
+.proc-dyn-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.proc-dyn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.8px;
+}
+.proc-dyn-table th,
+.proc-dyn-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+  text-align: left;
+}
+.proc-dyn-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+.proc-dyn-table tr:last-child td { border-bottom: none; }
+.proc-dyn-table input,
+.proc-dyn-table select,
+.proc-dyn-table textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+
+.proc-step-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: #f8fafc;
+}
+.proc-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.proc-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--navy, #1e3a8a);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.proc-readonly-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+@media (max-width: 780px) {
+  .proc-readonly-grid { grid-template-columns: 1fr; }
+}
+.proc-readonly-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+}
+.proc-readonly-box .k { color: #64748b; font-size: 11.5px; }
+.proc-readonly-box .v { color: #0f172a; font-weight: 600; margin-top: 2px; }
+.proc-clamp-cell {
+  max-width: 260px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proc-section-subtitle {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 12px 0 6px;
+}
+.proc-section-subtitle:first-child { margin-top: 0; }
+.proc-inline-note {
+  font-size: 12px;
+  color: #475569;
+  margin: 4px 0 8px;
+}

@@ -143,7 +143,7 @@ export class AdminService {
 
   async intakeOptions() {
     const d = this.db.dialect;
-    const [orgs, cats, docs, units] = await Promise.all([
+    const [orgs, cats, docs, units, procs] = await Promise.all([
       this.db.request().query(`SELECT id, name FROM ${d.tbl('organization')} ORDER BY id;`),
       this.db.request().query(`
         SELECT c.id, d.code AS "domainCode", c.code, c.name
@@ -162,6 +162,13 @@ export class AdminService {
         FROM ${d.tbl('admin_unit')}
         WHERE parent_id IS NULL
         ORDER BY name;
+      `).catch(() => ({ recordset: [] })),
+      this.db.request().query(`
+        SELECT ki.id AS "itemId", ki.business_code AS "businessCode", ki.canonical_title AS title
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+        WHERE d.code='ADMIN' AND ki.deleted_at IS NULL
+        ORDER BY ki.business_code;
       `).catch(() => ({ recordset: [] })),
     ]);
     if (units.recordset.length === 0) {
@@ -198,6 +205,7 @@ export class AdminService {
       categories: cats.recordset,
       documents: docs.recordset,
       adminUnits: units.recordset,
+      procedures: procs.recordset,
     };
   }
 
@@ -426,6 +434,10 @@ export class AdminService {
           kv.effective_to AS "effectiveTo", kv.created_at AS "createdAt",
           kv.published_at AS "publishedAt", kv.withdrawn_at AS "withdrawnAt",
           kv.last_edited_at AS "lastEditedAt",
+          (SELECT ${d.top1Head} e_au.display_name FROM ${d.tbl('moderation_event')} e_me
+            JOIN ${d.tbl('app_user')} e_au ON e_au.id=e_me.actor_id
+            WHERE e_me.version_id=kv.id AND e_me.action IN ('edit','revise')
+            ORDER BY e_me.occurred_at DESC, e_me.id DESC ${d.limit1Tail}) AS "lastEditedByName",
           kv.supersedes_version_id AS "supersedesVersionId",
           kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
           kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote",
@@ -514,7 +526,8 @@ export class AdminService {
       const [procedure, steps, requirements, fees, offices] = await Promise.all([
         this.db.request().input('id', sql.BigInt, versionId).query(`
           SELECT procedure_code AS "procedureCode", eligibility_note AS "eligibilityNote",
-                 processing_time_text AS "processingTime", result_description AS "resultDescription"
+                 processing_time_text AS "processingTime", result_description AS "resultDescription",
+                 structured_meta AS "structuredMeta"
           FROM procedure_detail WHERE version_id=@id;
         `),
         this.db.request().input('id', sql.BigInt, versionId).query(`

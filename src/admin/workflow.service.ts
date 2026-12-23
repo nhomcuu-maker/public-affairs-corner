@@ -163,6 +163,7 @@ export class WorkflowService implements OnModuleInit {
         '21_chinh_sua_tai_lieu_da_cong_bo.sql',
         '22_quan_ly_phien_ban_duy_nhat.sql',
         '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
+        '24_tai_cau_truc_thu_tuc_hanh_chinh.sql',
       ];
       for (const fname of files) {
         const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
@@ -746,7 +747,12 @@ export class WorkflowService implements OnModuleInit {
     let createdNewDraft = false;
     const title = text(body.title, 2000, 'Tiêu đề', 3);
     const summary = text(body.summary, 1600, 'Tóm tắt', 10);
-    const markdown = text(body.bodyMarkdown, 50000, 'Nội dung', 10);
+    // Đối với thủ tục hành chính (ADMIN), trường "Nội dung bổ sung (Markdown)" không bắt buộc nhập.
+    const rawBody = typeof body.bodyMarkdown === 'string' ? body.bodyMarkdown.trim() : '';
+    const isAdminPayload = body.domainCode === 'ADMIN' || body.structuredMeta !== undefined;
+    const markdown = isAdminPayload
+      ? rawBody.slice(0, 50000)
+      : text(body.bodyMarkdown, 50000, 'Nội dung', 10);
     const effectiveFrom = date(body.effectiveFrom);
     const effectiveTo = body.effectiveTo ? date(body.effectiveTo) : null;
     const original = await this.meta(id);
@@ -866,18 +872,29 @@ export class WorkflowService implements OnModuleInit {
           await req().input('ver', sql.BigInt, id).input('bg', sql.NVarChar(500), benGroup || 'Công dân đủ điều kiện theo quy định').input('et', sql.NVarChar(2000), entText || summary).input('cg', sql.NVarChar(2000), claimG || 'Nộp hồ sơ tại cơ quan có thẩm quyền')
             .query(`INSERT INTO ${d.tbl('benefit_detail')}(version_id,beneficiary_group,entitlement_text,claim_guidance) VALUES (@ver,@bg,@et,@cg);`);
         }
-      } else if (domainCode === 'ADMIN' && (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined)) {
+      } else if (domainCode === 'ADMIN' && (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined || body.structuredMeta !== undefined)) {
         const pcode = typeof body.procedureCode === 'string' ? body.procedureCode.trim().slice(0, 80) : '';
         const elig = typeof body.eligibilityNote === 'string' ? body.eligibilityNote.trim().slice(0, 2000) : '';
         const ptime = typeof body.processingTime === 'string' ? body.processingTime.trim().slice(0, 300) : '';
         const res = typeof body.resultDescription === 'string' ? body.resultDescription.trim().slice(0, 1000) : '';
+        const metaJson = body.structuredMeta && typeof body.structuredMeta === 'object'
+          ? JSON.stringify(body.structuredMeta)
+          : (typeof body.structuredMeta === 'string' && body.structuredMeta.trim() ? body.structuredMeta.trim() : null);
         const existingProc = await req().input('ver', sql.BigInt, id).query(`SELECT version_id FROM ${d.tbl('procedure_detail')} WHERE version_id=@ver;`);
         if (existingProc.recordset.length) {
-          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode).input('elig', sql.NVarChar(2000), elig).input('ptime', sql.NVarChar(300), ptime).input('res', sql.NVarChar(1000), res)
-            .query(`UPDATE ${d.tbl('procedure_detail')} SET procedure_code=COALESCE(NULLIF(@pcode,''), procedure_code), eligibility_note=COALESCE(NULLIF(@elig,''), eligibility_note), processing_time_text=COALESCE(NULLIF(@ptime,''), processing_time_text), result_description=COALESCE(NULLIF(@res,''), result_description) WHERE version_id=@ver;`);
+          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode).input('elig', sql.NVarChar(2000), elig).input('ptime', sql.NVarChar(300), ptime).input('res', sql.NVarChar(1000), res).input('meta', sql.NVarChar(sql.MAX), metaJson)
+            .query(
+              d.isPg
+                ? `UPDATE procedure_detail SET procedure_code=COALESCE(NULLIF(@pcode,''), procedure_code), eligibility_note=COALESCE(NULLIF(@elig,''), eligibility_note), processing_time_text=COALESCE(NULLIF(@ptime,''), processing_time_text), result_description=COALESCE(NULLIF(@res,''), result_description), structured_meta=COALESCE(@meta::jsonb, structured_meta) WHERE version_id=@ver;`
+                : `UPDATE dbo.procedure_detail SET procedure_code=COALESCE(NULLIF(@pcode,''), procedure_code), eligibility_note=COALESCE(NULLIF(@elig,''), eligibility_note), processing_time_text=COALESCE(NULLIF(@ptime,''), processing_time_text), result_description=COALESCE(NULLIF(@res,''), result_description), structured_meta=COALESCE(@meta, structured_meta) WHERE version_id=@ver;`,
+            );
         } else {
-          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode || `PROC-${id}`).input('elig', sql.NVarChar(2000), elig || 'Theo quy định hiện hành').input('ptime', sql.NVarChar(300), ptime || 'Theo công bố của cơ quan tiếp nhận').input('res', sql.NVarChar(1000), res || 'Kết quả giải quyết thủ tục hành chính')
-            .query(`INSERT INTO ${d.tbl('procedure_detail')}(version_id,procedure_code,eligibility_note,processing_time_text,result_description) VALUES (@ver,@pcode,@elig,@ptime,@res);`);
+          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode || `PROC-${id}`).input('elig', sql.NVarChar(2000), elig || 'Chưa có thông tin').input('ptime', sql.NVarChar(300), ptime || 'Chưa có thông tin').input('res', sql.NVarChar(1000), res || 'Chưa có thông tin').input('meta', sql.NVarChar(sql.MAX), metaJson)
+            .query(
+              d.isPg
+                ? `INSERT INTO procedure_detail(version_id,procedure_code,eligibility_note,processing_time_text,result_description,structured_meta) VALUES (@ver,@pcode,@elig,@ptime,@res,@meta::jsonb);`
+                : `INSERT INTO dbo.procedure_detail(version_id,procedure_code,eligibility_note,processing_time_text,result_description,structured_meta) VALUES (@ver,@pcode,@elig,@ptime,@res,@meta);`,
+            );
         }
       } else if (domainCode === 'SCAM' && (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined)) {
         const sev = typeof body.severity === 'string' && ['low', 'medium', 'high', 'critical'].includes(body.severity) ? body.severity : '';
@@ -2361,8 +2378,8 @@ export class WorkflowService implements OnModuleInit {
       `);
       // Copy domain-specific detail tables so updating a version preserves full structured metadata.
       await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
-        INSERT INTO ${d.tbl('procedure_detail')}(version_id, procedure_code, eligibility_note, processing_time_text, result_description)
-        SELECT @newId, procedure_code, eligibility_note, processing_time_text, result_description FROM ${d.tbl('procedure_detail')} WHERE version_id=@oldId;
+        INSERT INTO ${d.tbl('procedure_detail')}(version_id, procedure_code, eligibility_note, processing_time_text, result_description, structured_meta)
+        SELECT @newId, procedure_code, eligibility_note, processing_time_text, result_description, structured_meta FROM ${d.tbl('procedure_detail')} WHERE version_id=@oldId;
       `);
       await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
         INSERT INTO ${d.tbl('procedure_step')}(version_id, step_no, step_title, instruction)
