@@ -800,7 +800,7 @@ export class WorkflowService implements OnModuleInit {
         throw new ConflictException('Nội dung bản nháp đã được người khác cập nhật; vui lòng tải lại trước khi lưu');
       }
       const nextStatusSql = rowIsWithdrawn ? `'published'` : `'draft'`;
-      await req()
+      const updSave = await req()
         .input('id', sql.BigInt, id)
         .input('title', sql.NVarChar(2000), title)
         .input('summary', sql.NVarChar(1600), summary)
@@ -815,8 +815,11 @@ export class WorkflowService implements OnModuleInit {
               content_sha256=${d.sha256Utf8('@body')},
               editorial_status=${nextStatusSql},
               last_edited_at=${d.now}
-          WHERE id=@id;
+          WHERE id=@id AND ${rowIsWithdrawn ? `(editorial_status='published' AND withdrawn_at IS NOT NULL)` : `editorial_status IN ('draft','rejected')`};
         `);
+      if (updSave.rowsAffected[0] !== 1) {
+        throw new ConflictException('Trạng thái tài liệu đã thay đổi; vui lòng tải lại trước khi lưu.');
+      }
 
       if (body.categoryId !== undefined && body.categoryId !== null && String(body.categoryId).trim() !== '') {
         const catId = Number(body.categoryId);
