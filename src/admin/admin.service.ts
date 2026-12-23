@@ -307,10 +307,18 @@ export class AdminService {
           (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
             ORDER BY me.occurred_at DESC, me.id DESC ${d.limit1Tail}) AS "submittedBy",
-          au.display_name AS "createdByName"
+          au.display_name AS "createdByName",
+          od."openDraftVersionId", od."openDraftVersionNo", od."openDraftStatus"
       FROM ${d.tbl('knowledge_version')} kv
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+      ${d.lateralOne(
+        'od',
+        `SELECT od_kv.id AS "openDraftVersionId", od_kv.version_no AS "openDraftVersionNo", od_kv.editorial_status AS "openDraftStatus"
+         FROM ${d.tbl('knowledge_version')} od_kv
+         WHERE od_kv.item_id=ki.id AND od_kv.id<>kv.id AND od_kv.editorial_status IN ('draft','rejected','review','approved')
+         ORDER BY od_kv.version_no DESC, od_kv.id DESC`
+      )}
       ${d.lateralOne(
         'cat',
         `SELECT ic.category_id, c.code AS category_code, c.name AS category_name

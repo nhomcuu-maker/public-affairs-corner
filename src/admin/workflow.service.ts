@@ -675,6 +675,8 @@ export class WorkflowService {
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
         SELECT kv.editorial_status, kv.item_id AS "itemId", ki.kind, d.code AS "domainCode",
+               kv.title AS "oldTitle", kv.summary AS "oldSummary", kv.body_markdown AS "oldBody",
+               kv.effective_from AS "oldEffectiveFrom", kv.effective_to AS "oldEffectiveTo",
                ${d.hex64('kv.content_sha256')} AS "contentSha256"
         FROM ${d.tbl('knowledge_version')} kv
         JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
@@ -684,6 +686,7 @@ export class WorkflowService {
       `);
       const row = cur.recordset[0] as {
         editorial_status?: string; itemId?: number; kind?: string; domainCode?: string; contentSha256?: string;
+        oldTitle?: string; oldSummary?: string; oldBody?: string; oldEffectiveFrom?: unknown; oldEffectiveTo?: unknown;
       } | undefined;
       const old = row?.editorial_status;
       if (!old || !['draft', 'rejected'].includes(old)) {
@@ -783,14 +786,31 @@ export class WorkflowService {
         WHERE id=@id;
       `);
 
+      const changedFields: string[] = [];
+      if ((row?.oldTitle ?? '') !== title) changedFields.push('Tiêu đề');
+      if ((row?.oldSummary ?? '') !== summary) changedFields.push('Tóm tắt');
+      if ((row?.oldBody ?? '') !== markdown) changedFields.push('Nội dung');
+      const oldEffFrom = row?.oldEffectiveFrom ? String(row.oldEffectiveFrom).slice(0, 10) : '';
+      if (oldEffFrom !== effectiveFrom) changedFields.push('Ngày hiệu lực');
+      const oldEffTo = row?.oldEffectiveTo ? String(row.oldEffectiveTo).slice(0, 10) : '';
+      if (effectiveTo && oldEffTo !== effectiveTo) changedFields.push('Ngày hết hiệu lực');
+      if (body.categoryId) changedFields.push('Danh mục');
+      if (body.beneficiaryGroup !== undefined || body.entitlementText !== undefined || body.claimGuidance !== undefined) changedFields.push('Chi tiết quyền lợi');
+      if (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined) changedFields.push('Chi tiết thủ tục');
+      if (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined) changedFields.push('Chi tiết cảnh báo');
+      const changeSummary = changedFields.length
+        ? `${createdNewDraft ? 'Tạo bản nháp cập nhật' : 'Chỉnh sửa bản nháp'}: ${Array.from(new Set(changedFields)).join(', ')}`
+        : 'Lưu bản nháp (không thay đổi trường chính)';
+
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
         .input('action', sql.NVarChar(30), old === 'rejected' ? 'revise' : 'edit')
         .input('old', sql.NVarChar(24), old)
+        .input('note', sql.NVarChar(1000), changeSummary)
         .query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@id, @actor, @action, @old, 'draft', 'Chỉnh sửa nội dung bản nháp', ${d.now});
+          VALUES (@id, @actor, @action, @old, 'draft', @note, ${d.now});
         `);
     });
     return {

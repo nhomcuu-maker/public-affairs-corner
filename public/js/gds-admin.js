@@ -1009,6 +1009,21 @@
     }
 
     if (tabName === 'overview') {
+      if (d.openDraftVersionId) {
+        const draftNotice = el('div', undefined, 'notice warn');
+        draftNotice.style.display = 'flex';
+        draftNotice.style.justifyContent = 'space-between';
+        draftNotice.style.alignItems = 'center';
+        draftNotice.style.gap = '10px';
+        const btnOpenDraft = el('button', `Mở bản #${d.openDraftVersionId} (v${d.openDraftVersionNo}) để sửa / xử lý tiếp →`, 'primary btn-compact');
+        btnOpenDraft.type = 'button';
+        btnOpenDraft.onclick = () => void openDetail(d.openDraftVersionId, 'content');
+        draftNotice.append(
+          el('span', `Tài liệu này đang có phiên bản cập nhật #${d.openDraftVersionId} (v${d.openDraftVersionNo} · ${statusLabel(d.openDraftStatus)}). Bản #${d.versionId} đang công bố giữ nguyên cho tới khi bản mới được duyệt công bố.`),
+          btnOpenDraft,
+        );
+        body.append(draftNotice);
+      }
       const grid = el('div', undefined, 'detail-grid');
       const boxes = [
         [t('Mã nghiệp vụ', 'Business Code'), d.businessCode],
@@ -1040,8 +1055,26 @@
     if (tabName === 'content') {
       const canEdit = hasAnyRole('author', 'editor');
       if (!canEdit) {
-        body.append(el('div', 'Tài khoản hiện tại chỉ có quyền xem, không có quyền chỉnh sửa.', 'notice warn'));
+        const msg = hasAnyRole('admin')
+          ? 'Tài khoản đang chỉ có vai trò Quản trị (admin). Để sửa nội dung, hãy vào Tài khoản & phân quyền cấp thêm vai trò Tác giả (author) hoặc Biên tập viên (editor).'
+          : 'Tài khoản hiện tại chỉ có quyền xem, không có quyền chỉnh sửa.';
+        body.append(el('div', msg, 'notice warn'));
         return;
+      }
+      if (d.openDraftVersionId) {
+        const draftNotice = el('div', undefined, 'notice warn');
+        draftNotice.style.display = 'flex';
+        draftNotice.style.justifyContent = 'space-between';
+        draftNotice.style.alignItems = 'center';
+        draftNotice.style.gap = '10px';
+        const btnOpenDraft = el('button', `Chuyển sang bản nháp #${d.openDraftVersionId} (v${d.openDraftVersionNo}) →`, 'primary btn-compact');
+        btnOpenDraft.type = 'button';
+        btnOpenDraft.onclick = () => void openDetail(d.openDraftVersionId, 'content');
+        draftNotice.append(
+          el('span', `Đã có bản chỉnh sửa #${d.openDraftVersionId} (v${d.openDraftVersionNo} · ${statusLabel(d.openDraftStatus)}). Bấm mở để tiếp tục chỉnh sửa trên bản nháp đó.`),
+          btnOpenDraft,
+        );
+        body.append(draftNotice);
       }
       if (d.editorialStatus === 'published' || d.editorialStatus === 'approved') {
         body.append(
@@ -1223,10 +1256,12 @@
           setDetailDirty(false);
           showAlert(
             res.createdNewDraft
-              ? `Đã tự động mở bản nháp cập nhật #${res.versionId} và lưu thay đổi.`
-              : `Đã lưu bản nháp #${res.versionId}.`,
+              ? `Đã tự động mở bản nháp cập nhật #${res.versionId} và lưu thay đổi. Bản mới đã xuất hiện trong Kho tri thức / Bản nháp.`
+              : `Đã lưu thay đổi vào bản nháp #${res.versionId}.`,
             'ok',
           );
+          if (state.section === 'knowledge') void loadKnowledge();
+          else if (state.section === 'workflow') void loadWorkflowQueue();
           await openDetail(res.versionId, 'content');
         } catch (err) {
           showAlert(err.message, 'error');
@@ -1519,20 +1554,61 @@
     }
 
     if (tabName === 'history') {
-      const hist = d.history || [];
-      if (!hist.length) {
-        body.append(el('p', 'Chưa có lịch sử kiểm duyệt nào.', 'muted'));
-        return;
-      }
-      for (const h of hist) {
-        const box = el('div', undefined, 'detail-box');
-        box.style.marginBottom = '8px';
-        box.append(
-          el('strong', `${fmtDate(h.occurredAt)} · ${h.actorName || t('Hệ thống', 'System')} · ${actionLabel(h.action)}`),
-          el('div', `${statusLabel(h.fromStatus)} → ${statusLabel(h.toStatus)}${h.reasonNote ? ' · ' + h.reasonNote : ''}`, 'v'),
-        );
-        body.append(box);
-      }
+      body.append(el('div', 'Đang tải toàn bộ lịch sử phiên bản & thao tác...', 'notice'));
+      void (async () => {
+        try {
+          const histData = await api(`/api/admin/content/${d.versionId}/history`);
+          body.replaceChildren();
+          const versions = histData.versions || [];
+          const events = histData.events || [];
+
+          const vPanel = el('div', undefined, 'panel');
+          vPanel.append(el('h3', `Tất cả phiên bản của tài liệu (${versions.length})`));
+          for (const v of versions) {
+            const row = el('div', undefined, 'detail-box');
+            row.style.marginBottom = '8px';
+            row.style.display = 'flex';
+            row.style.justifyContent = 'space-between';
+            row.style.alignItems = 'center';
+            row.style.gap = '10px';
+            const left = el('div');
+            left.append(
+              el('strong', `#${v.versionId} (v${v.versionNo}) — ${statusLabel(v.editorialStatus)}${Number(v.versionId) === Number(d.versionId) ? ' [Đang mở]' : ''}`),
+              el('div', `${v.title || ''} · Tạo bởi: ${v.createdByName || '—'} lúc ${fmtDate(v.createdAt)}${v.approvedByName ? ' · Duyệt bởi: ' + v.approvedByName : ''}`, 'sub'),
+            );
+            row.append(left);
+            if (Number(v.versionId) !== Number(d.versionId)) {
+              const isDraftLike = v.editorialStatus === 'draft' || v.editorialStatus === 'rejected';
+              const btnOpen = el('button', isDraftLike ? 'Sửa tiếp →' : 'Mở xem →', isDraftLike ? 'primary btn-compact' : 'btn-compact');
+              btnOpen.type = 'button';
+              btnOpen.onclick = () => void openDetail(v.versionId, isDraftLike ? 'content' : 'overview');
+              row.append(btnOpen);
+            }
+            vPanel.append(row);
+          }
+          body.append(vPanel);
+
+          const ePanel = el('div', undefined, 'panel');
+          ePanel.style.marginTop = '12px';
+          ePanel.append(el('h3', `Nhật ký thao tác qua các phiên bản (${events.length})`));
+          if (!events.length) {
+            ePanel.append(el('p', 'Chưa có thao tác nào được ghi nhận.', 'muted'));
+          } else {
+            for (const h of events) {
+              const box = el('div', undefined, 'detail-box');
+              box.style.marginBottom = '8px';
+              box.append(
+                el('strong', `[v${h.versionNo || '?'}] ${fmtDate(h.occurredAt)} · ${h.actorName || t('Hệ thống', 'System')} · ${actionLabel(h.action)}`),
+                el('div', `${statusLabel(h.fromStatus)} → ${statusLabel(h.toStatus)}${h.reasonNote ? ' · ' + h.reasonNote : ''}`, 'v'),
+              );
+              ePanel.append(box);
+            }
+          }
+          body.append(ePanel);
+        } catch (err) {
+          body.replaceChildren(el('div', err.message, 'notice error'));
+        }
+      })();
     }
   }
 
