@@ -128,6 +128,24 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.undoSubmit(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/recall-to-draft')
+  async recallToDraft(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                      @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.recallToDraft(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/request-recall')
+  async requestRecall(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                      @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.requestRecall(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-recall')
+  async undoRecall(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                   @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoRecall(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/reject')
   async reject(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {

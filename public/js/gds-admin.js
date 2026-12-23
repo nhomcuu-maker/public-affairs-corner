@@ -1230,9 +1230,206 @@
     });
   }
 
+  // Hộp thoại thu hồi tài liệu khỏi quy trình kiểm duyệt / chờ phê duyệt / đã phê duyệt để chỉnh sửa.
+  function askRecallToDraft(d, mode) {
+    return new Promise((resolve) => {
+      const back = el('div', undefined, 'modal-backdrop');
+      back.setAttribute('role', 'dialog');
+      back.setAttribute('aria-modal', 'true');
+      const card = el('div', undefined, 'modal-card modal-form');
+
+      let titleText = 'Tài liệu đang chờ kiểm duyệt';
+      let msgText = 'Bạn cần thu hồi yêu cầu kiểm duyệt trước khi thực hiện chỉnh sửa tài liệu.';
+      let labelText = 'Lý do thu hồi * (ít nhất 10 ký tự)';
+      let okText = 'Thu hồi để chỉnh sửa';
+      let danger = false;
+
+      if (mode === 'waiting_approval') {
+        titleText = 'Tài liệu đang chờ phê duyệt';
+        msgText = 'Bạn cần thu hồi tài liệu khỏi quy trình phê duyệt trước khi chỉnh sửa. Kết quả kiểm duyệt trước đó không dùng để phê duyệt bản mới nhưng vẫn được lưu trong lịch sử.';
+      } else if (mode === 'approved_revoke') {
+        titleText = 'Tài liệu đã được phê duyệt';
+        msgText = 'Việc chỉnh sửa tài liệu sẽ làm mất hiệu lực phê duyệt của phiên bản hiện tại. Tài liệu cần thực hiện lại quy trình kiểm duyệt và phê duyệt trước khi công bố.';
+        labelText = 'Lý do thu hồi phê duyệt * (ít nhất 10 ký tự)';
+        okText = 'Thu hồi phê duyệt để chỉnh sửa';
+        danger = true;
+      } else if (mode === 'approved_request') {
+        titleText = 'Tài liệu đã được phê duyệt';
+        msgText = 'Bạn không có quyền thu hồi kết quả phê duyệt trực tiếp. Vui lòng gửi yêu cầu thu hồi đến người có thẩm quyền trước khi chỉnh sửa.';
+        labelText = 'Lý do yêu cầu thu hồi * (ít nhất 10 ký tự)';
+        okText = 'Gửi yêu cầu thu hồi';
+      }
+
+      card.append(el('h3', titleText));
+      const warn = el('div', msgText, mode === 'approved_revoke' ? 'modal-warning-box' : 'notice');
+      card.append(warn);
+
+      const lb = el('label', labelText);
+      const ta = document.createElement('textarea');
+      ta.rows = 3;
+      ta.maxLength = 980;
+      ta.placeholder = 'Nhập lý do thu hồi (bắt buộc)...';
+      lb.append(ta);
+      card.append(lb);
+
+      const err = el('div', '', 'notice error');
+      err.hidden = true;
+      card.append(err);
+
+      const actions = el('div', undefined, 'modal-actions');
+      const cancel = el('button', 'Hủy');
+      cancel.type = 'button';
+      const ok = el('button', okText, danger ? 'modal-btn-danger' : 'primary');
+      ok.type = 'button';
+      actions.append(cancel, ok);
+      card.append(actions);
+      back.append(card);
+      document.body.append(back);
+      ta.focus();
+
+      const close = (val) => { back.remove(); resolve(val); };
+      cancel.onclick = () => close(null);
+      ok.onclick = () => {
+        const reason = ta.value.trim();
+        if (!reason) {
+          err.textContent = 'Vui lòng nhập lý do thu hồi (trường bắt buộc).';
+          err.hidden = false;
+          ta.focus();
+          return;
+        }
+        if (reason.length < 10) {
+          err.textContent = `Lý do thu hồi cần ít nhất 10 ký tự (đang có ${reason.length}).`;
+          err.hidden = false;
+          ta.focus();
+          return;
+        }
+        close(reason);
+      };
+    });
+  }
+
+  function startRecallUndoCountdown(versionId, label, recallRes) {
+    stopUndoBanner();
+    const slot = byId('detailUndoSlot');
+    const prevLabel = recallRes.previousStatus === 'approved' ? 'Đã phê duyệt' : 'Chờ kiểm duyệt';
+    if (!slot || !recallRes?.undoToken) {
+      showContextualUndoMessage(
+        'Đã thu hồi tài liệu về Bản nháp.',
+        'Bạn có thể chỉnh sửa và gửi kiểm duyệt lại.',
+        'ok',
+      );
+      return;
+    }
+    const expiresMs = new Date(recallRes.undoExpiresAt).getTime();
+    const copy = el('div', undefined, 'undo-copy');
+    copy.append(
+      el('strong', 'Đã thu hồi tài liệu về Bản nháp.'),
+      el('span', `Bạn có thể hoàn tác về trạng thái "${prevLabel}" trong vòng 30 giây nếu chưa chỉnh sửa nội dung.`),
+    );
+    const countBadge = el('span', '30s', 'undo-countdown');
+    const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+    btnUndo.type = 'button';
+    btnUndo.onclick = async () => {
+      btnUndo.disabled = true;
+      try {
+        await api(`/api/admin/content/${versionId}/undo-recall`, {
+          method: 'POST',
+          body: JSON.stringify({ undoToken: recallRes.undoToken }),
+        });
+        stopUndoBanner();
+        await openDetail(versionId, 'overview', { preserveScroll: true });
+        void loadKnowledge();
+        void loadWorkflowQueue();
+        showContextualUndoMessage(
+          'Đã hoàn tác thu hồi thành công.',
+          `Tài liệu #${versionId} (${label || ''}) đã khôi phục về trạng thái ${prevLabel}.`,
+          'ok',
+          null,
+          6000,
+        );
+      } catch (err) {
+        stopUndoBanner();
+        showContextualUndoMessage('Không thể hoàn tác thu hồi', err.message, 'err', null, 8000);
+      }
+    };
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = () => stopUndoBanner();
+    const actions = el('div', undefined, 'undo-actions');
+    actions.append(countBadge, btnUndo, btnClose);
+    slot.replaceChildren(copy, actions);
+    slot.hidden = false;
+
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      countBadge.textContent = `${rem}s`;
+      if (rem <= 0) stopUndoBanner();
+    };
+    tick();
+    undoTimerId = setInterval(tick, 500);
+  }
+
   async function handleStartEdit(d) {
     if (!d) return;
-    // Chỉ hiển thị hộp thoại 2 phương án khi tài liệu đang ở trạng thái Đã công bố (chưa bị gỡ).
+    // 1 & 2. Tài liệu đang chờ kiểm duyệt / chờ phê duyệt (review)
+    if (d.editorialStatus === 'review') {
+      const mode = d.reviewTrack === 'nhanh' ? 'waiting_approval' : 'waiting_review';
+      const reason = await askRecallToDraft(d, mode);
+      if (!reason) return;
+      try {
+        const res = await api(`/api/admin/content/${d.versionId}/recall-to-draft`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+        await openDetail(d.versionId, 'content', { preserveScroll: true });
+        void loadKnowledge();
+        void loadWorkflowQueue();
+        startRecallUndoCountdown(d.versionId, d.businessCode, res);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+      return;
+    }
+    // 3. Tài liệu đã phê duyệt nhưng chưa công bố (approved)
+    if (d.editorialStatus === 'approved') {
+      const canRevoke = hasAnyRole('admin', 'publisher');
+      const reason = await askRecallToDraft(d, canRevoke ? 'approved_revoke' : 'approved_request');
+      if (!reason) return;
+      if (!canRevoke) {
+        try {
+          await api(`/api/admin/content/${d.versionId}/request-recall`, {
+            method: 'POST',
+            body: JSON.stringify({ reason }),
+          });
+          showContextualUndoMessage(
+            'Đã gửi yêu cầu thu hồi phê duyệt.',
+            'Người có thẩm quyền sẽ xem xét và thu hồi trước khi bạn chỉnh sửa.',
+            'ok',
+            null,
+            7000,
+          );
+          await openDetail(d.versionId, 'overview', { preserveScroll: true });
+        } catch (err) {
+          showAlert(err.message, 'error');
+        }
+        return;
+      }
+      try {
+        const res = await api(`/api/admin/content/${d.versionId}/recall-to-draft`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+        await openDetail(d.versionId, 'content', { preserveScroll: true });
+        void loadKnowledge();
+        void loadWorkflowQueue();
+        startRecallUndoCountdown(d.versionId, d.businessCode, res);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+      return;
+    }
+    // 4. Chỉ hiển thị hộp thoại 2 phương án khi tài liệu đang ở trạng thái Đã công bố (chưa bị gỡ).
     if (d.editorialStatus === 'published' && !d.withdrawnAt) {
       const choice = await askPublishedEditChoice(d);
       if (!choice) return;
@@ -1400,6 +1597,25 @@
           el('span', 'Không được phép chỉnh sửa trực tiếp nội dung của tài liệu đang công bố. Hãy chọn "Gỡ công bố và chỉnh sửa" hoặc "Tạo bản nháp chỉnh sửa".'),
           btnChoose,
         );
+        body.append(lockBox);
+        return;
+      }
+      if (d.editorialStatus === 'review' || d.editorialStatus === 'approved') {
+        const lockBox = el('div', undefined, 'notice warn');
+        lockBox.style.display = 'flex';
+        lockBox.style.justifyContent = 'space-between';
+        lockBox.style.alignItems = 'center';
+        lockBox.style.gap = '12px';
+        lockBox.style.flexWrap = 'wrap';
+        const msg = d.editorialStatus === 'approved'
+          ? 'Tài liệu đã được phê duyệt. Bạn cần thu hồi phê duyệt về Bản nháp trước khi chỉnh sửa và lưu thay đổi.'
+          : (d.reviewTrack === 'nhanh'
+            ? 'Tài liệu đang chờ phê duyệt. Bạn cần thu hồi về Bản nháp trước khi chỉnh sửa và lưu thay đổi.'
+            : 'Tài liệu đang chờ kiểm duyệt. Bạn cần thu hồi yêu cầu kiểm duyệt về Bản nháp trước khi chỉnh sửa và lưu thay đổi.');
+        const btnRecall = el('button', d.editorialStatus === 'approved' ? 'Thu hồi phê duyệt để chỉnh sửa' : 'Thu hồi để chỉnh sửa', 'primary btn-compact');
+        btnRecall.type = 'button';
+        btnRecall.onclick = () => void handleStartEdit(d);
+        lockBox.append(el('span', msg), btnRecall);
         body.append(lockBox);
         return;
       }
