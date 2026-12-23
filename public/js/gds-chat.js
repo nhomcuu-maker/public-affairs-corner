@@ -206,7 +206,7 @@
       savedConversations = Array.isArray(h.conversations) ? h.conversations : [];
       renderHistoryList();
       if (h.conversationId) {
-        savedConversationId = h.conversationId; deleteSavedBtn.hidden = false;
+        savedConversationId = h.conversationId; deleteSavedBtn.hidden = false; consentCheck.checked = true;
         if (expandLink) expandLink.href = './tro-ly-ai.html?conversationId=' + encodeURIComponent(savedConversationId);
         if (Array.isArray(h.messages) && h.messages.length) {
           recentQuestions = []; feed.replaceChildren();
@@ -265,64 +265,44 @@
       const key = v.trim().toLocaleLowerCase('vi'); if (seen.has(key)) return false; seen.add(key); return true;
     }).slice(0, max).map(v => v.trim());
   }
-  // Dấu "[S1]" cuối mỗi ý: bỏ khỏi chữ, thay bằng liên kết nhỏ "[1]" tới đúng nguồn trong mục Căn cứ.
-  let citeMap = new Map();
-  function citedText(parent, tag, cls, text) {
-    const node = el(tag, cls, undefined, parent); const refs = [];
-    const plain = String(text).replace(/\s*\[(S\d+(?:\s*,\s*S\d+)*)\]/g, (_m, g) => { for (const id of g.split(',')) refs.push(id.trim()); return ''; }).trim();
-    node.append(document.createTextNode(plain));
-    for (const id of [...new Set(refs)]) {
-      const src = citeMap.get(id); if (!src) continue;
-      const a = el('a', 'gds-chat-cite', '[' + src.n + ']', node); a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer';
-      a.title = 'Nguồn: ' + src.title; a.setAttribute('aria-label', 'Nguồn ' + src.n + ': ' + src.title);
-      a.style.cssText = 'margin-left:4px;font-size:12px;font-weight:700;text-decoration:none';
-    }
-    return node;
-  }
-  function listSection(target, name, values, limit, ordered) {
+  function listSection(target, name, values, limit) {
     const list = uniqueStrings(values, limit); if (!list.length) return;
-    const section = el('section', 'gds-chat-section', undefined, target); el('strong', '', name, section); const ul = el(ordered ? 'ol' : 'ul', '', undefined, section); for (const s of list) citedText(ul, 'li', '', s);
+    const section = el('section', 'gds-chat-section', undefined, target); el('strong', '', name, section); const ul = el('ul', '', undefined, section); for (const s of list) el('li', '', s, ul);
   }
   function renderAnswer(target, d) {
     target.replaceChildren(); target.classList.remove('gds-chat-pending');
     const answer = d && typeof d.answer === 'object' ? d.answer : {};
     const summary = typeof answer.summary === 'string' && answer.summary.trim() ? answer.summary.trim() : 'Thiếu căn cứ: chưa có câu trả lời phù hợp.';
-    const evidence = Array.isArray(d.evidence) ? d.evidence : [];
-    const cited = Array.isArray(answer.citationIds) && answer.citationIds.length ? new Set(answer.citationIds) : null;
-    const seen = new Map(); const sources = []; let reviewLabel = null; citeMap = new Map();
-    for (const s of evidence) {
-      if (!s || typeof s !== 'object' || (cited && !cited.has(s.id))) continue;
-      if (!reviewLabel && s.sourceStatus === 'accepted' && s.editorialStatus === 'published') {
-        reviewLabel = s.reviewLabel || 'Đã kiểm duyệt';
-      }
-      const url = safeLink(s.sourceUrl); if (!url) continue;
-      if (seen.has(url)) { citeMap.set(s.id, seen.get(url)); continue; }
-      if (sources.length === 3) continue;
-      const src = { n: sources.length + 1, url, title: String(s.title || s.sourceTitle || 'Tài liệu tham khảo').slice(0, 150), sourceTitle: String(s.sourceTitle || '').slice(0, 150) };
-      seen.set(url, src); citeMap.set(s.id, src); sources.push(src);
-    }
     const conclusionWrap = el('div', 'gds-chat-section', undefined, target);
     const isNonAnswer = d.status === 'OUT_OF_SCOPE' || d.status === 'NEEDS_CLARIFICATION';
     if (!isNonAnswer) {
       el('strong', '', 'Kết luận', conclusionWrap);
     }
-    citedText(conclusionWrap, 'p', 'gds-chat-summary', summary);
+    el('p', 'gds-chat-summary', summary, conclusionWrap);
     if (d.status === 'INSUFFICIENT_EVIDENCE') el('p', 'gds-chat-subtle', 'Thiếu căn cứ: chưa tìm thấy tài liệu đủ điều kiện để kết luận.', target);
-    listSection(target, 'Giấy tờ cần chuẩn bị', answer.documents, 10);
     if (domain === 'SCAM' || d.urgentSafety) {
       listSection(target, 'Lưu ý quan trọng', answer.warnings, 3);
-      listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
+      listSection(target, 'Các bước thực hiện', answer.nextSteps, 4);
     } else {
-      listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
+      listSection(target, 'Các bước thực hiện', answer.nextSteps, 4);
       listSection(target, 'Lưu ý quan trọng', answer.warnings, 3);
     }
     listSection(target, d.status === 'NEEDS_CLARIFICATION' ? 'Mình cần hỏi thêm' : 'Thông tin cần làm rõ', answer.conditions, 3);
+    const evidence = Array.isArray(d.evidence) ? d.evidence : [];
+    const cited = Array.isArray(answer.citationIds) && answer.citationIds.length ? new Set(answer.citationIds) : null;
+    const seen = new Set(); const sources = []; let reviewLabel = null;
+    for (const s of evidence) {
+      if (!s || typeof s !== 'object' || (cited && !cited.has(s.id))) continue;
+      if (!reviewLabel && s.sourceStatus === 'accepted' && s.editorialStatus === 'published') {
+        reviewLabel = s.reviewLabel || 'Đã kiểm duyệt';
+      }
+      const url = safeLink(s.sourceUrl); if (!url || seen.has(url)) continue;
+      seen.add(url); sources.push({ url, title: String(s.sourceTitle || s.title || 'Tài liệu tham khảo').slice(0, 150) });
+      if (sources.length === 3) break;
+    }
     if (sources.length) {
       const box = el('div', 'gds-chat-sources', undefined, target); el('strong', '', 'Căn cứ', box);
-      for (const s of sources) {
-        const label = '[' + s.n + '] ' + s.title + (s.sourceTitle && s.sourceTitle !== s.title ? ' (' + s.sourceTitle + ')' : '') + ' ↗';
-        const a = el('a', '', label, box); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer';
-      }
+      for (const s of sources) { const a = el('a', '', s.title + ' ↗', box); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer'; }
     }
     if (!staff && reviewLabel && sources.length > 0 && d && d.status === 'AI_GENERATED') {
       const badge = el('p', 'gds-chat-review-badge', reviewLabel, target);
