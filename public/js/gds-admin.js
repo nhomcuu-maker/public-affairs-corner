@@ -637,13 +637,14 @@
       reviewTrack: String(fd.get('reviewTrack') || ''),
       q: String(fd.get('q') || ''),
       page: String(state.kmPage),
+      grouped: '1',
     });
 
     try {
       const data = await api('/api/admin/content?' + qs.toString());
       const rows = data.items || [];
       totalBox.hidden = false;
-      totalBox.textContent = `Tìm thấy ${data.total ?? rows.length} phiên bản (Trang ${state.kmPage}).`;
+      totalBox.textContent = `Tìm thấy ${data.total ?? rows.length} tài liệu gốc (Trang ${state.kmPage}).`;
       byId('pageInfo').textContent = `Trang ${state.kmPage}`;
       byId('previous').disabled = state.kmPage <= 1;
       byId('next').disabled = rows.length < 20;
@@ -662,7 +663,7 @@
         const tdCb = el('td');
         const cb = el('input');
         cb.type = 'checkbox';
-        cb.setAttribute('aria-label', `Chọn phiên bản ${r.versionId}`);
+        cb.setAttribute('aria-label', `Chọn tài liệu ${r.businessCode}`);
         cb.onchange = () => {
           if (cb.checked) selectedKmIds.add(r.versionId);
           else selectedKmIds.delete(r.versionId);
@@ -670,13 +671,46 @@
         };
         tdCb.append(cb);
 
-        const stBadge = el('span', docStatusLabel(r.editorialStatus, r.withdrawnAt), 'badge ' + docStatusClass(r.editorialStatus, r.withdrawnAt));
         const domBadge = el('span', r.domainCode, 'badge ' + r.domainCode);
-
         const tdTitle = el('td');
         tdTitle.append(el('strong', r.businessCode), el('div', r.title));
 
+        const tdSt = el('td', undefined, 'cell-nowrap');
+        const stStack = el('div', undefined, 'ver-stack-badges');
+        if (r.publishedVersion) {
+          stStack.append(el('span', `Đã công bố (v${r.publishedVersion.versionNo})`, 'badge published'));
+        }
+        if (r.workingVersion) {
+          stStack.append(
+            el(
+              'span',
+              `${docStatusLabel(r.workingVersion.editorialStatus, r.workingVersion.withdrawnAt)} (v${r.workingVersion.versionNo})`,
+              'badge ' + docStatusClass(r.workingVersion.editorialStatus, r.workingVersion.withdrawnAt),
+            ),
+          );
+        }
+        if (!r.publishedVersion && !r.workingVersion) {
+          stStack.append(el('span', docStatusLabel(r.editorialStatus, r.withdrawnAt), 'badge ' + docStatusClass(r.editorialStatus, r.withdrawnAt)));
+        }
+        tdSt.append(stStack);
+
         const tdTrack = el('td', `${trackLabel(r.reviewTrack)} · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'cell-nowrap');
+
+        const tdVer = el('td', undefined, 'cell-nowrap');
+        const versions = Array.isArray(r.versions) ? r.versions : [];
+        let subRow = null;
+        if (versions.length > 1) {
+          const btnExpand = el('button', `▸ ${versions.length} pb`, 'ver-toggle-btn');
+          btnExpand.type = 'button';
+          btnExpand.onclick = () => {
+            if (!subRow) return;
+            subRow.hidden = !subRow.hidden;
+            btnExpand.textContent = `${subRow.hidden ? '▸' : '▾'} ${versions.length} pb`;
+          };
+          tdVer.append(btnExpand);
+        } else {
+          tdVer.textContent = `#${r.versionId} (v${r.versionNo})`;
+        }
 
         const tdAct = el('td', undefined, 'cell-nowrap');
         const btnView = el('button', t('Xem', 'View'), 'primary btn-compact');
@@ -684,14 +718,44 @@
         btnView.onclick = () => void openDetail(r.versionId, 'overview');
         tdAct.append(btnView);
 
-        const tdVer = el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap');
         const tdDom = el('td');
         tdDom.append(domBadge);
-        const tdSt = el('td', undefined, 'cell-nowrap');
-        tdSt.append(stBadge);
 
         tr.append(tdCb, tdVer, tdDom, tdTitle, tdSt, tdTrack, tdAct);
         tbody.append(tr);
+
+        if (versions.length > 1) {
+          subRow = el('tr', undefined, 'ver-subrow');
+          subRow.hidden = true;
+          const subTd = el('td');
+          subTd.colSpan = 7;
+          const subList = el('div', undefined, 'ver-sublist');
+          for (const v of versions) {
+            const vItem = el('div', undefined, 'ver-subitem');
+            const left = el('div', undefined, 'ver-subitem-left');
+            left.append(
+              el('strong', `v${v.versionNo} (#${v.versionId})`),
+              el('span', docStatusLabel(v.editorialStatus, v.withdrawnAt), 'badge ' + docStatusClass(v.editorialStatus, v.withdrawnAt)),
+              el('span', v.title || '', 'muted'),
+            );
+            const right = el('div', undefined, 'inline-actions');
+            const bView = el('button', 'Xem', 'btn-compact');
+            bView.type = 'button';
+            bView.onclick = () => void openDetail(v.versionId, 'overview');
+            const bEdit = el('button', 'Chỉnh sửa', 'btn-compact');
+            bEdit.type = 'button';
+            bEdit.onclick = async () => {
+              await openDetail(v.versionId, 'overview');
+              void handleStartEdit(state.detailData);
+            };
+            right.append(bView, bEdit);
+            vItem.append(left, right);
+            subList.append(vItem);
+          }
+          subTd.append(subList);
+          subRow.append(subTd);
+          tbody.append(subRow);
+        }
       }
     } catch (err) {
       showAlert(err.message, 'error');
@@ -1431,6 +1495,34 @@
     }
     // 4. Chỉ hiển thị hộp thoại 2 phương án khi tài liệu đang ở trạng thái Đã công bố (chưa bị gỡ).
     if (d.editorialStatus === 'published' && !d.withdrawnAt) {
+      // Kiểm tra đã có phiên bản chỉnh sửa đang xử lý hay chưa để KHÔNG tạo trùng lặp.
+      if (d.openDraftVersionId) {
+        const os = String(d.openDraftStatus || '').toLowerCase();
+        if (os === 'draft' || os === 'rejected') {
+          await openDetail(d.openDraftVersionId, 'content', { preserveScroll: true });
+          showContextualUndoMessage(
+            'Đã mở bản nháp chỉnh sửa hiện có.',
+            `Tiếp tục chỉnh sửa phiên bản #${d.openDraftVersionId} (v${d.openDraftVersionNo}) thay vì tạo bản nháp trùng lặp.`,
+            'ok',
+            null,
+            6000,
+          );
+          return;
+        }
+        if (os === 'review' || os === 'approved') {
+          await openDetail(d.openDraftVersionId, 'overview', { preserveScroll: true });
+          showContextualUndoMessage(
+            os === 'approved'
+              ? `Phiên bản #${d.openDraftVersionId} (v${d.openDraftVersionNo}) đã được phê duyệt.`
+              : `Phiên bản #${d.openDraftVersionId} (v${d.openDraftVersionNo}) đang chờ kiểm duyệt/phê duyệt.`,
+            'Vui lòng xem hoặc thực hiện thu hồi phiên bản này nếu muốn chỉnh sửa tiếp.',
+            'ok',
+            null,
+            7000,
+          );
+          return;
+        }
+      }
       const choice = await askPublishedEditChoice(d);
       if (!choice) return;
       if (choice === 'withdraw_and_edit') {

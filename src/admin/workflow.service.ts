@@ -1432,6 +1432,7 @@ export class WorkflowService {
       if (Number(row.created_by) === actor.id || Number(row.approved_by) === actor.id || Number(submitter) === actor.id) {
         throw new ForbiddenException('Người công bố phải độc lập với người tạo/gửi/phê duyệt');
       }
+      await this.supersedePreviousPublished(req, id, actor);
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(
         d.isPg
           ? `SELECT usp_publish_knowledge_version(@id, @actor);`
@@ -1485,6 +1486,7 @@ export class WorkflowService {
         .query(d.isPg
           ? `SELECT usp_approve_knowledge_version(@id, @actor, @note);`
           : `EXEC dbo.usp_approve_knowledge_version @version_id=@id, @reviewer_user_id=@actor, @reason_note=@note;`);
+      await this.supersedePreviousPublished(req, id, actor);
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(d.isPg
         ? `SELECT usp_publish_knowledge_version(@id, @actor);`
         : `EXEC dbo.usp_publish_knowledge_version @version_id=@id, @publisher_user_id=@actor;`);
@@ -2012,6 +2014,38 @@ export class WorkflowService {
     };
   }
 
+  // Khi công bố phiên bản mới, tự động chuyển mọi phiên bản đang công bố cũ của cùng tài liệu gốc
+  // vào lịch sử phiên bản (gỡ hiển thị, không xóa dữ liệu hay lịch sử kiểm duyệt/phê duyệt).
+  private async supersedePreviousPublished(req: () => DbRequest, newVersionId: number, actor: Identity) {
+    const d = this.db.dialect;
+    const itemRes = await req().input('id', sql.BigInt, newVersionId).query(`
+      SELECT item_id AS "itemId", version_no AS "versionNo"
+      FROM ${d.tbl('knowledge_version')} WHERE id=@id;
+    `);
+    const cur = itemRes.recordset[0] as { itemId?: number; versionNo?: number } | undefined;
+    if (!cur?.itemId) return;
+    const prevRes = await req()
+      .input('item', sql.BigInt, Number(cur.itemId))
+      .input('id', sql.BigInt, newVersionId)
+      .query(`
+        SELECT id, version_no AS "versionNo"
+        FROM ${d.tbl('knowledge_version')}
+        WHERE item_id=@item AND id<>@id AND editorial_status='published' AND withdrawn_at IS NULL;
+      `);
+    for (const prev of prevRes.recordset as Array<{ id: number; versionNo: number }>) {
+      const reason = `Thay thế bởi phiên bản mới v${cur.versionNo ?? ''} (#${newVersionId}) khi công bố`;
+      await req()
+        .input('id', sql.BigInt, Number(prev.id))
+        .input('actor', sql.BigInt, actor.id)
+        .input('reason', sql.NVarChar(1000), reason)
+        .query(
+          d.isPg
+            ? `SELECT usp_withdraw_knowledge_version(@id, @actor, @reason);`
+            : `EXEC dbo.usp_withdraw_knowledge_version @version_id=@id, @publisher_user_id=@actor, @reason=@reason;`,
+        );
+    }
+  }
+
   async createNewVersion(raw: string, actor: Identity) {
     if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
       throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
@@ -2033,6 +2067,23 @@ export class WorkflowService {
       if (!src || !src.itemId) throw new NotFoundException('Không tìm thấy phiên bản gốc');
       if (!['published', 'archived'].includes(src.status ?? '')) {
         throw new ConflictException('Chỉ tạo phiên bản mới từ bản đã công bố hoặc đã gỡ công bố');
+      }
+
+      // Khóa dòng tài liệu gốc để chống tạo trùng bản nháp khi nhiều người bấm cùng lúc.
+      await req().input('item', sql.BigInt, Number(src.itemId)).query(`
+        SELECT id FROM ${d.tbl('knowledge_item')} ${d.updlock} WHERE id=@item ${d.forUpdate};
+      `);
+      const workingRes = await req().input('item', sql.BigInt, Number(src.itemId)).query(`
+        SELECT ${d.top1Head} id, version_no AS "versionNo", editorial_status AS status
+        FROM ${d.tbl('knowledge_version')}
+        WHERE item_id=@item AND editorial_status IN ('draft','rejected','review','approved')
+        ORDER BY version_no DESC, id DESC ${d.limit1Tail};
+      `);
+      const working = workingRes.recordset[0] as { id?: number; versionNo?: number; status?: string } | undefined;
+      if (working?.id) {
+        throw new ConflictException(
+          `Đã tồn tại phiên bản chỉnh sửa #${working.id} (v${working.versionNo} · ${working.status}) đang xử lý. Không thể tạo thêm bản nháp trùng lặp.`,
+        );
       }
 
       const maxRes = await req().input('item', sql.BigInt, Number(src.itemId)).query(`

@@ -75,9 +75,13 @@ export class AdminController {
     return this.workflow.createIntake(await this.auth.profile(getToken(req)), body ?? {});
   }
   @Get('content')
-  list(@Query() query: {domain?:string;status?:string;q?:string;page?:string;reviewTrack?:string},
+  list(@Query() query: {domain?:string;status?:string;q?:string;page?:string;reviewTrack?:string;grouped?:string},
        @Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.list(query);
+  }
+  @Get('content/duplicates-report')
+  duplicatesReport(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.duplicatesReport();
   }
   @Get('content/:versionId')
   detail(@Param('versionId') id: string, @Res({passthrough:true}) res: Response) {

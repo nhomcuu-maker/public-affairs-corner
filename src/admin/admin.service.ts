@@ -232,11 +232,12 @@ export class AdminService {
     };
   }
 
-  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string }) {
+  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string; grouped?: string }) {
     const domain = (params.domain ?? '').trim().toUpperCase();
     const status = (params.status ?? '').trim().toLowerCase();
     const rawTrack = (params.reviewTrack ?? '').trim().toLowerCase();
     const query = (params.q ?? '').trim();
+    const grouped = params.grouped === '1' || params.grouped === 'true';
     const p = params.page ?? '1';
     if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status) || !REVIEW_TRACKS.has(rawTrack)) throw new BadRequestException('Bộ lọc không hợp lệ');
     const reviewTrack = TRACK_ALIAS[rawTrack] ?? rawTrack;
@@ -248,6 +249,80 @@ export class AdminService {
     // Search is fully parameterized; SQL wildcard characters are escaped.
     const pattern = '%' + query.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
     const d = this.db.dialect;
+    if (grouped) {
+      const itemRes = await this.db.request()
+        .input('domain', sql.NVarChar(24), domain)
+        .input('status', sql.NVarChar(24), status)
+        .input('reviewTrack', sql.NVarChar(24), reviewTrack)
+        .input('needle', sql.NVarChar(220), pattern)
+        .input('offset', sql.Int, offset)
+        .input('size', sql.Int, size)
+        .query(`
+          SELECT ki.id AS "itemId", ki.business_code AS "businessCode",
+                 d.code AS "domainCode", ki.kind,
+                 COUNT(*) OVER () AS "totalCount"
+          FROM ${d.tbl('knowledge_item')} ki
+          JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+          WHERE ki.deleted_at IS NULL
+            AND (@domain='' OR d.code=@domain)
+            AND EXISTS (
+              SELECT 1 FROM ${d.tbl('knowledge_version')} kv
+              WHERE kv.item_id=ki.id
+                AND (@status='' OR kv.editorial_status=@status
+                     OR (@status='cho_xac_minh' AND kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh')
+                     OR (@status='cho_phe_duyet' AND (kv.editorial_status='approved'
+                                                      OR (kv.editorial_status='review' AND kv.review_track='nhanh'))))
+                AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
+                AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
+                     OR kv.title ${d.like} @needle ESCAPE '~')
+            )
+          ORDER BY (
+            SELECT MAX(kv2.created_at) FROM ${d.tbl('knowledge_version')} kv2 WHERE kv2.item_id=ki.id
+          ) DESC, ki.id DESC
+          ${d.paginate('@offset', '@size')};
+        `);
+      const total = Number(itemRes.recordset[0]?.totalCount ?? 0);
+      const itemIds = (itemRes.recordset as Array<{ itemId: number }>).map(r => Number(r.itemId)).filter(n => Number.isSafeInteger(n) && n > 0);
+      if (!itemIds.length) {
+        return { page, pageSize: size, total, grouped: true, items: [] };
+      }
+      const inList = itemIds.join(',');
+      const versRes = await this.db.request().query(`
+        SELECT kv.id AS "versionId", kv.item_id AS "itemId", kv.version_no AS "versionNo",
+               kv.title, kv.summary, kv.editorial_status AS "editorialStatus",
+               kv.withdrawn_at AS "withdrawnAt", kv.review_track AS "reviewTrack",
+               kv.risk_level AS "riskLevel", kv.created_at AS "createdAt",
+               kv.published_at AS "publishedAt", kv.supersedes_version_id AS "supersedesVersionId"
+        FROM ${d.tbl('knowledge_version')} kv
+        WHERE kv.item_id IN (${inList})
+        ORDER BY kv.version_no DESC, kv.id DESC;
+      `);
+      const byItem = new Map<number, Array<Record<string, unknown>>>();
+      for (const v of versRes.recordset as Array<Record<string, unknown>>) {
+        const iid = Number(v.itemId);
+        const listForItem = byItem.get(iid) ?? [];
+        listForItem.push({ ...v, reviewTrack: normalizeTrack(v.reviewTrack) });
+        byItem.set(iid, listForItem);
+      }
+      const items = (itemRes.recordset as Array<{ itemId: number; businessCode: string; domainCode: string; kind: string }>).map(it => {
+        const vers = byItem.get(Number(it.itemId)) ?? [];
+        const publishedVersion = vers.find(v => v.editorialStatus === 'published' && !v.withdrawnAt) ?? null;
+        const workingVersion = vers.find(v => ['draft', 'rejected', 'review', 'approved'].includes(String(v.editorialStatus))) ?? null;
+        const primary = publishedVersion ?? workingVersion ?? vers[0] ?? {};
+        return {
+          ...primary,
+          itemId: Number(it.itemId),
+          businessCode: it.businessCode,
+          domainCode: it.domainCode,
+          kind: it.kind,
+          versionCount: vers.length,
+          publishedVersion,
+          workingVersion,
+          versions: vers,
+        };
+      });
+      return { page, pageSize: size, total, grouped: true, items };
+    }
     const request = this.db.request()
       .input('domain', sql.NVarChar(24), domain)
       .input('status', sql.NVarChar(24), status)
@@ -256,7 +331,7 @@ export class AdminService {
       .input('offset', sql.Int, offset)
       .input('size', sql.Int, size);
     const result = await request.query(`
-      SELECT kv.id AS "versionId", ki.business_code AS "businessCode",
+      SELECT kv.id AS "versionId", ki.id AS "itemId", ki.business_code AS "businessCode",
              d.code AS "domainCode", ki.kind, kv.title, kv.summary,
              kv.version_no AS "versionNo", kv.editorial_status AS "editorialStatus",
              kv.withdrawn_at AS "withdrawnAt",
@@ -284,6 +359,36 @@ export class AdminService {
         ...record,
         reviewTrack: normalizeTrack(record.reviewTrack),
       })),
+    };
+  }
+
+  // Rà soát các tài liệu gốc khác nhau có trùng tiêu đề để Admin xác minh thủ công (KHÔNG tự động gộp hay xóa).
+  async duplicatesReport() {
+    const d = this.db.dialect;
+    const [multiWorkingRes, dupTitlesRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT ki.id AS "itemId", ki.business_code AS "businessCode", ki.canonical_title AS title,
+               COUNT(kv.id) AS "workingCount"
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.item_id=ki.id
+        WHERE ki.deleted_at IS NULL AND kv.editorial_status IN ('draft','rejected','review','approved')
+        GROUP BY ki.id, ki.business_code, ki.canonical_title
+        HAVING COUNT(kv.id) > 1
+        ORDER BY ki.id DESC;
+      `),
+      this.db.request().query(`
+        SELECT LOWER(TRIM(ki.canonical_title)) AS "normTitle", COUNT(*) AS "itemCount"
+        FROM ${d.tbl('knowledge_item')} ki
+        WHERE ki.deleted_at IS NULL AND ki.canonical_title IS NOT NULL
+        GROUP BY LOWER(TRIM(ki.canonical_title))
+        HAVING COUNT(*) > 1
+        ORDER BY COUNT(*) DESC;
+      `),
+    ]);
+    return {
+      multipleWorkingVersions: multiWorkingRes.recordset,
+      duplicateTitleGroups: dupTitlesRes.recordset,
+      note: 'Hệ thống chỉ liệt kê để Admin xác minh thủ công, không tự động gộp hay xóa tài liệu.',
     };
   }
 
