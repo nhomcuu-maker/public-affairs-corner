@@ -83,6 +83,15 @@ export class AdminController {
   duplicatesReport(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.duplicatesReport();
   }
+  @Get('content/publisher-queue-counts')
+  publisherQueueCounts(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.publisherQueueCounts();
+  }
+  @Get('content/publisher-history')
+  publisherHistory(@Query() query: {action?:string;q?:string;from?:string;to?:string},
+                   @Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.publisherHistory(query);
+  }
   @Get('content/:versionId')
   detail(@Param('versionId') id: string, @Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.detail(id);

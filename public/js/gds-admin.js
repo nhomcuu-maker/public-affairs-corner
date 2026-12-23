@@ -44,7 +44,7 @@
     rejected: 'Cần chỉnh sửa',
     approved: 'Chờ phê duyệt',
     cho_xac_minh: 'Chờ xác minh',
-    cho_phe_duyet: 'Chờ phê duyệt công bố',
+    cho_phe_duyet: 'Chờ phê duyệt',
     published: 'Đã công bố',
     archived: 'Đã lưu trữ',
   };
@@ -165,8 +165,8 @@
     const outBtn = byId('logout');
     if (outBtn) outBtn.textContent = t('Đăng xuất', 'Sign out');
     const wfTabs = {
-      cho_xac_minh: ['Chờ xác minh (Kiểm duyệt viên)', 'Awaiting verification (Reviewer)'],
-      cho_phe_duyet: ['Chờ phê duyệt công bố (Người phê duyệt)', 'Awaiting approval (Approver)'],
+      cho_xac_minh: ['Chờ kiểm duyệt', 'Awaiting verification'],
+      cho_phe_duyet: ['Chờ phê duyệt', 'Awaiting approval'],
       draft: ['Bản nháp', 'Draft'],
       rejected: ['Cần chỉnh sửa', 'Needs Revision'],
       published: ['Đã công bố', 'Published'],
@@ -995,13 +995,26 @@
   };
   const domainLabelVi = (code) => DOMAIN_LABEL_VI[String(code || '').toUpperCase()] || String(code || '—');
 
+  const HISTORY_ACTION_LABEL = {
+    approve: 'Đã phê duyệt / xác minh đạt',
+    publish: 'Đã công bố',
+    reject: 'Đã trả lại chỉnh sửa',
+    classify: 'Chuyển luồng / yêu cầu xác minh',
+    withdraw: 'Đã gỡ công bố',
+    revise: 'Hoàn tác / điều chỉnh',
+  };
+
+  function isPurePublisher() {
+    return hasAnyRole('publisher') && !hasAnyRole('reviewer', 'editor', 'admin');
+  }
+
   function getVisibleWfTabs() {
     const isPub = hasAnyRole('publisher');
     const isRev = hasAnyRole('reviewer');
     const isEd = hasAnyRole('editor');
     const isAdm = hasAnyRole('admin');
     if (isPub && !isRev && !isEd && !isAdm) {
-      return ['cho_phe_duyet', 'da_phe_duyet', 'published', 'rejected', 'de_xuat_go', 'withdrawn'];
+      return ['cho_phe_duyet', 'da_phe_duyet', 'de_xuat_go', 'lich_su'];
     }
     if (isRev && !isPub && !isEd && !isAdm) {
       return ['cho_xac_minh', 'published', 'rejected', 'de_xuat_go'];
@@ -1012,43 +1025,99 @@
     return ['cho_xac_minh', 'cho_phe_duyet', 'da_phe_duyet', 'draft', 'dang_xu_ly', 'rejected', 'published', 'withdrawn', 'de_xuat_go'];
   }
 
-  function renderPublisherQueueStats(rows, activeTab) {
+  function renderPublisherQueueStats() {
+    // Đã tinh giản giao diện Người phê duyệt: ẩn hoàn toàn 3 ô thống kê phía trên thanh tab.
     const box = byId('wfStats');
     if (!box) return;
-    if (!hasAnyRole('publisher')) {
-      box.hidden = true;
-      box.replaceChildren();
+    box.hidden = true;
+    box.replaceChildren();
+  }
+
+  async function refreshPublisherTabCounts() {
+    if (!isPurePublisher() && !hasAnyRole('publisher')) return;
+    try {
+      const counts = await api('/api/admin/content/publisher-queue-counts');
+      const setCount = (wfCode, baseLabel, count) => {
+        const b = document.querySelector(`#wfStatusTabs .tab-btn[data-wf="${wfCode}"]`);
+        if (b) b.textContent = `${baseLabel} (${Number(count || 0)})`;
+      };
+      setCount('cho_phe_duyet', 'Chờ phê duyệt', counts.choPheDuyet);
+      setCount('da_phe_duyet', 'Đã phê duyệt', counts.daPheDuyet);
+      setCount('de_xuat_go', 'Đề xuất gỡ công bố', counts.deXuatGo);
+      const histBtn = byId('wfTabHistory');
+      if (histBtn) histBtn.textContent = 'Lịch sử xử lý';
+    } catch {
+      // Giữ nhãn hiện tại nếu lỗi mạng tạm thời.
+    }
+  }
+
+  async function loadPublisherHistory(seq, tbody) {
+    const form = byId('wfHistoryFilter');
+    const fd = form ? new FormData(form) : new FormData();
+    const qs = new URLSearchParams();
+    for (const k of ['q', 'action', 'from', 'to']) {
+      const v = String(fd.get(k) || '').trim();
+      if (v) qs.set(k, v);
+    }
+    const theadRow = tbody.parentElement?.querySelector('thead tr');
+    if (theadRow) {
+      theadRow.replaceChildren(
+        el('th', 'Phiên bản'),
+        el('th', 'Loại tài liệu'),
+        el('th', 'Mã / Tên tài liệu'),
+        el('th', 'Kết quả xử lý / Lý do'),
+        el('th', 'Người thực hiện / Thời gian'),
+        el('th', 'Trạng thái hiện tại'),
+        el('th', 'Thao tác'),
+      );
+    }
+    const data = await api('/api/admin/content/publisher-history?' + qs.toString());
+    if (seq !== wfReqSeq) return;
+    tbody.replaceChildren();
+    const rows = data.items || [];
+    if (!rows.length) {
+      const tr = el('tr');
+      const td = el('td', 'Chưa có lịch sử xử lý phù hợp.');
+      td.colSpan = 7;
+      tr.append(td);
+      tbody.append(tr);
       return;
     }
-    const list = Array.isArray(rows) ? rows : [];
-    const total = list.length;
-    const fastCount = list.filter((r) => r.reviewTrack === 'nhanh').length;
-    const verifiedCount = list.filter((r) => r.reviewTrack !== 'nhanh').length;
-    box.replaceChildren();
-    const mk = (lbl, val) => {
-      const card = el('div', undefined, 'stat-card');
-      card.append(el('div', lbl, 'stat-label'), el('div', String(val), 'stat-value'));
-      return card;
-    };
-    const labelMap = {
-      cho_phe_duyet: 'Chờ phê duyệt',
-      da_phe_duyet: 'Đã phê duyệt',
-      published: 'Đã công bố',
-      withdrawn: 'Đã gỡ công bố',
-      rejected: 'Đã trả lại',
-    };
-    box.append(
-      mk(labelMap[activeTab] || 'Số tài liệu', total),
-      mk('Luồng nhanh', fastCount),
-      mk('Đã qua kiểm duyệt', verifiedCount),
-    );
-    box.hidden = false;
+    for (const r of rows) {
+      const tr = el('tr');
+      const tdTitle = el('td');
+      const ts = el('div', `${r.businessCode} — ${r.title}`, 'doc-title-clamp');
+      ts.title = `${r.businessCode} — ${r.title}`;
+      tdTitle.append(ts);
+      const tdRes = el('td');
+      tdRes.append(el('strong', HISTORY_ACTION_LABEL[r.action] || r.action));
+      if (r.reasonNote) tdRes.append(el('div', r.reasonNote, 'sub doc-title-clamp'));
+      const tdActor = el('td');
+      tdActor.append(el('div', r.actorName || (r.actorId ? `ID ${r.actorId}` : '—')), el('div', fmtVnDateTime(r.occurredAt), 'sub'));
+      const curSt = r.currentWithdrawnAt ? 'Đã gỡ công bố' : statusLabel(r.currentStatus);
+      const btn = el('button', 'Xem chi tiết', 'btn-compact');
+      btn.type = 'button';
+      btn.onclick = () => void openDetail(r.versionId, 'overview');
+      const tdAct = el('td', undefined, 'cell-nowrap');
+      tdAct.append(btn);
+      tr.append(
+        el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap'),
+        el('td', domainLabelVi(r.domainCode), 'cell-nowrap'),
+        tdTitle,
+        tdRes,
+        tdActor,
+        el('td', curSt, 'cell-nowrap'),
+        tdAct,
+      );
+      tbody.append(tr);
+    }
   }
 
   async function loadWorkflowQueue() {
     const seq = ++wfReqSeq;
     const tbody = byId('wfBody');
     tbody.replaceChildren();
+    renderPublisherQueueStats();
     const isPub = hasAnyRole('publisher');
     const isRev = hasAnyRole('reviewer');
     const isEd = hasAnyRole('editor');
@@ -1071,10 +1140,45 @@
       b.hidden = !allowedTabs.includes(code);
       b.classList.toggle('active', code === state.wfStatus);
     }
+    // Chỉ hiển thị bộ lọc luồng tại tab "Chờ phê duyệt"; bộ lọc lịch sử chỉ hiện tại "Lịch sử xử lý".
     const trackFilter = byId('wfTrackFilter');
-    if (trackFilter) trackFilter.hidden = state.wfStatus === 'de_xuat_go';
+    if (trackFilter) {
+      const showTrack = isPurePublisher()
+        ? state.wfStatus === 'cho_phe_duyet'
+        : state.wfStatus !== 'de_xuat_go' && state.wfStatus !== 'lich_su';
+      trackFilter.hidden = !showTrack;
+      if (!showTrack) {
+        state.wfTrack = '';
+        for (const tb of trackFilter.querySelectorAll('.tab-btn')) {
+          tb.classList.toggle('active', !tb.dataset.track);
+        }
+      }
+    }
+    const histFilter = byId('wfHistoryFilter');
+    if (histFilter) histFilter.hidden = state.wfStatus !== 'lich_su';
+    void refreshPublisherTabCounts();
+    if (state.wfStatus === 'lich_su') {
+      try {
+        await loadPublisherHistory(seq, tbody);
+      } catch (err) {
+        if (seq !== wfReqSeq) return;
+        showAlert(err.message, 'error');
+      }
+      return;
+    }
+    const theadRow = tbody.parentElement?.querySelector('thead tr');
+    if (theadRow) {
+      theadRow.replaceChildren(
+        el('th', 'Phiên bản'),
+        el('th', 'Loại tài liệu'),
+        el('th', 'Mã / Tên tài liệu'),
+        el('th', 'Luồng & Mức độ rủi ro', 'col-track'),
+        el('th', 'Chỉnh sửa lần cuối'),
+        el('th', 'Trạng thái'),
+        el('th', 'Thao tác'),
+      );
+    }
     if (state.wfStatus === 'de_xuat_go') {
-      renderPublisherQueueStats([], 'de_xuat_go');
       await loadWithdrawProposals(seq, tbody);
       return;
     }
@@ -1085,7 +1189,6 @@
       if (seq !== wfReqSeq) return;
       tbody.replaceChildren();
       const rows = data.items || [];
-      renderPublisherQueueStats(rows, state.wfStatus);
       if (!rows.length) {
         const tr = el('tr');
         const td = el('td', t('Không có tài liệu nào trong mục này.', 'No items in this queue.'));
@@ -4577,6 +4680,14 @@
         } else {
           applyTrack();
         }
+      };
+    }
+    const histForm = byId('wfHistoryFilter');
+    if (histForm) {
+      histForm.onsubmit = (e) => {
+        e.preventDefault();
+        clearAndCloseDetailPanel();
+        void loadWorkflowQueue();
       };
     }
     byId('refreshWorkflow').onclick = () => void loadWorkflowQueue();

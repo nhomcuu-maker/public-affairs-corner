@@ -403,6 +403,79 @@ export class AdminService {
     };
   }
 
+  // Số lượng công việc thực tế cho 3 tab nghiệp vụ của Người phê duyệt (không bị ảnh hưởng bởi bộ lọc luồng).
+  async publisherQueueCounts() {
+    const d = this.db.dialect;
+    const [pendingRes, approvedRes, propRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE (kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
+           OR (kv.editorial_status='review' AND kv.review_track='nhanh');
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.editorial_status='approved' AND kv.publisher_approved_at IS NOT NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('withdraw_proposal')} wp
+        WHERE wp.proposal_status='pending';
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+    ]);
+    return {
+      choPheDuyet: Number(pendingRes.recordset[0]?.n ?? 0),
+      daPheDuyet: Number(approvedRes.recordset[0]?.n ?? 0),
+      deXuatGo: Number(propRes.recordset[0]?.n ?? 0),
+    };
+  }
+
+  // Lịch sử xử lý tổng hợp cho tab "Lịch sử xử lý" của Người phê duyệt (tái sử dụng moderation_event).
+  async publisherHistory(params: { action?: string; q?: string; from?: string; to?: string }) {
+    const d = this.db.dialect;
+    const action = (params.action ?? '').trim().toLowerCase();
+    const allowedActions = new Set(['', 'approve', 'publish', 'reject', 'classify', 'withdraw', 'revise']);
+    if (!allowedActions.has(action)) throw new BadRequestException('Bộ lọc kết quả xử lý không hợp lệ');
+    const q = (params.q ?? '').trim();
+    const pattern = '%' + q.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
+    const fromDate = (params.from ?? '').trim();
+    const toDate = (params.to ?? '').trim();
+    const validDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const req = this.db.request()
+      .input('act', sql.NVarChar(24), action)
+      .input('needle', sql.NVarChar(220), pattern)
+      .input('fromDt', sql.NVarChar(24), validDate(fromDate) ? `${fromDate}T00:00:00Z` : '')
+      .input('toDt', sql.NVarChar(24), validDate(toDate) ? `${toDate}T23:59:59Z` : '');
+    const dateCond = d.isPg
+      ? `AND (@fromDt='' OR me.occurred_at >= @fromDt::timestamptz) AND (@toDt='' OR me.occurred_at <= @toDt::timestamptz)`
+      : `AND (@fromDt='' OR me.occurred_at >= CONVERT(DATETIME2, @fromDt, 127)) AND (@toDt='' OR me.occurred_at <= CONVERT(DATETIME2, @toDt, 127))`;
+    const res = await req.query(`
+      SELECT ${d.topHead(150)}
+             me.id AS "eventId", me.version_id AS "versionId",
+             ki.business_code AS "businessCode", kv.title, dmn.code AS "domainCode",
+             kv.version_no AS "versionNo", kv.editorial_status AS "currentStatus",
+             kv.withdrawn_at AS "currentWithdrawnAt",
+             me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
+             me.reason_note AS "reasonNote", me.occurred_at AS "occurredAt",
+             au.display_name AS "actorName", me.actor_id AS "actorId"
+      FROM ${d.tbl('moderation_event')} me
+      JOIN ${d.tbl('knowledge_version')} kv ON kv.id=me.version_id
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} dmn ON dmn.id=ki.domain_id
+      LEFT JOIN ${d.tbl('app_user')} au ON au.id=me.actor_id
+      WHERE me.action IN ('approve','publish','reject','classify','withdraw','revise')
+        AND (@act='' OR me.action=@act)
+        AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~' OR kv.title ${d.like} @needle ESCAPE '~')
+        ${dateCond}
+      ORDER BY me.occurred_at DESC, me.id DESC
+      ${d.limitTail(150)};
+    `);
+    return { items: res.recordset };
+  }
+
   // Rà soát các tài liệu gốc khác nhau có trùng tiêu đề để Admin xác minh thủ công (KHÔNG tự động gộp hay xóa).
   async duplicatesReport() {
     const d = this.db.dialect;

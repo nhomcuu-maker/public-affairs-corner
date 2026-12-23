@@ -6,15 +6,15 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223u">
-  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261223u">
-  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261223u">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223w">
+  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261223w">
+  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261223w">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-procedure-editor.js?v=20261223u"></script>
-  <script defer src="./js/gds-reviewer-panel.js?v=20261223u"></script>
-  <script defer src="./js/gds-publisher-panel.js?v=20261223u"></script>
-  <script defer src="./js/gds-admin.js?v=20261223u"></script>
+  <script defer src="./js/gds-procedure-editor.js?v=20261223w"></script>
+  <script defer src="./js/gds-reviewer-panel.js?v=20261223w"></script>
+  <script defer src="./js/gds-publisher-panel.js?v=20261223w"></script>
+  <script defer src="./js/gds-admin.js?v=20261223w"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -252,12 +252,30 @@
               <button type="button" class="tab-btn" data-wf="published">Đã công bố</button>
               <button type="button" class="tab-btn" data-wf="withdrawn">Đã gỡ công bố</button>
               <button type="button" class="tab-btn" data-wf="de_xuat_go" id="wfTabWithdrawProposals" hidden>Đề xuất gỡ công bố</button>
+              <button type="button" class="tab-btn" data-wf="lich_su" id="wfTabHistory" hidden>Lịch sử xử lý</button>
             </div>
             <div class="tabs" id="wfTrackFilter" style="margin-bottom:8px">
               <button type="button" class="tab-btn active" data-track="">Tất cả luồng</button>
               <button type="button" class="tab-btn" data-track="nhanh">Luồng nhanh</button>
               <button type="button" class="tab-btn" data-track="xac_minh">Đã qua kiểm duyệt</button>
             </div>
+            <form id="wfHistoryFilter" class="filter-bar" hidden style="margin-bottom:8px">
+              <label>Tìm kiếm<input type="search" name="q" placeholder="Mã hoặc tên tài liệu..."></label>
+              <label>Kết quả xử lý
+                <select name="action">
+                  <option value="">Tất cả kết quả</option>
+                  <option value="approve">Đã phê duyệt / kiểm duyệt</option>
+                  <option value="publish">Đã công bố</option>
+                  <option value="reject">Đã trả lại chỉnh sửa</option>
+                  <option value="classify">Chuyển luồng / yêu cầu xác minh bổ sung</option>
+                  <option value="withdraw">Đã gỡ công bố</option>
+                  <option value="revise">Đã hoàn tác / hủy thao tác</option>
+                </select>
+              </label>
+              <label>Từ ngày<input type="date" name="from"></label>
+              <label>Đến ngày<input type="date" name="to"></label>
+              <button type="submit" class="primary">Lọc</button>
+            </form>
             <div class="tablewrap">
               <table><thead><tr><th>Phiên bản</th><th>Loại tài liệu</th><th>Mã / Tên tài liệu</th><th class="col-track">Luồng &amp; Mức độ rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
             </div>
