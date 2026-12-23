@@ -173,6 +173,12 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.reject(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/undo-reject')
+  async undoReject(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                   @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoReturn(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/approve')
   async approve(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                 @Req() req:Request,@Res({passthrough:true}) res:Response) {
@@ -220,6 +226,12 @@ export class AdminController {
                 @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
     return this.workflow.returnByApprover(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-return')
+  async undoReturnByApprover(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoReturn(id,await this.auth.profile(getToken(req)),body??{});
   }
   @Post('content/:versionId/transfer-to-review')
   async transferToReview(@Param('versionId') id:string,@Body() body:Record<string,unknown>,

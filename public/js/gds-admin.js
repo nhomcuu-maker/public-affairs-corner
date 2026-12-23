@@ -1516,6 +1516,69 @@
     }
   }
 
+  function startReturnUndoCountdown(versionId, returnRes, isApprover) {
+    stopUndoBanner();
+    const slot = byId('detailUndoSlot');
+    const prevLabel = returnRes?.previousStatus === 'approved' ? 'Chờ phê duyệt' : 'Chờ kiểm duyệt';
+    const undoPath = isApprover ? 'undo-return' : 'undo-reject';
+    if (!slot || !returnRes?.undoToken) {
+      showContextualUndoMessage(
+        'Đã trả lại tài liệu thành công.',
+        'Tài liệu đã chuyển về trạng thái Cần chỉnh sửa.',
+        'ok',
+      );
+      return;
+    }
+    const expiresMs = new Date(returnRes.undoExpiresAt).getTime();
+    const copy = el('div', undefined, 'undo-copy');
+    copy.append(
+      el('strong', 'Đã trả lại tài liệu thành công.'),
+      el('span', `Bạn có thể hoàn tác thao tác này trong vòng 30 giây (về trạng thái "${prevLabel}").`),
+    );
+    const countBadge = el('span', '30s', 'undo-countdown');
+    const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+    btnUndo.type = 'button';
+    btnUndo.onclick = async () => {
+      btnUndo.disabled = true;
+      try {
+        await api(`/api/admin/content/${versionId}/${undoPath}`, {
+          method: 'POST',
+          body: JSON.stringify({ undoToken: returnRes.undoToken }),
+        });
+        stopUndoBanner();
+        await openDetail(versionId, 'overview', { preserveScroll: true });
+        void loadKnowledge();
+        void loadWorkflowQueue();
+        showContextualUndoMessage(
+          'Đã hoàn tác thao tác trả lại tài liệu.',
+          `Tài liệu #${versionId} đã được khôi phục về trạng thái ${prevLabel}.`,
+          'ok',
+          null,
+          6000,
+        );
+      } catch (err) {
+        stopUndoBanner();
+        showContextualUndoMessage('Không thể hoàn tác thao tác trả lại', err.message, 'err', null, 8000);
+      }
+    };
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = () => stopUndoBanner();
+    const actions = el('div', undefined, 'undo-actions');
+    actions.append(countBadge, btnUndo, btnClose);
+    slot.replaceChildren(copy, actions);
+    slot.hidden = false;
+
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      countBadge.textContent = `${rem}s`;
+      if (rem <= 0) stopUndoBanner();
+    };
+    tick();
+    undoCountdownTimer = setInterval(tick, 250);
+  }
+
   function startRecallUndoCountdown(versionId, label, recallRes) {
     stopUndoBanner();
     const slot = byId('detailUndoSlot');
@@ -3171,17 +3234,19 @@
       b.onclick = async () => {
         const f = await askForm({
           title: 'Trả lại chỉnh sửa',
-          message: 'Tài liệu về lại Biên tập viên (bước 1) kèm lý do.',
-          fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do trả lại (cần sửa gì)', minLength: 20 }],
-          okText: 'Trả lại',
+          message: 'Tài liệu sẽ chuyển về trạng thái Cần chỉnh sửa (bước 1) kèm lý do.',
+          fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do trả lại và nội dung cần chỉnh sửa', minLength: 20 }],
+          okText: 'Xác nhận trả lại',
         });
         if (!f) return;
         try {
-          await api(`/api/admin/content/${d.versionId}/return`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
-          showAlert('Đã trả lại cho Biên tập viên kèm lý do.', 'ok');
-          await openDetail(d.versionId);
+          const res = await api(`/api/admin/content/${d.versionId}/return`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+          await openDetail(d.versionId, 'overview', { preserveScroll: true });
+          void loadKnowledge();
+          void loadWorkflowQueue();
+          startReturnUndoCountdown(d.versionId, res, true);
         } catch (err) {
-          showAlert(err.message, 'error');
+          showContextualUndoMessage('Không thể trả lại tài liệu', err.message, 'err', null, 7000);
         }
       };
       return b;
@@ -3260,16 +3325,19 @@
         btnReject.onclick = async () => {
           const f = await askForm({
             title: 'Trả lại chỉnh sửa',
-            fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do trả lại (cần sửa gì)', minLength: 20, placeholder: 'VD: Thiếu trích dẫn điều khoản hoặc chưa khớp bản gốc...' }],
-            okText: 'Trả lại',
+            message: 'Tài liệu sẽ chuyển về trạng thái Cần chỉnh sửa kèm lý do gửi lại cho Biên tập viên.',
+            fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do trả lại và nội dung cần chỉnh sửa', minLength: 20, placeholder: 'VD: Thiếu trích dẫn điều khoản hoặc chưa khớp bản gốc...' }],
+            okText: 'Xác nhận trả lại',
           });
           if (!f) return;
           try {
-            await api(`/api/admin/content/${d.versionId}/reject`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
-            showAlert('Đã trả lại bản nháp kèm lý do.', 'ok');
-            await openDetail(d.versionId);
+            const res = await api(`/api/admin/content/${d.versionId}/reject`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+            await openDetail(d.versionId, 'overview', { preserveScroll: true });
+            void loadKnowledge();
+            void loadWorkflowQueue();
+            startReturnUndoCountdown(d.versionId, res, false);
           } catch (err) {
-            showAlert(err.message, 'error');
+            showContextualUndoMessage('Không thể trả lại tài liệu', err.message, 'err', null, 7000);
           }
         };
         row.append(btnApprove, btnReject);
