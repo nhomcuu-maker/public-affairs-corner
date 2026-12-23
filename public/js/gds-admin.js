@@ -1575,7 +1575,7 @@
       if (rem <= 0) stopUndoBanner();
     };
     tick();
-    undoCountdownTimer = setInterval(tick, 250);
+    undoTimerId = setInterval(tick, 500);
   }
 
   function startReturnUndoCountdown(versionId, returnRes, isApprover) {
@@ -1638,7 +1638,7 @@
       if (rem <= 0) stopUndoBanner();
     };
     tick();
-    undoCountdownTimer = setInterval(tick, 250);
+    undoTimerId = setInterval(tick, 500);
   }
 
   function startRecallUndoCountdown(versionId, label, recallRes) {
@@ -3301,15 +3301,22 @@
           okText: 'Xác nhận trả lại',
         });
         if (!f) return;
-        try {
-          const res = await api(`/api/admin/content/${d.versionId}/return`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
-          await openDetail(d.versionId, 'overview', { preserveScroll: true });
-          void loadKnowledge();
-          void loadWorkflowQueue();
-          startReturnUndoCountdown(d.versionId, res, true);
-        } catch (err) {
-          showContextualUndoMessage('Không thể trả lại tài liệu', err.message, 'err', null, 7000);
-        }
+          let res;
+          try {
+            res = await api(`/api/admin/content/${d.versionId}/return`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+          } catch (err) {
+            showContextualUndoMessage('Không thể trả lại tài liệu', err.message, 'err', null, 7000);
+            return;
+          }
+          try {
+            await openDetail(d.versionId, 'overview', { preserveScroll: true });
+            void loadKnowledge();
+            void loadWorkflowQueue();
+            startReturnUndoCountdown(d.versionId, res, true);
+          } catch (uiErr) {
+            console.error('Return UI update error:', uiErr);
+            showContextualUndoMessage('Đã trả lại tài liệu thành công.', 'Vui lòng tải lại danh sách để cập nhật hiển thị.', 'ok', null, 6000);
+          }
       };
       return b;
     };
@@ -3371,17 +3378,24 @@
             okText: 'Xác minh đạt',
           });
           if (!f) return;
+          let res;
           try {
-            const res = await api(`/api/admin/content/${d.versionId}/approve`, {
+            res = await api(`/api/admin/content/${d.versionId}/approve`, {
               method: 'POST',
               body: JSON.stringify({ verifiedLegal: f.verifiedLegal, verifiedEvidence: f.verifiedEvidence, reason: f.reason }),
             });
+          } catch (err) {
+            showContextualUndoMessage('Không thể thông qua kiểm duyệt', err.message, 'err', null, 7000);
+            return;
+          }
+          try {
             await openDetail(d.versionId, 'overview', { preserveScroll: true });
             void loadKnowledge();
             void loadWorkflowQueue();
             startApproveUndoCountdown(d.versionId, res);
-          } catch (err) {
-            showContextualUndoMessage('Không thể thông qua kiểm duyệt', err.message, 'err', null, 7000);
+          } catch (uiErr) {
+            console.error('Approve UI update error:', uiErr);
+            showContextualUndoMessage('Đã thông qua kiểm duyệt thành công.', 'Tài liệu đã được chuyển đến Người phê duyệt.', 'ok', null, 6000);
           }
         };
         const btnReject = el('button', 'Trả lại chỉnh sửa', 'danger');
@@ -3394,14 +3408,21 @@
             okText: 'Xác nhận trả lại',
           });
           if (!f) return;
+          let res;
           try {
-            const res = await api(`/api/admin/content/${d.versionId}/reject`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+            res = await api(`/api/admin/content/${d.versionId}/reject`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
+          } catch (err) {
+            showContextualUndoMessage('Không thể trả lại tài liệu', err.message, 'err', null, 7000);
+            return;
+          }
+          try {
             await openDetail(d.versionId, 'overview', { preserveScroll: true });
             void loadKnowledge();
             void loadWorkflowQueue();
             startReturnUndoCountdown(d.versionId, res, false);
-          } catch (err) {
-            showContextualUndoMessage('Không thể trả lại tài liệu', err.message, 'err', null, 7000);
+          } catch (uiErr) {
+            console.error('Reject UI update error:', uiErr);
+            showContextualUndoMessage('Đã trả lại tài liệu thành công.', 'Vui lòng tải lại danh sách để cập nhật hiển thị.', 'ok', null, 6000);
           }
         };
         row.append(btnApprove, btnReject);
