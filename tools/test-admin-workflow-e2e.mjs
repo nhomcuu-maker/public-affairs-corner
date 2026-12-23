@@ -100,11 +100,7 @@ async function rejects(fn, pattern, label) {
 async function run() {
   const pg = await PGlite.create({ extensions: { pgcrypto } });
   await pg.exec('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;');
-  for (const f of ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql',
-    '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '18_sua_quy_trinh_duyet_21122026.sql',
-    '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql',
-    '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
-    '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql', '27_chuan_hoa_5_vai_tro.sql', '28_hoan_tac_kiem_duyet.sql', '29_phe_duyet_cong_bo.sql']) {
+  for (const f of ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql', '04_triggers_constraints_security.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
   const db = makeDb(pg);

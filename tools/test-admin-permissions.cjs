@@ -148,8 +148,8 @@ async function t(name, fn) {
     assert.ok(read('public/admin.html').includes('id="sysAccountLogsBody"'));
   });
   await t('Hai hệ CSDL đều có bảng account_admin_log', () => {
-    assert.ok(read('db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql').includes('CREATE TABLE IF NOT EXISTS account_admin_log'));
-    assert.ok(read('sql/16_Nhat_Ky_Tai_Khoan_Va_Quan_Tri.sql').includes('CREATE TABLE dbo.account_admin_log'));
+    assert.ok(read('db/postgres/01_schema_tables.sql').includes('CREATE TABLE IF NOT EXISTS account_admin_log'));
+    assert.ok(read('sql/15_Quan_Tri_Tai_Khoan_Va_5_Vai_Tro.sql').includes('CREATE TABLE dbo.account_admin_log'));
   });
 
   console.log(`ADMIN PERMISSIONS: ${passed}/${passed} PASS`);
