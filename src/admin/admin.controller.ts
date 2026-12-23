@@ -179,6 +179,17 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.approve(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Get('content/:versionId/review-progress')
+  async getReviewProgress(@Param('versionId') id:string,@Req() req:Request,@Res({passthrough:true}) res:Response) {
+    noCache(res);
+    return this.workflow.getReviewProgress(id,await this.auth.profile(getToken(req)));
+  }
+  @Post('content/:versionId/review-progress')
+  async saveReviewProgress(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                           @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.saveReviewProgress(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/publish')
   async publish(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                 @Req() req:Request,@Res({passthrough:true}) res:Response) {

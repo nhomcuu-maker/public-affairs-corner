@@ -1807,6 +1807,11 @@
     }
 
     if (tabName === 'content') {
+      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      if (isReviewerOnly && window.GdsReviewerPanel) {
+        body.append(window.GdsReviewerPanel.renderReadOnlyContent({ d, el }));
+        return;
+      }
       const isWithdrawn = d.editorialStatus === 'published' && Boolean(d.withdrawnAt);
       const isActivePublished = d.editorialStatus === 'published' && !d.withdrawnAt;
       const canEdit = isWithdrawn
@@ -2413,7 +2418,10 @@
             const restoredStatus = undoRes?.status || submitRes.previousStatus || 'draft';
             d.editorialStatus = restoredStatus;
             if (state.detailData) state.detailData.editorialStatus = restoredStatus;
-            const metaBadges = byId('detailMetaBadges');
+            const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      const btnStartEditHeader = byId('btnStartEdit');
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      const metaBadges = byId('detailMetaBadges');
             if (metaBadges) {
               metaBadges.replaceChildren(
                 el('span', d.domainCode, 'badge ' + d.domainCode),
@@ -2571,7 +2579,10 @@
             state.detailData.effectiveFrom = d.effectiveFrom;
             state.detailData.effectiveTo = d.effectiveTo;
           }
-          const metaBadges = byId('detailMetaBadges');
+          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      const btnStartEditHeader = byId('btnStartEdit');
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      const metaBadges = byId('detailMetaBadges');
           if (metaBadges) {
             metaBadges.replaceChildren(
               el('span', d.domainCode, 'badge ' + d.domainCode),
@@ -2621,7 +2632,10 @@
           });
           d.editorialStatus = 'review';
           if (state.detailData) state.detailData.editorialStatus = 'review';
-          const metaBadges = byId('detailMetaBadges');
+          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      const btnStartEditHeader = byId('btnStartEdit');
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      const metaBadges = byId('detailMetaBadges');
           if (metaBadges) {
             metaBadges.replaceChildren(
               el('span', d.domainCode, 'badge ' + d.domainCode),
@@ -2845,6 +2859,25 @@
 
     if (tabName === 'issues') {
       const issData = state.detailIssues;
+      if (hasAnyRole('reviewer') && d.editorialStatus === 'review' && d.reviewTrack !== 'nhanh' && window.GdsReviewerPanel) {
+        const uidNow = Number(state.user?.id || 0);
+        const selfBlocked = uidNow === Number(d.createdBy) || uidNow === Number(d.submittedBy) || uidNow === Number(d.contentCheckedBy);
+        const slot = el('div');
+        body.prepend(slot);
+        void window.GdsReviewerPanel.renderChecklistPanel({
+          d,
+          el,
+          api,
+          askForm,
+          askConfirm,
+          canAct: !selfBlocked,
+          onStatusChanged: async () => {
+            await openDetail(d.versionId, 'overview', { preserveScroll: true });
+            void loadKnowledge();
+            void loadWorkflowQueue();
+          },
+        }).then((panelEl) => slot.replaceChildren(panelEl));
+      }
       if (!issData) {
         body.append(el('div', 'Đang phân tích sai sót & gợi ý...', 'notice'));
         return;
@@ -3007,6 +3040,9 @@
       ]);
       state.detailData = d;
       state.detailIssues = issuesData;
+      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      const btnStartEditHeader = byId('btnStartEdit');
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
       const metaBadges = byId('detailMetaBadges');
       if (metaBadges) {
         metaBadges.replaceChildren(
@@ -3189,7 +3225,7 @@
       } else {
         const pendingCount = renderEvidence();
 
-        const btnApprove = el('button', '2. Xác nhận đã kiểm duyệt (Chuyển công bố)', 'primary');
+        const btnApprove = el('button', '2. Thông qua kiểm duyệt', 'primary');
         btnApprove.type = 'button';
         btnApprove.disabled = pendingCount > 0;
         if (btnApprove.disabled) {

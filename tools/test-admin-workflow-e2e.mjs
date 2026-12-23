@@ -104,7 +104,7 @@ async function run() {
     '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '18_sua_quy_trinh_duyet_21122026.sql',
     '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql',
     '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
-    '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql']) {
+    '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
   const db = makeDb(pg);

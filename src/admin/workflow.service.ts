@@ -165,6 +165,7 @@ export class WorkflowService implements OnModuleInit {
         '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
         '24_tai_cau_truc_thu_tuc_hanh_chinh.sql',
         '25_mau_don_dinh_kem.sql',
+        '26_kiem_duyet_chi_tiet.sql',
       ];
       for (const fname of files) {
         const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
@@ -1723,6 +1724,76 @@ export class WorkflowService implements OnModuleInit {
         );
     });
     return {ok:true,status:'approved',versionId:id};
+  }
+
+  // Đọc tiến độ đánh giá bộ tiêu chí kiểm duyệt đã lưu của phiên bản.
+  async getReviewProgress(raw: string, actor: Identity) {
+    if (!hasRole(actor, REVIEWERS) && !hasRole(actor, PUBLISHERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không có quyền xem tiến độ kiểm duyệt.');
+    }
+    const id = idOf(raw);
+    const d = this.db.dialect;
+    try {
+      const res = await this.db.request().input('vid', sql.BigInt, id).query(`
+        SELECT ${d.top1Head} r.criteria_json AS "criteriaJson", r.overall_note AS "overallNote",
+               r.updated_at AS "updatedAt", r.reviewer_id AS "reviewerId", au.display_name AS "reviewerName"
+        FROM ${d.tbl('review_checklist_progress')} r
+        LEFT JOIN ${d.tbl('app_user')} au ON au.id = r.reviewer_id
+        WHERE r.version_id = @vid
+        ORDER BY r.updated_at DESC, r.id DESC ${d.limit1Tail};
+      `);
+      const row = res.recordset[0] as { criteriaJson?: unknown; overallNote?: string; updatedAt?: unknown; reviewerId?: number; reviewerName?: string } | undefined;
+      if (!row) return { criteria: {}, overallNote: '', updatedAt: null, reviewerName: null };
+      let criteria: Record<string, unknown> = {};
+      if (row.criteriaJson && typeof row.criteriaJson === 'object') criteria = row.criteriaJson as Record<string, unknown>;
+      else if (typeof row.criteriaJson === 'string') {
+        try { criteria = JSON.parse(row.criteriaJson); } catch { criteria = {}; }
+      }
+      return {
+        criteria,
+        overallNote: row.overallNote ?? '',
+        updatedAt: row.updatedAt ?? null,
+        reviewerId: row.reviewerId ?? null,
+        reviewerName: row.reviewerName ?? null,
+      };
+    } catch {
+      return { criteria: {}, overallNote: '', updatedAt: null, reviewerName: null };
+    }
+  }
+
+  // Lưu tiến độ kiểm duyệt (từng tiêu chí Đạt / Không đạt / Không áp dụng + nhận xét).
+  // Không chuyển trạng thái sang Chờ phê duyệt.
+  async saveReviewProgress(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, REVIEWERS);
+    const id = idOf(raw);
+    const m = await this.meta(id);
+    if (m.status !== 'review') {
+      throw new ConflictException('Chỉ được lưu tiến độ kiểm duyệt khi tài liệu đang ở trạng thái Chờ kiểm duyệt.');
+    }
+    samePeople(actor, m.createdBy, m.submittedBy, m.contentCheckedBy ?? null);
+    const criteriaObj = body.criteria && typeof body.criteria === 'object' ? body.criteria : {};
+    const criteriaJson = JSON.stringify(criteriaObj);
+    const overallNote = typeof body.overallNote === 'string' ? body.overallNote.trim().slice(0, 2000) : '';
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      await req()
+        .input('vid', sql.BigInt, id)
+        .input('rid', sql.BigInt, actor.id)
+        .input('json', sql.NVarChar(sql.MAX), criteriaJson)
+        .input('note', sql.NVarChar(2000), overallNote || null)
+        .query(
+          d.isPg
+            ? `INSERT INTO review_checklist_progress(version_id, reviewer_id, criteria_json, overall_note, updated_at)
+               VALUES (@vid, @rid, @json::jsonb, @note, NOW())
+               ON CONFLICT (version_id, reviewer_id)
+               DO UPDATE SET criteria_json=EXCLUDED.criteria_json, overall_note=EXCLUDED.overall_note, updated_at=NOW();`
+            : `IF EXISTS (SELECT 1 FROM dbo.review_checklist_progress WHERE version_id=@vid AND reviewer_id=@rid)
+                 UPDATE dbo.review_checklist_progress SET criteria_json=@json, overall_note=@note, updated_at=SYSUTCDATETIME() WHERE version_id=@vid AND reviewer_id=@rid;
+               ELSE
+                 INSERT INTO dbo.review_checklist_progress(version_id, reviewer_id, criteria_json, overall_note, updated_at) VALUES (@vid, @rid, @json, @note, SYSUTCDATETIME());`,
+        );
+    });
+    return { ok: true, versionId: id, savedAt: new Date().toISOString() };
   }
 
   async publish(raw: string, actor: Identity, body: Record<string,unknown>) {
