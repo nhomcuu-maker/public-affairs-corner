@@ -1944,10 +1944,13 @@
         const startProcSubmitUndo = (versionId, submitRes) => {
           hideProcToast();
           const expiresMs = new Date(submitRes.undoExpiresAt).getTime();
+          const trackDesc = submitRes.reviewTrack === 'nhanh'
+            ? 'Luồng nhanh (rủi ro thấp — chuyển Người phê duyệt).'
+            : 'Luồng cần xác minh (rủi ro cao — chuyển Kiểm duyệt viên).';
           const copy = el('div', undefined, 'toast-copy');
           copy.append(
             el('strong', 'Đã gửi kiểm duyệt thành công.'),
-            el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+            el('span', `${trackDesc} Hoàn tác trong vòng 30 giây.`),
           );
           const countBadge = el('span', '30s', 'undo-countdown');
           const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
@@ -2073,7 +2076,13 @@
               body: JSON.stringify({ reason: 'Gửi kiểm duyệt từ biểu mẫu 6 nhóm Thủ tục hành chính', skipAutoCheck: true }),
             });
             d.editorialStatus = 'review';
-            if (state.detailData) state.detailData.editorialStatus = 'review';
+            if (res.reviewTrack) d.reviewTrack = res.reviewTrack;
+            if (res.riskLevel) d.riskLevel = res.riskLevel;
+            if (state.detailData) {
+              state.detailData.editorialStatus = 'review';
+              if (res.reviewTrack) state.detailData.reviewTrack = res.reviewTrack;
+              if (res.riskLevel) state.detailData.riskLevel = res.riskLevel;
+            }
             const mb = byId('detailMetaBadges');
             if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
             renderWorkflow(d);
@@ -2382,10 +2391,13 @@
       const startSubmitUndoToast = (versionId, submitRes, btnSubmitRef) => {
         hideLocalToast();
         const expiresMs = new Date(submitRes.undoExpiresAt).getTime();
+        const trackDesc = submitRes.reviewTrack === 'nhanh'
+          ? 'Luồng nhanh (rủi ro thấp — chuyển Người phê duyệt).'
+          : 'Luồng cần xác minh (rủi ro cao — chuyển Kiểm duyệt viên).';
         const copy = el('div', undefined, 'toast-copy');
         copy.append(
           el('strong', 'Đã gửi kiểm duyệt thành công.'),
-          el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+          el('span', `${trackDesc} Hoàn tác trong vòng 30 giây.`),
         );
         const countBadge = el('span', '30s', 'undo-countdown');
         const btnUndo = el('button', 'Hoàn tác', 'undo-btn');

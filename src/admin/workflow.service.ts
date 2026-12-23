@@ -1066,7 +1066,12 @@ export class WorkflowService implements OnModuleInit {
     };
   }
 
-  async submit(raw: string, actor: Identity, body: Record<string,unknown>) {
+  async submit(
+    raw: string,
+    actor: Identity,
+    body: Record<string,unknown>,
+    classify?: (input: Record<string, unknown>) => { riskLevel: 'thap' | 'cao'; reviewTrack: 'nhanh' | 'xac_minh'; reasons: string[] },
+  ) {
     const skipAutoCheck = body.skipAutoCheck === true;
     if (!skipAutoCheck) {
       needRole(actor, WRITERS);
@@ -1088,24 +1093,67 @@ export class WorkflowService implements OnModuleInit {
     }
     const previousStatus: 'draft' | 'published' = isWithdrawnSubmit ? 'published' : 'draft';
     const d = this.db.dialect;
+    let routedRisk: 'thap' | 'cao' = 'cao';
+    let routedTrack: 'nhanh' | 'xac_minh' = 'xac_minh';
+    let routedReasons: string[] = [];
+    let routedAutoResult: string | null = null;
+    let routedAutoNote: string | null = null;
+
+    // Khi Admin bấm Gửi kiểm duyệt (skipAutoCheck=true), tự động chạy kiểm tra & phân loại rủi ro
+    // ngay ở bước gửi duyệt (KHÔNG chạy khi bấm Lưu thay đổi).
+    if (skipAutoCheck && !isWithdrawnSubmit && typeof classify === 'function') {
+      try {
+        const autoRes = await this.runAutoCheck(String(id), actor, classify);
+        routedRisk = autoRes.risk.riskLevel;
+        routedTrack = autoRes.risk.reviewTrack;
+        routedReasons = autoRes.risk.reasons || [];
+        routedAutoResult = autoRes.report.status;
+        routedAutoNote = autoRes.report.note || '';
+        if (!autoRes.report.passed || autoRes.report.status === 'khong_dat') {
+          const detailMsg = autoRes.report.missing?.length
+            ? `Còn thiếu: ${autoRes.report.missing.join(', ')}. `
+            : '';
+          throw new BadRequestException(
+            `Không thể gửi kiểm duyệt do chưa đạt kiểm tra dữ liệu. ${detailMsg}${routedAutoNote}`.trim(),
+          );
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException || err instanceof ForbiddenException || err instanceof ConflictException) {
+          throw err;
+        }
+        // Nếu quá trình phân loại gặp lỗi kỹ thuật, tự động chuyển vào luồng cần xác minh (an toàn).
+        routedRisk = 'cao';
+        routedTrack = 'xac_minh';
+        routedReasons = ['Chưa hoàn tất phân loại tự động; tự động chuyển sang luồng cần xác minh để Kiểm duyệt viên kiểm tra.'];
+      }
+    } else if (isWithdrawnSubmit) {
+      // Tài liệu đã gỡ công bố gửi duyệt lại: luôn đưa vào luồng cần xác minh để đảm bảo an toàn.
+      routedRisk = 'cao';
+      routedTrack = 'xac_minh';
+      routedReasons = ['Tài liệu đã gỡ công bố gửi kiểm duyệt lại; chuyển Kiểm duyệt viên xác minh trước khi phê duyệt công bố lại.'];
+    }
+
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT editorial_status, withdrawn_at AS "withdrawnAt", title, body_markdown, auto_check_result, auto_check_note, risk_level
+        SELECT editorial_status, withdrawn_at AS "withdrawnAt", title, body_markdown, auto_check_result, auto_check_note, risk_level, review_track AS "reviewTrack"
         FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as {
         editorial_status?: string; withdrawnAt?: unknown; title?: string; body_markdown?: string;
-        auto_check_result?: string | null; auto_check_note?: string | null; risk_level?: string | null;
+        auto_check_result?: string | null; auto_check_note?: string | null;
+        risk_level?: string | null; reviewTrack?: string | null;
       } | undefined;
       const curIsWithdrawn = skipAutoCheck && row?.editorial_status === 'published' && Boolean(row?.withdrawnAt);
       if (!row || (row.editorial_status !== 'draft' && !curIsWithdrawn)) {
         throw new ConflictException('Chỉ bản nháp mới được gửi duyệt');
       }
-      if ((row.title ?? '').trim().length < 3 || (row.body_markdown ?? '').trim().length < 10) {
-        throw new BadRequestException('Nội dung thiếu tiêu đề hoặc phần trình bày');
+      if ((row.title ?? '').trim().length < 3) {
+        throw new BadRequestException('Nội dung thiếu tiêu đề hợp lệ (tối thiểu 3 ký tự).');
       }
-      // Giữ tương thích với luồng kiểm thử cũ khi không truyền skipAutoCheck;
-      // giao diện chỉnh sửa Admin mới không bắt buộc kiểm tra tự động/phân loại rủi ro trước khi gửi duyệt.
+      if (!curIsWithdrawn && (row.body_markdown ?? '').trim().length < 10) {
+        throw new BadRequestException('Nội dung thiếu phần trình bày (tối thiểu 10 ký tự).');
+      }
+      // Giữ tương thích với luồng kiểm thử cũ khi không truyền skipAutoCheck.
       if (!skipAutoCheck) {
         if (!row.auto_check_result || !row.risk_level) {
           throw new BadRequestException('Chưa chạy "Kiểm tra tự động" cho bản nháp này (hoặc nội dung vừa sửa). Bấm Kiểm tra tự động trước khi gửi duyệt.');
@@ -1113,10 +1161,27 @@ export class WorkflowService implements OnModuleInit {
         if (row.auto_check_result === 'khong_dat') {
           throw new BadRequestException(`Kiểm tra tự động chưa đạt, chưa gửi duyệt được. ${row.auto_check_note ?? ''}`.trim());
         }
+        routedRisk = row.risk_level === 'thap' ? 'thap' : 'cao';
+        routedTrack = row.reviewTrack === 'nhanh' ? 'nhanh' : 'xac_minh';
+        routedAutoResult = row.auto_check_result ?? null;
+        routedAutoNote = row.auto_check_note ?? null;
       }
       const missing = await this.missingForApproval(req, id);
       if (missing.length) {
         throw new BadRequestException(`Còn thiếu: ${missing.join(', ')}. Bổ sung rồi gửi duyệt lại.`);
+      }
+      // Đảm bảo không bao giờ rơi vào trạng thái "Chưa phân luồng" khi đã gửi kiểm duyệt.
+      if (!curIsWithdrawn && skipAutoCheck && (!row.risk_level || !row.reviewTrack)) {
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('risk', sql.NVarChar(20), routedRisk)
+          .input('track', sql.NVarChar(20), routedTrack)
+          .input('actor', sql.BigInt, actor.id)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')}
+            SET risk_level=@risk, review_track=@track, classified_by=@actor, classified_at=${d.now}
+            WHERE id=@id;
+          `);
       }
       const upd = await req().input('id', sql.BigInt, id).input('from', sql.NVarChar(24), previousStatus).query(`
         UPDATE ${d.tbl('knowledge_version')}
@@ -1124,9 +1189,12 @@ export class WorkflowService implements OnModuleInit {
         WHERE id=@id AND editorial_status=@from${curIsWithdrawn ? ' AND withdrawn_at IS NOT NULL' : ''};
       `);
       if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái bị thay đổi đồng thời');
+      const fullNote = routedReasons.length
+        ? `${note} | Phân luồng: ${routedTrack === 'nhanh' ? 'Luồng nhanh' : 'Cần xác minh'} (${routedReasons.join('; ')})`.slice(0, 1000)
+        : note;
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
         .input('from', sql.NVarChar(24), previousStatus)
-        .input('note', sql.NVarChar(1000), note).query(`
+        .input('note', sql.NVarChar(1000), fullNote).query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
           VALUES (@id, @actor, 'submit', @from, 'review', @note, ${d.now});
         `);
@@ -1152,6 +1220,11 @@ export class WorkflowService implements OnModuleInit {
       status: 'review',
       previousStatus,
       versionId: id,
+      riskLevel: routedRisk,
+      reviewTrack: routedTrack,
+      autoCheckResult: routedAutoResult,
+      autoCheckNote: routedAutoNote,
+      reasons: routedReasons,
       undoToken,
       undoExpiresAt: new Date(expiresAtMs).toISOString(),
       undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
@@ -1206,11 +1279,17 @@ export class WorkflowService implements OnModuleInit {
         throw new ConflictException('Không thể hoàn tác vì yêu cầu kiểm duyệt đã được người kiểm duyệt xử lý.');
       }
       const restoreStatus = tokenEntry.previousStatus || 'draft';
-      const upd = await req().input('id', sql.BigInt, id).input('to', sql.NVarChar(24), restoreStatus).query(`
-        UPDATE ${d.tbl('knowledge_version')}
-        SET editorial_status=@to
-        WHERE id=@id AND editorial_status='review';
-      `);
+      const upd = await req().input('id', sql.BigInt, id).input('to', sql.NVarChar(24), restoreStatus).query(
+        restoreStatus === 'draft'
+          ? `UPDATE ${d.tbl('knowledge_version')}
+             SET editorial_status='draft',
+                 auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
+                 risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
+             WHERE id=@id AND editorial_status='review';`
+          : `UPDATE ${d.tbl('knowledge_version')}
+             SET editorial_status=@to
+             WHERE id=@id AND editorial_status='review';`,
+      );
       if (upd.rowsAffected[0] !== 1) {
         throw new ConflictException('Trạng thái tài liệu đã thay đổi; không thể hoàn tác.');
       }

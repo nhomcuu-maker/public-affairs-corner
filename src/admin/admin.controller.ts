@@ -124,7 +124,12 @@ export class AdminController {
   async submit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
-    return this.workflow.submit(id,await this.auth.profile(getToken(req)),body??{});
+    return this.workflow.submit(
+      id,
+      await this.auth.profile(getToken(req)),
+      body ?? {},
+      (input) => this.autoCheck.classifyRisk(input),
+    );
   }
   @Post('content/:versionId/undo-submit')
   async undoSubmit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
