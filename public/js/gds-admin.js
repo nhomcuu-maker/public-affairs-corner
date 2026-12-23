@@ -19,7 +19,7 @@
     dashboard: 'Tổng quan',
     knowledge: 'Quản lý kho tri thức',
     intake: 'Tiếp nhận & nguồn tài liệu',
-    workflow: 'Kiểm duyệt & công bố',
+    workflow: 'Phê duyệt & công bố',
     validity: 'Hiệu lực & hậu kiểm',
     rag: 'Dữ liệu AI',
     feedback: 'Phản hồi người dùng',
@@ -978,17 +978,93 @@
   // 4. KIỂM DUYỆT & CÔNG BỐ
   let wfReqSeq = 0;
 
+  const DOMAIN_LABEL_VI = {
+    LEGAL: 'Văn bản pháp luật',
+    ADMIN: 'Thủ tục hành chính',
+    SCAM: 'Cảnh báo lừa đảo',
+  };
+  const domainLabelVi = (code) => DOMAIN_LABEL_VI[String(code || '').toUpperCase()] || String(code || '—');
+
+  function getVisibleWfTabs() {
+    const isPub = hasAnyRole('publisher');
+    const isRev = hasAnyRole('reviewer');
+    const isEd = hasAnyRole('editor');
+    const isAdm = hasAnyRole('admin');
+    if (isPub && !isRev && !isEd && !isAdm) {
+      return ['cho_phe_duyet', 'da_phe_duyet', 'published', 'rejected', 'de_xuat_go', 'withdrawn'];
+    }
+    if (isRev && !isPub && !isEd && !isAdm) {
+      return ['cho_xac_minh', 'published', 'rejected', 'de_xuat_go'];
+    }
+    if (isEd && !isPub && !isRev && !isAdm) {
+      return ['draft', 'dang_xu_ly', 'rejected', 'published', 'withdrawn'];
+    }
+    return ['cho_xac_minh', 'cho_phe_duyet', 'da_phe_duyet', 'draft', 'dang_xu_ly', 'rejected', 'published', 'withdrawn', 'de_xuat_go'];
+  }
+
+  function renderPublisherQueueStats(rows, activeTab) {
+    const box = byId('wfStats');
+    if (!box) return;
+    if (!hasAnyRole('publisher')) {
+      box.hidden = true;
+      box.replaceChildren();
+      return;
+    }
+    const list = Array.isArray(rows) ? rows : [];
+    const total = list.length;
+    const fastCount = list.filter((r) => r.reviewTrack === 'nhanh').length;
+    const verifiedCount = list.filter((r) => r.reviewTrack !== 'nhanh').length;
+    box.replaceChildren();
+    const mk = (lbl, val) => {
+      const card = el('div', undefined, 'stat-card');
+      card.append(el('div', lbl, 'stat-label'), el('div', String(val), 'stat-value'));
+      return card;
+    };
+    const labelMap = {
+      cho_phe_duyet: 'Chờ phê duyệt',
+      da_phe_duyet: 'Đã phê duyệt',
+      published: 'Đã công bố',
+      withdrawn: 'Đã gỡ công bố',
+      rejected: 'Đã trả lại',
+    };
+    box.append(
+      mk(labelMap[activeTab] || 'Số tài liệu', total),
+      mk('Luồng nhanh', fastCount),
+      mk('Đã qua kiểm duyệt', verifiedCount),
+    );
+    box.hidden = false;
+  }
+
   async function loadWorkflowQueue() {
     const seq = ++wfReqSeq;
     const tbody = byId('wfBody');
     tbody.replaceChildren();
-    if (!state.wfStatus) state.wfStatus = hasAnyRole('publisher') && !hasAnyRole('reviewer') ? 'cho_phe_duyet' : 'cho_xac_minh';
-    const canDecideWithdraw = hasAnyRole('publisher', 'admin');
+    const isPub = hasAnyRole('publisher');
+    const isRev = hasAnyRole('reviewer');
+    const isEd = hasAnyRole('editor');
+    const allowedTabs = getVisibleWfTabs();
+    const heading = byId('wfHeading');
+    if (heading) {
+      heading.textContent = isPub && !isRev ? 'Phê duyệt & công bố'
+        : isRev && !isPub ? 'Kiểm duyệt & xác minh'
+        : isEd && !isPub && !isRev ? 'Biên tập & theo dõi quy trình'
+        : 'Phê duyệt & công bố (Giám sát quy trình 5 bước)';
+    }
+    if (!state.wfStatus || !allowedTabs.includes(state.wfStatus)) {
+      state.wfStatus = isPub ? 'cho_phe_duyet' : isRev ? 'cho_xac_minh' : 'draft';
+    }
+    const canDecideWithdraw = hasAnyRole('publisher', 'admin', 'reviewer');
     const wpTab = byId('wfTabWithdrawProposals');
-    if (wpTab) wpTab.hidden = !canDecideWithdraw;
-    if (state.wfStatus === 'de_xuat_go' && !canDecideWithdraw) state.wfStatus = 'published';
-    for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) b.classList.toggle('active', b.dataset.wf === state.wfStatus);
+    if (wpTab) wpTab.hidden = !canDecideWithdraw || !allowedTabs.includes('de_xuat_go');
+    for (const b of document.querySelectorAll('#wfStatusTabs .tab-btn')) {
+      const code = b.dataset.wf;
+      b.hidden = !allowedTabs.includes(code);
+      b.classList.toggle('active', code === state.wfStatus);
+    }
+    const trackFilter = byId('wfTrackFilter');
+    if (trackFilter) trackFilter.hidden = state.wfStatus === 'de_xuat_go';
     if (state.wfStatus === 'de_xuat_go') {
+      renderPublisherQueueStats([], 'de_xuat_go');
       await loadWithdrawProposals(seq, tbody);
       return;
     }
@@ -999,17 +1075,23 @@
       if (seq !== wfReqSeq) return;
       tbody.replaceChildren();
       const rows = data.items || [];
+      renderPublisherQueueStats(rows, state.wfStatus);
       if (!rows.length) {
         const tr = el('tr');
-        const td = el('td', t(`Không có phiên bản nào ở trạng thái "${statusLabel(state.wfStatus)}".`, `No versions in status "${statusLabel(state.wfStatus)}".`));
-        td.colSpan = 5;
+        const td = el('td', t('Không có tài liệu nào trong mục này.', 'No items in this queue.'));
+        td.colSpan = 7;
         tr.append(td);
         tbody.append(tr);
         return;
       }
       for (const r of rows) {
         const tr = el('tr');
-        const btn = el('button', t('Mở kiểm duyệt', 'Open Review'), 'primary btn-compact');
+        const isPendingPub = state.wfStatus === 'cho_phe_duyet';
+        const isPendingRev = state.wfStatus === 'cho_xac_minh';
+        const btnText = isPendingPub && isPub ? 'Mở phê duyệt'
+          : isPendingRev && isRev ? 'Mở kiểm duyệt'
+          : 'Xem chi tiết';
+        const btn = el('button', btnText, (isPendingPub || isPendingRev) ? 'primary btn-compact' : 'btn-compact');
         btn.type = 'button';
         btn.onclick = () => void openDetail(r.versionId, 'overview');
         const tdAct = el('td', undefined, 'cell-nowrap');
@@ -1021,11 +1103,20 @@
         );
         const tdTrack = el('td');
         tdTrack.append(trackBadge, el('span', ` · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'sub'));
+        const tdTitle = el('td');
+        const titleSpan = el('div', `${r.businessCode} — ${r.title}`, 'doc-title-clamp');
+        titleSpan.title = `${r.businessCode} — ${r.title}`;
+        tdTitle.append(titleSpan);
+        const stText = r.withdrawnAt ? 'Đã gỡ công bố'
+          : r.editorialStatus === 'approved' && r.publisherApprovedAt ? 'Đã phê duyệt'
+          : statusLabel(r.editorialStatus);
         tr.append(
           el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap'),
-          el('td', r.domainCode, 'cell-nowrap'),
-          el('td', `${r.businessCode} — ${r.title}`),
+          el('td', domainLabelVi(r.domainCode), 'cell-nowrap'),
+          tdTitle,
           tdTrack,
+          el('td', fmtVnDateTime(r.lastEditedAt || r.createdAt), 'cell-nowrap'),
+          el('td', stText, 'cell-nowrap'),
           tdAct,
         );
         tbody.append(tr);
@@ -3434,39 +3525,44 @@
     if (st === 'review' && fastTrack) {
       if (!isPublisher) {
         box.append(el('div', 'Tài liệu thuộc luồng nhanh và đang ở trạng thái Chờ phê duyệt.', 'notice'));
-      } else if (notIndependent) {
-        row.append(el('span', 'Bị chặn: Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt.', 'badge rejected'));
       } else {
-        box.append(el('div', 'Luồng nhanh: bạn là người khác duy nhất kiểm tra tài liệu này. Mở từng nguồn gốc để đối chiếu trước khi công bố.', 'notice warn'));
-        const pendingCount = renderEvidence();
-        const bp = btnPublish(true);
-        bp.disabled = pendingCount > 0;
-        if (bp.disabled) bp.title = 'Cần đối chiếu xong mọi nguồn trước khi công bố';
-        const btnTransfer = el('button', 'Chuyển sang xác minh');
-        btnTransfer.type = 'button';
-        btnTransfer.onclick = async () => {
-          const f = await askForm({
-            title: 'Chuyển cho Kiểm duyệt viên xác minh',
-            message: 'Dùng khi thấy tài liệu bị xếp nhầm rủi ro thấp. Tài liệu chuyển sang luồng xác minh (rủi ro cao).',
-            fields: [{ name: 'reason', kind: 'textarea', label: 'Vì sao cần xác minh', minLength: 15 }],
-            okText: 'Chuyển sang xác minh',
-          });
-          if (!f) return;
-          try {
-            await api(`/api/admin/content/${d.versionId}/transfer-to-review`, { method: 'POST', body: JSON.stringify({ reason: f.reason }) });
-            showAlert('Đã chuyển tài liệu cho Kiểm duyệt viên xác minh.', 'ok');
-            await openDetail(d.versionId);
-          } catch (err) {
-            showAlert(err.message, 'error');
-          }
-        };
-        row.append(bp, btnApproverReturn(), btnTransfer);
+        const pendingCount = notIndependent ? 0 : renderEvidence();
+        if (window.GdsPublisherPanel) {
+          box.append(window.GdsPublisherPanel.renderPublisherActionBar({
+            d, el, api, askForm, askConfirm,
+            isFast: true,
+            pubBlocked: notIndependent,
+            hasPublisherApproved: false,
+            pendingEvidenceCount: pendingCount,
+            onStatusChanged: async () => {
+              await openDetail(d.versionId, 'overview', { preserveScroll: true });
+              void loadKnowledge();
+              void loadWorkflowQueue();
+            },
+          }));
+        } else {
+          row.append(btnPublish(true), btnApproverReturn());
+        }
       }
     }
 
     if (st === 'approved' && isPublisher) {
       const pubBlocked = notIndependent || uid === Number(d.approvedBy);
-      if (pubBlocked) {
+      const hasPubApproved = Boolean(d.publisherApprovedAt);
+      if (window.GdsPublisherPanel) {
+        box.append(window.GdsPublisherPanel.renderPublisherActionBar({
+          d, el, api, askForm, askConfirm,
+          isFast: false,
+          pubBlocked: pubBlocked && !hasPubApproved,
+          hasPublisherApproved: hasPubApproved,
+          pendingEvidenceCount: 0,
+          onStatusChanged: async () => {
+            await openDetail(d.versionId, 'overview', { preserveScroll: true });
+            void loadKnowledge();
+            void loadWorkflowQueue();
+          },
+        }));
+      } else if (pubBlocked) {
         row.append(el('span', 'Bị chặn: Người phê duyệt phải khác người nhập, gửi duyệt và Kiểm duyệt viên đã xác minh.', 'badge rejected'));
       } else {
         row.append(btnPublish(false), btnApproverReturn());

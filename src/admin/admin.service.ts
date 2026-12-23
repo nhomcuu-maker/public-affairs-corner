@@ -7,7 +7,10 @@ import { DatabaseService } from '../database/database.service';
 const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
 // cho_xac_minh: chờ Kiểm duyệt viên (rủi ro cao). cho_phe_duyet: chờ Người phê duyệt
 // (rủi ro thấp đi thẳng tới, hoặc đã được Kiểm duyệt viên xác minh).
-const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived', 'cho_xac_minh', 'cho_phe_duyet']);
+const STATUSES = new Set([
+  '', 'draft', 'review', 'rejected', 'approved', 'published', 'archived',
+  'cho_xac_minh', 'cho_phe_duyet', 'da_phe_duyet', 'dang_xu_ly', 'withdrawn',
+]);
 const REVIEW_TRACKS = new Set(['', 'nhanh', 'xac_minh', 'fast_track', 'verify_track']);
 const TRACK_ALIAS: Record<string, string> = { fast_track: 'nhanh', verify_track: 'xac_minh' };
 const normalizeTrack = (v: unknown): string => {
@@ -367,6 +370,9 @@ export class AdminService {
              d.code AS "domainCode", ki.kind, kv.title, kv.summary,
              kv.version_no AS "versionNo", kv.editorial_status AS "editorialStatus",
              kv.withdrawn_at AS "withdrawnAt",
+             kv.last_edited_at AS "lastEditedAt",
+             kv.publisher_approved_by AS "publisherApprovedBy",
+             kv.publisher_approved_at AS "publisherApprovedAt",
              kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
              kv.created_at AS "createdAt",
              COUNT(*) OVER () AS "totalCount"
@@ -376,8 +382,11 @@ export class AdminService {
       WHERE (@domain='' OR d.code=@domain)
         AND (@status='' OR kv.editorial_status=@status
              OR (@status='cho_xac_minh' AND kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh')
-             OR (@status='cho_phe_duyet' AND (kv.editorial_status='approved'
-                                              OR (kv.editorial_status='review' AND kv.review_track='nhanh'))))
+             OR (@status='cho_phe_duyet' AND ((kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
+                                              OR (kv.editorial_status='review' AND kv.review_track='nhanh')))
+             OR (@status='da_phe_duyet' AND kv.editorial_status='approved' AND kv.publisher_approved_at IS NOT NULL)
+             OR (@status='dang_xu_ly' AND kv.editorial_status IN ('review','approved'))
+             OR (@status='withdrawn' AND kv.editorial_status='published' AND kv.withdrawn_at IS NOT NULL))
         AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
         AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
              OR kv.title ${d.like} @needle ESCAPE '~')
@@ -445,6 +454,11 @@ export class AdminService {
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
           cat.category_id AS "categoryId", cat.category_code AS "categoryCode", cat.category_name AS "categoryName",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
+          kv.publisher_approved_by AS "publisherApprovedBy",
+          kv.publisher_approved_at AS "publisherApprovedAt",
+          kv.publisher_approve_note AS "publisherApproveNote",
+          (SELECT ${d.top1Head} rev_au.display_name FROM ${d.tbl('app_user')} rev_au WHERE rev_au.id=kv.approved_by ${d.limit1Tail}) AS "approvedByName",
+          (SELECT ${d.top1Head} pub_au.display_name FROM ${d.tbl('app_user')} pub_au WHERE pub_au.id=kv.publisher_approved_by ${d.limit1Tail}) AS "publisherApprovedByName",
           kv.content_checked_by AS "contentCheckedBy",
           (SELECT ${d.top1Head} sc.scope_kind FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeKind",
           (SELECT ${d.top1Head} sc.admin_unit_id FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeAdminUnitId",

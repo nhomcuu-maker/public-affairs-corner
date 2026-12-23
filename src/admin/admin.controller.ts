@@ -245,6 +245,30 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.transferToReview(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/request-more-review')
+  async requestMoreReview(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.requestMoreReview(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-transfer')
+  async undoTransfer(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoTransfer(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/publisher-approve')
+  async publisherApprove(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.publisherApprove(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-publisher-approve')
+  async undoPublisherApprove(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoPublisherApprove(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/edit-draft')
   async editDraft(@Param('versionId') id: string,
                   @Req() req: Request, @Res({ passthrough: true }) res: Response) {
