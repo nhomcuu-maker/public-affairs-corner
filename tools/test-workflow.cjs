@@ -23,7 +23,8 @@ const exception = status => class extends Error {
 const common={
   BadRequestException:exception(400),ConflictException:exception(409),
   ForbiddenException:exception(403),NotFoundException:exception(404),
-  Injectable:()=>target=>target
+  Injectable:()=>target=>target,
+  Logger:class { log(){} warn(){} error(){} },
 };
 const stubSql={BigInt:'bigint',Date:'date',NVarChar:()=> 'nvarchar',MAX:999999};
 const moduleObj={exports:{}};
@@ -31,6 +32,8 @@ vm.runInNewContext(compiled.outputText,{
   exports:moduleObj.exports,module:moduleObj,
   require(name){
     if(name==='@nestjs/common')return common;
+    if(name==='node:fs'||name==='fs')return fs;
+    if(name==='node:path'||name==='path')return path;
     if(name==='mssql'||name==='../database/db-types')return stubSql;
     if(name==='../database/database.service')return {DatabaseService:class {}};
     if(name==='./procedure-docs'){

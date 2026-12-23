@@ -27,6 +27,7 @@ function loadTs(relPath, extraMocks = {}) {
       ForbiddenException: class ForbiddenException extends Error { constructor(m) { super(m); this.status = 403; } },
       NotFoundException: class NotFoundException extends Error { constructor(m) { super(m); this.status = 404; } },
       Injectable: () => () => {},
+      Logger: class { log(){} warn(){} error(){} },
     },
     'crypto': require('node:crypto'),
     'node:fs': require('node:fs'),
