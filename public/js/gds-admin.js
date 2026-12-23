@@ -603,46 +603,10 @@
         const tdTrack = el('td', `${trackLabel(r.reviewTrack)} · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'cell-nowrap');
 
         const tdAct = el('td', undefined, 'cell-nowrap');
-        const actWrap = el('div', undefined, 'inline-actions');
-        const mkBtn = (label, cls, fn) => {
-          const b = el('button', label, 'btn-compact' + (cls ? ' ' + cls : ''));
-          b.type = 'button';
-          b.onclick = fn;
-          return b;
-        };
-        actWrap.append(
-          mkBtn('Xem', '', () => void openDetail(r.versionId, 'overview')),
-          mkBtn('Sửa', 'primary', () => void openDetail(r.versionId, 'content')),
-          mkBtn('Lỗi', '', () => void openDetail(r.versionId, 'issues')),
-          mkBtn('Lịch sử', '', () => void openDetail(r.versionId, 'history')),
-        );
-        if (r.editorialStatus === 'published' && hasAnyRole('publisher', 'admin')) {
-          const emergency = !hasAnyRole('publisher');
-          actWrap.append(
-            mkBtn(emergency ? 'Gỡ khẩn cấp' : 'Gỡ', 'danger', async () => {
-              const reason = await askConfirm({
-                title: emergency ? 'Gỡ công bố khẩn cấp (Quản trị)' : 'Gỡ công bố nội dung',
-                message: emergency
-                  ? `Người phê duyệt là người quyết định gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp. Nhập lý do khẩn cấp để gỡ #${r.versionId} (${r.businessCode}):`
-                  : `Nhập lý do gỡ công bố #${r.versionId} (${r.businessCode}):`,
-                requireText: '',
-                placeholder: 'Lý do gỡ công bố (tối thiểu 15 ký tự)...',
-              });
-              if (!reason) return;
-              try {
-                const res = await api(`/api/admin/content/${r.versionId}/withdraw`, {
-                  method: 'POST',
-                  body: JSON.stringify({ reason, emergency }),
-                });
-                startUndoCountdown(r.versionId, r.businessCode, res);
-                await loadKnowledge();
-              } catch (err) {
-                showAlert(err.message, 'error');
-              }
-            }),
-          );
-        }
-        tdAct.append(actWrap);
+        const btnView = el('button', t('Xem', 'View'), 'primary btn-compact');
+        btnView.type = 'button';
+        btnView.onclick = () => void openDetail(r.versionId, 'overview');
+        tdAct.append(btnView);
 
         const tdVer = el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap');
         const tdDom = el('td');
@@ -1221,8 +1185,15 @@
       form.addEventListener('input', onEditChange);
       form.addEventListener('change', onEditChange);
 
+      const topBar = el('div', undefined, 'inline-actions');
+      topBar.style.justifyContent = 'flex-end';
+      const btnSaveTop = el('button', t('Lưu thay đổi', 'Save Changes'), 'primary');
+      btnSaveTop.type = 'submit';
+      topBar.append(btnSaveTop);
+      form.prepend(topBar);
+
       const bar = el('div', undefined, 'sticky-action-bar');
-      const btnSave = el('button', 'Lưu bản nháp', 'primary');
+      const btnSave = el('button', t('Lưu thay đổi', 'Save Changes'), 'primary');
       btnSave.type = 'submit';
       const btnCheck = el('button', 'Kiểm tra lại');
       btnCheck.type = 'button';

@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 
@@ -162,6 +164,35 @@ export class AdminService {
         ORDER BY name;
       `).catch(() => ({ recordset: [] })),
     ]);
+    if (units.recordset.length === 0) {
+      try {
+        const raw = fs.readFileSync(path.join(process.cwd(), 'data', 'tinh_thanh_2025.json'), 'utf8');
+        const cat = JSON.parse(raw) as { effectiveFrom?: string; provinces?: Array<{ code: string; name: string }> };
+        const eff = cat.effectiveFrom || '2025-07-01';
+        for (const p of cat.provinces || []) {
+          await this.db
+            .request()
+            .input('code', sql.NVarChar(20), p.code)
+            .input('name', sql.NVarChar(200), p.name)
+            .input('eff', sql.Date, eff)
+            .query(
+              d.isPg
+                ? `INSERT INTO admin_unit(official_code, name, level, parent_id, valid_from, valid_to) VALUES (@code, @name, 'tinh', NULL, @eff, NULL) ON CONFLICT (official_code, valid_from) DO NOTHING;`
+                : `IF NOT EXISTS (SELECT 1 FROM dbo.admin_unit WHERE official_code=@code AND valid_from=@eff) INSERT INTO dbo.admin_unit(official_code, name, level, parent_id, valid_from, valid_to) VALUES (@code, @name, N'tinh', NULL, @eff, NULL);`,
+            )
+            .catch(() => {});
+        }
+        const reUnits = await this.db.request().query(`
+          SELECT id, official_code AS "officialCode", name, level AS "unitLevel"
+          FROM ${d.tbl('admin_unit')}
+          WHERE parent_id IS NULL
+          ORDER BY name;
+        `).catch(() => ({ recordset: [] }));
+        units.recordset = reUnits.recordset;
+      } catch {
+        // Fallback silently if catalog file is unavailable
+      }
+    }
     return {
       organizations: orgs.recordset,
       categories: cats.recordset,
