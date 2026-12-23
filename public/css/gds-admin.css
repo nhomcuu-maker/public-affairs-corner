@@ -671,3 +671,100 @@ tr:last-child td { border-bottom: none; }
 .modal-form .notice { margin-top: 10px; }
 .structure-box { border: 1px dashed var(--line, #c9d3e0); border-radius: 8px; padding: 10px 12px; margin: 6px 0; }
 .structure-box legend { font-weight: 700; padding: 0 6px; }
+
+/* --- User Role Modal: responsive, scrollable, fixed checkbox width --- */
+#userRoleModal .modal-card {
+  max-width: 720px;
+  width: min(720px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 22px;
+}
+#userRoleModal .section-head {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+}
+#userRoleTarget {
+  flex: 0 0 auto;
+  margin: 0 0 10px;
+  font-size: 13.5px;
+}
+#userRoleCheckboxes {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+@media (max-width: 640px) {
+  #userRoleCheckboxes {
+    grid-template-columns: 1fr;
+  }
+}
+#userRoleModal .role-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+#userRoleModal .role-option:hover {
+  background: #f8fafc;
+  border-color: #93c5fd;
+}
+#userRoleModal .role-option:has(input:checked) {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+#userRoleModal .role-option input[type="checkbox"] {
+  width: 18px !important;
+  min-width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: #1d4ed8;
+  cursor: pointer;
+}
+#userRoleModal .role-option strong {
+  display: block;
+  font-size: 13.5px;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+#userRoleModal .role-option .sub {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #475569;
+  font-weight: 400;
+}
+#userRoleModal .role-reason {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  margin-top: 4px;
+}
+#userRoleModal .role-reason textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 60px;
+}
+#userRoleModal .modal-actions {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}

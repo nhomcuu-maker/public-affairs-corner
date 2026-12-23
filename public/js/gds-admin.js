@@ -2360,8 +2360,16 @@
       cb.checked = (u.roles || []).includes(rc) || (rc === 'user' && !(u.roles || []).length);
       if (rc === 'admin' && isSelf) cb.disabled = true;
       checks.push(cb);
+      const ROLE_TITLES = {
+        user: 'Người dân (user)',
+        author: 'Tác giả (author)',
+        editor: 'Biên tập viên (editor)',
+        reviewer: 'Kiểm duyệt viên (reviewer)',
+        publisher: 'Người phê duyệt (publisher)',
+        admin: 'Quản trị viên cao nhất (admin)',
+      };
       const txtWrap = el('div');
-      txtWrap.append(el('strong', rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
+      txtWrap.append(el('strong', ROLE_TITLES[rc] || rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
       lb.append(cb, txtWrap);
       box.append(lb);
     }
