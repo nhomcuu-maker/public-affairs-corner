@@ -304,9 +304,14 @@
       }
     };
 
-    const localUndoSlot = el('div', undefined, 'undo-banner');
+    const localUndoSlot = el('div', undefined, 'editor-local-toast warn');
     localUndoSlot.hidden = true;
-    localUndoSlot.style.marginTop = '10px';
+    localUndoSlot.setAttribute('role', 'status');
+    localUndoSlot.setAttribute('aria-live', 'polite');
+    localUndoSlot.style.position = 'absolute';
+    localUndoSlot.style.bottom = 'calc(100% + 10px)';
+    localUndoSlot.style.right = '0';
+    localUndoSlot.style.zIndex = '40';
     let localUndoTimer = null;
     const clearLocalUndo = () => {
       if (localUndoTimer) { clearInterval(localUndoTimer); localUndoTimer = null; }
@@ -320,7 +325,7 @@
         return;
       }
       const expiresMs = new Date(res.undoExpiresAt).getTime();
-      const copy = el('div', undefined, 'undo-copy');
+      const copy = el('div', undefined, 'toast-copy');
       copy.append(
         el('strong', 'Đã trả lại tài liệu thành công.'),
         el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
@@ -347,7 +352,7 @@
       btnClose.type = 'button';
       btnClose.setAttribute('aria-label', 'Đóng thông báo');
       btnClose.onclick = () => clearLocalUndo();
-      const actions = el('div', undefined, 'undo-actions');
+      const actions = el('div', undefined, 'toast-actions');
       actions.append(badge, btnUndo, btnClose);
       localUndoSlot.replaceChildren(copy, actions);
       localUndoSlot.hidden = false;
@@ -414,8 +419,8 @@
     };
 
     syncApproveEligibility();
-    actBar.append(btnSaveProg, btnReturn, btnApprove);
-    wrap.append(actBar, localUndoSlot, localMsg);
+    actBar.append(btnSaveProg, btnReturn, btnApprove, localUndoSlot);
+    wrap.append(actBar, localMsg);
     return wrap;
   }
 
