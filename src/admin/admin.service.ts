@@ -1,9 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 
 const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
-const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived']);
+// cho_xac_minh: chờ Kiểm duyệt viên (rủi ro cao). cho_phe_duyet: chờ Người phê duyệt
+// (rủi ro thấp đi thẳng tới, hoặc đã được Kiểm duyệt viên xác minh).
+const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived', 'cho_xac_minh', 'cho_phe_duyet']);
 const REVIEW_TRACKS = new Set(['', 'nhanh', 'xac_minh', 'fast_track', 'verify_track']);
 const TRACK_ALIAS: Record<string, string> = { fast_track: 'nhanh', verify_track: 'xac_minh' };
 const normalizeTrack = (v: unknown): string => {
@@ -84,6 +88,15 @@ export class AdminService {
       openPublicFeedback = Number((pubFb.recordset[0] as { total?: number })?.total ?? 0);
     } catch { /* public_feedback may not exist yet */ }
 
+    let withdrawProposals = 0;
+    try {
+      const wp = await this.db.request().query(`
+        SELECT COUNT(*) AS total FROM ${d.tbl('withdraw_proposal')} wp
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.id=wp.version_id
+        WHERE wp.proposal_status='pending' AND kv.editorial_status='published' AND kv.withdrawn_at IS NULL;`);
+      withdrawProposals = Number((wp.recordset[0] as { total?: number })?.total ?? 0);
+    } catch { /* withdraw_proposal chưa có (chưa chạy tệp 19) */ }
+
     const rows = result.recordset as Array<{ domainCode: string; editorialStatus: string; itemCount: number }>;
     const byDomainVersions: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
     const byStatus: Record<string, number> = { draft: 0, review: 0, rejected: 0, approved: 0, published: 0, archived: 0 };
@@ -121,6 +134,7 @@ export class AdminService {
         openContentReports: Number((openIssuesRes.recordset[0] as { total?: number })?.total ?? 0),
         openPublicFeedback,
         openAssistantFeedback: Number((assistantFbRes.recordset[0] as { total?: number })?.total ?? 0),
+        withdrawProposals,
       },
       recentActivity: recentRes.recordset,
       notice: 'Số "Đang công bố" chỉ tính phiên bản editorial_status=published và chưa bị gỡ (withdrawn_at IS NULL), khớp 100% với Quản lý RAG.',
@@ -150,6 +164,35 @@ export class AdminService {
         ORDER BY name;
       `).catch(() => ({ recordset: [] })),
     ]);
+    if (units.recordset.length === 0) {
+      try {
+        const raw = fs.readFileSync(path.join(process.cwd(), 'data', 'tinh_thanh_2025.json'), 'utf8');
+        const cat = JSON.parse(raw) as { effectiveFrom?: string; provinces?: Array<{ code: string; name: string }> };
+        const eff = cat.effectiveFrom || '2025-07-01';
+        for (const p of cat.provinces || []) {
+          await this.db
+            .request()
+            .input('code', sql.NVarChar(20), p.code)
+            .input('name', sql.NVarChar(200), p.name)
+            .input('eff', sql.Date, eff)
+            .query(
+              d.isPg
+                ? `INSERT INTO admin_unit(official_code, name, level, parent_id, valid_from, valid_to) VALUES (@code, @name, 'tinh', NULL, @eff, NULL) ON CONFLICT (official_code, valid_from) DO NOTHING;`
+                : `IF NOT EXISTS (SELECT 1 FROM dbo.admin_unit WHERE official_code=@code AND valid_from=@eff) INSERT INTO dbo.admin_unit(official_code, name, level, parent_id, valid_from, valid_to) VALUES (@code, @name, N'tinh', NULL, @eff, NULL);`,
+            )
+            .catch(() => {});
+        }
+        const reUnits = await this.db.request().query(`
+          SELECT id, official_code AS "officialCode", name, level AS "unitLevel"
+          FROM ${d.tbl('admin_unit')}
+          WHERE parent_id IS NULL
+          ORDER BY name;
+        `).catch(() => ({ recordset: [] }));
+        units.recordset = reUnits.recordset;
+      } catch {
+        // Fallback silently if catalog file is unavailable
+      }
+    }
     return {
       organizations: orgs.recordset,
       categories: cats.recordset,
@@ -223,7 +266,10 @@ export class AdminService {
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
       WHERE (@domain='' OR d.code=@domain)
-        AND (@status='' OR kv.editorial_status=@status)
+        AND (@status='' OR kv.editorial_status=@status
+             OR (@status='cho_xac_minh' AND kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh')
+             OR (@status='cho_phe_duyet' AND (kv.editorial_status='approved'
+                                              OR (kv.editorial_status='review' AND kv.review_track='nhanh'))))
         AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
         AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
              OR kv.title ${d.like} @needle ESCAPE '~')
@@ -255,6 +301,9 @@ export class AdminService {
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
           cat.category_id AS "categoryId", cat.category_code AS "categoryCode", cat.category_name AS "categoryName",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
+          kv.content_checked_by AS "contentCheckedBy",
+          (SELECT ${d.top1Head} sc.scope_kind FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeKind",
+          (SELECT ${d.top1Head} sc.admin_unit_id FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeAdminUnitId",
           (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
             ORDER BY me.occurred_at DESC, me.id DESC ${d.limit1Tail}) AS "submittedBy",
@@ -345,7 +394,7 @@ export class AdminService {
           FROM procedure_fee WHERE version_id=@id ORDER BY fee_kind;
         `),
         this.db.request().input('id', sql.BigInt, versionId).query(`
-          SELECT o.name AS "organizationName", po.office_role AS "officeRole",
+          SELECT po.organization_id AS "organizationId", o.name AS "organizationName", po.office_role AS "officeRole",
                  po.submission_channel AS "submissionChannel", po.instructions
           FROM procedure_office po
           JOIN organization o ON o.id=po.organization_id
@@ -381,8 +430,17 @@ export class AdminService {
       ]);
       specific = { scam: details.recordset[0] ?? null, indicators: indicators.recordset };
     }
+    let withdrawProposal: unknown = null;
+    try {
+      const wp = await this.db.request().input('id', sql.BigInt, versionId).query(`
+        SELECT wp.id, wp.reason_kind AS "reasonKind", wp.reason_note AS "reasonNote", wp.created_at AS "createdAt",
+               wp.proposed_by AS "proposedBy", au.display_name AS "proposedByName"
+        FROM ${d.tbl('withdraw_proposal')} wp LEFT JOIN ${d.tbl('app_user')} au ON au.id=wp.proposed_by
+        WHERE wp.version_id=@id AND wp.proposal_status='pending';`);
+      withdrawProposal = wp.recordset[0] ?? null;
+    } catch { /* withdraw_proposal chưa có (chưa chạy tệp 19) */ }
     return { ...main, reviewTrack: normalizeTrack(main.reviewTrack), ...specific, legalBases:legal.recordset,
-      evidence:evidence.recordset, history: history.recordset,
+      evidence:evidence.recordset, history: history.recordset, withdrawProposal,
       notice: main.editorialStatus === 'published' ? 'NỘI DUNG ĐÃ CÔNG BỐ — KHÔNG SỬA TRỰC TIẾP' : 'DỮ LIỆU NỘI BỘ — CHỈ CÔNG BỐ SAU KHI KIỂM CHỨNG' };
   }
 

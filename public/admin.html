@@ -187,6 +187,9 @@
                 <label data-for="LEGAL ADMIN">Văn bản bị ảnh hưởng<select name="targetDocumentId" id="intakeTargetDoc" disabled><option value="">-- Chọn văn bản --</option></select></label>
                 <label data-for="LEGAL ADMIN">Ghi chú quan hệ<input name="relationNote" maxlength="500"></label>
 
+                <!-- Phạm vi áp dụng + bước/nơi nộp, điều kiện hoặc dấu hiệu: do gds-admin.js tạo theo lĩnh vực -->
+                <div id="intakeStructure" class="span-full"></div>
+
                 <fieldset class="span-full gds-admin-media-box" id="intakeMediaBox">
                   <legend>Hình ảnh minh họa (tùy chọn — tách biệt hoàn toàn với minh chứng PDF kiểm duyệt &amp; RAG)</legend>
                   <p class="muted" style="margin:0 0 10px">Nếu không chọn ảnh đại diện, website tự động gán ảnh phù hợp theo chủ đề, từ khóa và lĩnh vực.</p>
@@ -231,13 +234,14 @@
           <!-- 4. KIỂM DUYỆT & CÔNG BỐ -->
           <section id="sec-workflow" class="admin-sec" hidden>
             <div class="section-head"><h2>Kiểm duyệt &amp; công bố (Kiểm duyệt độc lập 5 bước)</h2><button id="refreshWorkflow" type="button">Tải lại hàng chờ</button></div>
-            <div class="notice">Nguyên tắc độc lập: Người tạo hoặc gửi duyệt không được tự phê duyệt; Người công bố phải độc lập với người tạo, gửi duyệt và phê duyệt.</div>
+            <div class="notice">Quy trình 5 bước: tài liệu rủi ro thấp đi thẳng tới Người phê duyệt; rủi ro cao phải qua Kiểm duyệt viên xác minh trước. Không ai được kiểm duyệt hay công bố tài liệu do chính mình nhập hoặc gửi.</div>
             <div class="tabs" id="wfStatusTabs">
-              <button type="button" class="tab-btn active" data-wf="review">Chờ kiểm duyệt</button>
-              <button type="button" class="tab-btn" data-wf="approved">Chờ công bố</button>
+              <button type="button" class="tab-btn active" data-wf="cho_xac_minh">Chờ xác minh (Kiểm duyệt viên)</button>
+              <button type="button" class="tab-btn" data-wf="cho_phe_duyet">Chờ phê duyệt công bố (Người phê duyệt)</button>
               <button type="button" class="tab-btn" data-wf="draft">Bản nháp</button>
               <button type="button" class="tab-btn" data-wf="rejected">Cần chỉnh sửa</button>
               <button type="button" class="tab-btn" data-wf="published">Đã công bố</button>
+              <button type="button" class="tab-btn" data-wf="de_xuat_go" id="wfTabWithdrawProposals" hidden>Đề xuất gỡ công bố</button>
             </div>
             <div class="tabs" id="wfTrackFilter" style="margin-bottom:8px">
               <button type="button" class="tab-btn active" data-track="">Tất cả luồng</button>
@@ -275,7 +279,8 @@
                   </label>
                   <label>Ngày hiệu lực mới<input name="effectiveFrom" type="date"></label>
                   <label>Ngày hết hiệu lực mới<input name="effectiveTo" type="date"></label>
-                  <label class="span-full">Ghi chú rà soát<textarea name="note" rows="2" maxlength="900"></textarea></label>
+                  <p class="span-full muted" style="margin:0">Với tài liệu đã công bố, ngày nhập ở trên được ghi vào <strong>văn bản căn cứ</strong>; hệ thống tự tính lại hiệu lực và đưa bài vào hàng hậu kiểm. Chọn "Hết hiệu lực" mà không nhập ngày thì lấy ngày hôm nay. Muốn gỡ bài khỏi website, Người phê duyệt bấm "Gỡ công bố".</p>
+                  <label class="span-full">Ghi chú rà soát * (ít nhất 10 ký tự)<textarea name="note" rows="2" maxlength="900" minlength="10" required></textarea></label>
                   <div class="span-full"><button type="submit" class="primary">Lưu phiếu rà soát</button></div>
                 </form>
                 <div id="validityFormStatus"></div>

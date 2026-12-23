@@ -39,6 +39,7 @@ const { AdminManagementService } = loadTs('src/admin/admin-management.service.ts
   },
   '../database/db-types': dbTypes,
   '../database/database.service': { DatabaseService: class {} },
+  '../auth/super-admin': loadTs('src/auth/super-admin.ts'),
 });
 
 const mockDb = {
@@ -60,11 +61,13 @@ const mockDb = {
 (async () => {
   const svc = new AdminManagementService(mockDb);
   const reviewer = { id: 2, email: 'rev@test', displayName: 'Reviewer', roles: ['reviewer'] };
-  const admin = { id: 1, email: 'admin@test', displayName: 'Admin', roles: ['admin'] };
+  const admin = { id: 1, email: 'gocdansinh@gmail.com', displayName: 'Admin', roles: ['admin'] };
   const author = { id: 3, email: 'auth@test', displayName: 'Author', roles: ['author'] };
 
   // 1. Non-admin cannot change user roles
   await assert.rejects(() => svc.updateUserRoles('5', reviewer, { roles: ['admin'] }), /Quản trị viên/);
+  // Có vai trò admin nhưng không phải tài khoản Quản trị cao nhất: vẫn bị chặn.
+  await assert.rejects(() => svc.updateUserRoles('5', { ...admin, id: 9, email: 'admin@test' }, { roles: ['reviewer'] }), /cao nhất/);
   // 2. Admin cannot self-revoke admin role
   await assert.rejects(() => svc.updateUserRoles('1', admin, { roles: ['reviewer'] }), /tự thu hồi/);
   // 3. Admin cannot self-lock
@@ -76,5 +79,5 @@ const mockDb = {
   // 6. JS syntax check for public/js/gds-admin.js
   new Function(fs.readFileSync(path.join(root, 'public/js/gds-admin.js'), 'utf8'));
 
-  console.log('PASS ADMIN CONSOLE SECURITY & SYNTAX: 6/6 checks');
+  console.log('PASS ADMIN CONSOLE SECURITY & SYNTAX: 7/7 checks');
 })();

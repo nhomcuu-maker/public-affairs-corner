@@ -56,7 +56,7 @@ const devQuestions = [
   { q: 'Cảnh báo cuộc gọi giả danh công an yêu cầu chuyển tiền', domain: 'SCAM', title: 'Giả danh công an lừa chuyển tiền', code: 'SCAM-001' },
   { q: 'Thủ tục cấp đổi giấy phép lái xe thực hiện ở đâu?', domain: 'ADMIN', title: 'Đổi giấy phép lái xe', code: '1.004501' },
   { q: 'Mức đóng bảo hiểm y tế hộ gia đình hiện nay thế nào?', domain: 'LEGAL', title: 'Bảo hiểm y tế hộ gia đình', code: '1.004602' },
-  { q: 'Nhận tin nhắn giả danh ngân hàng gửi đường link lạ có phải lừa đảo?', domain: 'SCAM', title: 'Giả danh ngân hàng gửi đường link lạ', code: 'SCAM-002' },
+  { q: 'Nhận tin nhắn giả danh ngân hàng gửi đường link lạ có phải lừa đảo?', domain: 'SCAM', title: 'Giả danh ngân hàng gửi đường link lạ', code: 'SCAM-002', expect: 'SAFETY_GUIDANCE' },
   { q: 'Thủ tục chứng thực bản sao từ bản chính làm ở đâu?', domain: 'ADMIN', title: 'Chứng thực bản sao', code: '1.004703' },
   { q: 'Quy định mới về đăng ký thường trú cho người thuê nhà', domain: 'LEGAL', title: 'Đăng ký thường trú', code: '1.004804' },
 ];
@@ -145,9 +145,17 @@ async function run() {
 
     // 1. Run 10 dev questions with mocked Ollama
     let validCitationCount = 0;
+    let safetyCount = 0;
     for (const c of devQuestions) {
       currentCase = c;
       const res = await assistant.ask({ question: c.q, domain: 'ALL' }, false);
+      // Câu hỏi về đường link giả danh nay được trả hướng dẫn an toàn soạn sẵn, không gọi AI (sửa 21/12).
+      if (c.expect === 'SAFETY_GUIDANCE') {
+        assert.equal(res.status, 'SAFETY_GUIDANCE');
+        assert.ok(res.answer.nextSteps.length >= 2);
+        safetyCount++;
+        continue;
+      }
       assert.equal(res.status, 'AI_GENERATED', `Expected AI_GENERATED for: ${c.q}`);
       assert.equal(res.modelActive, true);
       const evidenceIds = new Set(res.evidence.map((e) => e.id));
@@ -160,8 +168,8 @@ async function run() {
       assert.ok(label === 'Đã kiểm duyệt' || label === 'Phê duyệt nhanh');
       validCitationCount++;
     }
-    assert.equal(validCitationCount, 10);
-    console.log(`OLLAMA DEV 10 QUESTIONS: ${validCitationCount}/10 PASS (100% valid citations)`);
+    assert.equal(validCitationCount + safetyCount, 10);
+    console.log(`OLLAMA DEV 10 QUESTIONS: ${validCitationCount} câu AI có trích dẫn hợp lệ, ${safetyCount} câu hướng dẫn an toàn`);
 
     // 2. Verify "thiếu căn cứ" when no evidence exists
     noEvidenceMode = true;
@@ -176,9 +184,11 @@ async function run() {
 
     // 3. Verify 5-part UI frame in gds-chat.js
     const chatJs = fs.readFileSync(path.join(ROOT, 'public/js/gds-chat.js'), 'utf8');
-    for (const token of ['Kết luận', 'Các bước thực hiện', 'Căn cứ', 'Đã kiểm duyệt', 'Phê duyệt nhanh', 'Mục liên quan']) {
+    for (const token of ['Kết luận', 'Các bước thực hiện', 'Căn cứ', 'Đã kiểm duyệt', 's.reviewLabel', 'Mục liên quan']) {
       assert.ok(chatJs.includes(token), `Missing UI section token: ${token}`);
     }
+    // Nhãn "Phê duyệt nhanh" do máy chủ đặt, giao diện chỉ hiện lại.
+    assert.ok(fs.readFileSync(path.join(ROOT, 'src/assistant/assistant.service.ts'), 'utf8').includes("'Phê duyệt nhanh'"));
     console.log('UI 5-PART RESPONSE FRAME: PASS');
 
     // 4. Verify ConversationInsightsService with simulated saved conversations + toggle switch

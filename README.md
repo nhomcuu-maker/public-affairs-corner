@@ -47,7 +47,7 @@ Khi dựng mới CSDL `GocDanSinh` trong SSMS, chạy theo đúng thứ tự mig
 
 ## 3. Kiểm thử
 
-- **Nhóm kiểm thử ngoại tuyến (KHÔNG cần SQL Server hay mạng):** `scripts/KIEM_TRA_DU_AN.cmd` hoặc `npm run test:offline` (34 suites: `test:static`, `test:frontend`, `test:integration-static`, `test:auth`, `test:admin`, `test:workflow`, `test:integrity`, `test:knowledge`, `test:search`, `test:assistant`, `test:assistant-mock`, `test:feedback`, `test:nationwide`, `test:source-sync`, `test:official-library`, ...) cùng `npm run build` / `npx tsc --noEmit`.
+- **Nhóm kiểm thử ngoại tuyến (KHÔNG cần SQL Server hay mạng):** `scripts/KIEM_TRA_DU_AN.cmd` hoặc `npm run test:offline` (61 bộ, chạy song song: `test:static`, `test:frontend`, `test:integration-static`, `test:auth`, `test:admin`, `test:workflow`, `test:integrity`, `test:knowledge`, `test:search`, `test:assistant`, `test:assistant-mock`, `test:feedback`, `test:nationwide`, `test:source-sync`, `test:official-library`, ...) cùng `npm run build` / `npx tsc --noEmit`.
 - **Nhóm kiểm thử trực tuyến (BẮT BUỘC có SQL Server và backend `npm run dev` đang chạy tại `127.0.0.1:3001`):**
 
 ```powershell

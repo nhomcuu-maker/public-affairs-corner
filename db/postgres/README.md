@@ -21,11 +21,14 @@ Thư mục này là **bản đồng bộ** của CSDL SQL Server trong thư mụ
 | 13 | `13_grant_admin_role.sql` | Cấp full quyền `admin` cho `gocdansinh@gmail.com` | — |
 | 14 | `14_media_assets.sql` | Mở rộng `file_asset` và bảng `knowledge_version_media` cho ảnh minh họa | `sql/15_Quan_Ly_Hinh_Anh_Minh_Hoa.sql` |
 | 15 | `15_fix_dvc_links_and_add_procedures.sql` | Sửa link DVC Quốc gia 404 & bổ sung 9 thủ tục Hưu trí / Kết hôn | — |
+| 16 | `16_seed_provinces_admin_unit.sql` | Nạp danh mục 34 tỉnh/thành phố vào `admin_unit` | — |
 
-Toàn bộ các file `01` → `15` đều đã được kiểm chứng chạy lại được nhiều lần (idempotent) mà không báo lỗi.
+Toàn bộ các file `01` → `16` đều đã được kiểm chứng chạy lại được nhiều lần (idempotent) mà không báo lỗi.
 
 ## Lịch sử chỉnh sửa SQL (Ghi nhớ đồng bộ Supabase)
 
+- **Lần chỉnh sửa 2 (23/12/2026)**:
+  - Thêm file `16_seed_provinces_admin_unit.sql` nạp 34 tỉnh/thành phố theo Quyết định 19/2025/QĐ-TTg vào `admin_unit` (chạy lại nhiều lần không lỗi).
 - **Lần chỉnh sửa 1 (20/12/2026)**:
   - Kiểm thử chạy tuần tự **2 lượt liên tiếp** toàn bộ 15 file (`01_schema.sql` → `15_fix_dvc_links_and_add_procedures.sql`): **15/15 file đạt ở cả lượt 1 và lượt 2, 0 lỗi**.
   - Đánh dấu `[LẦN CHỈNH SỬA 1 - 2026-12-20]` ở đầu các file `12`, `13`, `14`, `15`.

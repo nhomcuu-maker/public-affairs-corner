@@ -4,9 +4,9 @@ const widget=read('public/js/gds-chat.js');new Function(widget);
 assert(widget.includes("'/api/assistant/ask'"));
 assert(widget.includes("'/api/admin/assistant/ask'"));
 assert(widget.includes('GDSChat'));
-assert(widget.includes("const domain='ALL'"));
+assert(/const domain ?= ?'ALL'/.test(widget));
 assert(widget.includes('sourceUrl'));
-assert(widget.includes("x.protocol==='https:'"));
+assert(/\.protocol ?===? ?'https:'/.test(widget));
 assert(widget.includes('textContent'));
 assert(!widget.includes('location.assign'));
 assert(!widget.includes('localStorage'));
@@ -21,4 +21,9 @@ for(const name of ['index','phap-luat-quyen-loi','thu-tuc-hanh-chinh','canh-bao-
 }
 const standalone=read('public/tro-ly-ai.html');assert(standalone.includes('id="gds-chat-host"'));
 assert(!standalone.includes('gds-links')&&!standalone.includes('gds-evidence'));
+// Phần này từng bị một commit chép đè bản cũ làm mất (21/12): người dân thấy mã thô "[S2]".
+for(const t of ['Giấy tờ cần chuẩn bị','function citedText','gds-chat-cite',"answer.nextSteps, 8, true"])assert(widget.includes(t),'gds-chat.js thiếu: '+t);
+const home=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
+assert(home.includes('canh-bao-lua-dao.html#khan-cap'),'Trang chủ thiếu lối tắt khẩn cấp');
+assert(fs.readFileSync(path.join(root,'public/canh-bao-lua-dao.html'),'utf8').includes('id="khan-cap"'));
 console.log('UNIFIED CHAT STATIC: PASS (7 public pages, no redirect, compact answers, no persistent questions)');

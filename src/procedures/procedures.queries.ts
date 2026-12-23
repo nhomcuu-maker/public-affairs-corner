@@ -57,7 +57,7 @@ export function publicListSql(d: SqlDialect): string {
     FROM ${d.tbl('knowledge_item')} AS ki
     INNER JOIN ${d.tbl('domain')} AS d ON d.id = ki.domain_id
     INNER JOIN ${d.tbl('knowledge_version')} AS kv ON kv.item_id = ki.id
-    INNER JOIN ${d.tbl('procedure_detail')} AS pd ON pd.version_id = kv.id
+    LEFT JOIN ${d.tbl('procedure_detail')} AS pd ON pd.version_id = kv.id
     WHERE d.code = 'ADMIN'
       AND ki.kind = 'procedure'
       AND ki.deleted_at IS NULL
@@ -76,8 +76,8 @@ export function publicListSql(d: SqlDialect): string {
                )))
       )
   )
-  SELECT ${d.topHead(50)} "itemId", "businessCode", "versionId", "versionNo", title, summary, "procedureCode"
-  FROM visible WHERE rn = 1 ORDER BY title ${d.limitTail(50)};
+  SELECT ${d.topHead(500)} "itemId", "businessCode", "versionId", "versionNo", title, summary, "procedureCode"
+  FROM visible WHERE rn = 1 ORDER BY title ${d.limitTail(500)};
 `;
 }
 
@@ -95,7 +95,7 @@ export function detailSql(publishedOnly: boolean, d: SqlDialect = getDialect('po
     FROM ${d.tbl('knowledge_item')} AS ki
     INNER JOIN ${d.tbl('domain')} AS d ON d.id = ki.domain_id
     INNER JOIN ${d.tbl('knowledge_version')} AS kv ON kv.item_id = ki.id
-    INNER JOIN ${d.tbl('procedure_detail')} AS pd ON pd.version_id = kv.id
+    LEFT JOIN ${d.tbl('procedure_detail')} AS pd ON pd.version_id = kv.id
     WHERE ki.business_code = @businessCode
       AND d.code = 'ADMIN'
       AND ki.kind = 'procedure'

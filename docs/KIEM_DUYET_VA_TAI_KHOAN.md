@@ -131,7 +131,7 @@ Kiểm tra ngày 20/12/2026 bằng cách đọc mã và chạy một số lệnh
 |---|---|
 | 1 | Biểu mẫu chưa có ô phạm vi áp dụng, các bước và nơi nộp, điều kiện hưởng, dấu hiệu lừa đảo. CSDL bắt buộc có các mục này nên tài liệu mới không duyệt được |
 | 2 | Kết quả kiểm tra chưa lưu được (CSDL từ chối) và chưa chặn gửi duyệt khi không đạt |
-| 3 | Rủi ro thấp vẫn phải qua Kiểm duyệt viên. Nút Gửi kiểm duyệt và Phê duyệt báo lỗi vì thiếu lý do |
+| 3 | (Đã có mã 21/12 khuya, xem [mục dưới](#luồng-duyệt-nhanh-và-người-phê-duyệt-trả-lại-21122026-khuya-đã-kiểm-thử-chưa-lên-web-thật).) Rủi ro thấp vẫn phải qua Kiểm duyệt viên. Nút Gửi kiểm duyệt và Phê duyệt báo lỗi vì thiếu lý do |
 | 4 | Nút Công bố báo lỗi vì thiếu lý do và xác nhận. Người phê duyệt chưa trả lại được. Văn bản cũ bị đổi sang "Hết hiệu lực" ngay khi văn bản thay thế còn là **bản nháp** |
 | 5 | Phiếu rà soát không đổi được ngày của bài đã công bố. Trạng thái theo ngày chỉ tính lại khi có người mở trang quản trị hoặc ghi quan hệ văn bản. Hoàn tác gỡ công bố bị CSDL từ chối |
 
@@ -181,7 +181,7 @@ Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) 
 - Nhật ký hệ thống: mọi thao tác duyệt, công bố, gỡ, đổi quyền; lọc theo người và ngày; xuất CSV cho báo cáo.
 - Tình trạng hệ thống: kết nối CSDL, AI (Groq) có hoạt động không, lần sao lưu gần nhất (nhập tay), lần tính lại hiệu lực gần nhất.
 
-**Mục 5, 6 — quyền riêng của Quản trị:** gỡ công bố khẩn cấp (bắt buộc lý do, có hoàn tác 10 giây); đồng bộ lại dữ liệu AI.
+**Mục 5, 6 — quyền riêng của Quản trị:** gỡ công bố khẩn cấp (bắt buộc lý do, có "Khôi phục công bố" trong vòng 1 phút); đồng bộ lại dữ liệu AI.
 
 ### Hiện trạng mã so với thiết kế (đọc mã ngày 21/12/2026, chưa thử trên web thật)
 
@@ -196,7 +196,41 @@ Kiểm thử "trọn 5 bước" đang đạt (`tools/test-e2e-5steps-http.mjs`) 
 | 7 | Vai trò nào cũng thấy đủ 9 mục menu | `public/admin.html`, `public/js/gds-admin.js` (chỉ ẩn nút sửa trong mục 8) | Dễ nhầm, lộ giao diện mục không có quyền |
 | 8 | Đồng bộ AI cho phép cả Kiểm duyệt viên và Người phê duyệt | `OPERATORS` trong `src/admin/admin-diagnostics.service.ts` | Khác đề xuất "chỉ Admin" |
 
-Các lỗi nút duyệt và CSDL đã liệt kê ở CLAUDE.md mục 6 (thiếu `reason`, `classified_by`, `undo_withdraw`...) vẫn còn, sửa cùng đợt.
+Các lỗi nút duyệt và CSDL ở CLAUDE.md mục 6 (thiếu `reason`, `classified_by`, `undo_withdraw`...) đã sửa tối 21/12/2026, xem mục "Sửa nút duyệt và CSDL" ngay dưới.
+
+### Sửa nút duyệt và CSDL (21/12/2026 tối, đã kiểm thử, chưa lên web thật)
+
+Luồng một bài mới sau khi sửa, đúng từng nút trên trang:
+
+1. **Biên tập viên** nhập ở "Tiếp nhận": thêm ô Phạm vi áp dụng; thủ tục có Các bước (mỗi dòng một bước) và Cơ quan tiếp nhận; quyền lợi có Điều kiện hưởng; lừa đảo có Dấu hiệu nhận biết. URL nguồn tự thành chứng cứ "cần xác minh" (mức tin cậy 1 nếu là `*.gov.vn`, `chinhphu.vn`, `vbpl.vn`). Quan hệ thay thế/bãi bỏ chỉ vào bảng chờ `pending_document_relation`.
+2. Mở bài, bấm **Kiểm tra tự động & phân loại rủi ro**: chạy `usp_run_auto_check` trên dữ liệu đã lưu, cộng kiểm tra đủ dữ liệu để duyệt, rồi ghi mức rủi ro kèm `classified_by`. Sửa nội dung hoặc nguồn thì kết quả cũ bị xóa, phải kiểm tra lại.
+3. **Gửi kiểm duyệt**: hộp thoại bắt nhập ghi chú ≥ 15 ký tự; máy chủ chặn nếu chưa kiểm tra, kiểm tra "chưa đạt" hoặc còn thiếu dữ liệu.
+4. **Kiểm duyệt viên** thấy danh sách nguồn, bấm **Đối chiếu nguồn này** (mở link, tích xác nhận, ghi chú ≥ 20 ký tự). Nút Phê duyệt chỉ bật khi mọi nguồn đã đối chiếu; cần biên bản ≥ 30 ký tự và 2 ô xác nhận.
+5. **Người phê duyệt** bấm **Công bố**: lý do ≥ 30 ký tự, 2 ô xác nhận, gõ `CONG_BO`. Lúc này văn bản căn cứ mới được công bố theo, quan hệ chờ được ghi thật và CSDL tính lại hiệu lực văn bản cũ.
+
+Phiếu rà soát hiệu lực bài đã công bố: ngày nhập được ghi vào văn bản căn cứ (không sửa nội dung đã khóa), kết quả ghi bằng `usp_record_post_review`; "Còn hiệu lực" hẹn lại sau 180 ngày, kết luận khác đưa bài vào hàng hậu kiểm ngay. Hiệu lực theo ngày tự tính lại khi máy chủ khởi động và mỗi 6 giờ (`validity-refresh.service.ts`).
+
+Tệp CSDL: `db/postgres/18_sua_quy_trinh_duyet_21122026.sql`, `sql/17_Sua_Quy_Trinh_Duyet.sql`. Kiểm thử: `tools/test-admin-workflow-e2e.mjs` chạy trọn luồng trên bằng chính mã máy chủ trên PGlite (15 bước).
+
+### Luồng duyệt nhanh và Người phê duyệt trả lại (21/12/2026 khuya, đã kiểm thử, chưa lên web thật)
+
+Làm theo bản đặc tả trang quản trị đã sửa cho khớp quy trình của giảng viên (tệp Word SRS của PO, sửa ngày 21/12).
+
+- **Hai hàng chờ** trong mục Quy trình duyệt: "Chờ xác minh (Kiểm duyệt viên)" chỉ có tài liệu rủi ro cao; "Chờ phê duyệt công bố (Người phê duyệt)" gồm tài liệu rủi ro thấp vừa gửi và tài liệu Kiểm duyệt viên đã xác minh. Người chỉ có vai trò Người phê duyệt mở trang thấy ngay hàng chờ của mình.
+- **Rủi ro thấp (bước 3 → 4):** Kiểm duyệt viên không xử lý (máy chủ chặn). Người phê duyệt tự bấm **Đối chiếu nguồn này** cho từng nguồn; nút **Phê duyệt công bố** chỉ bật khi mọi nguồn đã đối chiếu. Một lần bấm vừa phê duyệt vừa công bố (cùng một giao dịch). Vẫn chặn người nhập, đối chiếu, gửi duyệt tự công bố.
+- **Chuyển sang xác minh:** Người phê duyệt thấy tài liệu bị xếp nhầm rủi ro thấp thì chuyển thành rủi ro cao; tài liệu sang hàng chờ Kiểm duyệt viên. Ghi lịch sử kèm lý do (≥ 15 ký tự).
+- **Người phê duyệt trả lại chỉnh sửa** (lý do ≥ 20 ký tự), cả với tài liệu luồng nhanh lẫn bản đã xác minh. Tài liệu về "Cần chỉnh sửa", Biên tập viên sửa tiếp được. Kiểm duyệt viên vẫn trả lại được tài liệu rủi ro cao như cũ.
+- **Gỡ công bố:** Người phê duyệt quyết định. Quản trị không có vai trò Người phê duyệt chỉ thấy nút "Gỡ công bố khẩn cấp", phải tích ô xác nhận khẩn cấp; lý do lưu kèm nhãn "[Gỡ khẩn cấp]".
+- **Nhãn:** "Đã phê duyệt" đổi thành "Đã xác minh, chờ phê duyệt công bố"; nút của Kiểm duyệt viên đổi thành "Xác minh đạt, chuyển Người phê duyệt".
+- **Phân loại rủi ro:** cảnh báo "căn cứ pháp lý chưa được công bố" không còn đẩy tài liệu sang rủi ro cao khi văn bản căn cứ là bản nháp nhập cùng bài (văn bản đó được công bố cùng bài ở bước 4). Căn cứ đã công bố mà hết hiệu lực một phần hoặc chưa xác định hiệu lực thì vẫn là rủi ro cao.
+
+Tệp CSDL (PO chạy sau tệp 17, 18): `db/postgres/19_luong_duyet_nhanh_va_tra_lai_21122026.sql`, `sql/18_Luong_Duyet_Nhanh_Va_Tra_Lai.sql`. Tệp này cho Người phê duyệt duyệt tài liệu luồng nhanh (Kiểm duyệt viên chỉ duyệt luồng xác minh) và cho đổi "đã xác minh" về "cần chỉnh sửa". Tệp này cũng tạo bảng đề xuất gỡ công bố. Chưa chạy tệp này thì nút Phê duyệt công bố luồng nhanh, nút Trả lại của Người phê duyệt và nút Đề xuất gỡ công bố báo lỗi.
+
+- **Đề xuất gỡ công bố (bước 5):** trên bài đang công bố, Biên tập viên và Kiểm duyệt viên có nút "Đề xuất gỡ công bố": chọn lý do (nội dung sai, văn bản hết hiệu lực, link nguồn hỏng, trùng bài khác, khác) và mô tả ≥ 15 ký tự. Bài **vẫn hiển thị** trong lúc chờ; mỗi bài chỉ có một đề xuất đang chờ. Người phê duyệt thấy thẻ đếm "Đề xuất gỡ công bố" ở Tổng quan và tab cùng tên trong Quy trình duyệt; mở bài sẽ thấy đề xuất, rồi bấm "Gỡ công bố" (lý do điền sẵn từ đề xuất, đề xuất tự đóng là "đã gỡ") hoặc "Không gỡ" (bắt ghi lý do ≥ 15 ký tự). Lịch sử bài ghi ai đề xuất, ai quyết định. Bảng mới `withdraw_proposal`.
+
+- **Khôi phục công bố trong vòng 1 phút** (trước là 10 giây): gỡ xong, thanh thông báo có nút "Khôi phục công bố" và đếm ngược 60 giây. Máy chủ kiểm lại thời gian trong CSDL (cho dư 2 giây). Gỡ nhầm một bài có đề xuất gỡ thì khôi phục xong đề xuất quay lại chờ. Quá 1 phút, hoặc đã có phiên bản mới hơn, thì phải tạo phiên bản cập nhật và duyệt lại. Không đổi CSDL.
+
+Kiểm thử: `tools/test-admin-workflow-e2e.mjs` thêm 8 bước (23/23 đạt); `sql/tests/Kiem_Thu_13_Quy_Trinh_5_Buoc.sql` thêm 4 kịch bản (SQL Server 17/17 đạt trên CSDL tạm). Tệp 19 chưa chạy thì gỡ công bố vẫn dùng được bình thường; chỉ nút đề xuất gỡ báo lỗi và thẻ đếm hiện 0.
 
 ### Đã làm (21/12/2026, đã kiểm thử, chưa lên web thật)
 

@@ -60,9 +60,17 @@ UPDATE knowledge_version SET editorial_status='review' WHERE id=@v2;
 INSERT moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at) VALUES(@v2,@ed,'submit','draft','review','gui',@now);
 DELETE @res; INSERT @res EXEC usp_run_auto_check @v2,@ed; SELECT 'auto_check2', r, n FROM @res;
 EXEC usp_classify_knowledge_version @v2,@rv,'thap',N'Cập nhật nhỏ';
+-- (sql/18) luong nhanh: Kiem duyet vien khong duyet; Nguoi phe duyet (hoac admin) duyet
+BEGIN TRY EXEC usp_approve_knowledge_version @v2,@rv,N'x'; PRINT 'FAIL reviewer-on-fast-track' END TRY BEGIN CATCH PRINT CONCAT('PASS reviewer-on-fast-track ',ERROR_NUMBER()) END CATCH;
 EXEC usp_approve_knowledge_version @v2,@ad,N'ok';
 EXEC usp_withdraw_knowledge_version @v,@pb,N'Thay bằng bản 2';
 BEGIN TRY EXEC usp_publish_knowledge_version @v2,@ad; PRINT 'PASS fast-track same person' END TRY BEGIN CATCH PRINT CONCAT('FAIL fast-track ',ERROR_NUMBER(),' ',ERROR_MESSAGE()) END CATCH;
+
+-- (sql/18) de xuat go cong bo: moi bai toi da 1 de xuat dang cho
+INSERT withdraw_proposal(version_id,proposed_by,reason_kind,reason_note) VALUES(@v2,@ed,'sai_noi_dung',N'Nội dung cần sửa lại');
+INSERT moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at) VALUES(@v2,@ed,'propose_withdraw','published','published',N'đề xuất',@now);
+BEGIN TRY INSERT withdraw_proposal(version_id,proposed_by,reason_kind,reason_note) VALUES(@v2,@rv,'het_hieu_luc',N'Văn bản đã hết hiệu lực'); PRINT 'FAIL one-pending-proposal' END TRY BEGIN CATCH PRINT CONCAT('PASS one-pending-proposal ',ERROR_NUMBER()) END CATCH;
+BEGIN TRY UPDATE withdraw_proposal SET proposal_status='declined' WHERE version_id=@v2; PRINT 'FAIL proposal-needs-decider' END TRY BEGIN CATCH PRINT CONCAT('PASS proposal-needs-decider ',ERROR_NUMBER()) END CATCH;
 
 -- LUONG XAC MINH: cung mot nguoi vua kiem duyet vua cong bo -> phai bi chan
 DECLARE @item3 BIGINT, @v3 BIGINT;
@@ -82,6 +90,8 @@ DELETE @res; INSERT @res EXEC usp_run_auto_check @v3,@ed;
 EXEC usp_classify_knowledge_version @v3,@rv,'cao',N'rủi ro cao';
 EXEC usp_approve_knowledge_version @v3,@ad,N'ok';
 BEGIN TRY EXEC usp_publish_knowledge_version @v3,@ad; PRINT 'FAIL verify-track same person' END TRY BEGIN CATCH PRINT CONCAT('PASS verify-track same person ',ERROR_NUMBER()) END CATCH;
+-- (sql/18) Nguoi phe duyet tra lai ban da xac minh: approved -> rejected duoc phep
+BEGIN TRY UPDATE knowledge_version SET editorial_status='rejected', approved_by=NULL, approved_at=NULL WHERE id=@v3; PRINT 'PASS approver-return' END TRY BEGIN CATCH PRINT CONCAT('FAIL approver-return ',ERROR_NUMBER(),' ',ERROR_MESSAGE()) END CATCH;
 -- HIEU LUC: van ban 3 (23/2023/QH15) bi thay the boi van ban 2 tu 2026-07-01; noi dung v dung van ban 3 lam can cu? (v la scam, them can cu de thu thong bao)
 BEGIN TRY INSERT knowledge_basis_document VALUES(@v,3,'legal_basis'); PRINT 'FAIL basis-on-published' END TRY BEGIN CATCH PRINT CONCAT('PASS basis-on-published guard ',ERROR_NUMBER()) END CATCH;
 INSERT legal_document_relation(from_document_id,to_document_id,relation_kind,effective_on) VALUES(2,3,'thay_the','2026-07-01');

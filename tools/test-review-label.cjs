@@ -54,5 +54,20 @@ const { AssistantService } = load('src/assistant/assistant.service.ts', {
   assert.equal(await makeCase({ ...base, reviewTrack: 'nhanh', approvedByEmail: 'reviewer.real@local.test' }), 'Phê duyệt nhanh');
   assert.equal(await makeCase({ ...base, reviewTrack: 'xac_minh', approvedByEmail: 'reviewer.real@local.test' }), 'Đã kiểm duyệt');
 
-  console.log('PASS REVIEW LABEL VERIFICATION: 3/3 cases (seed, fast-track real, verify-track real).');
+  // Dạng thật do SearchService.project() trả: cờ seedApproved, không có email người duyệt.
+  const projected = (row) => { const { approvedByEmail, ...rest } = row; return { ...rest, ...searchLogic.reviewMeta(row) }; };
+  const seedRow = projected({ ...base, reviewTrack: 'nhanh', approvedByEmail: 'seed-publisher@gocdansinh.local' });
+  assert.equal(seedRow.seedApproved, true);
+  assert.equal('approvedByEmail' in seedRow, false);
+  assert.equal(await makeCase(seedRow), 'Nguồn chính thống – chưa có người đối chiếu');
+  assert.equal(await makeCase(projected({ ...base, reviewTrack: 'nhanh', approvedByEmail: 'reviewer.real@local.test' })), 'Phê duyệt nhanh');
+  assert.equal(await makeCase(projected({ ...base, reviewTrack: 'xac_minh', approvedByEmail: 'reviewer.real@local.test' })), 'Đã kiểm duyệt');
+  assert.equal(searchLogic.isSeedApprover(null), false);
+  assert.equal(searchLogic.isSeedApprover('seed-x@other.local'), false);
+
+  // project() trong search.service.ts phải gắn reviewMeta, nếu không nhãn sẽ không bao giờ hiện.
+  const svcSrc = fs.readFileSync(path.join(root, 'src/search/search.service.ts'), 'utf8');
+  assert.match(svcSrc, /const project = [\s\S]{0,600}\.\.\.reviewMeta\(item\)/);
+
+  console.log('PASS REVIEW LABEL VERIFICATION: 9/9 cases (raw rows, projected rows without email, project() wiring).');
 })();

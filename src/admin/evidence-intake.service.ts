@@ -11,6 +11,7 @@ import type { Identity } from '../auth/auth.service';
 // Quản trị không nhập, xác minh nội dung (thiết kế 21/12/2026).
 const WRITERS = new Set(['author','editor']);
 const REVIEWERS = new Set(['reviewer']);
+const PUBLISHERS = new Set(['publisher']);
 const REVIEW_ROOT = resolve(process.cwd(), 'evidence', 'review');
 const MAX_FILE = 25 * 1024 * 1024;
 function versionId(v: string): number {
@@ -70,6 +71,7 @@ export class EvidenceIntakeService {
     const d = this.db.dialect;
     const r=await this.db.request().input('v',sql.BigInt,version).query(`
       SELECT ${d.top1Head} v.id,v.item_id AS "itemId",v.editorial_status AS status,v.created_by AS "createdBy",
+        v.review_track AS "reviewTrack",v.content_checked_by AS "contentCheckedBy",
         (SELECT ${d.top1Head} m.actor_id FROM ${d.tbl('moderation_event')} m
          WHERE m.version_id=v.id AND m.action='submit' ORDER BY m.occurred_at DESC,m.id DESC ${d.limit1Tail}) AS "submittedBy"
       FROM ${d.tbl('knowledge_version')} v
@@ -77,7 +79,8 @@ export class EvidenceIntakeService {
       ${d.limit1Tail};
     `);
     if (!r.recordset.length) throw new NotFoundException('Không tìm thấy bài viết');
-    return r.recordset[0] as {itemId:number;status:string;createdBy:number;submittedBy:number|null};
+    return r.recordset[0] as {itemId:number;status:string;createdBy:number;submittedBy:number|null;
+      reviewTrack:string|null;contentCheckedBy:number|null};
   }
 
   async candidates(raw:string) {
@@ -189,6 +192,56 @@ export class EvidenceIntakeService {
     return {ok:true,snapshotId,
       sha256:checked.sha.toString('hex').toUpperCase(),sizeBytes:checked.size,
       verification:'PENDING_REVIEW',published:false};
+  }
+
+  // Kiểm duyệt viên xác nhận đã mở đường dẫn nguồn và đối chiếu với nội dung (chạy được trên web thật,
+  // không cần tệp trong evidence/review). Người tạo, người gửi duyệt và người gắn nguồn không được tự xác minh.
+  // Luồng nhanh (rủi ro thấp): Người phê duyệt tự mở nguồn gốc đối chiếu, vì không qua Kiểm duyệt viên.
+  async verifyLink(raw:string, actor:Identity, body:Record<string,unknown>) {
+    roles(actor,new Set([...REVIEWERS,...PUBLISHERS]));
+    const version=versionId(raw), snapshot=ident(Number(body.snapshotId),'Nguồn');
+    const decision=typeof body.decision==='string'?body.decision.trim():'';
+    if (!['accepted','rejected'].includes(decision)) throw new BadRequestException('Chọn "Khớp bản gốc" hoặc "Không khớp"');
+    const note=string(body.reason,'Ghi chú đối chiếu',20,900);
+    if (decision==='accepted' && body.checkedOriginal!==true)
+      throw new BadRequestException('Phải tích xác nhận đã mở đường dẫn và đối chiếu nội dung với bản gốc');
+    const ctx=await this.context(version);
+    if (ctx.status!=='review') throw new ConflictException('Chỉ xác minh nguồn khi bài đang chờ kiểm duyệt');
+    const fast = ctx.reviewTrack==='nhanh';
+    const allowed = fast ? PUBLISHERS : REVIEWERS;
+    if (!actor.roles.some(r=>allowed.has(r)))
+      throw new ForbiddenException(fast
+        ? 'Tài liệu rủi ro thấp: Người phê duyệt đối chiếu nguồn'
+        : 'Tài liệu cần xác minh: Kiểm duyệt viên đối chiếu nguồn');
+    if (ctx.createdBy===actor.id || ctx.submittedBy===actor.id || ctx.contentCheckedBy===actor.id)
+      throw new ForbiddenException('Người tạo hoặc gửi duyệt không được tự xác minh nguồn');
+    const d=this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const link=await req().input('v',sql.BigInt,version).input('s',sql.BigInt,snapshot).query(`
+        SELECT 1 AS x FROM ${d.tbl('knowledge_version_source')} WHERE version_id=@v AND snapshot_id=@s;
+      `);
+      if (!link.recordset.length) throw new NotFoundException('Nguồn này không thuộc bài đang duyệt');
+      const attached=await req().input('v',sql.BigInt,version).input('actor',sql.BigInt,actor.id).query(`
+        SELECT 1 AS x FROM ${d.tbl('moderation_event')}
+        WHERE version_id=@v AND actor_id=@actor AND action IN ('evidence_attach','update_link');
+      `);
+      if (attached.recordset.length) throw new ForbiddenException('Người đã gắn nguồn không được tự xác minh nguồn đó');
+      await req()
+        .input('s',sql.BigInt,snapshot).input('actor',sql.BigInt,actor.id)
+        .input('decision',sql.NVarChar(20),decision).input('note',sql.NVarChar(1000),note)
+        .query(`
+          INSERT INTO ${d.tbl('source_verification')}(source_snapshot_id,reviewer_id,decision,evidence_note,verified_at,valid_until)
+          VALUES(@s,@actor,@decision,@note,${d.now},${decision==='accepted'?d.intervalPlusDays(365):'NULL'});
+        `);
+      await req()
+        .input('v',sql.BigInt,version).input('actor',sql.BigInt,actor.id)
+        .input('note',sql.NVarChar(1000),`${decision==='accepted'?'Nguồn khớp bản gốc':'Nguồn không khớp'}: ${note}`)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
+          VALUES(@v,@actor,'evidence_check','review','review',@note,${d.now});
+        `);
+    });
+    return {ok:true,snapshotId:snapshot,decision};
   }
 
   async verify(raw:string, actor:Identity, body:Record<string,unknown>) {

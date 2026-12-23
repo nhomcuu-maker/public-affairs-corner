@@ -43,6 +43,7 @@ function loadTs(relPath, extraMocks = {}) {
   };
   const customRequire = (name) => {
     if (Object.prototype.hasOwnProperty.call(mocks, name)) return mocks[name];
+    if (name === './procedure-docs') return loadTs('src/admin/procedure-docs.ts');
     throw new Error(`Unexpected import in test-admin-upgrade: ${name}`);
   };
   vm.runInNewContext(out, {
@@ -161,9 +162,9 @@ async function run() {
     assert.equal(list.items[0].reviewTrack, 'nhanh');
   });
 
-  // 3. WorkflowService: ensureEditableDraft + saveDraft optimistic concurrency + withdraw/undoWithdraw 10s TTL
+  // 3. WorkflowService: ensureEditableDraft + saveDraft optimistic concurrency + withdraw/undoWithdraw 60s TTL (khôi phục trong 1 phút)
   const adminActor = { id: 1, displayName: 'Admin', email: 'gocdansinh@gmail.com', roles: ['admin', 'editor', 'publisher'] };
-  await t('Withdraw returns 10s undoToken and undoWithdraw restores published', async () => {
+  await t('Withdraw returns 60s undoToken and undoWithdraw restores published', async () => {
     let withdrawnAt = null;
     const events = [];
     const db = {
@@ -207,14 +208,14 @@ async function run() {
     const wf = new WorkflowService(db);
     const wd = await wf.withdraw('55', adminActor, { reason: 'Hết hiệu lực cần kiểm tra lại' });
     assert.equal(wd.ok, true);
-    assert.equal(wd.undoTtlSeconds, 10);
+    assert.equal(wd.undoTtlSeconds, 60);
     assert.ok(wd.undoToken);
     assert.ok(withdrawnAt);
 
     // Invalid token rejected
     await assert.rejects(() => wf.undoWithdraw('55', adminActor, { undoToken: 'bad-token' }), /không hợp lệ/);
 
-    // Valid token within 10s succeeds
+    // Valid token within 1 minute succeeds
     const undone = await wf.undoWithdraw('55', adminActor, { undoToken: wd.undoToken });
     assert.equal(undone.ok, true);
     assert.equal(undone.status, 'published');
@@ -225,7 +226,7 @@ async function run() {
     await assert.rejects(() => wf.undoWithdraw('55', adminActor, { undoToken: wd.undoToken }), /không hợp lệ/);
   });
 
-  await t('UndoWithdraw rejects when backend elapsed time > 10s', async () => {
+  await t('UndoWithdraw rejects when backend elapsed time > 1 minute', async () => {
     const db = {
       dialect: pgDialect,
       request: () => makeReqRunner(() => ({
@@ -236,9 +237,9 @@ async function run() {
           return {
             recordset: [{
               id: 56, itemId: 11, versionNo: 1, status: 'published',
-              withdrawnAt: new Date(Date.now() - 15000).toISOString(),
+              withdrawnAt: new Date(Date.now() - 70000).toISOString(),
               approvedAt: new Date().toISOString(), approvedBy: 3,
-              effectiveFrom: '2025-01-01', elapsedSeconds: 15,
+              effectiveFrom: '2025-01-01', elapsedSeconds: 70,
             }],
           };
         }
@@ -247,7 +248,7 @@ async function run() {
     };
     const wf = new WorkflowService(db);
     const wd = await wf.withdraw('56', adminActor, { reason: 'Gỡ tạm thời để rà soát' });
-    await assert.rejects(() => wf.undoWithdraw('56', adminActor, { undoToken: wd.undoToken }), /hết thời hạn hoàn tác/i);
+    await assert.rejects(() => wf.undoWithdraw('56', adminActor, { undoToken: wd.undoToken }), /quá 1 phút/i);
   });
 
   // 4. Real local HTTP server test for AdminDiagnosticsService.checkUrlStatus
@@ -319,7 +320,7 @@ async function run() {
   });
 
   // 6. Static UI verification for new Admin Upgrade elements
-  await t('Admin HTML/CSS/JS contain 7-tab detail, 10s Undo banner, RBAC modal, and zero DOM hazards', async () => {
+  await t('Admin HTML/CSS/JS contain 7-tab detail, 1-minute restore banner, RBAC modal, and zero DOM hazards', async () => {
     const html = fs.readFileSync(path.join(base, 'public/admin.html'), 'utf8');
     const css = fs.readFileSync(path.join(base, 'public/css/gds-admin.css'), 'utf8');
     const js = fs.readFileSync(path.join(base, 'public/js/gds-admin.js'), 'utf8');

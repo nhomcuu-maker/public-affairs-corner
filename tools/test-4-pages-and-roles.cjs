@@ -41,12 +41,14 @@ const queries = loadTsModule('src/procedures/procedures.queries.ts', {
 const { SearchService } = loadTsModule('src/search/search.service.ts', {
   '../database/db-types': { BigInt: 'bigint' },
   '../database/database.service': { DatabaseService: class {} },
+  '../search/search.logic': searchLogic,
   '../procedures/procedures.queries': queries,
-  './search.logic': searchLogic,
+  './search.logic': searchLogic, '../search/search.logic': searchLogic,
 });
 const { ContentService } = loadTsModule('src/content/content.service.ts', {
   '../database/db-types': { BigInt: 'bigint', NVarChar: () => 'nvarchar' },
   '../database/database.service': { DatabaseService: class {} },
+  '../search/search.logic': searchLogic,
   '../procedures/procedures.queries': queries,
 });
 

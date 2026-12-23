@@ -6,11 +6,12 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pgDir = path.join(root, 'db', 'postgres');
-const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql'];
-const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql'];
+const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql'];
+const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql'];
 const testFile = path.join(pgDir, 'tests', 'kiem_thu_quy_trinh_5_buoc.sql');
 
 const db = await PGlite.create({ extensions: { pgcrypto } });
@@ -50,6 +51,33 @@ if (failed) { console.log(`\nKET QUA: ${failed} script loi`); process.exit(1); }
   const after = (await db.query(`SELECT count(*)::int AS n FROM source_snapshot`)).rows[0].n;
   if (after !== before) failed++;
   console.log(`${after === before ? 'PASS' : 'FAIL'}  link-16 chay lai khong them ban luu: ${before} -> ${after}`);
+}
+
+// 9 thu tuc them o tep 15 khong co dong procedure_detail: trang chi tiet va danh sach van phai tra ve (truoc day 404).
+{
+  const require = createRequire(import.meta.url);
+  const ts = require('typescript');
+  const load = (rel, mocks = {}) => {
+    const js = ts.transpileModule(fs.readFileSync(path.join(root, rel), 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText;
+    const m = { exports: {} };
+    new Function('require', 'module', 'exports', js)(id => mocks[id] ?? require(id), m, m.exports);
+    return m.exports;
+  };
+  const dialect = load('src/database/sql-dialect.ts');
+  const q = load('src/procedures/procedures.queries.ts', { '../database/sql-dialect': dialect });
+  const pg = dialect.getDialect('postgres');
+  const bind = (sql, vals) => { const v = []; return [sql.replace(/@(\w+)/g, (_, k) => { v.push(vals[k] ?? null); return '$' + v.length; }), v]; };
+  const codes = (await db.query(`SELECT business_code AS c FROM knowledge_item WHERE business_code LIKE 'GDS-DVC-%' ORDER BY 1`)).rows.map(r => r.c);
+  const missing = [];
+  for (const c of codes) {
+    const r = await db.query(...bind(q.detailSql(true, pg), { businessCode: c, provinceCode: null }));
+    if (r.rows.length !== 1) missing.push(c);
+  }
+  const listed = new Set((await db.query(...bind(q.publicListSql(pg), { provinceCode: null }))).rows.map(r => r.businessCode));
+  const notListed = codes.filter(c => !listed.has(c));
+  const ok = codes.length === 9 && !missing.length && !notListed.length;
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  thu-tuc-15 mo duoc ${codes.length - missing.length}/${codes.length} trang chi tiet, co trong danh sach ${codes.length - notListed.length}/${codes.length}`);
 }
 
 // Tep 17: Quan tri cao nhat chi giu vai tro admin; tai khoan khac giu nguyen; bang nhat ky ghi duoc.

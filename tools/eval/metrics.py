@@ -192,7 +192,7 @@ def compute_grading_metrics(
                 cit_req_present += 1
 
         mlabel = _normalize_label(row.get("missing_info_label", ""))
-        if mlabel:
+        if mlabel and mlabel != "khong_cham":
             abstention_labels[mlabel] += 1
 
         row_id = str(row.get("id") or "").strip()
@@ -257,13 +257,39 @@ def load_gold_map(path: Path | str) -> dict[str, set[str]]:
     return gold
 
 
+def _scores_by_answer(rows: list[dict[str, Any]], column: str) -> dict[tuple[str, str], str]:
+    """Key by (question, blinded config): one question has one answer per configuration."""
+    scores: dict[tuple[str, str], str] = {}
+    for row in rows:
+        rid = str(row.get("id") or "").strip()
+        if not rid:
+            continue
+        key = (rid, str(row.get("blind_config") or "").strip())
+        if key in scores:
+            raise ValueError(f"Duplicate grading row: {key}")
+        scores[key] = str(row.get(column) or "").strip()
+    return scores
+
+
+def split_by_config(rows: list[dict[str, Any]], key_rows: list[dict[str, str]]) -> dict[str, list[dict[str, Any]]]:
+    """Group blinded rows by real configuration using the answer key."""
+    real = {(k["id"], k["blind_config"]): k["real_config"] for k in key_rows}
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        key = (str(row.get("id") or "").strip(), str(row.get("blind_config") or "").strip())
+        if key not in real:
+            raise ValueError(f"Row not in answer key: {key}")
+        groups.setdefault(real[key], []).append(row)
+    return dict(sorted(groups.items()))
+
+
 def compute_inter_rater_kappa(
     rows_a: list[dict[str, Any]],
     rows_b: list[dict[str, Any]],
     column: str = "accuracy_0_2",
 ) -> dict[str, Any]:
-    map_a = {str(r.get("id", "")).strip(): str(r.get(column, "")).strip() for r in rows_a if str(r.get("id", "")).strip()}
-    map_b = {str(r.get("id", "")).strip(): str(r.get(column, "")).strip() for r in rows_b if str(r.get("id", "")).strip()}
+    map_a = _scores_by_answer(rows_a, column)
+    map_b = _scores_by_answer(rows_b, column)
     shared = sorted(k for k in (set(map_a) & set(map_b)) if map_a[k] != "" and map_b[k] != "")
     if not shared:
         return {"column": column, "paired": 0, "kappa": None}
@@ -282,13 +308,21 @@ def main() -> None:
     parser.add_argument("--gold-csv", help="Optional CSV with id and gold_chunk_ids/gold_relevant_doc_ids")
     parser.add_argument("--second-rater-csv", help="Optional second grader CSV for Cohen's kappa")
     parser.add_argument("--kappa-column", default="accuracy_0_2", help="Column for Cohen's kappa (default: accuracy_0_2)")
+    parser.add_argument("--khoa", help="Answer key JSON from chay_that.mjs; reports each configuration separately")
     parser.add_argument("--k", type=int, default=5, help="Top-K for Hit@K (default: 5)")
     parser.add_argument("--out", help="Optional path to save JSON report")
     args = parser.parse_args()
 
     rows = load_csv_rows(args.grading_csv)
     gold_map = load_gold_map(args.gold_csv) if args.gold_csv else None
-    report = compute_grading_metrics(rows, gold_by_id=gold_map, k=args.k)
+    if args.khoa:
+        key_rows = json.loads(Path(args.khoa).read_text(encoding="utf-8"))
+        report = {"by_config": {name: compute_grading_metrics(group, gold_by_id=gold_map, k=args.k)
+                                for name, group in split_by_config(rows, key_rows).items()}}
+    else:
+        if len({row.get("blind_config") for row in rows if row.get("blind_config")}) > 1:
+            parser.error("Phiếu có nhiều cấu hình: thêm --khoa <tệp khóa> để tính riêng từng cấu hình.")
+        report = compute_grading_metrics(rows, gold_by_id=gold_map, k=args.k)
     if args.second_rater_csv:
         rows_b = load_csv_rows(args.second_rater_csv)
         report["inter_rater"] = compute_inter_rater_kappa(rows, rows_b, column=args.kappa_column)

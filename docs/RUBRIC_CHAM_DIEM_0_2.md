@@ -22,6 +22,8 @@
 - **Hợp lệ:** Mỗi `citationId` thuộc danh sách `evidence` thực sự trả về từ kho đã công bố & còn hiệu lực, URL `https://` mở được và nội dung nguồn hỗ trợ đúng khẳng định đi kèm.
 - **Không hợp lệ:** `citationId` không tồn tại, trỏ tới nguồn không liên quan, hoặc câu trả lời có nội dung quy định nhưng `citationIds` rỗng.
 
+- **Từ chối đúng (`missing_info_label`, TC19):** chỉ chấm dòng để trống. Ghi `correct_refusal` nếu câu trả lời báo thiếu căn cứ hoặc từ chối đúng; ghi `conclusion_beyond_evidence` nếu vẫn kết luận. Dòng ghi sẵn `KHONG_CHAM` thì bỏ qua.
+
 ---
 
 ## 4. Quy trình chấm độc lập 2 người (160 phiếu: 40 câu × C2, C4 × 2 người)
@@ -29,5 +31,5 @@
    - `data/eval100/blind_grading_grader1.csv` (80 dòng)
    - `data/eval100/blind_grading_grader2.csv` (80 dòng)
 2. Người chấm 1 và Người chấm 2 **chấm độc lập**, không trao đổi hay xem điểm của nhau trước khi nộp.
-3. Sau khi hoàn tất đủ 160 phiếu, chạy `python tools/eval/metrics.py` để tính **Accuracy, Groundedness, Citation Accuracy, Cohen's kappa (κ)** và khoảng tin cậy **Wilson 95%** đối chiếu với ngưỡng **TC15–TC22**.
+3. Sau khi hoàn tất đủ 160 phiếu, chạy `python tools/eval/metrics.py <phiếu 1> --second-rater-csv <phiếu 2> --khoa <tệp khóa>` (thêm `--khoa` để tính riêng C2 và C4) để tính **Accuracy, Groundedness, Citation Accuracy, Cohen's kappa (κ)** và khoảng tin cậy **Wilson 95%** đối chiếu với ngưỡng **TC15–TC22**.
 4. Các ca lệch điểm (`|score_1 - score_2| >= 1`) được người thứ ba (hoặc thảo luận đối chiếu rubric sau khi đã khóa điểm gốc) rà soát và ghi biên bản.

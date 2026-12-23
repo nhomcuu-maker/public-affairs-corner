@@ -32,3 +32,12 @@
 .gds-live-references .gds-lib-item {border:1px solid #dce4ef;border-radius:10px;padding:.85rem;background:#fff;}
 .gds-live-references .gds-lib-item h4 {margin:0 0 .3rem;font-size:.96rem;}
 .gds-live-references .gds-reference-toggle {padding:.6rem .8rem;cursor:pointer;background:#e9f1ff;color:#163c70;border:1px solid #bacce8;border-radius:8px;}
+
+/* Lối tắt khẩn cấp ở trang chủ */
+.gds-emergency-cta { display: flex; align-items: center; gap: 14px; margin: 0 0 24px; padding: 14px 18px;
+  border: 2px solid #b91c1c; border-radius: 12px; background: #fef2f2; color: #7f1d1d; text-decoration: none; }
+.gds-emergency-cta > i { font-size: 24px; }
+.gds-emergency-cta strong { display: block; font-size: 18px; }
+.gds-emergency-cta small { display: block; font-size: 14px; line-height: 1.45; }
+.gds-emergency-cta > span:last-child { margin-left: auto; font-size: 20px; }
+.gds-emergency-cta:hover, .gds-emergency-cta:focus-visible { background: #fee2e2; outline: 3px solid #fca5a5; outline-offset: 2px; }

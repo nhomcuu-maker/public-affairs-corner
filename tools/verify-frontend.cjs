@@ -5,7 +5,7 @@ for(const page of pages){
   const file=path.join(base,'public',page+'.html');
   const s=fs.readFileSync(file,'utf8');
   if(!s.includes('src="./js/gds-live.js"'))throw Error('Missing JS '+page);
-  if(!s.includes('href="./css/gds-live.css"'))throw Error('Missing CSS '+page);
+  if(!/href="\.\/css\/gds-live\.css(\?v=\d+)?"/.test(s))throw Error('Missing CSS '+page);
   for(const m of s.matchAll(/href="([a-z][^":]*\.html)"/g)) if(!fs.existsSync(path.join(base,'public',m[1]))) throw Error('Broken link '+m[1]);
 }
 for(const f of ['public/js/gds-live.js','public/css/gds-live.css','public/banner2.jpg'])if(!fs.existsSync(path.join(base,f)))throw Error('Missing '+f);

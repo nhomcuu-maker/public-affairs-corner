@@ -2,7 +2,19 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { publicVisibility } from '../procedures/procedures.queries';
-import { SearchLink, SearchParams, SearchRow, searchGraph } from './search.logic';
+import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode } from './search.logic';
+
+// Giống requirementText/feeText trong src/admin/procedure-docs.ts (chép lại để mô-đun tìm kiếm không phụ thuộc mô-đun quản trị).
+function requirementText(r: { documentName: string; conditionNote?: string | null; isRequired?: boolean | number | null }): string {
+  const note = String(r.conditionNote ?? '').trim();
+  return `${r.documentName}${note ? ` (${note.replace(/\.$/, '')})` : ''}${r.isRequired === false || r.isRequired === 0 ? ' [nếu có]' : ''}`;
+}
+function feeText(f: { amount?: number | string | null; pricingRule?: string | null; currency?: string | null }): string {
+  const rule = String(f.pricingRule ?? '').trim();
+  const n = f.amount === null || f.amount === undefined || f.amount === '' ? null : Number(f.amount);
+  const money = n === null || Number.isNaN(n) ? '' : `${n.toLocaleString('vi-VN')} ${(!f.currency || f.currency === 'VND') ? 'đồng' : f.currency}`;
+  return [rule, money].filter(Boolean).join(': ') || 'Chưa ghi mức thu';
+}
 
 const MAX_CANDIDATES = 1500; // bounded MVP scan; replace with indexed retrieval at scale
 
@@ -187,6 +199,7 @@ const displayed = [...graph.primary, ...graph.related];
       editorialStatus: item.editorialStatus, effectiveFrom: item.effectiveFrom,
       effectiveTo: item.effectiveTo, publishedAt: item.publishedAt,
       score: item.score, matchedTerms: item.hits,
+      ...reviewMeta(item),
       sources: refs.get(Number(item.versionId)) ?? [],
       amendments: amendmentsMap.get(Number(item.versionId)) ?? [],
     });
@@ -251,6 +264,39 @@ const displayed = [...graph.primary, ...graph.related];
         stepsMap.set(vid, list);
       }
     } catch { /* ignore if table absent in minimal unit tests */ }
+    // Giấy tờ cần chuẩn bị và lệ phí: để trợ lý trả lời được "cần giấy tờ gì", "phí bao nhiêu".
+    const docMap = new Map<number, string[]>();
+    try {
+      const rReq = this.db.request();
+      const rIds = items.slice(0,12).map((item,i)=>{ rReq.input('rid'+i,sql.BigInt,item.versionId); return '@rid'+i; });
+      const rRes = await rReq.query(`
+        SELECT pr.version_id AS "versionId", dt.name AS "documentName", pr.condition_note AS "conditionNote", pr.is_required AS "isRequired"
+        FROM ${d.tbl('procedure_requirement')} pr
+        JOIN ${d.tbl('document_type')} dt ON dt.id=pr.document_type_id
+        WHERE pr.version_id IN (${rIds.join(',')})
+        ORDER BY pr.version_id, pr.requirement_no;
+      `);
+      for (const r of rRes.recordset as Array<{versionId:number; documentName:string; conditionNote:string|null; isRequired:boolean|number|null}>) {
+        const vid = Number(r.versionId);
+        const list = docMap.get(vid) ?? [];
+        list.push(`[Giấy tờ] ${requirementText(r)}`);
+        docMap.set(vid, list);
+      }
+      const fReq = this.db.request();
+      const fIds = items.slice(0,12).map((item,i)=>{ fReq.input('fid'+i,sql.BigInt,item.versionId); return '@fid'+i; });
+      const fRes = await fReq.query(`
+        SELECT version_id AS "versionId", amount, currency_code AS currency, pricing_rule AS "pricingRule"
+        FROM ${d.tbl('procedure_fee')}
+        WHERE version_id IN (${fIds.join(',')})
+        ORDER BY version_id, fee_kind;
+      `);
+      for (const r of fRes.recordset as Array<{versionId:number; amount:number|string|null; currency:string|null; pricingRule:string|null}>) {
+        const vid = Number(r.versionId);
+        const list = docMap.get(vid) ?? [];
+        list.push(`[Lệ phí] ${feeText(r)}`);
+        docMap.set(vid, list);
+      }
+    } catch { /* ignore if table absent in minimal unit tests */ }
     const condMap = new Map<number, string[]>();
     try {
       const cReq = this.db.request();
@@ -270,9 +316,11 @@ const displayed = [...graph.primary, ...graph.related];
     } catch { /* ignore if table absent in minimal unit tests */ }
     for(const row of query.recordset as Array<Record<string, unknown>>) {
       const vid = Number(row.versionId);
-      const parts = [String(row.excerpt ?? '')];
+      const parts: string[] = [];
       const steps = stepsMap.get(vid);
       if (steps?.length) parts.push(...steps);
+      const docs = docMap.get(vid);
+      if (docs?.length) parts.push(...docs);
       if (row.processingTime) parts.push(`[Thời hạn] ${String(row.processingTime)}`);
       if (row.resultDescription) parts.push(`[Kết quả] ${String(row.resultDescription)}`);
       if (row.entitlementText) parts.push(`[Quyền lợi] ${String(row.entitlementText)}`);
@@ -282,7 +330,10 @@ const displayed = [...graph.primary, ...graph.related];
       if (row.warningSigns) parts.push(`[Dấu hiệu] ${String(row.warningSigns)}`);
       if (row.immediateActions) parts.push(`[Xử lý ngay] ${String(row.immediateActions)}`);
       if (row.reportingGuidance) parts.push(`[Nơi trình báo] ${String(row.reportingGuidance)}`);
-      result.set(vid, parts.filter(Boolean).join('\n'));
+      // Trợ lý cắt mỗi tài liệu còn khoảng 2.200 ký tự: rút ngắn phần nội dung dài để không mất bước, giấy tờ, lệ phí.
+      const structured = parts.filter(Boolean).join('\n');
+      const body = stripInternalCode(row.excerpt).slice(0, Math.max(600, 2100 - structured.length));
+      result.set(vid, [body, structured].filter(Boolean).join('\n'));
     }
     return result;
   }

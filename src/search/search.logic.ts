@@ -8,6 +8,7 @@ export type SearchRow = {
   category: string | null; title: string; summary: string; sample: string;
   editorialStatus: string; effectiveFrom: string | null; effectiveTo: string | null;
   publishedAt: string | null;
+  reviewTrack?: string | null; approvedByEmail?: string | null;
 };
 export type SearchLink = {
   fromId: number; toId: number; fromCode: string; toCode: string;
@@ -15,6 +16,21 @@ export type SearchLink = {
 };
 
 const STOP = new Set('toi ban cua la va co khong duoc cho voi mot nhung thi the nao hay gi ve de khi o tai nay kia nguoi muon vua dau cac da minh bi den tu tren trong duoi theo tim hieu chu xin hoi thong tin nen giup toi hoi dap van de'.split(' '));
+
+// Tài khoản nạp sẵn (seed-...@gocdansinh.local) duyệt = chưa có người thật đối chiếu.
+// Chỉ trả cờ đúng/sai ra ngoài, không trả email người duyệt qua API công khai.
+export function isSeedApprover(email: unknown): boolean {
+  return typeof email === 'string' && /^seed-.*@gocdansinh\.local$/i.test(email.trim());
+}
+
+export function reviewMeta(row: { reviewTrack?: string | null; approvedByEmail?: string | null }) {
+  return { reviewTrack: row.reviewTrack ?? null, seedApproved: isSeedApprover(row.approvedByEmail) };
+}
+
+/** Tài liệu nạp tự động ghi mã nội bộ (10 ký tự hex) vào chỗ "Mã/Số hiệu". Không đưa mã đó cho người dân hay AI. */
+export function stripInternalCode(text: unknown): string {
+  return String(text ?? '').replace(/\(Mã\/Số hiệu: [0-9A-F]{10}(?:, )?/g, '(').replace(/ ?\(\)/g, '');
+}
 
 export function fold(value: unknown): string {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -137,7 +153,24 @@ function damerauLevenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
+// Nhớ kết quả sửa lỗi gõ theo từng từ: cùng một từ lặp lại rất nhiều trong kho tài liệu.
+const TYPO_MEMO = new Map<string, string | null>();
+const PAIR_MEMO = new Map<string, string | null>();
+const MEMO_LIMIT = 20000;
+function memo<T>(store: Map<string, T>, key: string, compute: () => T): T {
+  const known = store.get(key);
+  if (known !== undefined) return known;
+  const value = compute();
+  if (store.size >= MEMO_LIMIT) store.clear();
+  store.set(key, value);
+  return value;
+}
+
 function fixSingleTypo(foldedToken: string): string | null {
+  return memo(TYPO_MEMO, foldedToken, () => findSingleTypo(foldedToken));
+}
+
+function findSingleTypo(foldedToken: string): string | null {
   const cleaned = foldedToken.length >= 4 && /[wsrxj]$/.test(foldedToken) ? foldedToken.slice(0, -1) : foldedToken;
   if (cleaned !== foldedToken && VALID_FOLDED_WORDS.has(cleaned)) {
     return FOLDED_TO_ACCENTED.get(cleaned) ?? cleaned;
@@ -183,14 +216,9 @@ export function normalizeForSearch(sentence: string): string {
     if (VALID_FOLDED_WORDS.has(words[i]) && VALID_FOLDED_WORDS.has(words[i + 1])) continue;
     const pair = `${words[i]} ${words[i + 1]}`;
     if (FOLDED_PHRASE_VOCAB.includes(pair)) continue;
-    for (const target of FOLDED_PHRASE_VOCAB) {
-      if (Math.abs(pair.length - target.length) <= 2 && damerauLevenshtein(pair, target) === 1) {
-        const [a, b] = target.split(' ');
-        words[i] = a;
-        words[i + 1] = b;
-        break;
-      }
-    }
+    const target = memo(PAIR_MEMO, pair, () => FOLDED_PHRASE_VOCAB.find(
+      t => Math.abs(pair.length - t.length) <= 2 && damerauLevenshtein(pair, t) === 1) ?? null);
+    if (target) [words[i], words[i + 1]] = target.split(' ');
   }
   return words.join(' ');
 }
@@ -255,9 +283,24 @@ export function analyze(question: string) {
 const padFolded = (s: string) => (s ? ` ${s} ` : '');
 const hasWordOrPhrase = (padded: string, term: string) => padded.includes(` ${term} `);
 
+// Chuẩn hóa một tài liệu là phần tốn thời gian nhất của tìm kiếm (web thật từng mất khoảng 7 giây mỗi câu).
+// Lưu sẵn theo phiên bản; tài liệu đổi chữ thì khóa so sánh khác đi và được tính lại.
+type PreparedRow = { key: string; title: string; summary: string; body: string; category: string; full?: string };
+const PREPARED = new Map<string, PreparedRow>();
+function prepare(row: SearchRow): PreparedRow {
+  const key = [row.title, row.summary, row.category, row.sample].map(x => String(x ?? '')).join('\u0000');
+  const id = String(row.versionId);
+  const known = PREPARED.get(id);
+  if (known && known.key === key) return known;
+  const made: PreparedRow = { key, title: padFolded(fold(row.title)), summary: padFolded(fold(row.summary)),
+    body: padFolded(fold(row.sample)), category: padFolded(fold(row.category)) };
+  if (PREPARED.size >= 5000) PREPARED.clear();
+  PREPARED.set(id, made);
+  return made;
+}
+
 export function rank(row: SearchRow, terms: string[], intent: Intent): { score: number; hits: string[] } {
-  const title = padFolded(fold(row.title)), summary = padFolded(fold(row.summary)),
-    body = padFolded(fold(row.sample)), category = padFolded(fold(row.category));
+  const { title, summary, body, category } = prepare(row);
   const hits: string[] = [];
   let score = 0;
   for (const term of terms) {
@@ -284,8 +327,12 @@ const CORE_COMPOUNDS = [
 
 function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
   if (!specificWords.length) return true;
-  const rawJoined = [row.title, row.summary, row.category, row.sample].filter(Boolean).join(' ');
-  const full = padFolded([fold(rawJoined), normalizeForSearch(rawJoined)].filter(Boolean).join(' '));
+  const prepared = prepare(row);
+  if (prepared.full === undefined) {
+    const rawJoined = [row.title, row.summary, row.category, row.sample].filter(Boolean).join(' ');
+    prepared.full = padFolded([fold(rawJoined), normalizeForSearch(rawJoined)].filter(Boolean).join(' '));
+  }
+  const full = prepared.full;
   if (specificBigrams.includes('cham dut') && specificBigrams.includes('hon nhan') && !hasWordOrPhrase(full, 'ly hon')) {
     return false;
   }

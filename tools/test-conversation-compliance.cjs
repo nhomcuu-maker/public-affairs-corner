@@ -144,7 +144,9 @@ async function run() {
   // 1-3: UI consent & privacy checks
   check('1. Consent checkbox exists and is NOT pre-checked', () => {
     assert.match(chatJs, /gds-chat-consent-save/);
-    assert.match(chatJs, /consentCheck\.checked=false/);
+    assert.match(chatJs, /consentCheck\.checked ?= ?false/);
+    // Có lịch sử cũ cũng không được tự chọn sẵn ô đồng ý.
+    assert.doesNotMatch(chatJs, /consentCheck\.checked ?= ?true/);
   });
   check('2. Chat UI never uses localStorage or sessionStorage', () => {
     assert.doesNotMatch(chatJs, /localStorage|sessionStorage/);
