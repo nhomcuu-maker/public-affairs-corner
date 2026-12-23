@@ -876,12 +876,15 @@ export class WorkflowService {
           .catch(() => {});
       }
       // Nội dung đã đổi: kết quả kiểm tra tự động và phân loại rủi ro cũ không còn đúng, phải chạy lại.
-      await req().input('id', sql.BigInt, id).query(`
-        UPDATE ${d.tbl('knowledge_version')}
-        SET auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
-            risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
-        WHERE id=@id;
-      `);
+      // (Bỏ qua với bản đã gỡ công bố vì trigger gds_trg_version_workflow_locked khóa các cột bước 1-3 sau khi đã duyệt.)
+      if (!rowIsWithdrawn) {
+        await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')}
+          SET auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
+              risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
+          WHERE id=@id;
+        `);
+      }
 
       const changedFields: string[] = [];
       if ((row?.oldTitle ?? '') !== title) changedFields.push('Tiêu đề');

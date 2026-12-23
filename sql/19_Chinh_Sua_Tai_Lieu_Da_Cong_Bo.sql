@@ -16,6 +16,7 @@ BEGIN
         THROW 53005, N'Approved or published knowledge content is immutable', 1;
 
     -- approved hoac published dang hien thi (withdrawn_at IS NULL): bat bien.
+    -- Rieng approved duoc tra ve rejected (Nguoi phe duyet tra lai chinh sua), noi dung giu nguyen.
     IF EXISTS (
         SELECT 1
         FROM deleted d
@@ -24,14 +25,14 @@ BEGIN
                OR (d.editorial_status = N'published' AND d.withdrawn_at IS NULL))
           AND (
                (d.editorial_status = N'published' AND i.editorial_status <> N'published')
-            OR (d.editorial_status = N'approved' AND i.editorial_status NOT IN (N'approved', N'published'))
+            OR (d.editorial_status = N'approved' AND i.editorial_status NOT IN (N'approved', N'published', N'rejected'))
             OR i.item_id <> d.item_id OR i.version_no <> d.version_no
             OR i.title <> d.title OR i.summary <> d.summary OR i.body_markdown <> d.body_markdown
             OR i.content_sha256 <> d.content_sha256
             OR ISNULL(CONVERT(NVARCHAR(10), i.effective_from, 23), N'') <> ISNULL(CONVERT(NVARCHAR(10), d.effective_from, 23), N'')
             OR ISNULL(CONVERT(NVARCHAR(10), i.effective_to, 23), N'') <> ISNULL(CONVERT(NVARCHAR(10), d.effective_to, 23), N'')
-            OR ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
-            OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')
+            OR (i.editorial_status <> N'rejected' AND (ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
+                OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')))
             OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
             OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
             OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)

@@ -20,16 +20,17 @@ BEGIN
   END IF;
 
   -- Dang cho cong bo (approved) hoac dang cong bo (published & chua go): bat bien.
+  -- Rieng approved duoc tra ve rejected (Nguoi phe duyet tra lai chinh sua), noi dung giu nguyen.
   IF OLD.editorial_status = 'approved'
      OR (OLD.editorial_status = 'published' AND OLD.withdrawn_at IS NULL) THEN
     IF (OLD.editorial_status = 'published' AND NEW.editorial_status <> 'published')
-       OR (OLD.editorial_status = 'approved' AND NEW.editorial_status NOT IN ('approved','published'))
+       OR (OLD.editorial_status = 'approved' AND NEW.editorial_status NOT IN ('approved','published','rejected'))
        OR NEW.item_id <> OLD.item_id OR NEW.version_no <> OLD.version_no
        OR NEW.title <> OLD.title OR NEW.summary <> OLD.summary OR NEW.body_markdown <> OLD.body_markdown
        OR NEW.content_sha256 <> OLD.content_sha256
        OR NEW.effective_from IS DISTINCT FROM OLD.effective_from
        OR NEW.effective_to IS DISTINCT FROM OLD.effective_to
-       OR NEW.approved_by <> OLD.approved_by OR NEW.approved_at <> OLD.approved_at
+       OR (NEW.editorial_status <> 'rejected' AND (NEW.approved_by <> OLD.approved_by OR NEW.approved_at <> OLD.approved_at))
        OR NEW.published_at <> OLD.published_at OR NEW.created_by <> OLD.created_by
        OR NEW.created_at <> OLD.created_at
        OR NEW.supersedes_version_id IS DISTINCT FROM OLD.supersedes_version_id THEN
