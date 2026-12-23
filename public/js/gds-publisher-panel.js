@@ -3,7 +3,7 @@
   'use strict';
 
   function renderPublisherActionBar(opts) {
-    const { d, el, api, askForm, askConfirm, isFast, pubBlocked, hasPublisherApproved, pendingEvidenceCount, onStatusChanged } = opts;
+    const { d, el, api, askForm, askConfirm, isFast, pubBlocked, hasPublisherApproved, pendingEvidenceCount, onStatusChanged, onBack, onCountsRefresh } = opts;
 
     const wrap = el('div', undefined, 'rev-checklist-wrap');
     wrap.style.marginTop = '12px';
@@ -146,6 +146,23 @@
     btnPublish.disabled = pubBlocked;
     btnPublish.hidden = !hasPublisherApproved;
 
+    const btnBack = el('button', 'Quay lại');
+    btnBack.type = 'button';
+    btnBack.hidden = !hasPublisherApproved;
+    btnBack.onclick = () => {
+      if (typeof onBack === 'function') onBack();
+    };
+
+    const btnViewPublic = el('a', 'Xem tài liệu công khai', 'btn-compact');
+    btnViewPublic.hidden = true;
+    btnViewPublic.target = '_blank';
+    btnViewPublic.rel = 'noopener noreferrer';
+    btnViewPublic.href = d.domainCode === 'ADMIN'
+      ? `./thu-tuc-hanh-chinh.html?code=${encodeURIComponent(d.businessCode || '')}`
+      : d.domainCode === 'SCAM'
+        ? `./canh-bao-lua-dao.html?code=${encodeURIComponent(d.businessCode || '')}`
+        : `./phap-luat-quyen-loi.html?code=${encodeURIComponent(d.businessCode || '')}`;
+
     btnReturn.onclick = async () => {
       const f = await askForm({
         title: 'Trả lại chỉnh sửa',
@@ -239,10 +256,15 @@
         return;
       }
       btnApprove.hidden = true;
+      btnReturn.hidden = true;
+      btnTransfer.hidden = true;
+      confirmBox.hidden = true;
+      btnBack.hidden = false;
       btnPublish.hidden = false;
       btnPublish.disabled = false;
       chk.disabled = true;
       noteTa.disabled = true;
+      if (typeof onCountsRefresh === 'function') onCountsRefresh();
       showPubUndo(res, {
         tone: 'ok',
         title: 'Đã phê duyệt tài liệu thành công.',
@@ -285,11 +307,16 @@
         return;
       }
       clearPubUndo();
+      btnPublish.hidden = true;
+      btnReturn.hidden = true;
+      btnTransfer.hidden = true;
+      btnBack.hidden = false;
+      btnViewPublic.hidden = false;
+      if (typeof onCountsRefresh === 'function') onCountsRefresh();
       showMsg('Đã công bố tài liệu thành công. Tài liệu đã hiển thị công khai trên website.', 'ok');
-      if (typeof onStatusChanged === 'function') await onStatusChanged({ preserveScroll: true });
     };
 
-    actBar.append(btnReturn, btnTransfer, btnApprove, btnPublish, localUndoSlot);
+    actBar.append(btnReturn, btnTransfer, btnApprove, btnBack, btnPublish, btnViewPublic, localUndoSlot);
     wrap.append(actBar, localMsg);
     return wrap;
   }

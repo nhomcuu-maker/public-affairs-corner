@@ -1014,7 +1014,7 @@
     const isEd = hasAnyRole('editor');
     const isAdm = hasAnyRole('admin');
     if (isPub && !isRev && !isEd && !isAdm) {
-      return ['cho_phe_duyet', 'da_phe_duyet', 'de_xuat_go', 'lich_su'];
+      return ['cho_phe_duyet', 'da_phe_duyet', 'published', 'de_xuat_go', 'lich_su'];
     }
     if (isRev && !isPub && !isEd && !isAdm) {
       return ['cho_xac_minh', 'published', 'rejected', 'de_xuat_go'];
@@ -1043,6 +1043,7 @@
       };
       setCount('cho_phe_duyet', 'Chờ phê duyệt', counts.choPheDuyet);
       setCount('da_phe_duyet', 'Đã phê duyệt', counts.daPheDuyet);
+      setCount('published', 'Đã công bố', counts.daCongBo);
       setCount('de_xuat_go', 'Đề xuất gỡ công bố', counts.deXuatGo);
       const histBtn = byId('wfTabHistory');
       if (histBtn) histBtn.textContent = 'Lịch sử xử lý';
@@ -3684,6 +3685,12 @@
             pubBlocked: notIndependent,
             hasPublisherApproved: false,
             pendingEvidenceCount: pendingCount,
+            onCountsRefresh: () => void refreshPublisherTabCounts(),
+            onBack: () => {
+              clearAndCloseDetailPanel();
+              state.wfStatus = 'cho_phe_duyet';
+              void loadWorkflowQueue();
+            },
             onStatusChanged: async () => {
               await openDetail(d.versionId, 'overview', { preserveScroll: true });
               void loadKnowledge();

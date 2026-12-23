@@ -403,10 +403,10 @@ export class AdminService {
     };
   }
 
-  // Số lượng công việc thực tế cho 3 tab nghiệp vụ của Người phê duyệt (không bị ảnh hưởng bởi bộ lọc luồng).
+  // Số lượng công việc thực tế cho 4 tab nghiệp vụ của Người phê duyệt (không bị ảnh hưởng bởi bộ lọc luồng).
   async publisherQueueCounts() {
     const d = this.db.dialect;
-    const [pendingRes, approvedRes, propRes] = await Promise.all([
+    const [pendingRes, approvedRes, publishedRes, propRes] = await Promise.all([
       this.db.request().query(`
         SELECT COUNT(*) AS n
         FROM ${d.tbl('knowledge_version')} kv
@@ -422,6 +422,12 @@ export class AdminService {
       `),
       this.db.request().query(`
         SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
         FROM ${d.tbl('withdraw_proposal')} wp
         WHERE wp.proposal_status='pending';
       `).catch(() => ({ recordset: [{ n: 0 }] })),
@@ -429,6 +435,7 @@ export class AdminService {
     return {
       choPheDuyet: Number(pendingRes.recordset[0]?.n ?? 0),
       daPheDuyet: Number(approvedRes.recordset[0]?.n ?? 0),
+      daCongBo: Number(publishedRes.recordset[0]?.n ?? 0),
       deXuatGo: Number(propRes.recordset[0]?.n ?? 0),
     };
   }
