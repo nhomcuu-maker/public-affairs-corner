@@ -6,10 +6,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223g">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223h">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-admin.js?v=20261223g"></script>
+  <script defer src="./js/gds-admin.js?v=20261223h"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -110,6 +110,7 @@
             <form id="filters" class="filters">
               <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="draft">Bản nháp (draft)</option><option value="review">Chờ duyệt (review)</option><option value="rejected">Cần sửa (rejected)</option><option value="approved">Đã phê duyệt (approved)</option><option value="published">Đã công bố (published)</option><option value="archived">Đã lưu trữ (archived)</option></select></label>
               <label>Luồng duyệt<select name="reviewTrack"><option value="">Tất cả luồng</option><option value="nhanh">Luồng nhanh (nhanh)</option><option value="xac_minh">Cần xác minh (xac_minh)</option></select></label>
+              <label>Sắp xếp<select name="sort"><option value="">Mới tạo nhất</option><option value="edited_desc">Chỉnh sửa mới nhất</option><option value="edited_asc">Chỉnh sửa cũ nhất</option></select></label>
               <label>Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
               <button type="submit" class="primary">Tìm kiếm</button>
             </form>
@@ -121,7 +122,7 @@
             </div>
             <div class="tablewrap">
               <table>
-                <thead><tr><th><input type="checkbox" id="kmSelectAll" aria-label="Chọn tất cả"></th><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái &amp; Hiệu lực</th><th>Luồng / Rủi ro</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th><input type="checkbox" id="kmSelectAll" aria-label="Chọn tất cả"></th><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái &amp; Hiệu lực</th><th>Luồng / Rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Thao tác</th></tr></thead>
                 <tbody id="items"></tbody>
               </table>
             </div>

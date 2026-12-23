@@ -75,7 +75,7 @@ export class AdminController {
     return this.workflow.createIntake(await this.auth.profile(getToken(req)), body ?? {});
   }
   @Get('content')
-  list(@Query() query: {domain?:string;status?:string;q?:string;page?:string;reviewTrack?:string;grouped?:string},
+  list(@Query() query: {domain?:string;status?:string;q?:string;page?:string;reviewTrack?:string;grouped?:string;sort?:string},
        @Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.list(query);
   }

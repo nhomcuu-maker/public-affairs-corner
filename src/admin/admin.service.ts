@@ -232,12 +232,13 @@ export class AdminService {
     };
   }
 
-  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string; grouped?: string }) {
+  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string; grouped?: string; sort?: string }) {
     const domain = (params.domain ?? '').trim().toUpperCase();
     const status = (params.status ?? '').trim().toLowerCase();
     const rawTrack = (params.reviewTrack ?? '').trim().toLowerCase();
     const query = (params.q ?? '').trim();
     const grouped = params.grouped === '1' || params.grouped === 'true';
+    const sort = (params.sort ?? '').trim().toLowerCase();
     const p = params.page ?? '1';
     if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status) || !REVIEW_TRACKS.has(rawTrack)) throw new BadRequestException('Bộ lọc không hợp lệ');
     const reviewTrack = TRACK_ALIAS[rawTrack] ?? rawTrack;
@@ -250,6 +251,16 @@ export class AdminService {
     const pattern = '%' + query.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
     const d = this.db.dialect;
     if (grouped) {
+      const orderByGrouped =
+        sort === 'edited_desc'
+          ? (d.isPg
+              ? `(SELECT MAX(kv2.last_edited_at) FROM knowledge_version kv2 WHERE kv2.item_id=ki.id) DESC NULLS LAST, ki.id DESC`
+              : `CASE WHEN (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) IS NULL THEN 1 ELSE 0 END, (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) DESC, ki.id DESC`)
+          : sort === 'edited_asc'
+            ? (d.isPg
+                ? `(SELECT MAX(kv2.last_edited_at) FROM knowledge_version kv2 WHERE kv2.item_id=ki.id) ASC NULLS LAST, ki.id DESC`
+                : `CASE WHEN (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) IS NULL THEN 1 ELSE 0 END, (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) ASC, ki.id DESC`)
+            : `(SELECT MAX(kv2.created_at) FROM ${d.tbl('knowledge_version')} kv2 WHERE kv2.item_id=ki.id) DESC, ki.id DESC`;
       const itemRes = await this.db.request()
         .input('domain', sql.NVarChar(24), domain)
         .input('status', sql.NVarChar(24), status)
@@ -276,9 +287,7 @@ export class AdminService {
                 AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
                      OR kv.title ${d.like} @needle ESCAPE '~')
             )
-          ORDER BY (
-            SELECT MAX(kv2.created_at) FROM ${d.tbl('knowledge_version')} kv2 WHERE kv2.item_id=ki.id
-          ) DESC, ki.id DESC
+          ORDER BY ${orderByGrouped}
           ${d.paginate('@offset', '@size')};
         `);
       const total = Number(itemRes.recordset[0]?.totalCount ?? 0);
@@ -292,7 +301,8 @@ export class AdminService {
                kv.title, kv.summary, kv.editorial_status AS "editorialStatus",
                kv.withdrawn_at AS "withdrawnAt", kv.review_track AS "reviewTrack",
                kv.risk_level AS "riskLevel", kv.created_at AS "createdAt",
-               kv.published_at AS "publishedAt", kv.supersedes_version_id AS "supersedesVersionId"
+               kv.published_at AS "publishedAt", kv.supersedes_version_id AS "supersedesVersionId",
+               kv.last_edited_at AS "lastEditedAt"
         FROM ${d.tbl('knowledge_version')} kv
         WHERE kv.item_id IN (${inList})
         ORDER BY kv.version_no DESC, kv.id DESC;
@@ -312,6 +322,16 @@ export class AdminService {
         const publishedVersion = vers.find(v => v.editorialStatus === 'published' && !v.withdrawnAt) ?? null;
         const workingVersion = vers.find(v => ['draft', 'rejected', 'review', 'approved'].includes(String(v.editorialStatus))) ?? null;
         const primary = publishedVersion ?? workingVersion ?? vers[0] ?? {};
+        let latestEditedAt: string | null = null;
+        let latestMs = -1;
+        for (const v of vers) {
+          if (!v.lastEditedAt) continue;
+          const ms = Date.parse(String(v.lastEditedAt));
+          if (Number.isFinite(ms) && ms > latestMs) {
+            latestMs = ms;
+            latestEditedAt = new Date(ms).toISOString();
+          }
+        }
         return {
           ...primary,
           itemId: Number(it.itemId),
@@ -321,6 +341,7 @@ export class AdminService {
           versionCount: vers.length,
           publishedVersion,
           workingVersion,
+          lastEditedAt: latestEditedAt,
           versions: vers,
         };
       });
@@ -404,6 +425,7 @@ export class AdminService {
           kv.body_markdown AS "bodyMarkdown", kv.effective_from AS "effectiveFrom",
           kv.effective_to AS "effectiveTo", kv.created_at AS "createdAt",
           kv.published_at AS "publishedAt", kv.withdrawn_at AS "withdrawnAt",
+          kv.last_edited_at AS "lastEditedAt",
           kv.supersedes_version_id AS "supersedesVersionId",
           kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
           kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote",

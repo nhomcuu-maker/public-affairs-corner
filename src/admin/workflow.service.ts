@@ -132,7 +132,7 @@ export class WorkflowService implements OnModuleInit {
 
   private readonly undoSubmitTokens = new Map<
     string,
-    { versionId: number; actorId: number; expiresAtMs: number; submittedAtMs: number }
+    { versionId: number; actorId: number; expiresAtMs: number; submittedAtMs: number; previousStatus: 'draft' | 'published' }
   >();
   private readonly undoWithdrawTokens = new Map<
     string,
@@ -162,6 +162,7 @@ export class WorkflowService implements OnModuleInit {
       const files = [
         '21_chinh_sua_tai_lieu_da_cong_bo.sql',
         '22_quan_ly_phien_ban_duy_nhat.sql',
+        '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
       ];
       for (const fname of files) {
         const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
@@ -772,6 +773,7 @@ export class WorkflowService implements OnModuleInit {
     const expectedSha256 = typeof body.expectedSha256 === 'string' ? body.expectedSha256.trim().toLowerCase() : '';
     const d = this.db.dialect;
     let savedSha256: string | null = null;
+    let savedLastEditedAt: string | null = null;
     const runSaveTx = async () => {
       await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
@@ -811,7 +813,8 @@ export class WorkflowService implements OnModuleInit {
               effective_from=COALESCE(@effectiveFrom, effective_from),
               effective_to=COALESCE(@effectiveTo, effective_to),
               content_sha256=${d.sha256Utf8('@body')},
-              editorial_status=${nextStatusSql}
+              editorial_status=${nextStatusSql},
+              last_edited_at=${d.now}
           WHERE id=@id;
         `);
 
@@ -1000,10 +1003,13 @@ export class WorkflowService implements OnModuleInit {
         `);
 
       const shaRes = await req().input('id', sql.BigInt, id).query(`
-        SELECT ${d.hex64('content_sha256')} AS "contentSha256"
+        SELECT ${d.hex64('content_sha256')} AS "contentSha256",
+               last_edited_at AS "lastEditedAt"
         FROM ${d.tbl('knowledge_version')} WHERE id=@id;
       `);
       savedSha256 = shaRes.recordset[0]?.contentSha256 ? String(shaRes.recordset[0].contentSha256) : null;
+      const rawEdited = shaRes.recordset[0]?.lastEditedAt;
+      savedLastEditedAt = rawEdited ? new Date(String(rawEdited)).toISOString() : null;
       });
     };
     try {
@@ -1035,6 +1041,7 @@ export class WorkflowService implements OnModuleInit {
       sourceVersionId: idOf(raw),
       editedWhileWithdrawn: isWithdrawnDirectEdit,
       contentSha256: savedSha256,
+      lastEditedAt: savedLastEditedAt,
     };
   }
 
@@ -1051,21 +1058,26 @@ export class WorkflowService implements OnModuleInit {
     if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Bạn không được gửi duyệt phiên bản của tác giả khác');
     }
+    const isWithdrawnSubmit = skipAutoCheck && original.status === 'published' && Boolean(original.withdrawnAt);
     if (original.status === 'review') {
       throw new ConflictException('Tài liệu này đang ở trạng thái Chờ kiểm duyệt, không thể gửi lại nhiều lần.');
     }
-    if (original.status !== 'draft') throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
+    if (original.status !== 'draft' && !isWithdrawnSubmit) {
+      throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
+    }
+    const previousStatus: 'draft' | 'published' = isWithdrawnSubmit ? 'published' : 'draft';
     const d = this.db.dialect;
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT editorial_status, title, body_markdown, auto_check_result, auto_check_note, risk_level
+        SELECT editorial_status, withdrawn_at AS "withdrawnAt", title, body_markdown, auto_check_result, auto_check_note, risk_level
         FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as {
-        editorial_status?: string; title?: string; body_markdown?: string;
+        editorial_status?: string; withdrawnAt?: unknown; title?: string; body_markdown?: string;
         auto_check_result?: string | null; auto_check_note?: string | null; risk_level?: string | null;
       } | undefined;
-      if (!row || row.editorial_status !== 'draft') {
+      const curIsWithdrawn = skipAutoCheck && row?.editorial_status === 'published' && Boolean(row?.withdrawnAt);
+      if (!row || (row.editorial_status !== 'draft' && !curIsWithdrawn)) {
         throw new ConflictException('Chỉ bản nháp mới được gửi duyệt');
       }
       if ((row.title ?? '').trim().length < 3 || (row.body_markdown ?? '').trim().length < 10) {
@@ -1085,14 +1097,18 @@ export class WorkflowService implements OnModuleInit {
       if (missing.length) {
         throw new BadRequestException(`Còn thiếu: ${missing.join(', ')}. Bổ sung rồi gửi duyệt lại.`);
       }
-      const upd = await req().input('id', sql.BigInt, id).query(`
-        UPDATE ${d.tbl('knowledge_version')} SET editorial_status='review' WHERE id=@id AND editorial_status='draft';
+      const upd = await req().input('id', sql.BigInt, id).input('from', sql.NVarChar(24), previousStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='review'
+        WHERE id=@id AND editorial_status=@from${curIsWithdrawn ? ' AND withdrawn_at IS NOT NULL' : ''};
       `);
       if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái bị thay đổi đồng thời');
-      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), note).query(`
-        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-        VALUES (@id, @actor, 'submit', 'draft', 'review', @note, ${d.now});
-      `);
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('from', sql.NVarChar(24), previousStatus)
+        .input('note', sql.NVarChar(1000), note).query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'submit', @from, 'review', @note, ${d.now});
+        `);
     });
     const nowMs = Date.now();
     for (const [tok, entry] of this.undoSubmitTokens.entries()) {
@@ -1108,10 +1124,12 @@ export class WorkflowService implements OnModuleInit {
       actorId: actor.id,
       expiresAtMs,
       submittedAtMs: nowMs,
+      previousStatus,
     });
     return {
       ok: true,
       status: 'review',
+      previousStatus,
       versionId: id,
       undoToken,
       undoExpiresAt: new Date(expiresAtMs).toISOString(),
@@ -1166,9 +1184,10 @@ export class WorkflowService implements OnModuleInit {
       if (processedRes.recordset.length) {
         throw new ConflictException('Không thể hoàn tác vì yêu cầu kiểm duyệt đã được người kiểm duyệt xử lý.');
       }
-      const upd = await req().input('id', sql.BigInt, id).query(`
+      const restoreStatus = tokenEntry.previousStatus || 'draft';
+      const upd = await req().input('id', sql.BigInt, id).input('to', sql.NVarChar(24), restoreStatus).query(`
         UPDATE ${d.tbl('knowledge_version')}
-        SET editorial_status='draft'
+        SET editorial_status=@to
         WHERE id=@id AND editorial_status='review';
       `);
       if (upd.rowsAffected[0] !== 1) {
@@ -1177,13 +1196,15 @@ export class WorkflowService implements OnModuleInit {
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), restoreStatus)
         .query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@id, @actor, 'revise', 'review', 'draft', 'Hoàn tác gửi kiểm duyệt trong vòng 30 giây', ${d.now});
+          VALUES (@id, @actor, 'revise', 'review', @to, 'Hoàn tác gửi kiểm duyệt trong vòng 30 giây', ${d.now});
         `);
     });
+    const restoredStatus = tokenEntry.previousStatus || 'draft';
     this.undoSubmitTokens.delete(undoToken);
-    return { ok: true, status: 'draft', versionId: id };
+    return { ok: true, status: restoredStatus, versionId: id };
   }
 
   // Thu hồi tài liệu đang chờ kiểm duyệt / chờ phê duyệt (review) hoặc đã phê duyệt (approved) về Bản nháp để chỉnh sửa.

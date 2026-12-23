@@ -105,6 +105,24 @@
     const k = String(code || '').trim().toLowerCase();
     return state.lang === 'en' ? (STATUS_LABEL_EN[k] || code) : (STATUS_LABEL[k] || code);
   };
+  const fmtVnDateTime = (val) => {
+    if (!val) return '—';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '—';
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour12: false,
+    }).formatToParts(d);
+    const get = (type) => parts.find((p) => p.type === type)?.value || '00';
+    return `${get('hour')}:${get('minute')}:${get('second')} - ${get('day')}/${get('month')}/${get('year')}`;
+  };
+
   const docStatusLabel = (editorialStatus, withdrawnAt) => {
     if (String(editorialStatus || '').trim().toLowerCase() === 'published' && withdrawnAt) {
       return t('Đã gỡ công bố', 'Unpublished');
@@ -635,6 +653,7 @@
       domain: state.kmDomain,
       status: String(fd.get('status') || ''),
       reviewTrack: String(fd.get('reviewTrack') || ''),
+      sort: String(fd.get('sort') || ''),
       q: String(fd.get('q') || ''),
       page: String(state.kmPage),
       grouped: '1',
@@ -652,7 +671,7 @@
       if (!rows.length) {
         const tr = el('tr');
         const td = el('td', 'Không có nội dung phù hợp bộ lọc.');
-        td.colSpan = 7;
+        td.colSpan = 8;
         tr.append(td);
         tbody.append(tr);
         return;
@@ -721,14 +740,18 @@
         const tdDom = el('td');
         tdDom.append(domBadge);
 
-        tr.append(tdCb, tdVer, tdDom, tdTitle, tdSt, tdTrack, tdAct);
+        const tdEdited = el('td', fmtVnDateTime(r.lastEditedAt), 'cell-nowrap');
+        tdEdited.setAttribute('data-edited-item', String(r.itemId || ''));
+        tdEdited.style.fontVariantNumeric = 'tabular-nums';
+
+        tr.append(tdCb, tdVer, tdDom, tdTitle, tdSt, tdTrack, tdEdited, tdAct);
         tbody.append(tr);
 
         if (versions.length > 1) {
           subRow = el('tr', undefined, 'ver-subrow');
           subRow.hidden = true;
           const subTd = el('td');
-          subTd.colSpan = 7;
+          subTd.colSpan = 8;
           const subList = el('div', undefined, 'ver-sublist');
           for (const v of versions) {
             const vItem = el('div', undefined, 'ver-subitem');
@@ -737,6 +760,7 @@
               el('strong', `v${v.versionNo} (#${v.versionId})`),
               el('span', docStatusLabel(v.editorialStatus, v.withdrawnAt), 'badge ' + docStatusClass(v.editorialStatus, v.withdrawnAt)),
               el('span', v.title || '', 'muted'),
+              el('span', `Sửa: ${fmtVnDateTime(v.lastEditedAt)}`, 'muted'),
             );
             const right = el('div', undefined, 'inline-actions');
             const bView = el('button', 'Xem', 'btn-compact');
@@ -2163,13 +2187,14 @@
         btnUndo.onclick = async () => {
           btnUndo.disabled = true;
           try {
-            await api(`/api/admin/content/${versionId}/undo-submit`, {
+            const undoRes = await api(`/api/admin/content/${versionId}/undo-submit`, {
               method: 'POST',
               body: JSON.stringify({ undoToken: submitRes.undoToken }),
             });
             hideLocalToast();
-            d.editorialStatus = 'draft';
-            if (state.detailData) state.detailData.editorialStatus = 'draft';
+            const restoredStatus = undoRes?.status || submitRes.previousStatus || 'draft';
+            d.editorialStatus = restoredStatus;
+            if (state.detailData) state.detailData.editorialStatus = restoredStatus;
             const metaBadges = byId('detailMetaBadges');
             if (metaBadges) {
               metaBadges.replaceChildren(
@@ -2185,7 +2210,8 @@
             }
             if (state.section === 'knowledge') void loadKnowledge();
             else if (state.section === 'workflow') void loadWorkflowQueue();
-            showLocalToast('Đã hoàn tác gửi kiểm duyệt.', 'Tài liệu đã quay về trạng thái Bản nháp và giữ nguyên nội dung đã lưu.', 'ok', 5000);
+            const restoredLabel = restoredStatus === 'published' && d.withdrawnAt ? 'Đã gỡ công bố' : 'Bản nháp';
+            showLocalToast('Đã hoàn tác gửi kiểm duyệt.', `Tài liệu đã quay về trạng thái ${restoredLabel} và giữ nguyên nội dung đã lưu.`, 'ok', 5000);
           } catch (err) {
             showLocalToast('Không thể hoàn tác gửi kiểm duyệt.', err.message, 'err', 7000);
           }
@@ -2214,19 +2240,21 @@
       const btnSave = el('button', t('Lưu thay đổi', 'Save Changes'), 'primary');
       btnSave.type = 'submit';
 
+      const canSubmitStatus = () => d.editorialStatus === 'draft' || (d.editorialStatus === 'published' && Boolean(d.withdrawnAt));
+
       const btnSubmitReview = el('button', 'Gửi kiểm duyệt', 'btn-submit-review');
       btnSubmitReview.type = 'button';
-      btnSubmitReview.hidden = d.editorialStatus !== 'draft';
+      btnSubmitReview.hidden = !canSubmitStatus();
       btnSubmitReview.disabled = state.detailDirty;
 
       const dirtyHint = el('span', 'Lưu thay đổi mới trước khi gửi kiểm duyệt.', 'save-dirty-hint');
       dirtyHint.hidden = true;
 
       const syncSubmitBtnState = () => {
-        const isDraftNow = d.editorialStatus === 'draft';
-        btnSubmitReview.hidden = !isDraftNow;
-        btnSubmitReview.disabled = !isDraftNow || state.detailDirty;
-        dirtyHint.hidden = !isDraftNow || !state.detailDirty;
+        const eligible = canSubmitStatus();
+        btnSubmitReview.hidden = !eligible;
+        btnSubmitReview.disabled = !eligible || state.detailDirty;
+        dirtyHint.hidden = !eligible || !state.detailDirty;
       };
 
       const btnCancel = el('button', 'Hủy thay đổi');
@@ -2300,6 +2328,14 @@
             d.contentSha256 = res.contentSha256;
             if (state.detailData) state.detailData.contentSha256 = res.contentSha256;
           }
+          if (res.lastEditedAt) {
+            d.lastEditedAt = res.lastEditedAt;
+            if (state.detailData) state.detailData.lastEditedAt = res.lastEditedAt;
+            if (d.itemId) {
+              const editedCell = document.querySelector(`td[data-edited-item="${d.itemId}"]`);
+              if (editedCell) editedCell.textContent = fmtVnDateTime(res.lastEditedAt);
+            }
+          }
           diffBox.textContent = 'Chưa có trường chính nào thay đổi.';
           if (res.versionId && Number(res.versionId) !== Number(d.versionId)) {
             d.versionId = Number(res.versionId);
@@ -2350,7 +2386,7 @@
       state.activeSaveFn = doSave;
 
       btnSubmitReview.onclick = async () => {
-        if (state.detailDirty || d.editorialStatus !== 'draft') return;
+        if (state.detailDirty || !canSubmitStatus()) return;
         const ok = await askConfirm({
           title: 'Xác nhận gửi kiểm duyệt',
           message: 'Bạn có chắc chắn muốn gửi tài liệu này để kiểm duyệt không?',
