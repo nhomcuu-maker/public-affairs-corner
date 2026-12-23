@@ -229,7 +229,7 @@
   // Mục menu được thấy theo vai trò (thiết kế 21/12/2026). Máy chủ vẫn chặn từng API; ẩn chỉ để đỡ rối.
   function canSeeSection(sec) {
     if (sec === 'users' || sec === 'system') return canManageUsers();
-    if (sec === 'intake') return hasAnyRole('author', 'editor', 'admin');
+    if (sec === 'intake') return hasAnyRole('editor', 'admin');
     return true;
   }
 
@@ -1807,7 +1807,7 @@
     }
 
     if (tabName === 'content') {
-      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
       if (isReviewerOnly && window.GdsReviewerPanel) {
         body.append(window.GdsReviewerPanel.renderReadOnlyContent({ d, el }));
         return;
@@ -1816,7 +1816,7 @@
       const isActivePublished = d.editorialStatus === 'published' && !d.withdrawnAt;
       const canEdit = isWithdrawn
         ? hasAnyRole('admin', 'editor')
-        : hasAnyRole('author', 'editor', 'admin');
+        : hasAnyRole('editor', 'admin');
       if (!canEdit) {
         const msg = hasAnyRole('admin')
           ? 'Tài khoản đang chỉ có vai trò Quản trị (admin). Để sửa nội dung, hãy vào Tài khoản & phân quyền cấp thêm vai trò Tác giả (author) hoặc Biên tập viên (editor).'
@@ -2418,7 +2418,7 @@
             const restoredStatus = undoRes?.status || submitRes.previousStatus || 'draft';
             d.editorialStatus = restoredStatus;
             if (state.detailData) state.detailData.editorialStatus = restoredStatus;
-            const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+            const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
       const metaBadges = byId('detailMetaBadges');
@@ -2579,7 +2579,7 @@
             state.detailData.effectiveFrom = d.effectiveFrom;
             state.detailData.effectiveTo = d.effectiveTo;
           }
-          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
       const metaBadges = byId('detailMetaBadges');
@@ -2632,7 +2632,7 @@
           });
           d.editorialStatus = 'review';
           if (state.detailData) state.detailData.editorialStatus = 'review';
-          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
       const metaBadges = byId('detailMetaBadges');
@@ -3040,7 +3040,7 @@
       ]);
       state.detailData = d;
       state.detailIssues = issuesData;
-      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('author', 'editor', 'admin');
+      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
       const metaBadges = byId('detailMetaBadges');
@@ -3074,7 +3074,7 @@
     const uid = Number(state.user?.id || 0);
     const st = d.editorialStatus;
     // Quản trị không nhập, kiểm duyệt, công bố (thiết kế 21/12/2026); muốn làm phải được cấp vai trò.
-    const isWriter = hasAnyRole('author', 'editor');
+    const isWriter = hasAnyRole('editor');
     const isReviewer = hasAnyRole('reviewer');
     const isPublisher = hasAnyRole('publisher');
 
@@ -3346,7 +3346,7 @@
           + `${prop.proposedByName || 'Không rõ'} ghi: "${prop.reasonNote}". Bài vẫn hiển thị cho tới khi có quyết định.`,
           'notice warn'));
       }
-      if (!isPublisher && hasAnyRole('author', 'editor', 'reviewer') && !d.withdrawnAt && !prop) {
+      if (!isPublisher && hasAnyRole('editor', 'reviewer') && !d.withdrawnAt && !prop) {
         const btnProp = el('button', 'Đề xuất gỡ công bố', 'danger');
         btnProp.type = 'button';
         btnProp.onclick = async () => {
@@ -3765,15 +3765,32 @@
     }
   }
 
-  // 8. TÀI KHOẢN & PHÂN QUYỀN
+  // 8. TÀI KHOẢN & PHÂN QUYỀN (Chuẩn hóa 5 vai trò)
   const ROLE_DESCRIPTIONS = {
-    user: 'Người dân: chỉ sử dụng chức năng tra cứu công khai và lưu lịch sử chat.',
-    author: 'Tác giả (Author): tiếp nhận, soạn bản nháp và gửi duyệt bài của mình.',
-    editor: 'Biên tập viên (Editor): chỉnh sửa bản nháp, đối chiếu nguồn và gửi duyệt.',
-    reviewer: 'Kiểm duyệt viên (Reviewer): xác minh tài liệu rủi ro cao (đối chiếu nguồn, hiệu lực), trả lại chỉnh sửa, hậu kiểm.',
-    publisher: 'Người phê duyệt (Publisher): phê duyệt công bố; với tài liệu rủi ro thấp tự mở nguồn gốc đối chiếu; trả lại, chuyển sang xác minh, quyết định gỡ công bố.',
-    admin: 'Quản trị viên cao nhất (Admin): chỉ một tài khoản; quản lý tài khoản, phân quyền, hệ thống; chỉ gỡ công bố khi khẩn cấp. Không nhập, duyệt, công bố nội dung.',
+    user: 'Người dân: tra cứu tài liệu công khai, tải mẫu đơn, dùng chatbot và gửi phản hồi/báo cáo sai sót.',
+    editor: 'Biên tập viên (Editor): tiếp nhận, tạo mới, chỉnh sửa, lưu/xóa bản nháp, quản lý tệp/phiên bản, đối chiếu sơ bộ nguồn và gửi kiểm duyệt. Không có quyền kiểm duyệt, phê duyệt hoặc công bố.',
+    reviewer: 'Người kiểm duyệt (Reviewer): xử lý tài liệu rủi ro cao, xác minh nguồn, kiểm tra chất lượng, so sánh phiên bản, lưu tiến độ, trả lại chỉnh sửa, thông qua kiểm duyệt và hậu kiểm. Không trực tiếp chỉnh sửa, phê duyệt hoặc công bố.',
+    publisher: 'Người phê duyệt (Publisher): phê duyệt và công bố tài liệu, đối chiếu nguồn luồng nhanh, chuyển luồng cần xác minh, trả lại chỉnh sửa và quyết định gỡ công bố. Không trực tiếp chỉnh sửa nội dung.',
+    admin: 'Quản trị viên (Admin): quản lý tài khoản, phân quyền, danh mục, cấu hình, quy tắc tự động, nhật ký hoạt động và gỡ công bố khẩn cấp (bắt buộc ghi lý do). Không mặc định kế thừa quyền nhập liệu, kiểm duyệt hoặc phê duyệt.',
   };
+
+  function getRoleConflictWarnings(roles) {
+    const set = new Set(roles);
+    const warns = [];
+    if (set.has('editor') && set.has('reviewer')) {
+      warns.push('Kết hợp Biên tập viên + Người kiểm duyệt: tài khoản vẫn bị chặn tự kiểm duyệt tài liệu mình tạo, đối chiếu sơ bộ hoặc gửi duyệt.');
+    }
+    if (set.has('editor') && set.has('publisher')) {
+      warns.push('Kết hợp Biên tập viên + Người phê duyệt: cần tách biệt người nhập và người phê duyệt theo nguyên tắc 4 mắt.');
+    }
+    if (set.has('reviewer') && set.has('publisher')) {
+      warns.push('Kết hợp Người kiểm duyệt + Người phê duyệt: người kiểm duyệt không được tự phê duyệt tài liệu mình đã kiểm duyệt.');
+    }
+    if (set.has('admin') && (set.has('editor') || set.has('reviewer') || set.has('publisher'))) {
+      warns.push('Kết hợp Quản trị viên với vai trò nghiệp vụ: đặc quyền Admin không được bỏ qua quy trình kiểm duyệt độc lập.');
+    }
+    return warns;
+  }
 
   function openUserRoleModal(u) {
     const modal = byId('userRoleModal');
@@ -3785,7 +3802,7 @@
     const checks = [];
     const isSelf = Number(u.id) === Number(state.user?.id);
     const hadAdmin = (u.roles || []).includes('admin');
-    for (const rc of ['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']) {
+    for (const rc of ['user', 'editor', 'reviewer', 'publisher', 'admin']) {
       // Không cấp Admin cho người khác; chỉ hiện ô Admin (khóa) cho chính mình hoặc để gỡ Admin thừa của người khác.
       if (rc === 'admin' && !isSelf && !hadAdmin) continue;
       const lb = el('label', undefined, 'role-option');
@@ -3797,17 +3814,33 @@
       checks.push(cb);
       const ROLE_TITLES = {
         user: 'Người dân (user)',
-        author: 'Tác giả (author)',
         editor: 'Biên tập viên (editor)',
-        reviewer: 'Kiểm duyệt viên (reviewer)',
+        reviewer: 'Người kiểm duyệt (reviewer)',
         publisher: 'Người phê duyệt (publisher)',
-        admin: 'Quản trị viên cao nhất (admin)',
+        admin: 'Quản trị viên (admin)',
       };
       const txtWrap = el('div');
       txtWrap.append(el('strong', ROLE_TITLES[rc] || rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
       lb.append(cb, txtWrap);
       box.append(lb);
     }
+    const conflictBox = el('div', undefined, 'alert alert-warn');
+    conflictBox.hidden = true;
+    conflictBox.style.marginTop = '10px';
+    const updateConflictWarning = () => {
+      const chosen = checks.filter((c) => c.checked).map((c) => c.value);
+      const warns = getRoleConflictWarnings(chosen);
+      if (!warns.length) {
+        conflictBox.hidden = true;
+        conflictBox.textContent = '';
+      } else {
+        conflictBox.hidden = false;
+        conflictBox.textContent = 'Cảnh báo xung đột phân quyền: ' + warns.join(' | ');
+      }
+    };
+    checks.forEach((cb) => cb.addEventListener('change', updateConflictWarning));
+    updateConflictWarning();
+    box.append(conflictBox);
     const reasonLb = el('label', 'Lý do đổi quyền (bắt buộc, ít nhất 10 ký tự)', 'role-reason');
     const reasonInp = document.createElement('textarea');
     reasonInp.rows = 2;
@@ -4729,7 +4762,7 @@
       const user = me.user || me;
       state.user = user;
       const roles = user.roles || [];
-      if (!roles.some((r) => ['author', 'editor', 'reviewer', 'publisher', 'admin'].includes(r))) {
+      if (!roles.some((r) => ['editor', 'reviewer', 'publisher', 'admin'].includes(r))) {
         gate.className = 'panel notice error';
         gate.textContent = 'Tài khoản của bạn chưa được cấp quyền nhân sự / quản trị.';
         return;

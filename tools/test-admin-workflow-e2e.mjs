@@ -104,7 +104,7 @@ async function run() {
     '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '18_sua_quy_trinh_duyet_21122026.sql',
     '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql',
     '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
-    '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql']) {
+    '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql', '27_chuan_hoa_5_vai_tro.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
   const db = makeDb(pg);
@@ -128,11 +128,11 @@ async function run() {
     RETURNING id;`)).rows.map((r) => Number(r.id));
   await pg.query(`
     INSERT INTO user_role (user_id, role_id, granted_at)
-    SELECT $1::bigint, id, NOW() FROM role WHERE role_code IN ('author','editor')
+    SELECT $1::bigint, id, NOW() FROM role WHERE role_code IN ('editor')
     UNION ALL SELECT $2::bigint, id, NOW() FROM role WHERE role_code = 'reviewer'
     UNION ALL SELECT $3::bigint, id, NOW() FROM role WHERE role_code = 'publisher'
     UNION ALL SELECT $4::bigint, id, NOW() FROM role WHERE role_code = 'admin';`, ids);
-  const tvA = { id: ids[0], displayName: 'TV-A', email: 'tva.e2e@local.test', roles: ['author', 'editor'] };
+  const tvA = { id: ids[0], displayName: 'TV-A', email: 'tva.e2e@local.test', roles: ['editor'] };
   const tvB = { id: ids[1], displayName: 'TV-B', email: 'tvb.e2e@local.test', roles: ['reviewer'] };
   const tvC = { id: ids[2], displayName: 'TV-C', email: 'tvc.e2e@local.test', roles: ['publisher'] };
   const po = { id: ids[3], displayName: 'PO', email: 'admin.e2e@local.test', roles: ['admin'] };

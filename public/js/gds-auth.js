@@ -95,7 +95,7 @@
       try{
         const me=await api('me');
         const roles=me?.user?.roles||[];
-        if(roles.some(r=>['admin','author','editor','reviewer','publisher'].includes(r))) target='admin.html';
+        if(roles.some(r=>['admin','editor','reviewer','publisher'].includes(r))) target='admin.html';
       }catch{}
       status(login,'Đăng nhập thành công. Đang chuyển trang...');
       location.assign(target);
@@ -144,7 +144,7 @@
         logout.disabled=true;
         try{await api('logout',{});location.reload();}catch(err){alert(err.message);logout.disabled=false;}
       });
-      if(user.roles?.some(role=>['author','editor','reviewer','publisher','admin'].includes(role))){
+      if(user.roles?.some(role=>['editor','reviewer','publisher','admin'].includes(role))){
         const admin=document.createElement('a');admin.href='./admin.html';admin.textContent='Quản trị nội dung';
         admin.style.margin='0 10px';authLinks.append(admin);
       }

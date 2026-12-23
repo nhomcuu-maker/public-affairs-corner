@@ -11,7 +11,7 @@ import { documentTypeCode, parseFees, parseRequirements } from './procedure-docs
 
 // Thiết kế 21/12/2026: Quản trị (admin) không nhập, kiểm duyệt hay công bố nội dung;
 // muốn làm phải được cấp thêm vai trò như mọi người. Ngoại lệ: gỡ công bố khẩn cấp (EMERGENCY_WITHDRAW).
-const WRITERS = new Set(['author', 'editor']);
+const WRITERS = new Set(['editor']);
 const REVIEWERS = new Set(['reviewer']);
 const PUBLISHERS = new Set(['publisher']);
 const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);
@@ -28,7 +28,7 @@ type WithdrawSnapshot = {
   contentSha256: string | null;
 };
 // Bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ công bố; Người phê duyệt quyết định.
-const WITHDRAW_PROPOSERS = new Set(['author', 'editor', 'reviewer']);
+const WITHDRAW_PROPOSERS = new Set(['editor', 'reviewer']);
 const WITHDRAW_REASON_KINDS = new Set(['sai_noi_dung', 'het_hieu_luc', 'nguon_hong', 'trung_lap', 'khac']);
 const DOMAIN_TO_KIND: Record<string, string> = {
   LEGAL: 'benefit',
@@ -91,14 +91,25 @@ function hasRole(actor: Identity, roles: Set<string>) { return actor.roles.some(
 function needRole(actor: Identity, roles: Set<string>) {
   if (!hasRole(actor, roles)) throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
 }
+function sameId(a: unknown, b: unknown): boolean {
+  const na = Number(a);
+  const nb = Number(b);
+  return Number.isSafeInteger(na) && na > 0 && Number.isSafeInteger(nb) && nb > 0 && na === nb;
+}
 function samePeople(
   actor: Identity,
   createdBy: number | null,
   submittedBy: number | null,
   contentCheckedBy: number | null = null,
 ) {
-  if (actor.id === createdBy || actor.id === submittedBy || actor.id === contentCheckedBy) {
-    throw new ForbiddenException('Biên tập viên tạo, đối chiếu hoặc gửi duyệt không được tự kiểm duyệt nội dung');
+  const reasons: string[] = [];
+  if (sameId(actor.id, createdBy)) reasons.push(`người tạo (ID ${createdBy})`);
+  if (sameId(actor.id, submittedBy)) reasons.push(`người gửi duyệt (ID ${submittedBy})`);
+  if (sameId(actor.id, contentCheckedBy)) reasons.push(`người đối chiếu (ID ${contentCheckedBy})`);
+  if (reasons.length) {
+    throw new ForbiddenException(
+      `Biên tập viên tạo, đối chiếu hoặc gửi duyệt không được tự kiểm duyệt nội dung (tài khoản ID ${actor.id} trùng với ${reasons.join(', ')}).`,
+    );
   }
 }
 
@@ -166,6 +177,7 @@ export class WorkflowService implements OnModuleInit {
         '24_tai_cau_truc_thu_tuc_hanh_chinh.sql',
         '25_mau_don_dinh_kem.sql',
         '26_kiem_duyet_chi_tiet.sql',
+        '27_chuan_hoa_5_vai_tro.sql',
       ];
       for (const fname of files) {
         const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
@@ -1674,8 +1686,10 @@ export class WorkflowService implements OnModuleInit {
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!row || row.editorial_status !== 'review') throw new ConflictException('Phải ở trạng thái review');
-      if (Number(row.created_by) === actor.id || Number(submitter) === actor.id) {
-        throw new ForbiddenException('Không được tự kiểm duyệt');
+      if (sameId(row.created_by, actor.id) || sameId(submitter, actor.id)) {
+        throw new ForbiddenException(
+          `Không được tự kiểm duyệt (tài khoản ID ${actor.id} trùng với ${sameId(row.created_by, actor.id) ? `người tạo ID ${row.created_by}` : `người gửi duyệt ID ${submitter}`}).`,
+        );
       }
       const upd = await req().input('id', sql.BigInt, id).query(`
         UPDATE ${d.tbl('knowledge_version')} SET editorial_status='rejected' WHERE id=@id AND editorial_status='review';

@@ -22,7 +22,7 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   'image/avif': '.avif',
 };
 
-const WRITERS = new Set(['author', 'editor']);
+const WRITERS = new Set(['editor']);
 
 function verifyMagicBytes(buf: Buffer, mime: string): boolean {
   if (buf.length < 12) return false;

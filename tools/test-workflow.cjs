@@ -49,7 +49,7 @@ vm.runInNewContext(compiled.outputText,{
 },{filename:'workflow.test.transpiled.js'});
 const {WorkflowService}=moduleObj.exports;
 assert.equal(typeof WorkflowService,'function');
-const author={id:1,displayName:'Author Demo',email:'author@example.invalid',roles:['author','editor']};
+const author={id:1,displayName:'Author Demo',email:'author@example.invalid',roles:['editor']};
 const reviewer={id:2,displayName:'Reviewer Demo',email:'reviewer@example.invalid',roles:['reviewer']};
 const publisher={id:3,displayName:'Publisher Test',email:'publisher@example.invalid',roles:['publisher']};
 const visitor={id:4,displayName:'Visitor',email:'visitor@example.invalid',roles:[]};

@@ -50,7 +50,7 @@ export interface DiagnosticIssue {
   dismissReason?: string;
 }
 
-const EDITORS = new Set(['author', 'editor', 'reviewer']);
+const EDITORS = new Set(['editor', 'reviewer']);
 
 function ensureId(raw: string): number {
   if (!/^[1-9]\d{0,14}$/.test(String(raw ?? ''))) {

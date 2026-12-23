@@ -17,8 +17,8 @@ const ALLOWED_EXT_MIME: Record<string, string> = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
-const UPLOAD_ROLES = new Set(['admin', 'editor', 'author']);
-const STAFF_ROLES = new Set(['admin', 'editor', 'author', 'reviewer', 'publisher']);
+const UPLOAD_ROLES = new Set(['admin', 'editor']);
+const STAFF_ROLES = new Set(['admin', 'editor', 'reviewer', 'publisher']);
 
 function maxFormBytes(): number {
   const mb = Number(process.env.FORM_TEMPLATE_MAX_MB ?? 10);

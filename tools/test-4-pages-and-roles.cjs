@@ -182,7 +182,7 @@ async function run() {
   assert.ok(adminHtml.includes('postReviewList'));
   assert.ok(adminJs.includes('/api/admin/post-review-report'));
   // Thiết kế 21/12/2026: Quản trị không nhập/duyệt/công bố; menu ẩn theo vai trò; chỉ Quản trị cao nhất thấy Tài khoản.
-  assert.ok(adminJs.includes("const isWriter = hasAnyRole('author', 'editor');"));
+  assert.ok(adminJs.includes("const isWriter = hasAnyRole('editor');"));
   assert.ok(adminJs.includes("const isReviewer = hasAnyRole('reviewer');"));
   assert.ok(adminJs.includes("const isPublisher = hasAnyRole('publisher');"));
   assert.ok(adminJs.includes("if (sec === 'users' || sec === 'system') return canManageUsers();"));

@@ -115,7 +115,7 @@ async function t(name, fn) {
     assert.ok(queries.some((q) => q.includes('INSERT INTO account_admin_log')));
   });
   await t('Cảnh báo khi một người vừa nhập bài vừa duyệt', async () => {
-    const r = await svc.updateUserRoles('5', top, { roles: ['author', 'reviewer'], reason });
+    const r = await svc.updateUserRoles('5', top, { roles: ['editor', 'reviewer'], reason });
     assert.match(r.warning || '', /vừa có vai trò nhập bài vừa có vai trò duyệt/);
   });
   await t('Khóa tài khoản được ghi nhật ký', async () => {
@@ -127,7 +127,7 @@ async function t(name, fn) {
 
   await t('Admin không nằm trong nhóm nhập, kiểm duyệt, công bố; vẫn được gỡ khẩn cấp', () => {
     const wf = read('src/admin/workflow.service.ts');
-    assert.ok(wf.includes("const WRITERS = new Set(['author', 'editor']);"));
+    assert.ok(wf.includes("const WRITERS = new Set(['editor']);"));
     assert.ok(wf.includes("const REVIEWERS = new Set(['reviewer']);"));
     assert.ok(wf.includes("const PUBLISHERS = new Set(['publisher']);"));
     assert.ok(wf.includes("const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);"));

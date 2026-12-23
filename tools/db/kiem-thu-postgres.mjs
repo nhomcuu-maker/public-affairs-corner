@@ -10,8 +10,8 @@ import { createRequire } from 'node:module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pgDir = path.join(root, 'db', 'postgres');
-const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql', '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql', '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql'];
-const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql', '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql', '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql'];
+const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql', '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql', '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql', '27_chuan_hoa_5_vai_tro.sql'];
+const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql', '21_chinh_sua_tai_lieu_da_cong_bo.sql', '22_quan_ly_phien_ban_duy_nhat.sql', '23_thoi_gian_chinh_sua_va_duyet_lai.sql', '24_tai_cau_truc_thu_tuc_hanh_chinh.sql', '25_mau_don_dinh_kem.sql', '26_kiem_duyet_chi_tiet.sql', '27_chuan_hoa_5_vai_tro.sql'];
 const testFile = path.join(pgDir, 'tests', 'kiem_thu_quy_trinh_5_buoc.sql');
 
 const db = await PGlite.create({ extensions: { pgcrypto } });
@@ -100,6 +100,11 @@ if (failed) { console.log(`\nKET QUA: ${failed} script loi`); process.exit(1); }
   if (!okA) failed++; if (!okB) failed++;
   console.log(`${okA ? 'PASS' : 'FAIL'}  quan-tri-17 Quan tri cao nhat chi con admin: ${a}`);
   console.log(`${okB ? 'PASS' : 'FAIL'}  quan-tri-17 tai khoan khac giu nguyen vai tro: ${b}`);
+  await db.exec(fs.readFileSync(path.join(pgDir, '27_chuan_hoa_5_vai_tro.sql'), 'utf8'));
+  const b27 = await rolesOf(ids[1]);
+  const okB27 = b27 === 'editor,reviewer';
+  if (!okB27) failed++;
+  console.log(`${okB27 ? 'PASS' : 'FAIL'}  phan-quyen-27 author chuyen sang editor, giu nguyen reviewer: ${b27}`);
   let okLog = true;
   try {
     await db.query(`INSERT INTO account_admin_log(action, target_user_id, actor_id, before_value, after_value, reason_note)
