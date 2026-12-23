@@ -20,7 +20,7 @@
     knowledge: 'Quản lý kho tri thức',
     intake: 'Tiếp nhận & nguồn tài liệu',
     workflow: 'Phê duyệt & công bố',
-    validity: 'Hiệu lực & hậu kiểm',
+    validity: 'Hậu kiểm & Quản lý vòng đời',
     rag: 'Dữ liệu AI',
     feedback: 'Phản hồi người dùng',
     users: 'Tài khoản & phân quyền',
@@ -249,6 +249,16 @@
     }
     const btnResync = byId('btnRagResync');
     if (btnResync) btnResync.hidden = !canManageUsers();
+    const canWriteContent = hasAnyRole('editor', 'admin');
+    const btnGoIntake = byId('btnGoIntake');
+    if (btnGoIntake) btnGoIntake.hidden = !canWriteContent;
+    const kmSelAll = byId('kmSelectAll');
+    if (kmSelAll) {
+      kmSelAll.hidden = !canWriteContent;
+      if (kmSelAll.parentElement && kmSelAll.parentElement.tagName === 'TH') {
+        kmSelAll.parentElement.hidden = !canWriteContent;
+      }
+    }
   }
 
   function showAlert(msg, kind = 'info') {
@@ -1101,7 +1111,7 @@
           trackLabel(r.reviewTrack),
           'badge ' + (r.reviewTrack === 'xac_minh' ? 'badge-warn' : 'badge-info'),
         );
-        const tdTrack = el('td');
+        const tdTrack = el('td', undefined, 'col-track');
         tdTrack.append(trackBadge, el('span', ` · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'sub'));
         const tdTitle = el('td');
         const titleSpan = el('div', `${r.businessCode} — ${r.title}`, 'doc-title-clamp');
@@ -2001,7 +2011,7 @@
         [t('Trạng thái công bố trên web', 'Publication Status'), docStatusLabel(d.editorialStatus, d.withdrawnAt)],
         [t('Luồng / Rủi ro', 'Track / Risk'), `${trackLabel(d.reviewTrack)} / ${riskLabel(d.riskLevel)}`],
         [t('Thời gian hiệu lực pháp lý', 'Legal Validity Period'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
-        [t('Người tạo / Duyệt', 'Author / Reviewer'), `${d.createdByName || d.createdBy || '—'} / ${d.approvedBy || '—'}`],
+        [t('Người tạo / Kiểm duyệt / Phê duyệt', 'Author / Reviewer / Publisher'), `${d.createdByName || d.createdBy || '—'} / ${d.approvedByName || (d.approvedBy ? `ID ${d.approvedBy}` : '—')} / ${d.publisherApprovedByName || (d.publisherApprovedBy ? `ID ${d.publisherApprovedBy}` : '—')}`],
       ];
       for (const [k, v] of boxes) {
         const b = el('div', undefined, 'detail-box');
@@ -2023,8 +2033,8 @@
     }
 
     if (tabName === 'content') {
-      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
-      if (isReviewerOnly && window.GdsReviewerPanel) {
+      const isReadOnlyStaff = !hasAnyRole('editor', 'admin');
+      if (isReadOnlyStaff && window.GdsReviewerPanel) {
         body.append(window.GdsReviewerPanel.renderReadOnlyContent({ d, el }));
         return;
       }
@@ -2035,7 +2045,7 @@
         : hasAnyRole('editor', 'admin');
       if (!canEdit) {
         const msg = hasAnyRole('admin')
-          ? 'Tài khoản đang chỉ có vai trò Quản trị (admin). Để sửa nội dung, hãy vào Tài khoản & phân quyền cấp thêm vai trò Tác giả (author) hoặc Biên tập viên (editor).'
+          ? 'Tài khoản đang chỉ có vai trò Quản trị (admin). Để sửa nội dung, hãy vào Tài khoản & phân quyền cấp thêm vai trò Biên tập viên (editor).'
           : 'Tài khoản hiện tại chỉ có quyền xem, không có quyền chỉnh sửa.';
         body.append(el('div', msg, 'notice warn'));
         return;
@@ -2634,9 +2644,9 @@
             const restoredStatus = undoRes?.status || submitRes.previousStatus || 'draft';
             d.editorialStatus = restoredStatus;
             if (state.detailData) state.detailData.editorialStatus = restoredStatus;
-            const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
+            const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
-      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
       const metaBadges = byId('detailMetaBadges');
             if (metaBadges) {
               metaBadges.replaceChildren(
@@ -2795,9 +2805,9 @@
             state.detailData.effectiveFrom = d.effectiveFrom;
             state.detailData.effectiveTo = d.effectiveTo;
           }
-          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
+          const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
-      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
       const metaBadges = byId('detailMetaBadges');
           if (metaBadges) {
             metaBadges.replaceChildren(
@@ -2848,9 +2858,9 @@
           });
           d.editorialStatus = 'review';
           if (state.detailData) state.detailData.editorialStatus = 'review';
-          const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
+          const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
-      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
       const metaBadges = byId('detailMetaBadges');
           if (metaBadges) {
             metaBadges.replaceChildren(
@@ -3008,7 +3018,8 @@
                 showAlert(err.message, 'error');
               }
             };
-            acts.append(btnChk, btnRep);
+            acts.append(btnChk);
+            if (hasAnyRole('editor', 'admin')) acts.append(btnRep);
             tdAct.append(acts);
             tr.append(tdSrc, tdUrl, tdChk, tdVer, tdAct);
             tb.append(tr);
@@ -3024,7 +3035,11 @@
           wrap.append(tbl);
           body.append(wrap);
 
-          // Form thêm nguồn mới
+          // Form thêm nguồn mới (chỉ hiện với Biên tập viên / Quản trị viên)
+          if (!hasAnyRole('editor', 'admin')) {
+            body.append(el('div', 'Chế độ chỉ đọc: nếu phát hiện nguồn sai hoặc thiếu, hãy dùng thao tác "Trả lại chỉnh sửa" hoặc "Yêu cầu xác minh bổ sung".', 'notice'));
+            return;
+          }
           const addForm = el('form', undefined, 'panel form-grid');
           addForm.style.marginTop = '12px';
           addForm.append(el('h3', 'Thêm đường dẫn nguồn bổ sung', 'span-full'));
@@ -3256,9 +3271,9 @@
       ]);
       state.detailData = d;
       state.detailIssues = issuesData;
-      const isReviewerOnly = hasAnyRole('reviewer') && !hasAnyRole('editor', 'admin');
+      const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
-      if (btnStartEditHeader) btnStartEditHeader.hidden = isReviewerOnly;
+      if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
       const metaBadges = byId('detailMetaBadges');
       if (metaBadges) {
         metaBadges.replaceChildren(
@@ -4970,6 +4985,10 @@
 
       const saveBtn = el('button', 'Lưu cấu hình hình ảnh', 'primary');
       saveBtn.type = 'button';
+      if (!hasAnyRole('editor', 'admin')) {
+        addInlineBtn.hidden = true;
+        saveBtn.hidden = true;
+      }
       saveBtn.onclick = async () => {
         status.textContent = 'Đang lưu...';
         try {

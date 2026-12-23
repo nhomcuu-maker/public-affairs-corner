@@ -138,13 +138,16 @@ input:focus, select:focus, textarea:focus {
   text-align: left;
   background: transparent;
   border: 1px solid transparent;
-  color: #cbd5e1;
+  color: #e2e8f0;
   padding: 9px 12px;
   border-radius: 8px;
   font-size: 13.5px;
 }
-.nav-item:hover { background: rgba(255, 255, 255, 0.08); color: #fff; border-color: transparent; }
-.nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+.nav-item:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff !important; border-color: transparent; }
+.nav-item.active { background: var(--primary); color: #ffffff !important; font-weight: 600; }
+.nav-item .nav-label { color: inherit; }
+.col-track { min-width: 195px; white-space: nowrap; }
+.rev-section input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 0; padding: 0; }
 .nav-icon { width: 20px; text-align: center; flex-shrink: 0; font-style: normal; }
 .nav-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-badge {

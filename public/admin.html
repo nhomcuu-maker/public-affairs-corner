@@ -6,15 +6,15 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223s">
-  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261223s">
-  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261223s">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261223t">
+  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261223t">
+  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261223t">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-procedure-editor.js?v=20261223s"></script>
-  <script defer src="./js/gds-reviewer-panel.js?v=20261223s"></script>
-  <script defer src="./js/gds-publisher-panel.js?v=20261223s"></script>
-  <script defer src="./js/gds-admin.js?v=20261223s"></script>
+  <script defer src="./js/gds-procedure-editor.js?v=20261223t"></script>
+  <script defer src="./js/gds-reviewer-panel.js?v=20261223t"></script>
+  <script defer src="./js/gds-publisher-panel.js?v=20261223t"></script>
+  <script defer src="./js/gds-admin.js?v=20261223t"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -34,7 +34,7 @@
         <button type="button" class="nav-item" data-section="knowledge"><i class="nav-icon">📚</i><span class="nav-label">Quản lý kho tri thức</span></button>
         <button type="button" class="nav-item" data-section="intake"><i class="nav-icon">📥</i><span class="nav-label">Tiếp nhận &amp; nguồn tài liệu</span></button>
         <button type="button" class="nav-item" data-section="workflow"><i class="nav-icon">✅</i><span class="nav-label">Kiểm duyệt &amp; công bố</span><span id="badgeWorkflow" class="nav-badge" hidden>0</span></button>
-        <button type="button" class="nav-item" data-section="validity"><i class="nav-icon">⚖️</i><span class="nav-label">Hiệu lực &amp; hậu kiểm</span><span id="badgeValidity" class="nav-badge" hidden>0</span></button>
+        <button type="button" class="nav-item" data-section="validity"><i class="nav-icon">⚖️</i><span class="nav-label">Hậu kiểm &amp; Quản lý vòng đời</span><span id="badgeValidity" class="nav-badge" hidden>0</span></button>
         <div class="nav-group-title">AI &amp; phản hồi</div>
         <button type="button" class="nav-item" data-section="rag"><i class="nav-icon">🤖</i><span class="nav-label">Dữ liệu AI</span></button>
         <button type="button" class="nav-item" data-section="feedback"><i class="nav-icon">💬</i><span class="nav-label">Phản hồi người dùng</span><span id="badgeFeedback" class="nav-badge" hidden>0</span></button>
@@ -259,13 +259,13 @@
               <button type="button" class="tab-btn" data-track="xac_minh">Đã qua kiểm duyệt</button>
             </div>
             <div class="tablewrap">
-              <table><thead><tr><th>Phiên bản</th><th>Loại tài liệu</th><th>Mã / Tên tài liệu</th><th>Luồng &amp; Mức độ rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
+              <table><thead><tr><th>Phiên bản</th><th>Loại tài liệu</th><th>Mã / Tên tài liệu</th><th class="col-track">Luồng &amp; Mức độ rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
             </div>
           </section>
 
           <!-- 5. HIỆU LỰC & HẬU KIỂM -->
           <section id="sec-validity" class="admin-sec" hidden>
-            <div class="section-head"><h2>Hiệu lực văn bản &amp; hậu kiểm</h2><button id="refreshValidity" type="button">Tải lại rà soát</button></div>
+            <div class="section-head"><h2>Hậu kiểm &amp; Quản lý vòng đời tài liệu</h2><button id="refreshValidity" type="button">Tải lại rà soát</button></div>
             <div id="validityStats" class="stats-grid"></div>
             <div class="two-col">
               <div class="panel">

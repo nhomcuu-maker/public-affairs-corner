@@ -29,10 +29,15 @@
     chk.type = 'checkbox';
     chk.id = `pubConfirmChk_${d.versionId}`;
     chk.disabled = pubBlocked || hasPublisherApproved;
+    chk.style.width = 'auto';
+    chk.style.margin = '0';
+    chk.style.padding = '0';
+    chk.style.flex = '0 0 auto';
     const chkLb = el('label');
-    chkLb.style.display = 'flex';
+    chkLb.style.display = 'inline-flex';
     chkLb.style.alignItems = 'center';
     chkLb.style.gap = '8px';
+    chkLb.style.lineHeight = '1.4';
     chkLb.style.cursor = chk.disabled ? 'default' : 'pointer';
     chkLb.append(chk, document.createTextNode('Tôi đã xem nội dung, kết quả kiểm tra/kiểm duyệt tương ứng và xác nhận tài liệu đủ điều kiện phê duyệt.'));
     const noteTa = document.createElement('textarea');
