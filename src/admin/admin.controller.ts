@@ -122,6 +122,12 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.submit(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/undo-submit')
+  async undoSubmit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                   @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoSubmit(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/reject')
   async reject(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {

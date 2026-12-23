@@ -660,6 +660,94 @@ tr:last-child td { border-bottom: none; }
 }
 .modal-card .modal-btn-danger:hover { background: #b91c1c; }
 
+/* --- Local toast / snackbar anchored near bottom editor action bar (zero layout shift) --- */
+.editor-action-anchor {
+  position: relative;
+  height: 0;
+  overflow: visible;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.editor-local-toast {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  max-width: 580px;
+  min-width: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 15px;
+  border-radius: 10px;
+  background: #1e293b;
+  color: #f8fafc;
+  border-left: 4px solid #10b981;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  pointer-events: auto;
+  font-size: 13.5px;
+  line-height: 1.4;
+  animation: gdsFadeSlideIn 0.18s ease-out;
+}
+.editor-local-toast[hidden] { display: none; }
+.editor-local-toast.warn { border-left-color: #f59e0b; }
+.editor-local-toast.err { border-left-color: #ef4444; }
+.editor-local-toast .toast-copy strong { display: block; color: #fff; font-size: 13.5px; }
+.editor-local-toast .toast-copy span { display: block; color: #cbd5e1; font-size: 12.5px; margin-top: 2px; }
+.editor-local-toast .toast-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.editor-local-toast .undo-countdown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  font-weight: 700;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.editor-local-toast .undo-btn {
+  background: #f59e0b;
+  color: #0f172a;
+  border: none;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.editor-local-toast .undo-btn:hover { background: #fbbf24; }
+.editor-local-toast .undo-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.modal-actions-3 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.btn-submit-review {
+  background: #0f766e;
+  color: #fff;
+  border: 1px solid #0f766e;
+  font-weight: 600;
+}
+.btn-submit-review:hover:not(:disabled) {
+  background: #115e59;
+}
+.btn-submit-review:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.save-dirty-hint {
+  font-size: 12.5px;
+  color: #92400e;
+  margin-left: 6px;
+}
+
 .batch-bar {
   display: flex;
   align-items: center;

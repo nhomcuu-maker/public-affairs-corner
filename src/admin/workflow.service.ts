@@ -102,6 +102,10 @@ function samePeople(
 
 @Injectable()
 export class WorkflowService {
+  private readonly undoSubmitTokens = new Map<
+    string,
+    { versionId: number; actorId: number; expiresAtMs: number; submittedAtMs: number }
+  >();
   private readonly undoWithdrawTokens = new Map<
     string,
     {
@@ -931,12 +935,20 @@ export class WorkflowService {
   }
 
   async submit(raw: string, actor: Identity, body: Record<string,unknown>) {
-    needRole(actor, WRITERS);
+    const skipAutoCheck = body.skipAutoCheck === true;
+    if (!skipAutoCheck) {
+      needRole(actor, WRITERS);
+    } else if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
     const id = idOf(raw);
     const note = text(body.reason, 1000, 'Ghi chú gửi duyệt', 15);
     const original = await this.meta(id);
-    if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== original.createdBy) {
+    if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Bạn không được gửi duyệt phiên bản của tác giả khác');
+    }
+    if (original.status === 'review') {
+      throw new ConflictException('Tài liệu này đang ở trạng thái Chờ kiểm duyệt, không thể gửi lại nhiều lần.');
     }
     if (original.status !== 'draft') throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
     const d = this.db.dialect;
@@ -955,12 +967,15 @@ export class WorkflowService {
       if ((row.title ?? '').trim().length < 3 || (row.body_markdown ?? '').trim().length < 10) {
         throw new BadRequestException('Nội dung thiếu tiêu đề hoặc phần trình bày');
       }
-      // Bước 2-3 phải xong trước khi gửi: đã kiểm tra tự động, không có lỗi chặn, đã phân loại rủi ro.
-      if (!row.auto_check_result || !row.risk_level) {
-        throw new BadRequestException('Chưa chạy "Kiểm tra tự động" cho bản nháp này (hoặc nội dung vừa sửa). Bấm Kiểm tra tự động trước khi gửi duyệt.');
-      }
-      if (row.auto_check_result === 'khong_dat') {
-        throw new BadRequestException(`Kiểm tra tự động chưa đạt, chưa gửi duyệt được. ${row.auto_check_note ?? ''}`.trim());
+      // Giữ tương thích với luồng kiểm thử cũ khi không truyền skipAutoCheck;
+      // giao diện chỉnh sửa Admin mới không bắt buộc kiểm tra tự động/phân loại rủi ro trước khi gửi duyệt.
+      if (!skipAutoCheck) {
+        if (!row.auto_check_result || !row.risk_level) {
+          throw new BadRequestException('Chưa chạy "Kiểm tra tự động" cho bản nháp này (hoặc nội dung vừa sửa). Bấm Kiểm tra tự động trước khi gửi duyệt.');
+        }
+        if (row.auto_check_result === 'khong_dat') {
+          throw new BadRequestException(`Kiểm tra tự động chưa đạt, chưa gửi duyệt được. ${row.auto_check_note ?? ''}`.trim());
+        }
       }
       const missing = await this.missingForApproval(req, id);
       if (missing.length) {
@@ -975,7 +990,96 @@ export class WorkflowService {
         VALUES (@id, @actor, 'submit', 'draft', 'review', @note, ${d.now});
       `);
     });
-    return { ok:true, status:'review', versionId:id };
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoSubmitTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoSubmitTokens.delete(tok);
+    }
+    const undoToken =
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID().replace(/-/g, '')
+        : `${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoSubmitTokens.set(undoToken, {
+      versionId: id,
+      actorId: actor.id,
+      expiresAtMs,
+      submittedAtMs: nowMs,
+    });
+    return {
+      ok: true,
+      status: 'review',
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  async undoSubmit(raw: string, actor: Identity, body: Record<string, unknown>) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) {
+      throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    }
+    const tokenEntry = this.undoSubmitTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoSubmitTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi gửi kiểm duyệt; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, created_by AS "createdBy"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; createdBy?: number | null } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== 'review') {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu đã được người kiểm duyệt xử lý hoặc đã chuyển trạng thái.');
+      }
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== cur.createdBy && actor.id !== tokenEntry.actorId) {
+        throw new ForbiddenException('Bạn không có quyền hoàn tác yêu cầu kiểm duyệt này');
+      }
+      const processedRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT ${d.top1Head} action
+        FROM ${d.tbl('moderation_event')}
+        WHERE version_id=@id
+          AND action IN ('approve','reject','publish')
+          AND occurred_at > (
+            SELECT COALESCE(MAX(m2.occurred_at), ${d.isPg ? `TIMESTAMPTZ '1970-01-01'` : `CONVERT(DATETIME2, '1970-01-01')`})
+            FROM ${d.tbl('moderation_event')} m2
+            WHERE m2.version_id=@id AND m2.action='submit'
+          )
+        ${d.limit1Tail};
+      `);
+      if (processedRes.recordset.length) {
+        throw new ConflictException('Không thể hoàn tác vì yêu cầu kiểm duyệt đã được người kiểm duyệt xử lý.');
+      }
+      const upd = await req().input('id', sql.BigInt, id).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='draft'
+        WHERE id=@id AND editorial_status='review';
+      `);
+      if (upd.rowsAffected[0] !== 1) {
+        throw new ConflictException('Trạng thái tài liệu đã thay đổi; không thể hoàn tác.');
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'review', 'draft', 'Hoàn tác gửi kiểm duyệt trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoSubmitTokens.delete(undoToken);
+    return { ok: true, status: 'draft', versionId: id };
   }
 
   async reject(raw: string, actor: Identity, body: Record<string, unknown>) {

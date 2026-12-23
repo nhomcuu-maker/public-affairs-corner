@@ -380,10 +380,74 @@
     });
   }
 
+  // Cảnh báo khi có thay đổi chưa lưu và người dùng muốn rời đi / đóng / chuyển tab.
+  function askUnsavedChanges() {
+    return new Promise((resolve) => {
+      const back = el('div', undefined, 'modal-backdrop');
+      back.setAttribute('role', 'dialog');
+      back.setAttribute('aria-modal', 'true');
+      const card = el('div', undefined, 'modal-card');
+      card.append(
+        el('h3', 'Bạn chưa lưu thay đổi'),
+        el('p', 'Những thay đổi chưa được lưu có thể bị mất nếu bạn rời khỏi trang này.'),
+      );
+      const actions = el('div', undefined, 'modal-actions-3');
+      const btnCancel = el('button', 'Hủy');
+      btnCancel.type = 'button';
+      const btnDiscard = el('button', 'Rời đi không lưu', 'danger');
+      btnDiscard.type = 'button';
+      const btnSaveGo = el('button', 'Lưu và tiếp tục', 'primary');
+      btnSaveGo.type = 'button';
+      actions.append(btnCancel, btnDiscard, btnSaveGo);
+      card.append(actions);
+      back.append(card);
+      document.body.append(back);
+      btnSaveGo.focus();
+
+      const close = (val) => { back.remove(); resolve(val); };
+      btnCancel.onclick = () => close('cancel');
+      btnDiscard.onclick = () => close('discard');
+      btnSaveGo.onclick = () => close('save');
+    });
+  }
+
+  async function guardUnsavedChanges(onProceed) {
+    if (!state.detailDirty) {
+      await onProceed();
+      return true;
+    }
+    const choice = await askUnsavedChanges();
+    if (choice === 'cancel') return false;
+    if (choice === 'discard') {
+      setDetailDirty(false);
+      await onProceed();
+      return true;
+    }
+    if (choice === 'save') {
+      if (typeof state.activeSaveFn === 'function') {
+        const saved = await state.activeSaveFn();
+        if (!saved) return false;
+      }
+      setDetailDirty(false);
+      await onProceed();
+      return true;
+    }
+    return false;
+  }
+
   // Navigation
   function switchSection(sec) {
+    if (state.detailDirty) {
+      void guardUnsavedChanges(() => switchSectionImmediate(sec));
+      return;
+    }
+    switchSectionImmediate(sec);
+  }
+
+  function switchSectionImmediate(sec) {
     if (!canSeeSection(sec)) sec = 'dashboard';
     state.section = sec;
+    state.activeSaveFn = null;
     byId('detailPanel').hidden = true;
     for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
       btn.classList.toggle('active', btn.dataset.section === sec);
@@ -1230,8 +1294,9 @@
 
   function setDetailDirty(dirty) {
     state.detailDirty = Boolean(dirty);
-    const badge = byId('detailDirtyBadge');
-    if (badge) badge.hidden = !state.detailDirty;
+    if (!state.detailDirty) {
+      // Giữ activeSaveFn khi đang trong tab content để tiện dùng lại.
+    }
   }
 
   function highlightField(fieldKey) {
@@ -1617,16 +1682,126 @@
       form.addEventListener('input', () => { onEditChange(); markMissingFields(); });
       form.addEventListener('change', () => { onEditChange(); markMissingFields(); });
 
-      const topBar = el('div', undefined, 'inline-actions');
-      topBar.style.justifyContent = 'flex-end';
-      const btnSaveTop = el('button', t('Lưu thay đổi', 'Save Changes'), 'primary');
-      btnSaveTop.type = 'submit';
-      topBar.append(btnSaveTop);
-      form.prepend(topBar);
+      let editorToastTimer = null;
+      const toastAnchor = el('div', undefined, 'editor-action-anchor');
+      const localToast = el('div', undefined, 'editor-local-toast');
+      localToast.hidden = true;
+      localToast.setAttribute('aria-live', 'polite');
+      localToast.setAttribute('role', 'status');
+      toastAnchor.append(localToast);
+
+      const hideLocalToast = () => {
+        if (editorToastTimer) {
+          clearInterval(editorToastTimer);
+          clearTimeout(editorToastTimer);
+          editorToastTimer = null;
+        }
+        localToast.hidden = true;
+        localToast.classList.remove('warn', 'err');
+        localToast.replaceChildren();
+      };
+
+      const showLocalToast = (titleText, subText = '', kind = 'ok', autoHideMs = 4000, actionEl = null) => {
+        hideLocalToast();
+        if (kind === 'warn') localToast.classList.add('warn');
+        else if (kind === 'err') localToast.classList.add('err');
+        const copy = el('div', undefined, 'toast-copy');
+        copy.append(el('strong', titleText));
+        if (subText) copy.append(el('span', subText));
+        const acts = el('div', undefined, 'toast-actions');
+        if (actionEl) acts.append(actionEl);
+        const btnX = el('button', '✕', 'btn-compact');
+        btnX.type = 'button';
+        btnX.setAttribute('aria-label', 'Đóng thông báo');
+        btnX.onclick = hideLocalToast;
+        acts.append(btnX);
+        localToast.replaceChildren(copy, acts);
+        localToast.hidden = false;
+        if (autoHideMs > 0) {
+          editorToastTimer = setTimeout(hideLocalToast, autoHideMs);
+        }
+      };
+
+      const startSubmitUndoToast = (versionId, submitRes, btnSubmitRef) => {
+        hideLocalToast();
+        const expiresMs = new Date(submitRes.undoExpiresAt).getTime();
+        const copy = el('div', undefined, 'toast-copy');
+        copy.append(
+          el('strong', 'Đã gửi kiểm duyệt thành công.'),
+          el('span', 'Bạn có thể hoàn tác thao tác này trong vòng 30 giây.'),
+        );
+        const countBadge = el('span', '30s', 'undo-countdown');
+        const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+        btnUndo.type = 'button';
+        btnUndo.onclick = async () => {
+          btnUndo.disabled = true;
+          try {
+            await api(`/api/admin/content/${versionId}/undo-submit`, {
+              method: 'POST',
+              body: JSON.stringify({ undoToken: submitRes.undoToken }),
+            });
+            hideLocalToast();
+            d.editorialStatus = 'draft';
+            if (state.detailData) state.detailData.editorialStatus = 'draft';
+            const metaBadges = byId('detailMetaBadges');
+            if (metaBadges) {
+              metaBadges.replaceChildren(
+                el('span', d.domainCode, 'badge ' + d.domainCode),
+                el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+                el('span', `v${d.versionNo}`, 'badge badge-info'),
+              );
+            }
+            renderWorkflow(d);
+            if (btnSubmitRef) {
+              btnSubmitRef.hidden = false;
+              btnSubmitRef.disabled = state.detailDirty;
+            }
+            if (state.section === 'knowledge') void loadKnowledge();
+            else if (state.section === 'workflow') void loadWorkflowQueue();
+            showLocalToast('Đã hoàn tác gửi kiểm duyệt.', 'Tài liệu đã quay về trạng thái Bản nháp và giữ nguyên nội dung đã lưu.', 'ok', 5000);
+          } catch (err) {
+            showLocalToast('Không thể hoàn tác gửi kiểm duyệt.', err.message, 'err', 7000);
+          }
+        };
+        const btnX = el('button', '✕', 'btn-compact');
+        btnX.type = 'button';
+        btnX.setAttribute('aria-label', 'Đóng thông báo');
+        btnX.onclick = hideLocalToast;
+        const acts = el('div', undefined, 'toast-actions');
+        acts.append(countBadge, btnUndo, btnX);
+        localToast.replaceChildren(copy, acts);
+        localToast.hidden = false;
+
+        const tick = () => {
+          const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+          countBadge.textContent = `${rem}s`;
+          if (rem <= 0) {
+            hideLocalToast();
+          }
+        };
+        tick();
+        editorToastTimer = setInterval(tick, 500);
+      };
 
       const bar = el('div', undefined, 'sticky-action-bar');
       const btnSave = el('button', t('Lưu thay đổi', 'Save Changes'), 'primary');
       btnSave.type = 'submit';
+
+      const btnSubmitReview = el('button', 'Gửi kiểm duyệt', 'btn-submit-review');
+      btnSubmitReview.type = 'button';
+      btnSubmitReview.hidden = d.editorialStatus !== 'draft';
+      btnSubmitReview.disabled = state.detailDirty;
+
+      const dirtyHint = el('span', 'Lưu thay đổi mới trước khi gửi kiểm duyệt.', 'save-dirty-hint');
+      dirtyHint.hidden = true;
+
+      const syncSubmitBtnState = () => {
+        const isDraftNow = d.editorialStatus === 'draft';
+        btnSubmitReview.hidden = !isDraftNow;
+        btnSubmitReview.disabled = !isDraftNow || state.detailDirty;
+        dirtyHint.hidden = !isDraftNow || !state.detailDirty;
+      };
+
       const btnCancel = el('button', 'Hủy thay đổi');
       btnCancel.type = 'button';
 
@@ -1634,6 +1809,9 @@
         setDetailDirty(false);
         renderDetailTab('content');
       };
+
+      form.addEventListener('input', syncSubmitBtnState);
+      form.addEventListener('change', syncSubmitBtnState);
 
       const collectPayload = () => {
         const fd = new FormData(form);
@@ -1651,8 +1829,13 @@
         return payload;
       };
 
-      form.onsubmit = async (e) => {
-        e.preventDefault();
+      const doSave = async () => {
+        const missing = markMissingFields();
+        if (!String(fTitle.inp.value || '').trim() || !String(fSum.ta.value || '').trim() || !String(fBody.ta.value || '').trim() || !String(fEffFrom.inp.value || '').trim()) {
+          showLocalToast('Vui lòng điền đầy đủ các trường bắt buộc.', 'Kiểm tra các trường được đánh dấu màu đỏ trước khi lưu.', 'err', 5000);
+          return false;
+        }
+        btnSave.disabled = true;
         try {
           const payload = collectPayload();
           const res = await api(`/api/admin/content/${d.versionId}/save-draft`, {
@@ -1660,44 +1843,99 @@
             body: JSON.stringify(payload),
           });
           setDetailDirty(false);
-          if (res.editedWhileWithdrawn) {
-            showContextualUndoMessage(
-              'Đã lưu thay đổi trực tiếp.',
-              `Nội dung tài liệu #${res.versionId} (Đã gỡ công bố) đã được cập nhật vào cơ sở dữ liệu.`,
-              'ok',
-              null,
-              6000,
-            );
-            if (state.section === 'knowledge') void loadKnowledge();
-            else if (state.section === 'workflow') void loadWorkflowQueue();
-            await openDetail(res.versionId, 'content', { preserveScroll: true });
-            return;
+          origSnapshot.title = fTitle.inp.value;
+          origSnapshot.summary = fSum.ta.value;
+          origSnapshot.bodyMarkdown = fBody.ta.value;
+          origSnapshot.effectiveFrom = fEffFrom.inp.value;
+          origSnapshot.effectiveTo = fEffTo.inp.value;
+          diffBox.textContent = 'Chưa có trường chính nào thay đổi.';
+          if (res.versionId && Number(res.versionId) !== Number(d.versionId)) {
+            d.versionId = Number(res.versionId);
+            if (state.detailData) state.detailData.versionId = Number(res.versionId);
+            byId('detailId').textContent = `#${res.versionId}`;
           }
-          const chk = await api(`/api/admin/content/${res.versionId}/auto-check`, {
-            method: 'POST',
-            body: JSON.stringify({ ...payload, domainCode: d.domainCode }),
-          }).catch(() => null);
-          if (chk?.report && !chk.report.passed) {
-            const reasons = (chk.report.reasons || []).join('; ') || 'Còn thiếu trường bắt buộc';
-            showAlert(`Đã lưu bản nháp #${res.versionId}. Chưa thể gửi duyệt vì: ${reasons}`, 'warn');
-          } else {
-            showAlert(
-              res.createdNewDraft
-                ? `Đã tạo bản nháp #${res.versionId}, lưu thay đổi và kiểm tra đạt — bạn có thể bấm Gửi duyệt ngay.`
-                : `Đã lưu thay đổi vào bản nháp #${res.versionId} và kiểm tra đạt — có thể bấm Gửi duyệt ngay.`,
-              'ok',
+          if (!res.editedWhileWithdrawn) {
+            d.editorialStatus = 'draft';
+            if (state.detailData) state.detailData.editorialStatus = 'draft';
+          }
+          const metaBadges = byId('detailMetaBadges');
+          if (metaBadges) {
+            metaBadges.replaceChildren(
+              el('span', d.domainCode, 'badge ' + d.domainCode),
+              el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+              el('span', `v${d.versionNo}`, 'badge badge-info'),
             );
           }
+          renderWorkflow(d);
+          syncSubmitBtnState();
           if (state.section === 'knowledge') void loadKnowledge();
           else if (state.section === 'workflow') void loadWorkflowQueue();
-          await openDetail(res.versionId, 'content', { preserveScroll: true });
+          if (res.editedWhileWithdrawn) {
+            showLocalToast('Đã lưu thay đổi thành công', `Tài liệu #${res.versionId} (Đã gỡ công bố) đã được cập nhật vào cơ sở dữ liệu.`, 'ok', 4500);
+          } else if (missing > 0) {
+            showLocalToast('Đã lưu thay đổi thành công', `Còn ${missing} trường khuyến nghị cần bổ sung trước khi gửi kiểm duyệt.`, 'warn', 5000);
+          } else {
+            showLocalToast('Đã lưu thay đổi thành công', '', 'ok', 4000);
+          }
+          return true;
         } catch (err) {
-          showAlert(err.message, 'error');
+          showLocalToast('Không thể lưu thay đổi.', err.message, 'err', 6000);
+          return false;
+        } finally {
+          btnSave.disabled = false;
         }
       };
 
-      bar.append(btnSave, btnCancel);
-      form.append(bar);
+      state.activeSaveFn = doSave;
+
+      btnSubmitReview.onclick = async () => {
+        if (state.detailDirty || d.editorialStatus !== 'draft') return;
+        const ok = await askConfirm({
+          title: 'Xác nhận gửi kiểm duyệt',
+          message: 'Bạn có chắc chắn muốn gửi tài liệu này để kiểm duyệt không?',
+        });
+        if (!ok) return;
+        btnSubmitReview.disabled = true;
+        try {
+          const res = await api(`/api/admin/content/${d.versionId}/submit`, {
+            method: 'POST',
+            body: JSON.stringify({
+              reason: 'Gửi kiểm duyệt từ biểu mẫu chỉnh sửa tài liệu',
+              skipAutoCheck: true,
+            }),
+          });
+          d.editorialStatus = 'review';
+          if (state.detailData) state.detailData.editorialStatus = 'review';
+          const metaBadges = byId('detailMetaBadges');
+          if (metaBadges) {
+            metaBadges.replaceChildren(
+              el('span', d.domainCode, 'badge ' + d.domainCode),
+              el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+              el('span', `v${d.versionNo}`, 'badge badge-info'),
+            );
+          }
+          renderWorkflow(d);
+          syncSubmitBtnState();
+          if (state.section === 'knowledge') void loadKnowledge();
+          else if (state.section === 'workflow') void loadWorkflowQueue();
+          if (res?.undoToken) {
+            startSubmitUndoToast(d.versionId, res, btnSubmitReview);
+          } else {
+            showLocalToast('Đã gửi kiểm duyệt thành công.', '', 'ok', 4500);
+          }
+        } catch (err) {
+          btnSubmitReview.disabled = state.detailDirty;
+          showLocalToast('Không thể gửi kiểm duyệt.', err.message, 'err', 6000);
+        }
+      };
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        await doSave();
+      };
+
+      bar.append(btnSave, btnSubmitReview, btnCancel, dirtyHint);
+      form.append(toastAnchor, bar);
       split.append(form, preview);
       body.append(split);
       return;
@@ -2032,10 +2270,7 @@
     const preserveScroll = Boolean(opts && opts.preserveScroll);
     const savedScrollY = preserveScroll ? window.scrollY : 0;
     if (state.detailDirty && state.selectedVersionId && state.selectedVersionId !== versionId) {
-      const ok = await askConfirm({
-        title: 'Chưa lưu thay đổi',
-        message: 'Bạn có thay đổi chưa lưu ở phiên bản hiện tại. Tiếp tục chuyển sang phiên bản khác?',
-      });
+      const ok = await guardUnsavedChanges(async () => {});
       if (!ok) return;
     }
     setDetailDirty(false);
@@ -2098,38 +2333,10 @@
       el('span', ` — ${t('Trạng thái công bố trên web', 'Publication status')}: ${docStatusLabel(st, d.withdrawnAt)}`),
     );
     box.append(info);
-    if (st === 'draft' || st === 'rejected' || st === 'review' || st === 'approved') {
-      const ac = d.autoCheckResult;
-      const acText = !ac
-        ? 'Chưa kiểm tra tự động (bắt buộc trước khi gửi duyệt).'
-        : `Kiểm tra tự động: ${ac === 'dat' ? 'Đạt' : ac === 'canh_bao' ? 'Đạt, có cảnh báo' : 'Chưa đạt'}`
-          + (d.riskLevel ? ` · Rủi ro: ${d.riskLevel === 'cao' ? 'cao' : 'thấp'} · Luồng: ${d.reviewTrack === 'nhanh' ? 'nhanh' : 'xác minh'}` : '')
-          + (d.autoCheckNote ? ` · ${d.autoCheckNote}` : '');
-      box.append(el('div', acText, ac === 'khong_dat' || !ac ? 'notice warn' : 'notice'));
-    }
 
     const row = el('div', undefined, 'wf-row');
 
     if ((st === 'draft' || st === 'rejected') && isWriter) {
-      const btnCheck = el('button', 'Kiểm tra tự động & phân loại rủi ro');
-      btnCheck.type = 'button';
-      btnCheck.onclick = async () => {
-        try {
-          const res = await api(`/api/admin/content/${d.versionId}/auto-check`, { method: 'POST', body: '{}' });
-          const r = res.report || {};
-          showAlert(
-            r.passed
-              ? `Kiểm tra tự động: ${r.status === 'dat' ? 'Đạt' : 'Đạt, có cảnh báo'} · Rủi ro ${res.saved.riskLevel === 'cao' ? 'cao' : 'thấp'} · Luồng ${res.saved.reviewTrack === 'nhanh' ? 'nhanh' : 'xác minh'}. Có thể gửi kiểm duyệt.`
-              : `Kiểm tra tự động CHƯA ĐẠT: ${r.note || ''}`,
-            r.passed ? 'ok' : 'error',
-          );
-          await openDetail(d.versionId);
-        } catch (err) {
-          showAlert(err.message, 'error');
-        }
-      };
-      row.append(btnCheck);
-
       const btnSubmit = el('button', 'Gửi kiểm duyệt', 'primary');
       btnSubmit.type = 'button';
       btnSubmit.onclick = async () => {
@@ -3085,13 +3292,23 @@
     byId('refreshOverview').onclick = () => void loadOverview();
     byId('btnGoIntake').onclick = () => switchSection('intake');
     byId('closeDetail').onclick = () => {
-      setDetailDirty(false);
-      byId('detailPanel').hidden = true;
+      void guardUnsavedChanges(() => {
+        state.activeSaveFn = null;
+        byId('detailPanel').hidden = true;
+      });
     };
     const btnStartEdit = byId('btnStartEdit');
     if (btnStartEdit) btnStartEdit.onclick = () => void handleStartEdit(state.detailData);
     for (const btn of document.querySelectorAll('#detailTabs .tab-btn')) {
-      btn.onclick = () => renderDetailTab(btn.dataset.dtab || 'overview');
+      btn.onclick = () => {
+        const nextTab = btn.dataset.dtab || 'overview';
+        if (nextTab === state.detailTab) return;
+        if (state.detailTab === 'content' && state.detailDirty) {
+          void guardUnsavedChanges(() => renderDetailTab(nextTab));
+          return;
+        }
+        renderDetailTab(nextTab);
+      };
     }
     window.addEventListener('beforeunload', (e) => {
       if (state.detailDirty) {
