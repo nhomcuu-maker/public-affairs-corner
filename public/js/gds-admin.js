@@ -1142,6 +1142,33 @@
 
       form.append(fTitle.lb, catLb, fSum.lb, fBody.lb, fEffFrom.lb, fEffTo.lb);
 
+      if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
+        const basisBox = el('fieldset', undefined, 'detail-box');
+        basisBox.append(el('legend', 'Văn bản pháp lý làm căn cứ *'));
+        const docs = state.intakeOptions?.documents || [];
+        const currentBasisId = d.legalBases?.[0]?.legalDocumentId ? String(d.legalBases[0].legalDocumentId) : '';
+        const bLb = el('label', 'Chọn văn bản căn cứ có sẵn');
+        const bSel = el('select');
+        bSel.name = 'basisDocumentId';
+        bSel.setAttribute('data-field', 'legalBases');
+        const bEmpty = el('option', '-- Chọn văn bản căn cứ (hoặc nhập mới bên dưới) --');
+        bEmpty.value = '';
+        bSel.append(bEmpty);
+        for (const doc of docs) {
+          const opt = el('option', `${doc.documentNumber || '—'} — ${doc.title}`);
+          opt.value = String(doc.id);
+          if (String(doc.id) === currentBasisId) opt.selected = true;
+          bSel.append(opt);
+        }
+        bLb.append(bSel);
+        const fNewNum = mkInput('Hoặc nhập số hiệu văn bản mới (nếu chưa có trong danh sách)', 'newBasisNumber', '');
+        fNewNum.inp.placeholder = 'VD: 123/2025/NĐ-CP hoặc Luật Hôn nhân và gia đình 2014';
+        const fNewTitle = mkInput('Tên văn bản mới (tùy chọn)', 'newBasisTitle', '');
+        fNewTitle.inp.placeholder = 'Tên đầy đủ của văn bản căn cứ';
+        basisBox.append(bLb, fNewNum.lb, fNewTitle.lb);
+        form.append(basisBox);
+      }
+
       // Domain-specific fields
       if (d.domainCode === 'LEGAL') {
         const ben = d.benefit || {};

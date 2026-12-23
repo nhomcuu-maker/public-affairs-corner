@@ -335,7 +335,7 @@ export class AdminService {
     if (!main) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     const [legal, evidence, history] = await Promise.all([
       this.db.request().input('id', sql.BigInt, versionId).query(`
-        SELECT ld.document_number AS "documentNumber", ld.title,
+        SELECT ld.id AS "legalDocumentId", ld.document_number AS "documentNumber", ld.title,
                kb.basis_role AS "basisRole", ld.official_status_note AS "statusNote"
         FROM knowledge_basis_document kb
         JOIN legal_document ld ON ld.id=kb.legal_document_id

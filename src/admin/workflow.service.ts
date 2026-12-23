@@ -778,6 +778,53 @@ export class WorkflowService {
       }
 
       await this.writeStructure(req, id, domainCode, body, false);
+
+      // Gắn văn bản căn cứ pháp lý nếu người biên tập chọn hoặc nhập mới trong tab Chỉnh sửa
+      const basisIdRaw = String(body.basisDocumentId ?? '').trim();
+      const newBasisNum = typeof body.newBasisNumber === 'string' ? body.newBasisNumber.trim().slice(0, 100) : '';
+      let linkedBasisId = /^[1-9]\d{0,14}$/.test(basisIdRaw) ? Number(basisIdRaw) : 0;
+      if (!linkedBasisId && newBasisNum) {
+        const existDoc = await req().input('num', sql.NVarChar(100), newBasisNum).query(`
+          SELECT ${d.top1Head} id FROM ${d.tbl('legal_document')} WHERE document_number=@num ${d.limit1Tail};
+        `);
+        if (existDoc.recordset.length) {
+          linkedBasisId = Number(existDoc.recordset[0].id);
+        } else {
+          const newBasisTitle = typeof body.newBasisTitle === 'string' && body.newBasisTitle.trim()
+            ? body.newBasisTitle.trim().slice(0, 300) : title;
+          const newBasisOrgId = /^[1-9]\d{0,14}$/.test(String(body.newBasisOrgId ?? '').trim())
+            ? Number(body.newBasisOrgId)
+            : Number((await req().query(`SELECT ${d.top1Head} id FROM ${d.tbl('organization')} ORDER BY id ${d.limit1Tail};`)).recordset[0]?.id ?? 1);
+          const insDoc = await req()
+            .input('org', sql.BigInt, newBasisOrgId)
+            .input('num', sql.NVarChar(100), newBasisNum)
+            .input('title', sql.NVarChar(300), newBasisTitle)
+            .input('eff', sql.Date, effectiveFrom)
+            .input('actor', sql.BigInt, actor.id)
+            .query(
+              d.isPg
+                ? `INSERT INTO legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, legal_validity_status, editorial_status, created_by, created_at)
+                   VALUES (@org, @num, 'nghi_dinh', @title, @eff, @eff, 'undetermined', 'draft', @actor, NOW()) RETURNING id;`
+                : `INSERT INTO dbo.legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, legal_validity_status, editorial_status, created_by, created_at)
+                   OUTPUT INSERTED.id VALUES (@org, @num, N'nghi_dinh', @title, @eff, @eff, N'undetermined', N'draft', @actor, SYSUTCDATETIME());`,
+            )
+            .catch(() => ({ recordset: [] }));
+          if (insDoc.recordset.length) linkedBasisId = Number(insDoc.recordset[0].id);
+        }
+      }
+      if (linkedBasisId > 0) {
+        await req()
+          .input('ver', sql.BigInt, id)
+          .input('doc', sql.BigInt, linkedBasisId)
+          .query(
+            d.isPg
+              ? `INSERT INTO knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role)
+                 VALUES (@ver, @doc, 'primary') ON CONFLICT (knowledge_version_id, legal_document_id) DO NOTHING;`
+              : `IF NOT EXISTS (SELECT 1 FROM dbo.knowledge_basis_document WHERE knowledge_version_id=@ver AND legal_document_id=@doc)
+                 INSERT INTO dbo.knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role) VALUES (@ver, @doc, N'primary');`,
+          )
+          .catch(() => {});
+      }
       // Nội dung đã đổi: kết quả kiểm tra tự động và phân loại rủi ro cũ không còn đúng, phải chạy lại.
       await req().input('id', sql.BigInt, id).query(`
         UPDATE ${d.tbl('knowledge_version')}
@@ -795,6 +842,7 @@ export class WorkflowService {
       const oldEffTo = row?.oldEffectiveTo ? String(row.oldEffectiveTo).slice(0, 10) : '';
       if (effectiveTo && oldEffTo !== effectiveTo) changedFields.push('Ngày hết hiệu lực');
       if (body.categoryId) changedFields.push('Danh mục');
+      if (body.basisDocumentId || body.newBasisNumber) changedFields.push('Văn bản căn cứ');
       if (body.beneficiaryGroup !== undefined || body.entitlementText !== undefined || body.claimGuidance !== undefined) changedFields.push('Chi tiết quyền lợi');
       if (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined) changedFields.push('Chi tiết thủ tục');
       if (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined) changedFields.push('Chi tiết cảnh báo');
