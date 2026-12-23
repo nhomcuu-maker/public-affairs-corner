@@ -1146,26 +1146,76 @@
         const basisBox = el('fieldset', undefined, 'detail-box');
         basisBox.append(el('legend', 'Văn bản pháp lý làm căn cứ *'));
         const docs = state.intakeOptions?.documents || [];
-        const currentBasisId = d.legalBases?.[0]?.legalDocumentId ? String(d.legalBases[0].legalDocumentId) : '';
-        const bLb = el('label', 'Chọn văn bản căn cứ có sẵn');
-        const bSel = el('select');
-        bSel.name = 'basisDocumentId';
-        bSel.setAttribute('data-field', 'legalBases');
-        const bEmpty = el('option', '-- Chọn văn bản căn cứ (hoặc nhập mới bên dưới) --');
-        bEmpty.value = '';
-        bSel.append(bEmpty);
-        for (const doc of docs) {
-          const opt = el('option', `${doc.documentNumber || '—'} — ${doc.title}`);
-          opt.value = String(doc.id);
-          if (String(doc.id) === currentBasisId) opt.selected = true;
-          bSel.append(opt);
-        }
-        bLb.append(bSel);
-        const fNewNum = mkInput('Hoặc nhập số hiệu văn bản mới (nếu chưa có trong danh sách)', 'newBasisNumber', '');
-        fNewNum.inp.placeholder = 'VD: 123/2025/NĐ-CP hoặc Luật Hôn nhân và gia đình 2014';
-        const fNewTitle = mkInput('Tên văn bản mới (tùy chọn)', 'newBasisTitle', '');
-        fNewTitle.inp.placeholder = 'Tên đầy đủ của văn bản căn cứ';
-        basisBox.append(bLb, fNewNum.lb, fNewTitle.lb);
+        const basisWrap = el('div');
+        basisWrap.id = 'basisListWrap';
+
+        const addBasisRow = (init = {}) => {
+          const row = el('div', undefined, 'detail-box basis-row-item');
+          row.style.marginBottom = '8px';
+          const topRow = el('div', undefined, 'inline-actions');
+          topRow.style.justifyContent = 'space-between';
+
+          const bSel = el('select');
+          bSel.name = 'basisDocumentId';
+          bSel.setAttribute('data-basis-select', '1');
+          bSel.setAttribute('data-field', 'legalBases');
+          const bEmpty = el('option', '-- Chọn văn bản căn cứ có sẵn (hoặc nhập mới bên dưới) --');
+          bEmpty.value = '';
+          bSel.append(bEmpty);
+          for (const doc of docs) {
+            const opt = el('option', `${doc.documentNumber || '—'} — ${doc.title}`);
+            opt.value = String(doc.id);
+            if (init.legalDocumentId && String(doc.id) === String(init.legalDocumentId)) opt.selected = true;
+            bSel.append(opt);
+          }
+
+          const roleSel = el('select');
+          roleSel.setAttribute('data-basis-role', '1');
+          roleSel.style.width = 'auto';
+          for (const [rv, rl] of [['primary', 'Căn cứ chính'], ['supporting', 'Căn cứ liên quan']]) {
+            const o = el('option', rl);
+            o.value = rv;
+            if ((init.basisRole || 'primary') === rv) o.selected = true;
+            roleSel.append(o);
+          }
+
+          const btnDel = el('button', '✕', 'btn-compact');
+          btnDel.type = 'button';
+          btnDel.title = 'Xóa dòng văn bản này';
+          btnDel.onclick = () => {
+            if (basisWrap.querySelectorAll('.basis-row-item').length > 1) {
+              row.remove();
+            } else {
+              bSel.value = '';
+              fNewNum.inp.value = '';
+              fNewTitle.inp.value = '';
+            }
+            markMissingFields();
+            setDetailDirty(true);
+          };
+
+          topRow.append(roleSel, btnDel);
+          const bLb = el('label', 'Chọn văn bản có sẵn');
+          bLb.append(bSel);
+          const fNewNum = mkInput('Hoặc nhập số hiệu văn bản mới (nếu chưa có trong danh sách)', 'newBasisNumber', '');
+          fNewNum.inp.setAttribute('data-basis-num', '1');
+          fNewNum.inp.placeholder = 'VD: 123/2025/NĐ-CP hoặc Luật Hôn nhân và gia đình 2014';
+          const fNewTitle = mkInput('Tên văn bản mới (tùy chọn)', 'newBasisTitle', '');
+          fNewTitle.inp.setAttribute('data-basis-title', '1');
+          fNewTitle.inp.placeholder = 'Tên đầy đủ của văn bản căn cứ';
+
+          row.append(topRow, bLb, fNewNum.lb, fNewTitle.lb);
+          basisWrap.append(row);
+        };
+
+        const existingBases = Array.isArray(d.legalBases) && d.legalBases.length ? d.legalBases : [{}];
+        for (const b of existingBases) addBasisRow(b);
+
+        const btnAddBasis = el('button', '+ Thêm văn bản căn cứ', 'btn-compact');
+        btnAddBasis.type = 'button';
+        btnAddBasis.onclick = () => { addBasisRow({ basisRole: 'supporting' }); markMissingFields(); };
+
+        basisBox.append(basisWrap, btnAddBasis);
         form.append(basisBox);
       }
 
@@ -1255,9 +1305,12 @@
           reqFields.push('mechanism', 'warningSigns', 'immediateActions', 'reportingGuidance', 'indicators');
         }
         if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
-          const basisVal = form.querySelector('[name="basisDocumentId"]')?.value?.trim();
-          const newBasisVal = form.querySelector('[name="newBasisNumber"]')?.value?.trim();
-          if (!basisVal && !newBasisVal) reqFields.push('basisDocumentId');
+          const hasAnyBasis = Array.from(form.querySelectorAll('.basis-row-item')).some((row) => {
+            const selVal = row.querySelector('[data-basis-select]')?.value?.trim();
+            const numVal = row.querySelector('[data-basis-num]')?.value?.trim();
+            return Boolean(selVal || numVal);
+          });
+          if (!hasAnyBasis) reqFields.push('basisDocumentId');
         }
 
         let missingCount = 0;
@@ -1301,6 +1354,14 @@
         const payload = Object.fromEntries(fd.entries());
         payload.autoCreateDraft = true;
         if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
+        if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
+          payload.basisItems = Array.from(form.querySelectorAll('.basis-row-item')).map((row) => ({
+            legalDocumentId: row.querySelector('[data-basis-select]')?.value?.trim() || '',
+            newBasisNumber: row.querySelector('[data-basis-num]')?.value?.trim() || '',
+            newBasisTitle: row.querySelector('[data-basis-title]')?.value?.trim() || '',
+            basisRole: row.querySelector('[data-basis-role]')?.value || 'supporting',
+          })).filter((x) => x.legalDocumentId || x.newBasisNumber);
+        }
         return payload;
       };
 
