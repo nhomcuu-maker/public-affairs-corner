@@ -702,7 +702,9 @@ export class WorkflowService {
     }
     const expectedSha256 = typeof body.expectedSha256 === 'string' ? body.expectedSha256.trim().toLowerCase() : '';
     const d = this.db.dialect;
-    await this.db.transaction(async (req) => {
+    let savedSha256: string | null = null;
+    try {
+      await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
         SELECT kv.editorial_status, kv.withdrawn_at AS "withdrawnAt", kv.item_id AS "itemId", ki.kind, d.code AS "domainCode",
                kv.title AS "oldTitle", kv.summary AS "oldSummary", kv.body_markdown AS "oldBody",
@@ -737,7 +739,7 @@ export class WorkflowService {
         .query(`
           UPDATE ${d.tbl('knowledge_version')}
           SET title=@title, summary=@summary, body_markdown=@body,
-              effective_from=@effectiveFrom,
+              effective_from=COALESCE(@effectiveFrom, effective_from),
               effective_to=COALESCE(@effectiveTo, effective_to),
               content_sha256=${d.sha256Utf8('@body')},
               editorial_status=${nextStatusSql}
@@ -862,7 +864,7 @@ export class WorkflowService {
           resolvedBases.push({ docId: linkedBasisId, role });
         }
       }
-      if (Array.isArray(body.basisItems)) {
+      if (Array.isArray(body.basisItems) && resolvedBases.length > 0) {
         await req().input('ver', sql.BigInt, id).query(`DELETE FROM ${d.tbl('knowledge_basis_document')} WHERE knowledge_version_id=@ver;`);
       }
       for (const b of resolvedBases) {
@@ -918,7 +920,20 @@ export class WorkflowService {
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
           VALUES (@id, @actor, @action, @old, @toStatus, @note, ${d.now});
         `);
+
+      const shaRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT ${d.hex64('content_sha256')} AS "contentSha256"
+        FROM ${d.tbl('knowledge_version')} WHERE id=@id;
+      `);
+      savedSha256 = shaRes.recordset[0]?.contentSha256 ? String(shaRes.recordset[0].contentSha256) : null;
     });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isWithdrawnDirectEdit && /immutable|53005|53100|56102/i.test(msg)) {
+        throw new ConflictException('CSDL chưa cập nhật migration 21_chinh_sua_tai_lieu_da_cong_bo.sql nên chưa cho phép sửa trực tiếp bản đã gỡ công bố.');
+      }
+      throw err;
+    }
     if (isWithdrawnDirectEdit) {
       for (const entry of this.undoWithdrawTokens.values()) {
         if (entry.versionId === id) entry.editedWhileWithdrawn = true;
@@ -931,6 +946,7 @@ export class WorkflowService {
       createdNewDraft,
       sourceVersionId: idOf(raw),
       editedWhileWithdrawn: isWithdrawnDirectEdit,
+      contentSha256: savedSha256,
     };
   }
 

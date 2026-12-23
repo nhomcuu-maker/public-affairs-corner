@@ -1439,6 +1439,7 @@
 
       const split = el('div', undefined, 'editor-split');
       const form = el('form', undefined, 'editor-pane panel');
+      form.noValidate = true;
       const preview = el('div', undefined, 'preview-pane');
       preview.append(el('h3', 'Đối chiếu & Xem trước công khai'));
       const prevTitle = el('h4', d.title || '');
@@ -1831,8 +1832,16 @@
 
       const doSave = async () => {
         const missing = markMissingFields();
-        if (!String(fTitle.inp.value || '').trim() || !String(fSum.ta.value || '').trim() || !String(fBody.ta.value || '').trim() || !String(fEffFrom.inp.value || '').trim()) {
-          showLocalToast('Vui lòng điền đầy đủ các trường bắt buộc.', 'Kiểm tra các trường được đánh dấu màu đỏ trước khi lưu.', 'err', 5000);
+        const tVal = String(fTitle.inp.value || '').trim();
+        const sVal = String(fSum.ta.value || '').trim();
+        const bVal = String(fBody.ta.value || '').trim();
+        if (tVal.length < 3 || sVal.length < 10 || bVal.length < 10) {
+          showLocalToast(
+            'Không thể lưu thay đổi.',
+            'Tiêu đề tối thiểu 3 ký tự, Tóm tắt tối thiểu 10 ký tự và Nội dung tối thiểu 10 ký tự.',
+            'err',
+            6000,
+          );
           return false;
         }
         btnSave.disabled = true;
@@ -1848,6 +1857,15 @@
           origSnapshot.bodyMarkdown = fBody.ta.value;
           origSnapshot.effectiveFrom = fEffFrom.inp.value;
           origSnapshot.effectiveTo = fEffTo.inp.value;
+          d.title = fTitle.inp.value;
+          d.summary = fSum.ta.value;
+          d.bodyMarkdown = fBody.ta.value;
+          if (fEffFrom.inp.value) d.effectiveFrom = fEffFrom.inp.value;
+          if (fEffTo.inp.value) d.effectiveTo = fEffTo.inp.value;
+          if (res.contentSha256) {
+            d.contentSha256 = res.contentSha256;
+            if (state.detailData) state.detailData.contentSha256 = res.contentSha256;
+          }
           diffBox.textContent = 'Chưa có trường chính nào thay đổi.';
           if (res.versionId && Number(res.versionId) !== Number(d.versionId)) {
             d.versionId = Number(res.versionId);
@@ -1857,6 +1875,13 @@
           if (!res.editedWhileWithdrawn) {
             d.editorialStatus = 'draft';
             if (state.detailData) state.detailData.editorialStatus = 'draft';
+          }
+          if (state.detailData) {
+            state.detailData.title = d.title;
+            state.detailData.summary = d.summary;
+            state.detailData.bodyMarkdown = d.bodyMarkdown;
+            state.detailData.effectiveFrom = d.effectiveFrom;
+            state.detailData.effectiveTo = d.effectiveTo;
           }
           const metaBadges = byId('detailMetaBadges');
           if (metaBadges) {
@@ -1879,7 +1904,9 @@
           }
           return true;
         } catch (err) {
-          showLocalToast('Không thể lưu thay đổi.', err.message, 'err', 6000);
+          setDetailDirty(true);
+          syncSubmitBtnState();
+          showLocalToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
           return false;
         } finally {
           btnSave.disabled = false;
@@ -1934,8 +1961,8 @@
         await doSave();
       };
 
-      bar.append(btnSave, btnSubmitReview, btnCancel, dirtyHint);
-      form.append(toastAnchor, bar);
+      bar.append(toastAnchor, btnSave, btnSubmitReview, btnCancel, dirtyHint);
+      form.append(bar);
       split.append(form, preview);
       body.append(split);
       return;

@@ -662,7 +662,10 @@ tr:last-child td { border-bottom: none; }
 
 /* --- Local toast / snackbar anchored near bottom editor action bar (zero layout shift) --- */
 .editor-action-anchor {
-  position: relative;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
   height: 0;
   overflow: visible;
   z-index: 25;
@@ -671,7 +674,7 @@ tr:last-child td { border-bottom: none; }
 
 .editor-local-toast {
   position: absolute;
-  bottom: 12px;
+  bottom: 0;
   left: 0;
   max-width: 580px;
   min-width: 300px;
