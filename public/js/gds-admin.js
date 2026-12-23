@@ -2976,7 +2976,7 @@
         row.append(btnDecline);
       }
       const emergencyOnly = !isPublisher && hasAnyRole('admin');
-      if (isPublisher || emergencyOnly) {
+      if (!d.withdrawnAt && (isPublisher || emergencyOnly)) {
         const btnWd = el('button', emergencyOnly ? 'Gỡ công bố khẩn cấp' : 'Gỡ công bố', 'danger');
         btnWd.type = 'button';
         btnWd.onclick = async () => {
