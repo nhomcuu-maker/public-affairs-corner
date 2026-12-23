@@ -310,7 +310,7 @@ export class WorkflowService implements OnModuleInit {
       const ins = await req()
         .input('org', sql.BigInt, organizationId)
         .input('kind', sql.NVarChar(30), trust.kind)
-        .input('title', sql.NVarChar(300), (title || `Nguồn ${new URL(url).hostname}`).slice(0, 300))
+        .input('title', sql.NVarChar(2000), (title || `Nguồn ${new URL(url).hostname}`).slice(0, 2000))
         .input('url', sql.NVarChar(1000), url)
         .input('tier', sql.Int, trust.tier)
         .query(d.isPg
@@ -413,7 +413,7 @@ export class WorkflowService implements OnModuleInit {
 
     const today = new Date().toISOString().slice(0, 10);
     const businessCode = text(body.businessCode, 60, 'Mã nghiệp vụ', 3);
-    const title = text(body.title, 300, 'Tiêu đề', 5);
+    const title = text(body.title, 2000, 'Tiêu đề', 3);
     const summary = text(body.summary, 2000, 'Tóm tắt', 10);
     const bodyMarkdown = text(body.bodyMarkdown, 20000, 'Nội dung chính', 20);
     const documentNumber = domainCode === 'SCAM' && !body.documentNumber
@@ -501,7 +501,7 @@ export class WorkflowService implements OnModuleInit {
         .input('did', sql.BigInt, domainId)
         .input('kind', sql.NVarChar(20), kind)
         .input('code', sql.NVarChar(60), businessCode)
-        .input('title', sql.NVarChar(300), title)
+        .input('title', sql.NVarChar(2000), title)
         .input('actor', sql.BigInt, actor.id)
         .query(
           d.isPg
@@ -524,7 +524,7 @@ export class WorkflowService implements OnModuleInit {
 
       const verRes = await req()
         .input('item', sql.BigInt, itemId)
-        .input('title', sql.NVarChar(300), title)
+        .input('title', sql.NVarChar(2000), title)
         .input('summary', sql.NVarChar(2000), summary)
         .input('body', sql.NVarChar(sql.MAX), bodyMarkdown)
         .input('from', sql.Date, effectiveFrom)
@@ -566,7 +566,7 @@ export class WorkflowService implements OnModuleInit {
         const docRes = await req()
           .input('oid', sql.BigInt, orgId)
           .input('num', sql.NVarChar(100), documentNumber)
-          .input('title', sql.NVarChar(300), title)
+          .input('title', sql.NVarChar(2000), title)
           .input('dkind', sql.NVarChar(50), documentKind)
           .input('issued', sql.Date, issuedOn)
           .input('from', sql.Date, effectiveFrom)
@@ -744,7 +744,7 @@ export class WorkflowService implements OnModuleInit {
     }
     let id = idOf(raw);
     let createdNewDraft = false;
-    const title = text(body.title, 300, 'Tiêu đề', 3);
+    const title = text(body.title, 2000, 'Tiêu đề', 3);
     const summary = text(body.summary, 1600, 'Tóm tắt', 10);
     const markdown = text(body.bodyMarkdown, 50000, 'Nội dung', 10);
     const effectiveFrom = date(body.effectiveFrom);
@@ -802,7 +802,7 @@ export class WorkflowService implements OnModuleInit {
       const nextStatusSql = rowIsWithdrawn ? `'published'` : `'draft'`;
       await req()
         .input('id', sql.BigInt, id)
-        .input('title', sql.NVarChar(300), title)
+        .input('title', sql.NVarChar(2000), title)
         .input('summary', sql.NVarChar(1600), summary)
         .input('body', sql.NVarChar(sql.MAX), markdown)
         .input('effectiveFrom', sql.Date, effectiveFrom)
@@ -918,7 +918,7 @@ export class WorkflowService implements OnModuleInit {
             linkedBasisId = Number(existDoc.recordset[0].id);
           } else {
             const newBasisTitle = typeof bItem.newBasisTitle === 'string' && bItem.newBasisTitle.trim()
-              ? bItem.newBasisTitle.trim().slice(0, 300) : title;
+              ? bItem.newBasisTitle.trim().slice(0, 2000) : title;
             const newBasisOrgId = /^[1-9]\d{0,14}$/.test(String(body.newBasisOrgId ?? '').trim())
               ? Number(body.newBasisOrgId)
               : Number((await req().query(`SELECT ${d.top1Head} id FROM ${d.tbl('organization')} ORDER BY id ${d.limit1Tail};`)).recordset[0]?.id ?? 1);
@@ -926,7 +926,7 @@ export class WorkflowService implements OnModuleInit {
             const insDoc = await req()
               .input('org', sql.BigInt, newBasisOrgId)
               .input('num', sql.NVarChar(100), newBasisNum)
-              .input('title', sql.NVarChar(300), newBasisTitle)
+              .input('title', sql.NVarChar(2000), newBasisTitle)
               .input('eff', sql.Date, docDate)
               .input('note', sql.NVarChar(500), 'Thêm từ biểu mẫu chỉnh sửa')
               .query(
@@ -2104,7 +2104,7 @@ export class WorkflowService implements OnModuleInit {
         const verRes = await req()
           .input('item', sql.BigInt, Number(cur.itemId))
           .input('vno', sql.Int, nextNo)
-          .input('title', sql.NVarChar(300), String(cur.title ?? snap.title))
+          .input('title', sql.NVarChar(2000), String(cur.title ?? snap.title))
           .input('summary', sql.NVarChar(2000), String(cur.summary ?? snap.summary))
           .input('body', sql.NVarChar(sql.MAX), curBody)
           .input('sup', sql.BigInt, id)
@@ -2185,7 +2185,7 @@ export class WorkflowService implements OnModuleInit {
         // Khôi phục nguyên trạng nội dung gốc trước khi gỡ và đưa về trạng thái công bố.
         await req()
           .input('id', sql.BigInt, id)
-          .input('title', sql.NVarChar(300), snap.title)
+          .input('title', sql.NVarChar(2000), snap.title)
           .input('summary', sql.NVarChar(1600), snap.summary)
           .input('body', sql.NVarChar(sql.MAX), snap.bodyMarkdown)
           .input('effFrom', sql.Date, snap.effectiveFrom)
@@ -2321,7 +2321,7 @@ export class WorkflowService implements OnModuleInit {
       const verRes = await req()
         .input('item', sql.BigInt, Number(src.itemId))
         .input('vno', sql.Int, nextNo)
-        .input('title', sql.NVarChar(300), String(src.title ?? ''))
+        .input('title', sql.NVarChar(2000), String(src.title ?? ''))
         .input('summary', sql.NVarChar(2000), String(src.summary ?? ''))
         .input('body', sql.NVarChar(sql.MAX), String(src.bodyMarkdown ?? ''))
         .input('sup', sql.BigInt, id)

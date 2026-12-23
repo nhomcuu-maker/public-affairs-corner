@@ -692,7 +692,9 @@
 
         const domBadge = el('span', r.domainCode, 'badge ' + r.domainCode);
         const tdTitle = el('td');
-        tdTitle.append(el('strong', r.businessCode), el('div', r.title));
+        const titleDiv = el('div', r.title || '', 'doc-title-clamp');
+        if (r.title) titleDiv.setAttribute('title', r.title);
+        tdTitle.append(el('strong', r.businessCode), titleDiv);
 
         const tdSt = el('td', undefined, 'cell-nowrap');
         const stStack = el('div', undefined, 'ver-stack-badges');
@@ -1921,7 +1923,9 @@
         return { lb, ta };
       };
 
-      const fTitle = mkInput('Tiêu đề *', 'title', d.title);
+      const fTitle = mkArea('Tiêu đề * (3–2.000 ký tự)', 'title', d.title, 2);
+      fTitle.ta.maxLength = 2000;
+      fTitle.inp = fTitle.ta;
       const fSum = mkArea('Tóm tắt *', 'summary', d.summary, 3);
       const fBody = mkArea('Nội dung chi tiết (Markdown) *', 'bodyMarkdown', d.bodyMarkdown, 8);
       const fEffFrom = mkInput('Ngày hiệu lực *', 'effectiveFrom', d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : '', 'date');
@@ -2297,10 +2301,10 @@
         const tVal = String(fTitle.inp.value || '').trim();
         const sVal = String(fSum.ta.value || '').trim();
         const bVal = String(fBody.ta.value || '').trim();
-        if (tVal.length < 3 || sVal.length < 10 || bVal.length < 10) {
+        if (tVal.length < 3 || tVal.length > 2000 || sVal.length < 10 || bVal.length < 10) {
           showLocalToast(
             'Không thể lưu thay đổi.',
-            'Tiêu đề tối thiểu 3 ký tự, Tóm tắt tối thiểu 10 ký tự và Nội dung tối thiểu 10 ký tự.',
+            'Tiêu đề phải từ 3 đến 2.000 ký tự, Tóm tắt tối thiểu 10 ký tự và Nội dung tối thiểu 10 ký tự.',
             'err',
             6000,
           );

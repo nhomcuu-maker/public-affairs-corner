@@ -814,6 +814,16 @@ tr:last-child td { border-bottom: none; }
   cursor: not-allowed;
 }
 
+.doc-title-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
 .batch-bar {
   display: flex;
   align-items: center;
