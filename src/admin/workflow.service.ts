@@ -749,23 +749,32 @@ export class WorkflowService {
       if (body.categoryId !== undefined && body.categoryId !== null && String(body.categoryId).trim() !== '') {
         const catId = Number(body.categoryId);
         if (Number.isInteger(catId) && catId > 0 && row?.itemId) {
-          await req()
-            .input('itemId', sql.BigInt, row.itemId)
-            .input('catId', sql.BigInt, catId)
-            .query(
+          const catCheck = await req().input('catId', sql.BigInt, catId).query(`
+            SELECT ${d.top1Head} id, domain_id AS "domainId" FROM ${d.tbl('category')} WHERE id=@catId ${d.limit1Tail};
+          `);
+          if (catCheck.recordset.length) {
+            const domId = Number(catCheck.recordset[0].domainId);
+            await req().input('itemId', sql.BigInt, row.itemId).query(
               d.isPg
-                ? `UPDATE item_category SET is_primary=FALSE WHERE item_id=@itemId;
-                   INSERT INTO item_category(item_id, category_id, domain_id, is_primary)
-                   SELECT @itemId, c.id, c.domain_id, TRUE FROM category c WHERE c.id=@catId
-                   ON CONFLICT (item_id, category_id) DO UPDATE SET is_primary=TRUE;`
-                : `UPDATE dbo.item_category SET is_primary=0 WHERE item_id=@itemId;
-                   IF EXISTS (SELECT 1 FROM dbo.item_category WHERE item_id=@itemId AND category_id=@catId)
-                     UPDATE dbo.item_category SET is_primary=1 WHERE item_id=@itemId AND category_id=@catId;
-                   ELSE
-                     INSERT INTO dbo.item_category(item_id, category_id, domain_id, is_primary)
-                     SELECT @itemId, c.id, c.domain_id, 1 FROM dbo.category c WHERE c.id=@catId;`
-            )
-            .catch(() => {});
+                ? `UPDATE item_category SET is_primary=FALSE WHERE item_id=@itemId;`
+                : `UPDATE dbo.item_category SET is_primary=0 WHERE item_id=@itemId;`,
+            );
+            await req()
+              .input('itemId', sql.BigInt, row.itemId)
+              .input('catId', sql.BigInt, catId)
+              .input('domId', sql.BigInt, domId)
+              .query(
+                d.isPg
+                  ? `INSERT INTO item_category(item_id, category_id, domain_id, is_primary)
+                     VALUES (@itemId, @catId, @domId, TRUE)
+                     ON CONFLICT (item_id, category_id) DO UPDATE SET is_primary=TRUE;`
+                  : `IF EXISTS (SELECT 1 FROM dbo.item_category WHERE item_id=@itemId AND category_id=@catId)
+                       UPDATE dbo.item_category SET is_primary=1 WHERE item_id=@itemId AND category_id=@catId;
+                     ELSE
+                       INSERT INTO dbo.item_category(item_id, category_id, domain_id, is_primary)
+                       VALUES (@itemId, @catId, @domId, 1);`,
+              );
+          }
         }
       }
 
@@ -841,20 +850,21 @@ export class WorkflowService {
             const newBasisOrgId = /^[1-9]\d{0,14}$/.test(String(body.newBasisOrgId ?? '').trim())
               ? Number(body.newBasisOrgId)
               : Number((await req().query(`SELECT ${d.top1Head} id FROM ${d.tbl('organization')} ORDER BY id ${d.limit1Tail};`)).recordset[0]?.id ?? 1);
+            const docDate = effectiveFrom || new Date().toISOString().slice(0, 10);
             const insDoc = await req()
               .input('org', sql.BigInt, newBasisOrgId)
               .input('num', sql.NVarChar(100), newBasisNum)
               .input('title', sql.NVarChar(300), newBasisTitle)
-              .input('eff', sql.Date, effectiveFrom)
-              .input('actor', sql.BigInt, actor.id)
+              .input('eff', sql.Date, docDate)
+              .input('note', sql.NVarChar(500), 'Thêm từ biểu mẫu chỉnh sửa')
               .query(
                 d.isPg
-                  ? `INSERT INTO legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, legal_validity_status, editorial_status, created_by, created_at)
-                     VALUES (@org, @num, 'nghi_dinh', @title, @eff, @eff, 'undetermined', 'draft', @actor, NOW()) RETURNING id;`
-                  : `INSERT INTO dbo.legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, legal_validity_status, editorial_status, created_by, created_at)
-                     OUTPUT INSERTED.id VALUES (@org, @num, N'nghi_dinh', @title, @eff, @eff, N'undetermined', N'draft', @actor, SYSUTCDATETIME());`,
-              )
-              .catch(() => ({ recordset: [] }));
+                  ? `INSERT INTO legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, official_status_note)
+                     VALUES (@org, @num, 'nghi_dinh', @title, @eff, @eff, @note) RETURNING id;`
+                  : `INSERT INTO dbo.legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, official_status_note)
+                     VALUES (@org, @num, N'nghi_dinh', @title, @eff, @eff, @note);
+                     SELECT CONVERT(BIGINT,SCOPE_IDENTITY()) AS id;`,
+              );
             if (insDoc.recordset.length) linkedBasisId = Number(insDoc.recordset[0].id);
           }
         }
@@ -875,11 +885,10 @@ export class WorkflowService {
           .query(
             d.isPg
               ? `INSERT INTO knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role)
-                 VALUES (@ver, @doc, @brole) ON CONFLICT (knowledge_version_id, legal_document_id) DO NOTHING;`
+                 VALUES (@ver, @doc, @brole) ON CONFLICT (knowledge_version_id, legal_document_id) DO UPDATE SET basis_role=EXCLUDED.basis_role;`
               : `IF NOT EXISTS (SELECT 1 FROM dbo.knowledge_basis_document WHERE knowledge_version_id=@ver AND legal_document_id=@doc)
                  INSERT INTO dbo.knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role) VALUES (@ver, @doc, @brole);`,
-          )
-          .catch(() => {});
+          );
       }
       // Nội dung đã đổi: kết quả kiểm tra tự động và phân loại rủi ro cũ không còn đúng, phải chạy lại.
       // (Bỏ qua với bản đã gỡ công bố vì trigger gds_trg_version_workflow_locked khóa các cột bước 1-3 sau khi đã duyệt.)
