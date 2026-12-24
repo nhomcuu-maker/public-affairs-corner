@@ -1250,7 +1250,10 @@
       const rows = data.items || [];
       if (!rows.length) {
         const tr = el('tr');
-        const td = el('td', t('Không có tài liệu nào trong mục này.', 'No items in this queue.'));
+        const emptyMsg = state.wfStatus === 'rejected'
+          ? 'Không có tài liệu cần chỉnh sửa.'
+          : t('Không có tài liệu nào trong mục này.', 'No items in this queue.');
+        const td = el('td', emptyMsg);
         td.colSpan = 7;
         tr.append(td);
         tbody.append(tr);
@@ -2463,11 +2466,22 @@
           });
           if (!ok) return;
           pBtnSubmit.disabled = true;
+          const wasRejectedProc = d.editorialStatus === 'rejected';
           try {
             const res = await api(`/api/admin/content/${d.versionId}/submit`, {
               method: 'POST',
               body: JSON.stringify({ reason: 'Gửi kiểm duyệt từ biểu mẫu 6 nhóm Thủ tục hành chính', skipAutoCheck: true }),
             });
+            if (wasRejectedProc) {
+              const submittedVersionId = d.versionId;
+              clearAndCloseDetailPanel();
+              if (state.section === 'knowledge') await loadKnowledge();
+              else if (state.section === 'workflow') await loadWorkflowQueue();
+              void refreshNavCounts();
+              if (res?.undoToken) showSubmitUndoViewportToast(submittedVersionId, res);
+              else showViewportToast('Đã gửi kiểm duyệt thành công.', '', 5000);
+              return;
+            }
             d.editorialStatus = 'review';
             if (res.reviewTrack) d.reviewTrack = res.reviewTrack;
             if (res.riskLevel) d.riskLevel = res.riskLevel;
@@ -3010,6 +3024,7 @@
         });
         if (!ok) return;
         btnSubmitReview.disabled = true;
+        const wasRejectedStd = d.editorialStatus === 'rejected';
         try {
           const res = await api(`/api/admin/content/${d.versionId}/submit`, {
             method: 'POST',
@@ -3018,6 +3033,16 @@
               skipAutoCheck: true,
             }),
           });
+          if (wasRejectedStd) {
+            const submittedVersionId = d.versionId;
+            clearAndCloseDetailPanel();
+            if (state.section === 'knowledge') await loadKnowledge();
+            else if (state.section === 'workflow') await loadWorkflowQueue();
+            void refreshNavCounts();
+            if (res?.undoToken) showSubmitUndoViewportToast(submittedVersionId, res);
+            else showViewportToast('Đã gửi kiểm duyệt thành công.', '', 5000);
+            return;
+          }
           d.editorialStatus = 'review';
           if (state.detailData) state.detailData.editorialStatus = 'review';
           const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
@@ -3409,6 +3434,76 @@
   // Chi tiết phiên bản & renderWorkflow(d)
   let detailReqSeq = 0;
 
+  function showSubmitUndoViewportToast(versionId, submitRes) {
+    let host = byId('gdsViewportToast');
+    if (!host) {
+      host = el('div', undefined, 'editor-local-toast ok');
+      host.id = 'gdsViewportToast';
+      host.setAttribute('role', 'status');
+      host.setAttribute('aria-live', 'polite');
+      host.style.position = 'fixed';
+      host.style.bottom = '24px';
+      host.style.right = '24px';
+      host.style.zIndex = '9999';
+      document.body.append(host);
+    }
+    if (host._timer) { clearTimeout(host._timer); host._timer = null; }
+    if (host._interval) { clearInterval(host._interval); host._interval = null; }
+    const expiresMs = new Date(submitRes.undoExpiresAt).getTime();
+    const copy = el('div', undefined, 'toast-copy');
+    const routeText = submitRes.reviewTrack === 'nhanh' ? 'Luồng nhanh → Chờ phê duyệt' : 'Luồng cần xác minh → Chờ kiểm duyệt';
+    copy.append(
+      el('strong', 'Đã gửi kiểm duyệt thành công.'),
+      el('span', `${routeText}. Bạn có thể hoàn tác trong vòng 30 giây.`),
+    );
+    const badge = el('span', '30s', 'undo-countdown');
+    const btnUndo = el('button', 'Hoàn tác', 'undo-btn');
+    btnUndo.type = 'button';
+    const closeHost = () => {
+      if (host._interval) { clearInterval(host._interval); host._interval = null; }
+      if (host._timer) { clearTimeout(host._timer); host._timer = null; }
+      host.hidden = true;
+      host.replaceChildren();
+    };
+    btnUndo.onclick = async () => {
+      btnUndo.disabled = true;
+      try {
+        await api(`/api/admin/content/${versionId}/undo-submit`, {
+          method: 'POST',
+          body: JSON.stringify({ undoToken: submitRes.undoToken }),
+        });
+        closeHost();
+        if (state.section === 'knowledge') await loadKnowledge();
+        else if (state.section === 'workflow') await loadWorkflowQueue();
+        void refreshNavCounts();
+        showViewportToast(
+          'Đã hoàn tác gửi kiểm duyệt.',
+          'Tài liệu đã quay về tab Cần chỉnh sửa và giữ nguyên nội dung đã lưu.',
+          5000,
+        );
+      } catch (err) {
+        closeHost();
+        showViewportToast('Không thể hoàn tác gửi kiểm duyệt.', err.message, 7000);
+      }
+    };
+    const btnClose = el('button', '✕', 'btn-compact');
+    btnClose.type = 'button';
+    btnClose.setAttribute('aria-label', 'Đóng thông báo');
+    btnClose.onclick = closeHost;
+    const actions = el('div', undefined, 'toast-actions');
+    actions.append(badge, btnUndo, btnClose);
+    host.className = 'editor-local-toast ok';
+    host.replaceChildren(copy, actions);
+    host.hidden = false;
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+      badge.textContent = `${rem}s`;
+      if (rem <= 0) closeHost();
+    };
+    tick();
+    host._interval = setInterval(tick, 500);
+  }
+
   function showViewportToast(titleText, subText = '', autoHideMs = 5000) {
     let host = byId('gdsViewportToast');
     if (!host) {
@@ -3434,7 +3529,8 @@
     host.className = 'editor-local-toast ok';
     host.replaceChildren(copy, actions);
     host.hidden = false;
-    if (host._timer) clearTimeout(host._timer);
+    if (host._interval) { clearInterval(host._interval); host._interval = null; }
+    if (host._timer) { clearTimeout(host._timer); host._timer = null; }
     if (autoHideMs > 0) {
       host._timer = setTimeout(() => {
         host.hidden = true;
