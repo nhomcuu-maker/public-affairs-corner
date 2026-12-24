@@ -420,6 +420,7 @@ export class AdminService {
         SELECT
           SUM(CASE WHEN kv.editorial_status='draft' THEN 1 ELSE 0 END) AS draft,
           SUM(CASE WHEN kv.editorial_status='rejected' THEN 1 ELSE 0 END) AS rejected,
+          SUM(CASE WHEN kv.editorial_status IN ('review','approved') THEN 1 ELSE 0 END) AS "dangXuLy",
           SUM(CASE WHEN kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh' THEN 1 ELSE 0 END) AS "choKiemDuyet",
           SUM(CASE WHEN (kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
                      OR (kv.editorial_status='review' AND kv.review_track='nhanh') THEN 1 ELSE 0 END) AS "choPheDuyet",
@@ -434,9 +435,21 @@ export class AdminService {
       `).catch(() => ({ recordset: [{ n: 0 }] })),
       this.db.request().query(
         d.isPg
-          ? `SELECT COUNT(*) AS n FROM knowledge_version kv JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL AND kv.next_review_at <= CURRENT_DATE;`
-          : `SELECT COUNT(*) AS n FROM dbo.knowledge_version kv JOIN dbo.knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL WHERE kv.editorial_status=N'published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL AND kv.next_review_at <= CAST(SYSUTCDATETIME() AS DATE);`,
-      ).catch(() => ({ recordset: [{ n: 0 }] })),
+          ? `SELECT
+               SUM(CASE WHEN kv.next_review_at > CURRENT_DATE AND kv.next_review_at <= CURRENT_DATE + INTERVAL '30 days' THEN 1 ELSE 0 END) AS upcoming,
+               SUM(CASE WHEN kv.next_review_at = CURRENT_DATE THEN 1 ELSE 0 END) AS due,
+               SUM(CASE WHEN kv.next_review_at < CURRENT_DATE THEN 1 ELSE 0 END) AS overdue
+             FROM knowledge_version kv
+             JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+             WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL;`
+          : `SELECT
+               SUM(CASE WHEN kv.next_review_at > CAST(SYSUTCDATETIME() AS DATE) AND kv.next_review_at <= DATEADD(DAY, 30, CAST(SYSUTCDATETIME() AS DATE)) THEN 1 ELSE 0 END) AS upcoming,
+               SUM(CASE WHEN kv.next_review_at = CAST(SYSUTCDATETIME() AS DATE) THEN 1 ELSE 0 END) AS due,
+               SUM(CASE WHEN kv.next_review_at < CAST(SYSUTCDATETIME() AS DATE) THEN 1 ELSE 0 END) AS overdue
+             FROM dbo.knowledge_version kv
+             JOIN dbo.knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+             WHERE kv.editorial_status=N'published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL;`,
+      ).catch(() => ({ recordset: [{ upcoming: 0, due: 0, overdue: 0 }] })),
       this.db.request().query(`
         SELECT COUNT(*) AS n FROM ${d.tbl('content_report')} WHERE report_status IN ('new','open','pending','reviewing');
       `).catch(() => ({ recordset: [{ n: 0 }] })),
@@ -453,13 +466,17 @@ export class AdminService {
     const st = (statusRes.recordset[0] ?? {}) as Record<string, unknown>;
     const draft = Number(st.draft ?? 0);
     const rejected = Number(st.rejected ?? 0);
+    const dangXuLy = Number(st.dangXuLy ?? 0);
     const choKiemDuyet = Number(st.choKiemDuyet ?? 0);
     const choPheDuyet = Number(st.choPheDuyet ?? 0);
     const daPheDuyet = Number(st.daPheDuyet ?? 0);
     const daCongBo = Number(st.daCongBo ?? 0);
     const daGoCongBo = Number(st.daGoCongBo ?? 0);
     const deXuatGo = Number(propRes.recordset[0]?.n ?? 0);
-    const duePostReview = Number(postRevRes.recordset[0]?.n ?? 0);
+    const prRow = (postRevRes.recordset[0] ?? {}) as Record<string, unknown>;
+    const upcoming = Number(prRow.upcoming ?? 0);
+    const due = Number(prRow.due ?? 0);
+    const overdue = Number(prRow.overdue ?? 0);
     const openReports = Number(repRes.recordset[0]?.n ?? 0);
 
     return {
@@ -470,6 +487,13 @@ export class AdminService {
         SCAM: byDomain.SCAM ?? 0,
       },
       intakePending: draft + rejected,
+      statuses: {
+        draft,
+        rejected,
+        dangXuLy,
+        daCongBo,
+        daGoCongBo,
+      },
       review: {
         choKiemDuyet,
         deXuatGo,
@@ -482,7 +506,13 @@ export class AdminService {
         sidebarPending: choPheDuyet + daPheDuyet + deXuatGo,
       },
       adminWorkflowPending: choKiemDuyet + choPheDuyet + daPheDuyet + deXuatGo,
-      validityPending: duePostReview + openReports,
+      validity: {
+        upcoming,
+        due,
+        overdue,
+        openReports,
+      },
+      validityPending: due + overdue + openReports,
     };
   }
 

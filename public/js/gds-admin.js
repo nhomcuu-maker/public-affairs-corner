@@ -1089,7 +1089,7 @@
       setKmTab('ADMIN', t('Thủ tục hành chính', 'Procedures'), c.knowledge?.ADMIN ?? 0);
       setKmTab('SCAM', t('Cảnh báo lừa đảo', 'Scam Alerts'), c.knowledge?.SCAM ?? 0);
 
-      // Cấp 2: Tab trong Kiểm duyệt / Phê duyệt & công bố
+      // Cấp 2: Tab trong Kiểm duyệt / Phê duyệt & công bố / Biên tập / Admin
       const setWfTab = (wfCode, label, count) => {
         const b = document.querySelector(`#wfStatusTabs .tab-btn[data-wf="${wfCode}"]`);
         if (b && typeof count === 'number') b.textContent = `${label} (${count})`;
@@ -1097,7 +1097,11 @@
       setWfTab('cho_xac_minh', t('Chờ kiểm duyệt', 'Awaiting review'), c.review?.choKiemDuyet ?? 0);
       setWfTab('cho_phe_duyet', t('Chờ phê duyệt', 'Awaiting approval'), c.publisher?.choPheDuyet ?? 0);
       setWfTab('da_phe_duyet', t('Đã phê duyệt', 'Approved'), c.publisher?.daPheDuyet ?? 0);
+      setWfTab('draft', t('Bản nháp', 'Draft'), c.statuses?.draft ?? 0);
+      setWfTab('dang_xu_ly', t('Đang xử lý', 'In Progress'), c.statuses?.dangXuLy ?? 0);
+      setWfTab('rejected', t('Cần chỉnh sửa', 'Needs Revision'), c.statuses?.rejected ?? 0);
       setWfTab('published', t('Đã công bố', 'Published'), c.publisher?.daCongBo ?? 0);
+      setWfTab('withdrawn', t('Đã gỡ công bố', 'Withdrawn'), c.statuses?.daGoCongBo ?? 0);
       setWfTab('de_xuat_go', t('Đề xuất gỡ công bố', 'Withdrawal proposals'), c.publisher?.deXuatGo ?? 0);
       const histBtn = byId('wfTabHistory');
       if (histBtn) histBtn.textContent = t('Lịch sử xử lý', 'Processing History');
