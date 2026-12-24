@@ -83,6 +83,10 @@ export class AdminController {
   duplicatesReport(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.duplicatesReport();
   }
+  @Get('content/nav-counts')
+  navCounts(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.navCounts();
+  }
   @Get('content/publisher-queue-counts')
   publisherQueueCounts(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.publisherQueueCounts();

@@ -403,6 +403,89 @@ export class AdminService {
     };
   }
 
+  // Số lượng thống nhất cho cả sidebar (Cấp 1) và các tab bên trong (Cấp 2), lấy trực tiếp từ CSDL.
+  async navCounts() {
+    const d = this.db.dialect;
+    const [domainRes, statusRes, propRes, postRevRes, repRes] = await Promise.all([
+      // Tài liệu gốc theo lĩnh vực (không đếm trùng phiên bản)
+      this.db.request().query(`
+        SELECT dmn.code AS "domainCode", COUNT(DISTINCT ki.id) AS n
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('domain')} dmn ON dmn.id = ki.domain_id
+        WHERE ki.deleted_at IS NULL
+        GROUP BY dmn.code;
+      `),
+      // Số phiên bản theo trạng thái nghiệp vụ (không đếm trùng)
+      this.db.request().query(`
+        SELECT
+          SUM(CASE WHEN kv.editorial_status='draft' THEN 1 ELSE 0 END) AS draft,
+          SUM(CASE WHEN kv.editorial_status='rejected' THEN 1 ELSE 0 END) AS rejected,
+          SUM(CASE WHEN kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh' THEN 1 ELSE 0 END) AS "choKiemDuyet",
+          SUM(CASE WHEN (kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
+                     OR (kv.editorial_status='review' AND kv.review_track='nhanh') THEN 1 ELSE 0 END) AS "choPheDuyet",
+          SUM(CASE WHEN kv.editorial_status='approved' AND kv.publisher_approved_at IS NOT NULL THEN 1 ELSE 0 END) AS "daPheDuyet",
+          SUM(CASE WHEN kv.editorial_status='published' AND kv.withdrawn_at IS NULL THEN 1 ELSE 0 END) AS "daCongBo",
+          SUM(CASE WHEN kv.editorial_status='published' AND kv.withdrawn_at IS NOT NULL THEN 1 ELSE 0 END) AS "daGoCongBo"
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n FROM ${d.tbl('withdraw_proposal')} WHERE proposal_status='pending';
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+      this.db.request().query(
+        d.isPg
+          ? `SELECT COUNT(*) AS n FROM knowledge_version kv JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL AND kv.next_review_at <= CURRENT_DATE;`
+          : `SELECT COUNT(*) AS n FROM dbo.knowledge_version kv JOIN dbo.knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL WHERE kv.editorial_status=N'published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL AND kv.next_review_at <= CAST(SYSUTCDATETIME() AS DATE);`,
+      ).catch(() => ({ recordset: [{ n: 0 }] })),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n FROM ${d.tbl('content_report')} WHERE report_status IN ('new','open','pending','reviewing');
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+    ]);
+
+    const byDomain: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
+    let totalItems = 0;
+    for (const r of domainRes.recordset as Array<{ domainCode?: string; n?: number | string }>) {
+      const code = String(r.domainCode ?? '').toUpperCase();
+      const cnt = Number(r.n ?? 0);
+      byDomain[code] = cnt;
+      totalItems += cnt;
+    }
+    const st = (statusRes.recordset[0] ?? {}) as Record<string, unknown>;
+    const draft = Number(st.draft ?? 0);
+    const rejected = Number(st.rejected ?? 0);
+    const choKiemDuyet = Number(st.choKiemDuyet ?? 0);
+    const choPheDuyet = Number(st.choPheDuyet ?? 0);
+    const daPheDuyet = Number(st.daPheDuyet ?? 0);
+    const daCongBo = Number(st.daCongBo ?? 0);
+    const daGoCongBo = Number(st.daGoCongBo ?? 0);
+    const deXuatGo = Number(propRes.recordset[0]?.n ?? 0);
+    const duePostReview = Number(postRevRes.recordset[0]?.n ?? 0);
+    const openReports = Number(repRes.recordset[0]?.n ?? 0);
+
+    return {
+      knowledge: {
+        total: totalItems,
+        LEGAL: byDomain.LEGAL ?? 0,
+        ADMIN: byDomain.ADMIN ?? 0,
+        SCAM: byDomain.SCAM ?? 0,
+      },
+      intakePending: draft + rejected,
+      review: {
+        choKiemDuyet,
+        deXuatGo,
+      },
+      publisher: {
+        choPheDuyet,
+        daPheDuyet,
+        daCongBo,
+        deXuatGo,
+        sidebarPending: choPheDuyet + daPheDuyet + deXuatGo,
+      },
+      adminWorkflowPending: choKiemDuyet + choPheDuyet + daPheDuyet + deXuatGo,
+      validityPending: duePostReview + openReports,
+    };
+  }
+
   // Số lượng công việc thực tế cho 4 tab nghiệp vụ của Người phê duyệt (không bị ảnh hưởng bởi bộ lọc luồng).
   async publisherQueueCounts() {
     const d = this.db.dialect;

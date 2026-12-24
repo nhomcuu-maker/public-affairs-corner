@@ -563,31 +563,19 @@
         stats.append(card);
       }
 
-      // Badges — chỉ đếm đúng hàng chờ thuộc trách nhiệm của vai trò đang đăng nhập.
-      let wfPend = 0;
-      if (canSeeSection('workflow')) {
-        if (isPurePublisher()) {
-          try {
-            const pc = await api('/api/admin/content/publisher-queue-counts');
-            wfPend = Number(pc?.choPheDuyet ?? 0) + Number(pc?.deXuatGo ?? 0);
-          } catch {
-            wfPend = (bySt.approved ?? 0);
-          }
-        } else {
-          wfPend = (bySt.review ?? 0) + (bySt.approved ?? 0);
-        }
-      }
+      // Badges — thay thế badge màu vàng trên sidebar bằng số lượng inline (n) qua refreshNavCounts().
       const fbPend = canSeeSection('feedback') ? ((pend.openPublicFeedback ?? 0) + (pend.openAssistantFeedback ?? 0)) : 0;
-      const valPend = canSeeSection('validity') ? (pend.duePostReview ?? 0) : 0;
       const setBadge = (id, count) => {
         const b = byId(id);
+        if (!b) return;
         b.textContent = String(count);
         b.hidden = count <= 0;
       };
-      setBadge('badgeWorkflow', wfPend);
-      setBadge('badgeValidity', valPend);
+      setBadge('badgeWorkflow', 0);
+      setBadge('badgeValidity', 0);
       setBadge('badgeFeedback', fbPend);
-      const totalPend = wfPend + valPend + fbPend;
+      void refreshNavCounts();
+      const totalPend = fbPend;
       const pill = byId('pendingSummary');
       pill.textContent = t(`${totalPend} việc cần xử lý`, `${totalPend} pending tasks`);
       pill.hidden = totalPend <= 0;
@@ -681,6 +669,7 @@
   async function loadKnowledge() {
     const tbody = byId('items');
     const totalBox = byId('total');
+    void refreshNavCounts();
     tbody.replaceChildren();
     selectedKmIds.clear();
     refreshBatchBar();
@@ -1063,23 +1052,62 @@
     box.replaceChildren();
   }
 
-  async function refreshPublisherTabCounts() {
-    if (!isPurePublisher() && !hasAnyRole('publisher')) return;
+  async function refreshNavCounts() {
     try {
-      const counts = await api('/api/admin/content/publisher-queue-counts');
-      const setCount = (wfCode, baseLabel, count) => {
-        const b = document.querySelector(`#wfStatusTabs .tab-btn[data-wf="${wfCode}"]`);
-        if (b) b.textContent = `${baseLabel} (${Number(count || 0)})`;
+      const c = await api('/api/admin/content/nav-counts');
+      if (!c) return;
+      const setNavLabel = (sec, label, count) => {
+        const btn = document.querySelector(`#sidebarNav .nav-item[data-section="${sec}"]`);
+        const lb = btn?.querySelector('.nav-label');
+        if (lb && typeof count === 'number') lb.textContent = `${label} (${count})`;
       };
-      setCount('cho_phe_duyet', 'Chờ phê duyệt', counts.choPheDuyet);
-      setCount('da_phe_duyet', 'Đã phê duyệt', counts.daPheDuyet);
-      setCount('published', 'Đã công bố', counts.daCongBo);
-      setCount('de_xuat_go', 'Đề xuất gỡ công bố', counts.deXuatGo);
+      const isRev = hasAnyRole('reviewer');
+      const isPub = hasAnyRole('publisher');
+      const isAdm = hasAnyRole('admin');
+      // Cấp 1: Sidebar Tri thức & Nghiệp vụ (định dạng Tên (n), thay badge vàng)
+      setNavLabel('knowledge', t('Quản lý kho tri thức', 'Knowledge Management'), c.knowledge?.total ?? 0);
+      setNavLabel('intake', t('Tiếp nhận & nguồn tài liệu', 'Intake & Sources'), c.intakePending ?? 0);
+      const wfCount = (isRev && !isPub && !isAdm)
+        ? (c.review?.choKiemDuyet ?? 0)
+        : (isPub && !isRev && !isAdm)
+          ? (c.publisher?.sidebarPending ?? 0)
+          : (c.adminWorkflowPending ?? 0);
+      setNavLabel('workflow', workflowMenuLabel(), wfCount);
+      setNavLabel('validity', t('Hậu kiểm & Quản lý vòng đời', 'Post-Review & Lifecycle'), c.validityPending ?? 0);
+      const bw = byId('badgeWorkflow');
+      if (bw) bw.hidden = true;
+      const bv = byId('badgeValidity');
+      if (bv) bv.hidden = true;
+
+      // Cấp 2: Tab trong Quản lý kho tri thức
+      const setKmTab = (domain, label, count) => {
+        const b = document.querySelector(`#kmDomainTabs .tab-btn[data-domain="${domain}"]`);
+        if (b && typeof count === 'number') b.textContent = `${label} (${count})`;
+      };
+      setKmTab('', t('Tất cả nội dung', 'All Content'), c.knowledge?.total ?? 0);
+      setKmTab('LEGAL', t('Pháp luật & quyền lợi', 'Law & Benefits'), c.knowledge?.LEGAL ?? 0);
+      setKmTab('ADMIN', t('Thủ tục hành chính', 'Procedures'), c.knowledge?.ADMIN ?? 0);
+      setKmTab('SCAM', t('Cảnh báo lừa đảo', 'Scam Alerts'), c.knowledge?.SCAM ?? 0);
+
+      // Cấp 2: Tab trong Kiểm duyệt / Phê duyệt & công bố
+      const setWfTab = (wfCode, label, count) => {
+        const b = document.querySelector(`#wfStatusTabs .tab-btn[data-wf="${wfCode}"]`);
+        if (b && typeof count === 'number') b.textContent = `${label} (${count})`;
+      };
+      setWfTab('cho_xac_minh', t('Chờ kiểm duyệt', 'Awaiting review'), c.review?.choKiemDuyet ?? 0);
+      setWfTab('cho_phe_duyet', t('Chờ phê duyệt', 'Awaiting approval'), c.publisher?.choPheDuyet ?? 0);
+      setWfTab('da_phe_duyet', t('Đã phê duyệt', 'Approved'), c.publisher?.daPheDuyet ?? 0);
+      setWfTab('published', t('Đã công bố', 'Published'), c.publisher?.daCongBo ?? 0);
+      setWfTab('de_xuat_go', t('Đề xuất gỡ công bố', 'Withdrawal proposals'), c.publisher?.deXuatGo ?? 0);
       const histBtn = byId('wfTabHistory');
-      if (histBtn) histBtn.textContent = 'Lịch sử xử lý';
+      if (histBtn) histBtn.textContent = t('Lịch sử xử lý', 'Processing History');
     } catch {
-      // Giữ nhãn hiện tại nếu lỗi mạng tạm thời.
+      // Nếu lỗi tải số liệu, giữ nguyên nhãn cơ bản (không báo sai thành (0)).
     }
+  }
+
+  async function refreshPublisherTabCounts() {
+    await refreshNavCounts();
   }
 
   async function loadPublisherHistory(seq, tbody) {
