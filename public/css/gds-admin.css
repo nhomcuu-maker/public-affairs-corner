@@ -15,7 +15,7 @@
   --warn-bg: #fef3c7;
   --err: #b91c1c;
   --err-bg: #fee2e2;
-  --sidebar-w: 268px;
+  --sidebar-w: 288px;
   --radius: 10px;
 }
 
@@ -143,13 +143,16 @@ input:focus, select:focus, textarea:focus {
   border-radius: 8px;
   font-size: 13.5px;
 }
-.nav-item:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff !important; border-color: transparent; }
-.nav-item.active { background: var(--primary); color: #ffffff !important; font-weight: 600; }
-.nav-item .nav-label { color: inherit; }
+.nav-item:hover,
+.nav-item:focus-visible { background: rgba(255, 255, 255, 0.14); color: #ffffff !important; border-color: transparent; opacity: 1 !important; }
+.nav-item.active { background: var(--primary); color: #ffffff !important; font-weight: 600; opacity: 1 !important; }
+.nav-item.active:hover,
+.nav-item.active:focus-visible { background: var(--primary); color: #ffffff !important; }
+.nav-item .nav-label { color: inherit !important; opacity: 1 !important; }
 .col-track { min-width: 195px; white-space: nowrap; }
 .rev-section input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 0; padding: 0; }
 .nav-icon { width: 20px; text-align: center; flex-shrink: 0; font-style: normal; }
-.nav-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-label { flex: 1; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
 .nav-badge {
   background: #f59e0b;
   color: #1e293b;

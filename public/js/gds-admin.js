@@ -1105,7 +1105,8 @@
       setWfTab('de_xuat_go', t('Đề xuất gỡ công bố', 'Withdrawal proposals'), c.publisher?.deXuatGo ?? 0);
       const histBtn = byId('wfTabHistory');
       if (histBtn) histBtn.textContent = t('Lịch sử xử lý', 'Processing History');
-    } catch {
+    } catch (err) {
+      console.warn('Không tải được số lượng nav-counts:', err);
       // Nếu lỗi tải số liệu, giữ nguyên nhãn cơ bản (không báo sai thành (0)).
     }
   }
@@ -5453,6 +5454,7 @@
       byId('whoami').textContent = user.displayName || user.email;
       applyMenuPermissions();
       applyAdminLang();
+      void refreshNavCounts();
       await loadOverview();
     } catch (err) {
       gate.className = 'panel notice warn';
