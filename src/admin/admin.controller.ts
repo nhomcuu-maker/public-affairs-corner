@@ -68,6 +68,14 @@ export class AdminController {
     await this.auth.profile(getToken(req));
     return this.autoCheck.classifyRisk(body ?? {});
   }
+  @Post('content/sync-unrouted')
+  async syncUnrouted(@Req() req: Request, @Res({passthrough:true}) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.syncUnroutedReviewVersions(
+      await this.auth.profile(getToken(req)),
+      (input) => this.autoCheck.classifyRisk(input),
+    );
+  }
   @Post('content/intake')
   async createIntake(@Body() body: Record<string,unknown>,
                      @Req() req: Request, @Res({passthrough:true}) res: Response) {

@@ -3313,4 +3313,145 @@ export class WorkflowService implements OnModuleInit {
       };
     });
   }
+
+  // Đồng bộ phân loại rủi ro & phân luồng cho các phiên bản 'review' cũ bị thiếu review_track hoặc risk_level.
+  // An toàn, idempotent, tái sử dụng đúng classify() từ AutoCheckService.
+  // Không thay đổi nội dung, phiên bản, người tạo, lịch sử chỉnh sửa hoặc thời gian gửi duyệt ban đầu.
+  async syncUnroutedReviewVersions(
+    actor: Identity,
+    classify: (input: Record<string, unknown>) => { riskLevel: 'thap' | 'cao'; reviewTrack: 'nhanh' | 'xac_minh'; reasons: string[] },
+  ) {
+    if (!hasRole(actor, REVIEWERS) && !hasRole(actor, PUBLISHERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Chỉ Kiểm duyệt viên, Người phê duyệt hoặc Admin mới được đồng bộ phân luồng.');
+    }
+    const d = this.db.dialect;
+    const rowsRes = await this.db.request().query(`
+      SELECT kv.id, kv.effective_from AS "effectiveFrom", dm.code AS "domainCode",
+             kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
+             kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote"
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} dm ON dm.id = ki.domain_id
+      WHERE kv.editorial_status = 'review'
+        AND (kv.review_track IS NULL OR kv.review_track = '' OR kv.risk_level IS NULL OR kv.risk_level = '')
+      ORDER BY kv.id ASC;
+    `);
+    const rows = rowsRes.recordset as Array<{
+      id: number | string;
+      effectiveFrom: unknown;
+      domainCode: string;
+      reviewTrack: string | null;
+      riskLevel: string | null;
+      autoCheckResult: string | null;
+      autoCheckNote: string | null;
+    }>;
+    let fastTrack = 0;
+    let verifyTrack = 0;
+    const details: Array<{ versionId: number; riskLevel: string; reviewTrack: string; reason: string }> = [];
+
+    for (const r of rows) {
+      const id = Number(r.id);
+      let riskLevel: 'thap' | 'cao' = 'cao';
+      let reviewTrack: 'nhanh' | 'xac_minh' = 'xac_minh';
+      let reason = '';
+      let autoResult = r.autoCheckResult || 'canh_bao';
+      let autoNote = r.autoCheckNote || '';
+
+      await this.db.transaction(async (req) => {
+        // Kiểm tra hoạt động kiểm duyệt trước đó — nếu có thì giữ nguyên luồng xác minh để bảo toàn kết quả.
+        const actRes = await req().input('id', sql.BigInt, id).query(`
+          SELECT COUNT(*) AS n FROM ${d.tbl('moderation_event')}
+          WHERE version_id=@id AND action IN ('approve','reject','content_check');
+        `);
+        const progRes = await req().input('id', sql.BigInt, id).query(`
+          SELECT COUNT(*) AS n FROM ${d.tbl('review_checklist_progress')} WHERE version_id=@id;
+        `).catch(() => ({ recordset: [{ n: 0 }] }));
+        const hasReviewActivity = Number(actRes.recordset[0]?.n ?? 0) > 0 || Number(progRes.recordset[0]?.n ?? 0) > 0;
+
+        if (hasReviewActivity) {
+          riskLevel = 'cao';
+          reviewTrack = 'xac_minh';
+          reason = 'Đã có hoạt động kiểm duyệt trước đó — giữ nguyên luồng cần xác minh để bảo toàn kết quả.';
+        } else {
+          try {
+            const missing = await this.missingForApproval(req, id);
+            if (missing.length > 0) {
+              riskLevel = 'cao';
+              reviewTrack = 'xac_minh';
+              autoResult = 'khong_dat';
+              reason = `Thiếu thông tin bắt buộc (${missing.join(', ')}) — không chuyển thẳng sang phê duyệt.`;
+              autoNote = `LỖI: Còn thiếu ${missing.join(', ')}`;
+            } else {
+              const srcRes = await req().input('id', sql.BigInt, id).query(`
+                SELECT COALESCE(ss.captured_url, s.canonical_url) AS url, s.trust_tier AS tier
+                FROM ${d.tbl('knowledge_version_source')} kvs
+                JOIN ${d.tbl('source_snapshot')} ss ON ss.id=kvs.snapshot_id
+                JOIN ${d.tbl('source')} s ON s.id=ss.source_id
+                WHERE kvs.version_id=@id ORDER BY s.trust_tier, kvs.snapshot_id;
+              `);
+              const sources = srcRes.recordset as Array<{ url: string | null; tier: number }>;
+              const unitRes = await req().input('id', sql.BigInt, id).query(
+                `SELECT COUNT(*) AS n FROM ${d.tbl('item_scope')} WHERE version_id=@id AND scope_kind='unit';`,
+              );
+              const eff = r.effectiveFrom instanceof Date
+                ? `${r.effectiveFrom.getFullYear()}-${String(r.effectiveFrom.getMonth() + 1).padStart(2, '0')}-${String(r.effectiveFrom.getDate()).padStart(2, '0')}`
+                : String(r.effectiveFrom ?? '').slice(0, 10);
+              const risk = classify({
+                domainCode: r.domainCode,
+                sourceUrl: sources[0]?.url ?? '',
+                trustTier: Number(sources[0]?.tier ?? 3),
+                autoCheckStatus: 'dat',
+                effectiveFrom: eff || null,
+                affectedDocumentCount: 0,
+                scopeOutsideHcm: Number(unitRes.recordset[0]?.n ?? 0) > 0,
+                today: new Date().toISOString().slice(0, 10),
+              });
+              riskLevel = risk.riskLevel;
+              reviewTrack = riskLevel === 'cao' ? 'xac_minh' : risk.reviewTrack;
+              autoResult = reviewTrack === 'nhanh' ? 'dat' : 'canh_bao';
+              reason = (risk.reasons || []).join('; ') || (reviewTrack === 'nhanh'
+                ? 'Nguồn chính thức, dữ liệu đầy đủ, không phát hiện dấu hiệu rủi ro.'
+                : 'Cần xác minh bổ sung trước khi chuyển phê duyệt.');
+              autoNote = `Đồng bộ phân luồng tự động: ${reason}`.slice(0, 2000);
+            }
+          } catch (err) {
+            riskLevel = 'cao';
+            reviewTrack = 'xac_minh';
+            autoResult = 'canh_bao';
+            reason = `Chưa đủ cơ sở đánh giá tự động (${err instanceof Error ? err.message : String(err)}) — chuyển sang luồng xác minh.`;
+            autoNote = reason.slice(0, 2000);
+          }
+        }
+
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('risk', sql.NVarChar(20), riskLevel)
+          .input('track', sql.NVarChar(24), reviewTrack)
+          .input('res', sql.NVarChar(16), autoResult)
+          .input('note', sql.NVarChar(2000), autoNote)
+          .input('actor', sql.BigInt, actor.id)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')}
+            SET risk_level=@risk, review_track=@track,
+                auto_check_result=@res, auto_check_note=@note,
+                classified_by=@actor, classified_at=${d.now}
+            WHERE id=@id AND editorial_status='review';
+          `);
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('actor', sql.BigInt, actor.id)
+          .input('note', sql.NVarChar(1000), `${riskLevel}/${reviewTrack}: Đồng bộ phân luồng dữ liệu cũ: ${reason}`.slice(0, 1000))
+          .query(`
+            INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+            VALUES (@id, @actor, 'classify', 'review', 'review', @note, ${d.now});
+          `);
+      });
+
+      if (reviewTrack === 'nhanh') fastTrack++;
+      else verifyTrack++;
+      details.push({ versionId: id, riskLevel, reviewTrack, reason });
+    }
+
+    return { ok: true, totalFound: rows.length, updated: details.length, fastTrack, verifyTrack, details };
+  }
 }

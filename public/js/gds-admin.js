@@ -1254,6 +1254,26 @@
       if (seq !== wfReqSeq) return;
       tbody.replaceChildren();
       const rows = data.items || [];
+      const hasUnroutedReview = state.wfStatus === 'cho_xac_minh'
+        && rows.some((r) => !r.reviewTrack || !r.riskLevel);
+      if (hasUnroutedReview && !state.autoSyncUnroutedDone) {
+        state.autoSyncUnroutedDone = true;
+        try {
+          const syncRes = await api('/api/admin/content/sync-unrouted', { method: 'POST' });
+          if (syncRes && syncRes.updated > 0) {
+            showViewportToast(
+              `Đã đồng bộ phân luồng ${syncRes.updated} tài liệu cũ.`,
+              `Luồng nhanh: ${syncRes.fastTrack} · Cần xác minh: ${syncRes.verifyTrack}.`,
+              6000,
+            );
+            void refreshNavCounts();
+            await loadWorkflowQueue();
+            return;
+          }
+        } catch (syncErr) {
+          console.warn('Không thể tự đồng bộ phân luồng:', syncErr);
+        }
+      }
       if (!rows.length) {
         const tr = el('tr');
         const emptyMsg = state.wfStatus === 'rejected'
@@ -1277,13 +1297,20 @@
         btn.onclick = () => void openDetail(r.versionId, 'overview');
         const tdAct = el('td', undefined, 'cell-nowrap');
         tdAct.append(btn);
+        const effectiveTrack = r.reviewTrack || (r.editorialStatus === 'review' ? 'xac_minh' : '');
+        const effectiveRiskText = r.riskLevel
+          ? riskLabel(r.riskLevel)
+          : (r.editorialStatus === 'review' ? 'Chưa xác định' : '');
         const trackBadge = el(
           'span',
-          trackLabel(r.reviewTrack),
-          'badge ' + (r.reviewTrack === 'xac_minh' ? 'badge-warn' : 'badge-info'),
+          effectiveTrack ? trackLabel(effectiveTrack) : 'Chưa phân luồng',
+          'badge ' + (effectiveTrack === 'nhanh' ? 'badge-info' : effectiveTrack === 'xac_minh' ? 'badge-warn' : ''),
         );
         const tdTrack = el('td', undefined, 'col-track');
-        tdTrack.append(trackBadge, el('span', ` · ${t('Rủi ro', 'Risk')}: ${riskLabel(r.riskLevel)}`, 'sub'));
+        tdTrack.append(trackBadge);
+        if (effectiveTrack) {
+          tdTrack.append(el('span', ` · ${t('Rủi ro', 'Risk')}: ${effectiveRiskText}`, 'sub'));
+        }
         const tdTitle = el('td');
         const titleSpan = el('div', `${r.businessCode} — ${r.title}`, 'doc-title-clamp');
         titleSpan.title = `${r.businessCode} — ${r.title}`;
@@ -1323,6 +1350,26 @@
       if (seq !== wfReqSeq) return;
       tbody.replaceChildren();
       const rows = data.items || [];
+      const hasUnroutedReview = state.wfStatus === 'cho_xac_minh'
+        && rows.some((r) => !r.reviewTrack || !r.riskLevel);
+      if (hasUnroutedReview && !state.autoSyncUnroutedDone) {
+        state.autoSyncUnroutedDone = true;
+        try {
+          const syncRes = await api('/api/admin/content/sync-unrouted', { method: 'POST' });
+          if (syncRes && syncRes.updated > 0) {
+            showViewportToast(
+              `Đã đồng bộ phân luồng ${syncRes.updated} tài liệu cũ.`,
+              `Luồng nhanh: ${syncRes.fastTrack} · Cần xác minh: ${syncRes.verifyTrack}.`,
+              6000,
+            );
+            void refreshNavCounts();
+            await loadWorkflowQueue();
+            return;
+          }
+        } catch (syncErr) {
+          console.warn('Không thể tự đồng bộ phân luồng:', syncErr);
+        }
+      }
       if (!rows.length) {
         const tr = el('tr');
         const td = el('td', 'Không có đề xuất gỡ công bố nào đang chờ.');
