@@ -1064,9 +1064,10 @@
       const isRev = hasAnyRole('reviewer');
       const isPub = hasAnyRole('publisher');
       const isAdm = hasAnyRole('admin');
-      // Cấp 1: Sidebar Tri thức & Nghiệp vụ (định dạng Tên (n), thay badge vàng)
+      // Cấp 1: Sidebar Tri thức & Nghiệp vụ (định dạng Tên (n), thay badge vàng; Tiếp nhận không hiện số lượng)
       setNavLabel('knowledge', t('Quản lý kho tri thức', 'Knowledge Management'), c.knowledge?.total ?? 0);
-      setNavLabel('intake', t('Tiếp nhận & nguồn tài liệu', 'Intake & Sources'), c.intakePending ?? 0);
+      const intakeBtn = document.querySelector('#sidebarNav .nav-item[data-section="intake"] .nav-label');
+      if (intakeBtn) intakeBtn.textContent = t('Tiếp nhận & nguồn tài liệu', 'Intake & Sources');
       const wfCount = (isRev && !isPub && !isAdm)
         ? (c.review?.choKiemDuyet ?? 0)
         : (isPub && !isRev && !isAdm)

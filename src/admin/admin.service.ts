@@ -486,7 +486,6 @@ export class AdminService {
         ADMIN: byDomain.ADMIN ?? 0,
         SCAM: byDomain.SCAM ?? 0,
       },
-      intakePending: draft + rejected,
       statuses: {
         draft,
         rejected,
