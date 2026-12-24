@@ -3447,7 +3447,8 @@ export class WorkflowService implements OnModuleInit {
           `);
       });
 
-      if (reviewTrack === 'nhanh') fastTrack++;
+      const finalTrack: string = reviewTrack;
+      if (finalTrack === 'nhanh') fastTrack++;
       else verifyTrack++;
       details.push({ versionId: id, riskLevel, reviewTrack, reason });
     }
