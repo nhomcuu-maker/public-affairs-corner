@@ -158,7 +158,10 @@
     const secNames = state.lang === 'en' ? SECTION_NAMES_EN : SECTION_NAMES_VI;
     for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
       const lb = btn.querySelector('.nav-label');
-      if (lb && secNames[btn.dataset.section]) lb.textContent = secNames[btn.dataset.section];
+      const sec = btn.dataset.section;
+      if (lb) {
+        lb.textContent = sec === 'workflow' ? workflowMenuLabel() : (secNames[sec] || lb.textContent);
+      }
     }
     const pubBtn = byId('btnPublicSite');
     if (pubBtn) pubBtn.textContent = t('← Website công khai', '← Public Website');
@@ -213,7 +216,7 @@
       if (h2) h2.textContent = t(pair[0], pair[1]);
     }
     const bc = byId('breadcrumb');
-    if (bc) bc.replaceChildren(el('span', t('Quản trị / ', 'Admin / ')), el('strong', secNames[state.section] || state.section));
+    if (bc) bc.replaceChildren(el('span', t('Quản trị / ', 'Admin / ')), el('strong', state.section === 'workflow' ? workflowMenuLabel() : (secNames[state.section] || state.section)));
   }
 
   function hasAnyRole(...roles) {
@@ -226,16 +229,31 @@
     return state.user?.canManageUsers === true;
   }
 
-  // Mục menu được thấy theo vai trò (thiết kế 21/12/2026). Máy chủ vẫn chặn từng API; ẩn chỉ để đỡ rối.
+  function workflowMenuLabel() {
+    const isRev = hasAnyRole('reviewer');
+    const isPub = hasAnyRole('publisher');
+    const isAdm = hasAnyRole('admin');
+    if (isRev && !isPub && !isAdm) return t('Kiểm duyệt tài liệu', 'Document Review');
+    if (isPub && !isRev && !isAdm) return t('Phê duyệt & công bố', 'Approval & Publishing');
+    return t('Kiểm duyệt & công bố', 'Review & Publishing');
+  }
+
+  // Mục menu được thấy theo vai trò (thiết kế 21/12/2026 + chuẩn hóa 24/12/2026). Máy chủ vẫn chặn từng API.
   function canSeeSection(sec) {
     if (sec === 'users' || sec === 'system') return canManageUsers();
     if (sec === 'intake') return hasAnyRole('editor', 'admin');
-    return true;
+    if (sec === 'workflow') return hasAnyRole('reviewer', 'publisher', 'admin');
+    return hasAnyRole('editor', 'reviewer', 'publisher', 'admin');
   }
 
   function applyMenuPermissions() {
     for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
-      btn.hidden = !canSeeSection(btn.dataset.section);
+      const sec = btn.dataset.section;
+      btn.hidden = !canSeeSection(sec);
+      if (sec === 'workflow') {
+        const lb = btn.querySelector('.nav-label');
+        if (lb) lb.textContent = workflowMenuLabel();
+      }
     }
     // Ẩn tiêu đề nhóm khi mọi mục trong nhóm đều bị ẩn.
     for (const title of document.querySelectorAll('#sidebarNav .nav-group-title')) {
@@ -475,8 +493,7 @@
   function switchSectionImmediate(sec) {
     if (!canSeeSection(sec)) sec = 'dashboard';
     state.section = sec;
-    state.activeSaveFn = null;
-    byId('detailPanel').hidden = true;
+    clearAndCloseDetailPanel();
     for (const btn of document.querySelectorAll('#sidebarNav .nav-item')) {
       btn.classList.toggle('active', btn.dataset.section === sec);
     }
@@ -485,7 +502,8 @@
     }
     const bc = byId('breadcrumb');
     const secNames = state.lang === 'en' ? SECTION_NAMES_EN : SECTION_NAMES_VI;
-    bc.replaceChildren(el('span', t('Quản trị / ', 'Admin / ')), el('strong', secNames[sec] || sec));
+    const secTitle = sec === 'workflow' ? workflowMenuLabel() : (secNames[sec] || sec);
+    bc.replaceChildren(el('span', t('Quản trị / ', 'Admin / ')), el('strong', secTitle));
     byId('sidebar').classList.remove('open');
     showAlert('');
 
@@ -545,10 +563,22 @@
         stats.append(card);
       }
 
-      // Badges
-      const wfPend = (bySt.review ?? 0) + (bySt.approved ?? 0);
-      const fbPend = (pend.openPublicFeedback ?? 0) + (pend.openAssistantFeedback ?? 0);
-      const valPend = pend.duePostReview ?? 0;
+      // Badges — chỉ đếm đúng hàng chờ thuộc trách nhiệm của vai trò đang đăng nhập.
+      let wfPend = 0;
+      if (canSeeSection('workflow')) {
+        if (isPurePublisher()) {
+          try {
+            const pc = await api('/api/admin/content/publisher-queue-counts');
+            wfPend = Number(pc?.choPheDuyet ?? 0) + Number(pc?.deXuatGo ?? 0);
+          } catch {
+            wfPend = (bySt.approved ?? 0);
+          }
+        } else {
+          wfPend = (bySt.review ?? 0) + (bySt.approved ?? 0);
+        }
+      }
+      const fbPend = canSeeSection('feedback') ? ((pend.openPublicFeedback ?? 0) + (pend.openAssistantFeedback ?? 0)) : 0;
+      const valPend = canSeeSection('validity') ? (pend.duePostReview ?? 0) : 0;
       const setBadge = (id, count) => {
         const b = byId(id);
         b.textContent = String(count);
