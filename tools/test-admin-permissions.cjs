@@ -115,7 +115,7 @@ async function t(name, fn) {
     assert.ok(queries.some((q) => q.includes('INSERT INTO account_admin_log')));
   });
   await t('Cảnh báo khi một người vừa nhập bài vừa duyệt', async () => {
-    const r = await svc.updateUserRoles('5', top, { roles: ['author', 'reviewer'], reason });
+    const r = await svc.updateUserRoles('5', top, { roles: ['editor', 'reviewer'], reason });
     assert.match(r.warning || '', /vừa có vai trò nhập bài vừa có vai trò duyệt/);
   });
   await t('Khóa tài khoản được ghi nhật ký', async () => {
@@ -127,7 +127,7 @@ async function t(name, fn) {
 
   await t('Admin không nằm trong nhóm nhập, kiểm duyệt, công bố; vẫn được gỡ khẩn cấp', () => {
     const wf = read('src/admin/workflow.service.ts');
-    assert.ok(wf.includes("const WRITERS = new Set(['author', 'editor']);"));
+    assert.ok(wf.includes("const WRITERS = new Set(['editor']);"));
     assert.ok(wf.includes("const REVIEWERS = new Set(['reviewer']);"));
     assert.ok(wf.includes("const PUBLISHERS = new Set(['publisher']);"));
     assert.ok(wf.includes("const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);"));
@@ -148,8 +148,8 @@ async function t(name, fn) {
     assert.ok(read('public/admin.html').includes('id="sysAccountLogsBody"'));
   });
   await t('Hai hệ CSDL đều có bảng account_admin_log', () => {
-    assert.ok(read('db/postgres/17_nhat_ky_tai_khoan_va_quan_tri.sql').includes('CREATE TABLE IF NOT EXISTS account_admin_log'));
-    assert.ok(read('sql/16_Nhat_Ky_Tai_Khoan_Va_Quan_Tri.sql').includes('CREATE TABLE dbo.account_admin_log'));
+    assert.ok(read('db/postgres/01_schema_tables.sql').includes('CREATE TABLE IF NOT EXISTS account_admin_log'));
+    assert.ok(read('sql/15_Quan_Tri_Tai_Khoan_Va_5_Vai_Tro.sql').includes('CREATE TABLE dbo.account_admin_log'));
   });
 
   console.log(`ADMIN PERMISSIONS: ${passed}/${passed} PASS`);

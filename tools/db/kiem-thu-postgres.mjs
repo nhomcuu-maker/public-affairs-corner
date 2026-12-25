@@ -10,8 +10,15 @@ import { createRequire } from 'node:module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pgDir = path.join(root, 'db', 'postgres');
-const scripts = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql'];
-const rerun = ['03_functions.sql', '04_triggers_and_security.sql', '05_quy_trinh_5_buoc_va_hieu_luc.sql', '07_seed_official_scam_published.sql', '08_seed_official_legal_and_admin_published.sql', '09_seed_more_official_docs.sql', '10_seed_full_official_library.sql', '15_fix_dvc_links_and_add_procedures.sql', '16_sua_link_nguon_21122026.sql', '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql'];
+const scripts = [
+  '01_schema_tables.sql',
+  '02_core_seed_and_rbac.sql',
+  '03_functions_and_procedures.sql',
+  '04_triggers_constraints_security.sql',
+  '05_seed_scam_library.sql',
+  '06_seed_legal_and_admin_library.sql',
+];
+const rerun = [...scripts];
 const testFile = path.join(pgDir, 'tests', 'kiem_thu_quy_trinh_5_buoc.sql');
 
 const db = await PGlite.create({ extensions: { pgcrypto } });
@@ -47,7 +54,7 @@ if (failed) { console.log(`\nKET QUA: ${failed} script loi`); process.exit(1); }
     console.log(`${ok ? 'PASS' : 'FAIL'}  link-16 ${code}: ${r.map(x => x.title + ' -> ' + x.canon).join(' ; ') || 'khong co'}`);
   }
   const before = (await db.query(`SELECT count(*)::int AS n FROM source_snapshot`)).rows[0].n;
-  await db.exec(fs.readFileSync(path.join(pgDir, '16_sua_link_nguon_21122026.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(pgDir, '06_seed_legal_and_admin_library.sql'), 'utf8'));
   const after = (await db.query(`SELECT count(*)::int AS n FROM source_snapshot`)).rows[0].n;
   if (after !== before) failed++;
   console.log(`${after === before ? 'PASS' : 'FAIL'}  link-16 chay lai khong them ban luu: ${before} -> ${after}`);
@@ -92,14 +99,14 @@ if (failed) { console.log(`\nKET QUA: ${failed} script loi`); process.exit(1); }
     SELECT u.id, r.id, NOW() FROM app_user u JOIN role r ON r.role_code IN ('author','reviewer')
     WHERE u.id = $2
     ON CONFLICT DO NOTHING`, ids);
-  await db.exec(fs.readFileSync(path.join(pgDir, '17_nhat_ky_tai_khoan_va_quan_tri.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(pgDir, '02_core_seed_and_rbac.sql'), 'utf8'));
   const rolesOf = async id => (await db.query(`SELECT string_agg(r.role_code, ',' ORDER BY r.role_code) AS v
     FROM user_role ur JOIN role r ON r.id = ur.role_id WHERE ur.user_id = $1`, [id])).rows[0].v;
   const a = await rolesOf(ids[0]), b = await rolesOf(ids[1]);
-  const okA = a === 'admin', okB = b === 'author,reviewer';
+  const okA = a === 'admin', okB = b === 'editor,reviewer';
   if (!okA) failed++; if (!okB) failed++;
-  console.log(`${okA ? 'PASS' : 'FAIL'}  quan-tri-17 Quan tri cao nhat chi con admin: ${a}`);
-  console.log(`${okB ? 'PASS' : 'FAIL'}  quan-tri-17 tai khoan khac giu nguyen vai tro: ${b}`);
+  console.log(`${okA ? 'PASS' : 'FAIL'}  quan-tri-02 Quan tri cao nhat chi con admin: ${a}`);
+  console.log(`${okB ? 'PASS' : 'FAIL'}  phan-quyen-02 author chuyen sang editor, giu nguyen reviewer: ${b}`);
   let okLog = true;
   try {
     await db.query(`INSERT INTO account_admin_log(action, target_user_id, actor_id, before_value, after_value, reason_note)

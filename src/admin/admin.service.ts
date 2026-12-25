@@ -7,7 +7,10 @@ import { DatabaseService } from '../database/database.service';
 const DOMAIN_CODES = new Set(['', 'ADMIN', 'LEGAL', 'SCAM']);
 // cho_xac_minh: chờ Kiểm duyệt viên (rủi ro cao). cho_phe_duyet: chờ Người phê duyệt
 // (rủi ro thấp đi thẳng tới, hoặc đã được Kiểm duyệt viên xác minh).
-const STATUSES = new Set(['', 'draft', 'review', 'rejected', 'approved', 'published', 'archived', 'cho_xac_minh', 'cho_phe_duyet']);
+const STATUSES = new Set([
+  '', 'draft', 'review', 'rejected', 'approved', 'published', 'archived',
+  'cho_xac_minh', 'cho_phe_duyet', 'da_phe_duyet', 'dang_xu_ly', 'withdrawn',
+]);
 const REVIEW_TRACKS = new Set(['', 'nhanh', 'xac_minh', 'fast_track', 'verify_track']);
 const TRACK_ALIAS: Record<string, string> = { fast_track: 'nhanh', verify_track: 'xac_minh' };
 const normalizeTrack = (v: unknown): string => {
@@ -143,7 +146,7 @@ export class AdminService {
 
   async intakeOptions() {
     const d = this.db.dialect;
-    const [orgs, cats, docs, units] = await Promise.all([
+    const [orgs, cats, docs, units, procs] = await Promise.all([
       this.db.request().query(`SELECT id, name FROM ${d.tbl('organization')} ORDER BY id;`),
       this.db.request().query(`
         SELECT c.id, d.code AS "domainCode", c.code, c.name
@@ -162,6 +165,13 @@ export class AdminService {
         FROM ${d.tbl('admin_unit')}
         WHERE parent_id IS NULL
         ORDER BY name;
+      `).catch(() => ({ recordset: [] })),
+      this.db.request().query(`
+        SELECT ki.id AS "itemId", ki.business_code AS "businessCode", ki.canonical_title AS title
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+        WHERE d.code='ADMIN' AND ki.deleted_at IS NULL
+        ORDER BY ki.business_code;
       `).catch(() => ({ recordset: [] })),
     ]);
     if (units.recordset.length === 0) {
@@ -198,6 +208,7 @@ export class AdminService {
       categories: cats.recordset,
       documents: docs.recordset,
       adminUnits: units.recordset,
+      procedures: procs.recordset,
     };
   }
 
@@ -232,11 +243,13 @@ export class AdminService {
     };
   }
 
-  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string }) {
+  async list(params: { domain?: string; status?: string; q?: string; page?: string; reviewTrack?: string; grouped?: string; sort?: string }) {
     const domain = (params.domain ?? '').trim().toUpperCase();
     const status = (params.status ?? '').trim().toLowerCase();
     const rawTrack = (params.reviewTrack ?? '').trim().toLowerCase();
     const query = (params.q ?? '').trim();
+    const grouped = params.grouped === '1' || params.grouped === 'true';
+    const sort = (params.sort ?? '').trim().toLowerCase();
     const p = params.page ?? '1';
     if (!DOMAIN_CODES.has(domain) || !STATUSES.has(status) || !REVIEW_TRACKS.has(rawTrack)) throw new BadRequestException('Bộ lọc không hợp lệ');
     const reviewTrack = TRACK_ALIAS[rawTrack] ?? rawTrack;
@@ -248,6 +261,103 @@ export class AdminService {
     // Search is fully parameterized; SQL wildcard characters are escaped.
     const pattern = '%' + query.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
     const d = this.db.dialect;
+    if (grouped) {
+      const orderByGrouped =
+        sort === 'edited_desc'
+          ? (d.isPg
+              ? `(SELECT MAX(kv2.last_edited_at) FROM knowledge_version kv2 WHERE kv2.item_id=ki.id) DESC NULLS LAST, ki.id DESC`
+              : `CASE WHEN (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) IS NULL THEN 1 ELSE 0 END, (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) DESC, ki.id DESC`)
+          : sort === 'edited_asc'
+            ? (d.isPg
+                ? `(SELECT MAX(kv2.last_edited_at) FROM knowledge_version kv2 WHERE kv2.item_id=ki.id) ASC NULLS LAST, ki.id DESC`
+                : `CASE WHEN (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) IS NULL THEN 1 ELSE 0 END, (SELECT MAX(kv2.last_edited_at) FROM dbo.knowledge_version kv2 WHERE kv2.item_id=ki.id) ASC, ki.id DESC`)
+            : `(SELECT MAX(kv2.created_at) FROM ${d.tbl('knowledge_version')} kv2 WHERE kv2.item_id=ki.id) DESC, ki.id DESC`;
+      const itemRes = await this.db.request()
+        .input('domain', sql.NVarChar(24), domain)
+        .input('status', sql.NVarChar(24), status)
+        .input('reviewTrack', sql.NVarChar(24), reviewTrack)
+        .input('needle', sql.NVarChar(220), pattern)
+        .input('offset', sql.Int, offset)
+        .input('size', sql.Int, size)
+        .query(`
+          SELECT ki.id AS "itemId", ki.business_code AS "businessCode",
+                 d.code AS "domainCode", ki.kind,
+                 COUNT(*) OVER () AS "totalCount"
+          FROM ${d.tbl('knowledge_item')} ki
+          JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+          WHERE ki.deleted_at IS NULL
+            AND (@domain='' OR d.code=@domain)
+            AND EXISTS (
+              SELECT 1 FROM ${d.tbl('knowledge_version')} kv
+              WHERE kv.item_id=ki.id
+                AND (@status='' OR kv.editorial_status=@status
+                     OR (@status='cho_xac_minh' AND kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh')
+                     OR (@status='cho_phe_duyet' AND (kv.editorial_status='approved'
+                                                      OR (kv.editorial_status='review' AND kv.review_track='nhanh'))))
+                AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
+                AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
+                     OR kv.title ${d.like} @needle ESCAPE '~')
+            )
+          ORDER BY ${orderByGrouped}
+          ${d.paginate('@offset', '@size')};
+        `);
+      const total = Number(itemRes.recordset[0]?.totalCount ?? 0);
+      const itemIds = (itemRes.recordset as Array<{ itemId: number }>).map(r => Number(r.itemId)).filter(n => Number.isSafeInteger(n) && n > 0);
+      if (!itemIds.length) {
+        return { page, pageSize: size, total, grouped: true, items: [] };
+      }
+      const inList = itemIds.join(',');
+      const versRes = await this.db.request().query(`
+        SELECT kv.id AS "versionId", kv.item_id AS "itemId", kv.version_no AS "versionNo",
+               kv.title, kv.summary, kv.editorial_status AS "editorialStatus",
+               kv.withdrawn_at AS "withdrawnAt", kv.review_track AS "reviewTrack",
+               kv.risk_level AS "riskLevel", kv.created_at AS "createdAt",
+               kv.published_at AS "publishedAt", kv.supersedes_version_id AS "supersedesVersionId",
+               kv.last_edited_at AS "lastEditedAt"
+        FROM ${d.tbl('knowledge_version')} kv
+        WHERE kv.item_id IN (${inList})
+        ORDER BY kv.version_no DESC, kv.id DESC;
+      `);
+      const byItem = new Map<number, Array<Record<string, unknown>>>();
+      for (const v of versRes.recordset as Array<Record<string, unknown>>) {
+        // Ẩn bản nháp chưa từng công bố đã xóa mềm (editorial_status='archived' AND published_at IS NULL).
+        // Không ẩn lịch sử các phiên bản đã từng công bố.
+        if (String(v.editorialStatus) === 'archived' && !v.publishedAt) continue;
+        const iid = Number(v.itemId);
+        const listForItem = byItem.get(iid) ?? [];
+        listForItem.push({ ...v, reviewTrack: normalizeTrack(v.reviewTrack) });
+        byItem.set(iid, listForItem);
+      }
+      const items = (itemRes.recordset as Array<{ itemId: number; businessCode: string; domainCode: string; kind: string }>).map(it => {
+        const vers = byItem.get(Number(it.itemId)) ?? [];
+        const publishedVersion = vers.find(v => v.editorialStatus === 'published' && !v.withdrawnAt) ?? null;
+        const workingVersion = vers.find(v => ['draft', 'rejected', 'review', 'approved'].includes(String(v.editorialStatus))) ?? null;
+        const primary = publishedVersion ?? workingVersion ?? vers[0] ?? {};
+        let latestEditedAt: string | null = null;
+        let latestMs = -1;
+        for (const v of vers) {
+          if (!v.lastEditedAt) continue;
+          const ms = Date.parse(String(v.lastEditedAt));
+          if (Number.isFinite(ms) && ms > latestMs) {
+            latestMs = ms;
+            latestEditedAt = new Date(ms).toISOString();
+          }
+        }
+        return {
+          ...primary,
+          itemId: Number(it.itemId),
+          businessCode: it.businessCode,
+          domainCode: it.domainCode,
+          kind: it.kind,
+          versionCount: vers.length,
+          publishedVersion,
+          workingVersion,
+          lastEditedAt: latestEditedAt,
+          versions: vers,
+        };
+      });
+      return { page, pageSize: size, total, grouped: true, items };
+    }
     const request = this.db.request()
       .input('domain', sql.NVarChar(24), domain)
       .input('status', sql.NVarChar(24), status)
@@ -256,9 +366,13 @@ export class AdminService {
       .input('offset', sql.Int, offset)
       .input('size', sql.Int, size);
     const result = await request.query(`
-      SELECT kv.id AS "versionId", ki.business_code AS "businessCode",
+      SELECT kv.id AS "versionId", ki.id AS "itemId", ki.business_code AS "businessCode",
              d.code AS "domainCode", ki.kind, kv.title, kv.summary,
              kv.version_no AS "versionNo", kv.editorial_status AS "editorialStatus",
+             kv.withdrawn_at AS "withdrawnAt",
+             kv.last_edited_at AS "lastEditedAt",
+             kv.publisher_approved_by AS "publisherApprovedBy",
+             kv.publisher_approved_at AS "publisherApprovedAt",
              kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
              kv.created_at AS "createdAt",
              COUNT(*) OVER () AS "totalCount"
@@ -268,12 +382,15 @@ export class AdminService {
       WHERE (@domain='' OR d.code=@domain)
         AND (@status='' OR kv.editorial_status=@status
              OR (@status='cho_xac_minh' AND kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh')
-             OR (@status='cho_phe_duyet' AND (kv.editorial_status='approved'
-                                              OR (kv.editorial_status='review' AND kv.review_track='nhanh'))))
+             OR (@status='cho_phe_duyet' AND ((kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
+                                              OR (kv.editorial_status='review' AND kv.review_track='nhanh')))
+             OR (@status='da_phe_duyet' AND kv.editorial_status='approved' AND kv.publisher_approved_at IS NOT NULL)
+             OR (@status='dang_xu_ly' AND kv.editorial_status IN ('review','approved'))
+             OR (@status='withdrawn' AND kv.editorial_status='published' AND kv.withdrawn_at IS NOT NULL))
         AND (@reviewTrack='' OR kv.review_track=@reviewTrack)
         AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~'
              OR kv.title ${d.like} @needle ESCAPE '~')
-      ORDER BY kv.created_at DESC, kv.id DESC
+      ORDER BY CASE WHEN @status='published' THEN COALESCE(kv.published_at, kv.created_at) ELSE kv.created_at END DESC, kv.id DESC
       ${d.paginate('@offset', '@size')};
     `);
     return {
@@ -286,6 +403,228 @@ export class AdminService {
     };
   }
 
+  // Số lượng thống nhất cho cả sidebar (Cấp 1) và các tab bên trong (Cấp 2), lấy trực tiếp từ CSDL.
+  async navCounts() {
+    const d = this.db.dialect;
+    const [domainRes, statusRes, propRes, postRevRes, repRes] = await Promise.all([
+      // Tài liệu gốc theo lĩnh vực (không đếm trùng phiên bản)
+      this.db.request().query(`
+        SELECT dmn.code AS "domainCode", COUNT(DISTINCT ki.id) AS n
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('domain')} dmn ON dmn.id = ki.domain_id
+        WHERE ki.deleted_at IS NULL
+        GROUP BY dmn.code;
+      `),
+      // Số phiên bản theo trạng thái nghiệp vụ (không đếm trùng)
+      this.db.request().query(`
+        SELECT
+          SUM(CASE WHEN kv.editorial_status='draft' THEN 1 ELSE 0 END) AS draft,
+          SUM(CASE WHEN kv.editorial_status='rejected' THEN 1 ELSE 0 END) AS rejected,
+          SUM(CASE WHEN kv.editorial_status IN ('review','approved') THEN 1 ELSE 0 END) AS "dangXuLy",
+          SUM(CASE WHEN kv.editorial_status='review' AND COALESCE(kv.review_track,'xac_minh')='xac_minh' THEN 1 ELSE 0 END) AS "choKiemDuyet",
+          SUM(CASE WHEN (kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
+                     OR (kv.editorial_status='review' AND kv.review_track='nhanh') THEN 1 ELSE 0 END) AS "choPheDuyet",
+          SUM(CASE WHEN kv.editorial_status='approved' AND kv.publisher_approved_at IS NOT NULL THEN 1 ELSE 0 END) AS "daPheDuyet",
+          SUM(CASE WHEN kv.editorial_status='published' AND kv.withdrawn_at IS NULL THEN 1 ELSE 0 END) AS "daCongBo",
+          SUM(CASE WHEN kv.editorial_status='published' AND kv.withdrawn_at IS NOT NULL THEN 1 ELSE 0 END) AS "daGoCongBo"
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n FROM ${d.tbl('withdraw_proposal')} WHERE proposal_status='pending';
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+      this.db.request().query(
+        d.isPg
+          ? `SELECT
+               SUM(CASE WHEN kv.next_review_at > CURRENT_DATE AND kv.next_review_at <= CURRENT_DATE + INTERVAL '30 days' THEN 1 ELSE 0 END) AS upcoming,
+               SUM(CASE WHEN kv.next_review_at = CURRENT_DATE THEN 1 ELSE 0 END) AS due,
+               SUM(CASE WHEN kv.next_review_at < CURRENT_DATE THEN 1 ELSE 0 END) AS overdue
+             FROM knowledge_version kv
+             JOIN knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+             WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL;`
+          : `SELECT
+               SUM(CASE WHEN kv.next_review_at > CAST(SYSUTCDATETIME() AS DATE) AND kv.next_review_at <= DATEADD(DAY, 30, CAST(SYSUTCDATETIME() AS DATE)) THEN 1 ELSE 0 END) AS upcoming,
+               SUM(CASE WHEN kv.next_review_at = CAST(SYSUTCDATETIME() AS DATE) THEN 1 ELSE 0 END) AS due,
+               SUM(CASE WHEN kv.next_review_at < CAST(SYSUTCDATETIME() AS DATE) THEN 1 ELSE 0 END) AS overdue
+             FROM dbo.knowledge_version kv
+             JOIN dbo.knowledge_item ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+             WHERE kv.editorial_status=N'published' AND kv.withdrawn_at IS NULL AND kv.next_review_at IS NOT NULL;`,
+      ).catch(() => ({ recordset: [{ upcoming: 0, due: 0, overdue: 0 }] })),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n FROM ${d.tbl('content_report')} WHERE report_status IN ('new','open','pending','reviewing');
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+    ]);
+
+    const byDomain: Record<string, number> = { LEGAL: 0, ADMIN: 0, SCAM: 0 };
+    let totalItems = 0;
+    for (const r of domainRes.recordset as Array<{ domainCode?: string; n?: number | string }>) {
+      const code = String(r.domainCode ?? '').toUpperCase();
+      const cnt = Number(r.n ?? 0);
+      byDomain[code] = cnt;
+      totalItems += cnt;
+    }
+    const st = (statusRes.recordset[0] ?? {}) as Record<string, unknown>;
+    const draft = Number(st.draft ?? 0);
+    const rejected = Number(st.rejected ?? 0);
+    const dangXuLy = Number(st.dangXuLy ?? 0);
+    const choKiemDuyet = Number(st.choKiemDuyet ?? 0);
+    const choPheDuyet = Number(st.choPheDuyet ?? 0);
+    const daPheDuyet = Number(st.daPheDuyet ?? 0);
+    const daCongBo = Number(st.daCongBo ?? 0);
+    const daGoCongBo = Number(st.daGoCongBo ?? 0);
+    const deXuatGo = Number(propRes.recordset[0]?.n ?? 0);
+    const prRow = (postRevRes.recordset[0] ?? {}) as Record<string, unknown>;
+    const upcoming = Number(prRow.upcoming ?? 0);
+    const due = Number(prRow.due ?? 0);
+    const overdue = Number(prRow.overdue ?? 0);
+    const openReports = Number(repRes.recordset[0]?.n ?? 0);
+
+    return {
+      knowledge: {
+        total: totalItems,
+        LEGAL: byDomain.LEGAL ?? 0,
+        ADMIN: byDomain.ADMIN ?? 0,
+        SCAM: byDomain.SCAM ?? 0,
+      },
+      statuses: {
+        draft,
+        rejected,
+        dangXuLy,
+        daCongBo,
+        daGoCongBo,
+      },
+      review: {
+        choKiemDuyet,
+        deXuatGo,
+      },
+      publisher: {
+        choPheDuyet,
+        daPheDuyet,
+        daCongBo,
+        deXuatGo,
+        sidebarPending: choPheDuyet + daPheDuyet + deXuatGo,
+      },
+      adminWorkflowPending: choKiemDuyet + choPheDuyet + daPheDuyet + deXuatGo,
+      validity: {
+        upcoming,
+        due,
+        overdue,
+        openReports,
+      },
+      validityPending: due + overdue + openReports,
+    };
+  }
+
+  // Số lượng công việc thực tế cho 4 tab nghiệp vụ của Người phê duyệt (không bị ảnh hưởng bởi bộ lọc luồng).
+  async publisherQueueCounts() {
+    const d = this.db.dialect;
+    const [pendingRes, approvedRes, publishedRes, propRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE (kv.editorial_status='approved' AND kv.publisher_approved_at IS NULL)
+           OR (kv.editorial_status='review' AND kv.review_track='nhanh');
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.editorial_status='approved' AND kv.publisher_approved_at IS NOT NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL;
+      `),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('withdraw_proposal')} wp
+        WHERE wp.proposal_status='pending';
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+    ]);
+    return {
+      choPheDuyet: Number(pendingRes.recordset[0]?.n ?? 0),
+      daPheDuyet: Number(approvedRes.recordset[0]?.n ?? 0),
+      daCongBo: Number(publishedRes.recordset[0]?.n ?? 0),
+      deXuatGo: Number(propRes.recordset[0]?.n ?? 0),
+    };
+  }
+
+  // Lịch sử xử lý tổng hợp cho tab "Lịch sử xử lý" của Người phê duyệt (tái sử dụng moderation_event).
+  async publisherHistory(params: { action?: string; q?: string; from?: string; to?: string }) {
+    const d = this.db.dialect;
+    const action = (params.action ?? '').trim().toLowerCase();
+    const allowedActions = new Set(['', 'approve', 'publish', 'reject', 'classify', 'withdraw', 'revise']);
+    if (!allowedActions.has(action)) throw new BadRequestException('Bộ lọc kết quả xử lý không hợp lệ');
+    const q = (params.q ?? '').trim();
+    const pattern = '%' + q.replace(/~/g, '~~').replace(/%/g, '~%').replace(/_/g, '~_').replace(/\[/g, '~[') + '%';
+    const fromDate = (params.from ?? '').trim();
+    const toDate = (params.to ?? '').trim();
+    const validDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const req = this.db.request()
+      .input('act', sql.NVarChar(24), action)
+      .input('needle', sql.NVarChar(220), pattern)
+      .input('fromDt', sql.NVarChar(24), validDate(fromDate) ? `${fromDate}T00:00:00Z` : '')
+      .input('toDt', sql.NVarChar(24), validDate(toDate) ? `${toDate}T23:59:59Z` : '');
+    const dateCond = d.isPg
+      ? `AND (@fromDt='' OR me.occurred_at >= @fromDt::timestamptz) AND (@toDt='' OR me.occurred_at <= @toDt::timestamptz)`
+      : `AND (@fromDt='' OR me.occurred_at >= CONVERT(DATETIME2, @fromDt, 127)) AND (@toDt='' OR me.occurred_at <= CONVERT(DATETIME2, @toDt, 127))`;
+    const res = await req.query(`
+      SELECT ${d.topHead(150)}
+             me.id AS "eventId", me.version_id AS "versionId",
+             ki.business_code AS "businessCode", kv.title, dmn.code AS "domainCode",
+             kv.version_no AS "versionNo", kv.editorial_status AS "currentStatus",
+             kv.withdrawn_at AS "currentWithdrawnAt",
+             me.action, me.from_status AS "fromStatus", me.to_status AS "toStatus",
+             me.reason_note AS "reasonNote", me.occurred_at AS "occurredAt",
+             au.display_name AS "actorName", me.actor_id AS "actorId"
+      FROM ${d.tbl('moderation_event')} me
+      JOIN ${d.tbl('knowledge_version')} kv ON kv.id=me.version_id
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} dmn ON dmn.id=ki.domain_id
+      LEFT JOIN ${d.tbl('app_user')} au ON au.id=me.actor_id
+      WHERE me.action IN ('approve','publish','reject','classify','withdraw','revise')
+        AND (@act='' OR me.action=@act)
+        AND (@needle='%%' OR ki.business_code ${d.like} @needle ESCAPE '~' OR kv.title ${d.like} @needle ESCAPE '~')
+        ${dateCond}
+      ORDER BY me.occurred_at DESC, me.id DESC
+      ${d.limitTail(150)};
+    `);
+    return { items: res.recordset };
+  }
+
+  // Rà soát các tài liệu gốc khác nhau có trùng tiêu đề để Admin xác minh thủ công (KHÔNG tự động gộp hay xóa).
+  async duplicatesReport() {
+    const d = this.db.dialect;
+    const [multiWorkingRes, dupTitlesRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT ki.id AS "itemId", ki.business_code AS "businessCode", ki.canonical_title AS title,
+               COUNT(kv.id) AS "workingCount"
+        FROM ${d.tbl('knowledge_item')} ki
+        JOIN ${d.tbl('knowledge_version')} kv ON kv.item_id=ki.id
+        WHERE ki.deleted_at IS NULL AND kv.editorial_status IN ('draft','rejected','review','approved')
+        GROUP BY ki.id, ki.business_code, ki.canonical_title
+        HAVING COUNT(kv.id) > 1
+        ORDER BY ki.id DESC;
+      `),
+      this.db.request().query(`
+        SELECT LOWER(TRIM(ki.canonical_title)) AS "normTitle", COUNT(*) AS "itemCount"
+        FROM ${d.tbl('knowledge_item')} ki
+        WHERE ki.deleted_at IS NULL AND ki.canonical_title IS NOT NULL
+        GROUP BY LOWER(TRIM(ki.canonical_title))
+        HAVING COUNT(*) > 1
+        ORDER BY COUNT(*) DESC;
+      `),
+    ]);
+    return {
+      multipleWorkingVersions: multiWorkingRes.recordset,
+      duplicateTitleGroups: dupTitlesRes.recordset,
+      note: 'Hệ thống chỉ liệt kê để Admin xác minh thủ công, không tự động gộp hay xóa tài liệu.',
+    };
+  }
+
   async detail(id: string) {
     const d = this.db.dialect;
     const versionId = ensureVersionId(id);
@@ -295,22 +634,41 @@ export class AdminService {
           kv.body_markdown AS "bodyMarkdown", kv.effective_from AS "effectiveFrom",
           kv.effective_to AS "effectiveTo", kv.created_at AS "createdAt",
           kv.published_at AS "publishedAt", kv.withdrawn_at AS "withdrawnAt",
+          kv.last_edited_at AS "lastEditedAt",
+          (SELECT ${d.top1Head} e_au.display_name FROM ${d.tbl('moderation_event')} e_me
+            JOIN ${d.tbl('app_user')} e_au ON e_au.id=e_me.actor_id
+            WHERE e_me.version_id=kv.id AND e_me.action IN ('edit','revise')
+            ORDER BY e_me.occurred_at DESC, e_me.id DESC ${d.limit1Tail}) AS "lastEditedByName",
+          kv.supersedes_version_id AS "supersedesVersionId",
           kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
           kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote",
           kv.next_review_at AS "nextReviewAt", ${d.hex64('kv.content_sha256')} AS "contentSha256",
           ki.business_code AS "businessCode", ki.kind, d.code AS "domainCode",
           cat.category_id AS "categoryId", cat.category_code AS "categoryCode", cat.category_name AS "categoryName",
           kv.created_by AS "createdBy", kv.approved_by AS "approvedBy",
+          kv.publisher_approved_by AS "publisherApprovedBy",
+          kv.publisher_approved_at AS "publisherApprovedAt",
+          kv.publisher_approve_note AS "publisherApproveNote",
+          (SELECT ${d.top1Head} rev_au.display_name FROM ${d.tbl('app_user')} rev_au WHERE rev_au.id=kv.approved_by ${d.limit1Tail}) AS "approvedByName",
+          (SELECT ${d.top1Head} pub_au.display_name FROM ${d.tbl('app_user')} pub_au WHERE pub_au.id=kv.publisher_approved_by ${d.limit1Tail}) AS "publisherApprovedByName",
           kv.content_checked_by AS "contentCheckedBy",
           (SELECT ${d.top1Head} sc.scope_kind FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeKind",
           (SELECT ${d.top1Head} sc.admin_unit_id FROM ${d.tbl('item_scope')} sc WHERE sc.version_id=kv.id ORDER BY sc.id ${d.limit1Tail}) AS "scopeAdminUnitId",
           (SELECT ${d.top1Head} me.actor_id FROM ${d.tbl('moderation_event')} me
             WHERE me.version_id=kv.id AND me.action='submit'
             ORDER BY me.occurred_at DESC, me.id DESC ${d.limit1Tail}) AS "submittedBy",
-          au.display_name AS "createdByName"
+          au.display_name AS "createdByName",
+          od."openDraftVersionId", od."openDraftVersionNo", od."openDraftStatus"
       FROM ${d.tbl('knowledge_version')} kv
       JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
       JOIN ${d.tbl('domain')} d ON d.id=ki.domain_id
+      ${d.lateralOne(
+        'od',
+        `SELECT od_kv.id AS "openDraftVersionId", od_kv.version_no AS "openDraftVersionNo", od_kv.editorial_status AS "openDraftStatus"
+         FROM ${d.tbl('knowledge_version')} od_kv
+         WHERE od_kv.item_id=ki.id AND od_kv.id<>kv.id AND od_kv.editorial_status IN ('draft','rejected','review','approved')
+         ORDER BY od_kv.version_no DESC, od_kv.id DESC`
+      )}
       ${d.lateralOne(
         'cat',
         `SELECT ic.category_id, c.code AS category_code, c.name AS category_name
@@ -327,7 +685,7 @@ export class AdminService {
     if (!main) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     const [legal, evidence, history] = await Promise.all([
       this.db.request().input('id', sql.BigInt, versionId).query(`
-        SELECT ld.document_number AS "documentNumber", ld.title,
+        SELECT ld.id AS "legalDocumentId", ld.document_number AS "documentNumber", ld.title,
                kb.basis_role AS "basisRole", ld.official_status_note AS "statusNote"
         FROM knowledge_basis_document kb
         JOIN legal_document ld ON ld.id=kb.legal_document_id
@@ -374,7 +732,8 @@ export class AdminService {
       const [procedure, steps, requirements, fees, offices] = await Promise.all([
         this.db.request().input('id', sql.BigInt, versionId).query(`
           SELECT procedure_code AS "procedureCode", eligibility_note AS "eligibilityNote",
-                 processing_time_text AS "processingTime", result_description AS "resultDescription"
+                 processing_time_text AS "processingTime", result_description AS "resultDescription",
+                 structured_meta AS "structuredMeta"
           FROM procedure_detail WHERE version_id=@id;
         `),
         this.db.request().input('id', sql.BigInt, versionId).query(`

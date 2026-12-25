@@ -9,7 +9,7 @@ import type { Identity } from '../auth/auth.service';
 // Server-side, local-file-only evidence intake. This does NOT verify sources, accept
 // snapshots, approve knowledge or publish. A second human must verify the original.
 // Quản trị không nhập, xác minh nội dung (thiết kế 21/12/2026).
-const WRITERS = new Set(['author','editor']);
+const WRITERS = new Set(['editor']);
 const REVIEWERS = new Set(['reviewer']);
 const PUBLISHERS = new Set(['publisher']);
 const REVIEW_ROOT = resolve(process.cwd(), 'evidence', 'review');

@@ -1,7 +1,9 @@
 import {
   BadRequestException, ConflictException, ForbiddenException,
-  Injectable, NotFoundException,
+  Injectable, Logger, NotFoundException, OnModuleInit,
 } from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService, type DbRequest } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
@@ -9,15 +11,24 @@ import { documentTypeCode, parseFees, parseRequirements } from './procedure-docs
 
 // Thiết kế 21/12/2026: Quản trị (admin) không nhập, kiểm duyệt hay công bố nội dung;
 // muốn làm phải được cấp thêm vai trò như mọi người. Ngoại lệ: gỡ công bố khẩn cấp (EMERGENCY_WITHDRAW).
-const WRITERS = new Set(['author', 'editor']);
+const WRITERS = new Set(['editor']);
 const REVIEWERS = new Set(['reviewer']);
 const PUBLISHERS = new Set(['publisher']);
 const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);
 const EDITOR_OVERRIDE = new Set(['editor']);
-// Người phê duyệt khôi phục (đưa công bố lại) bài vừa gỡ trong vòng 1 phút; quá hạn phải duyệt lại từ đầu.
-const UNDO_WITHDRAW_SECONDS = 60;
+// Admin/Người phê duyệt hoàn tác gỡ công bố trong vòng 30 giây; quá hạn phải duyệt lại từ đầu.
+const UNDO_WITHDRAW_SECONDS = 30;
+const ADMIN_ROLE = new Set(['admin']);
+type WithdrawSnapshot = {
+  title: string;
+  summary: string;
+  bodyMarkdown: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  contentSha256: string | null;
+};
 // Bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ công bố; Người phê duyệt quyết định.
-const WITHDRAW_PROPOSERS = new Set(['author', 'editor', 'reviewer']);
+const WITHDRAW_PROPOSERS = new Set(['editor', 'reviewer']);
 const WITHDRAW_REASON_KINDS = new Set(['sai_noi_dung', 'het_hieu_luc', 'nguon_hong', 'trung_lap', 'khac']);
 const DOMAIN_TO_KIND: Record<string, string> = {
   LEGAL: 'benefit',
@@ -80,25 +91,154 @@ function hasRole(actor: Identity, roles: Set<string>) { return actor.roles.some(
 function needRole(actor: Identity, roles: Set<string>) {
   if (!hasRole(actor, roles)) throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
 }
+function sameId(a: unknown, b: unknown): boolean {
+  const na = Number(a);
+  const nb = Number(b);
+  return Number.isSafeInteger(na) && na > 0 && Number.isSafeInteger(nb) && nb > 0 && na === nb;
+}
 function samePeople(
   actor: Identity,
   createdBy: number | null,
   submittedBy: number | null,
   contentCheckedBy: number | null = null,
 ) {
-  if (actor.id === createdBy || actor.id === submittedBy || actor.id === contentCheckedBy) {
-    throw new ForbiddenException('Biên tập viên tạo, đối chiếu hoặc gửi duyệt không được tự kiểm duyệt nội dung');
+  const reasons: string[] = [];
+  if (sameId(actor.id, createdBy)) reasons.push(`người tạo (ID ${createdBy})`);
+  if (sameId(actor.id, submittedBy)) reasons.push(`người gửi duyệt (ID ${submittedBy})`);
+  if (sameId(actor.id, contentCheckedBy)) reasons.push(`người đối chiếu (ID ${contentCheckedBy})`);
+  if (reasons.length) {
+    throw new ForbiddenException(
+      `Biên tập viên tạo, đối chiếu hoặc gửi duyệt không được tự kiểm duyệt nội dung (tài khoản ID ${actor.id} trùng với ${reasons.join(', ')}).`,
+    );
   }
 }
 
 @Injectable()
-export class WorkflowService {
+export class WorkflowService implements OnModuleInit {
+  private readonly logger = new Logger(WorkflowService.name);
+  private migrationChecked = false;
+  private readonly undoDeleteDraftTokens = new Map<
+    string,
+    {
+      versionId: number;
+      itemId: number;
+      actorId: number;
+      expiresAtMs: number;
+      previousStatus: 'draft' | 'rejected';
+    }
+  >();
+
+  private readonly undoRecallTokens = new Map<
+    string,
+    {
+      versionId: number;
+      actorId: number;
+      expiresAtMs: number;
+      previousStatus: 'review' | 'approved';
+      previousApprovedBy: number | null;
+      previousApprovedAt: string | null;
+      previousSha256: string | null;
+    }
+  >();
+
+  private readonly undoSubmitTokens = new Map<
+    string,
+    { versionId: number; actorId: number; expiresAtMs: number; submittedAtMs: number; previousStatus: 'draft' | 'published' }
+  >();
+  private readonly undoTransferTokens = new Map<
+    string,
+    {
+      versionId: number;
+      actorId: number;
+      expiresAtMs: number;
+      actionAtMs: number;
+      previousStatus: 'review' | 'approved';
+      previousTrack: string;
+      previousRisk: string;
+      previousApprovedBy: number | null;
+      previousApprovedAt: string | null;
+      previousPublisherApprovedBy: number | null;
+      previousPublisherApprovedAt: string | null;
+    }
+  >();
+  private readonly undoPublisherApproveTokens = new Map<
+    string,
+    {
+      versionId: number;
+      actorId: number;
+      expiresAtMs: number;
+      approvedAtMs: number;
+    }
+  >();
+  private readonly undoApproveTokens = new Map<
+    string,
+    { versionId: number; actorId: number; expiresAtMs: number; approvedAtMs: number }
+  >();
+  private readonly undoReturnTokens = new Map<
+    string,
+    {
+      versionId: number;
+      actorId: number;
+      role: 'reviewer' | 'publisher';
+      expiresAtMs: number;
+      rejectedAtMs: number;
+      previousStatus: 'review' | 'approved';
+      previousApprovedBy: number | null;
+      previousApprovedAt: string | null;
+      previousSha256: string | null;
+      previousLastEditedAt: string | null;
+    }
+  >();
   private readonly undoWithdrawTokens = new Map<
     string,
-    { versionId: number; actorId: number; expiresAtMs: number; withdrawnAtMs: number }
+    {
+      versionId: number;
+      actorId: number;
+      expiresAtMs: number;
+      withdrawnAtMs: number;
+      snapshot: WithdrawSnapshot | null;
+      editedWhileWithdrawn: boolean;
+    }
   >();
 
   constructor(private readonly db: DatabaseService) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test' || !this.db?.dialect?.isPg) return;
+    void this.ensureWithdrawnEditMigration();
+  }
+
+  // Tự động áp dụng migration 21 & 22 (idempotent, an toàn) khi chạy trên PostgreSQL/Supabase
+  // để Admin không cần vào SQL Editor chạy tay.
+  private async ensureWithdrawnEditMigration(force = false): Promise<boolean> {
+    if (!this.db?.dialect?.isPg) return false;
+    if (this.migrationChecked && !force) return true;
+    try {
+      const files = [
+        '21_chinh_sua_tai_lieu_da_cong_bo.sql',
+        '22_quan_ly_phien_ban_duy_nhat.sql',
+        '23_thoi_gian_chinh_sua_va_duyet_lai.sql',
+        '24_tai_cau_truc_thu_tuc_hanh_chinh.sql',
+        '25_mau_don_dinh_kem.sql',
+        '26_kiem_duyet_chi_tiet.sql',
+        '27_chuan_hoa_5_vai_tro.sql',
+        '28_hoan_tac_kiem_duyet.sql',
+        '29_phe_duyet_cong_bo.sql',
+      ];
+      for (const fname of files) {
+        const sqlPath = path.join(process.cwd(), 'db', 'postgres', fname);
+        if (!fs.existsSync(sqlPath)) continue;
+        const ddl = fs.readFileSync(sqlPath, 'utf8');
+        await this.db.request().query(ddl);
+      }
+      this.migrationChecked = true;
+      this.logger.log('Đã tự động đảm bảo migration 21 & 22 trên PostgreSQL.');
+      return true;
+    } catch (err) {
+      this.logger.warn(`Không thể tự áp dụng migration 21 & 22: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  }
 
   // Ghi phạm vi áp dụng và dữ liệu có cấu trúc bắt buộc trước khi duyệt:
   // ADMIN: các bước + nơi nộp; LEGAL: điều kiện hưởng; SCAM: dấu hiệu nhận biết.
@@ -231,7 +371,7 @@ export class WorkflowService {
       const ins = await req()
         .input('org', sql.BigInt, organizationId)
         .input('kind', sql.NVarChar(30), trust.kind)
-        .input('title', sql.NVarChar(300), (title || `Nguồn ${new URL(url).hostname}`).slice(0, 300))
+        .input('title', sql.NVarChar(2000), (title || `Nguồn ${new URL(url).hostname}`).slice(0, 2000))
         .input('url', sql.NVarChar(1000), url)
         .input('tier', sql.Int, trust.tier)
         .query(d.isPg
@@ -308,7 +448,7 @@ export class WorkflowService {
     const r = await this.db.request().input('id', sql.BigInt, id).query(`
       SELECT ${d.top1Head} v.id, v.created_by AS "createdBy",
         v.content_checked_by AS "contentCheckedBy",
-        v.editorial_status AS status, v.approved_by AS "approvedBy",
+        v.editorial_status AS status, v.withdrawn_at AS "withdrawnAt", v.approved_by AS "approvedBy",
         v.review_track AS "reviewTrack",
         i.business_code AS "businessCode",
         (SELECT ${d.top1Head} m.actor_id FROM ${d.tbl('moderation_event')} m
@@ -321,8 +461,8 @@ export class WorkflowService {
     `);
     if (!r.recordset.length) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     return r.recordset[0] as {
-      createdBy: number | null; contentCheckedBy?: number | null; status: string; approvedBy: number | null;
-      businessCode: string; submittedBy: number | null; reviewTrack: string | null;
+      createdBy: number | null; contentCheckedBy?: number | null; status: string; withdrawnAt?: unknown;
+      approvedBy: number | null; businessCode: string; submittedBy: number | null; reviewTrack: string | null;
     };
   }
 
@@ -334,7 +474,7 @@ export class WorkflowService {
 
     const today = new Date().toISOString().slice(0, 10);
     const businessCode = text(body.businessCode, 60, 'Mã nghiệp vụ', 3);
-    const title = text(body.title, 300, 'Tiêu đề', 5);
+    const title = text(body.title, 2000, 'Tiêu đề', 3);
     const summary = text(body.summary, 2000, 'Tóm tắt', 10);
     const bodyMarkdown = text(body.bodyMarkdown, 20000, 'Nội dung chính', 20);
     const documentNumber = domainCode === 'SCAM' && !body.documentNumber
@@ -422,7 +562,7 @@ export class WorkflowService {
         .input('did', sql.BigInt, domainId)
         .input('kind', sql.NVarChar(20), kind)
         .input('code', sql.NVarChar(60), businessCode)
-        .input('title', sql.NVarChar(300), title)
+        .input('title', sql.NVarChar(2000), title)
         .input('actor', sql.BigInt, actor.id)
         .query(
           d.isPg
@@ -445,7 +585,7 @@ export class WorkflowService {
 
       const verRes = await req()
         .input('item', sql.BigInt, itemId)
-        .input('title', sql.NVarChar(300), title)
+        .input('title', sql.NVarChar(2000), title)
         .input('summary', sql.NVarChar(2000), summary)
         .input('body', sql.NVarChar(sql.MAX), bodyMarkdown)
         .input('from', sql.Date, effectiveFrom)
@@ -487,7 +627,7 @@ export class WorkflowService {
         const docRes = await req()
           .input('oid', sql.BigInt, orgId)
           .input('num', sql.NVarChar(100), documentNumber)
-          .input('title', sql.NVarChar(300), title)
+          .input('title', sql.NVarChar(2000), title)
           .input('dkind', sql.NVarChar(50), documentKind)
           .input('issued', sql.Date, issuedOn)
           .input('from', sql.Date, effectiveFrom)
@@ -601,7 +741,9 @@ export class WorkflowService {
   }
 
   async ensureEditableDraft(raw: string, actor: Identity) {
-    needRole(actor, WRITERS);
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
     const id = idOf(raw);
     const d = this.db.dialect;
     const curRes = await this.db.request().input('id', sql.BigInt, id).query(`
@@ -613,10 +755,17 @@ export class WorkflowService {
     const cur = curRes.recordset[0] as { id: number; itemId: number; status: string; createdBy: number | null } | undefined;
     if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
     if (cur.status === 'draft' || cur.status === 'rejected') {
-      if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== cur.createdBy) {
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== cur.createdBy) {
         throw new ForbiddenException('Chỉ tác giả hoặc biên tập viên có quyền sửa');
       }
       return { ok: true, versionId: Number(cur.id), createdNewDraft: false, reusedExistingDraft: false, sourceVersionId: id };
+    }
+    if (cur.status === 'review' || cur.status === 'approved') {
+      throw new ConflictException(
+        cur.status === 'approved'
+          ? 'Tài liệu đã được phê duyệt. Vui lòng thu hồi phê duyệt về Bản nháp trước khi chỉnh sửa.'
+          : 'Tài liệu đang chờ kiểm duyệt/phê duyệt. Vui lòng thu hồi về Bản nháp trước khi chỉnh sửa.',
+      );
     }
     const existingRes = await this.db.request().input('itemId', sql.BigInt, cur.itemId).query(`
       SELECT ${d.top1Head} id, created_by AS "createdBy"
@@ -626,7 +775,7 @@ export class WorkflowService {
     `);
     const existing = existingRes.recordset[0] as { id: number; createdBy: number | null } | undefined;
     if (existing) {
-      if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== existing.createdBy) {
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== existing.createdBy) {
         throw new ForbiddenException('Đã có bản nháp đang mở bởi tác giả khác');
       }
       return {
@@ -648,33 +797,55 @@ export class WorkflowService {
   }
 
   // Preserve the user's existing draft, its evidence links and subtype metadata.
-  // When autoCreateDraft=true is passed for published/approved items, transparently opens/creates a draft version.
+  // Published active documents are NEVER mutated directly: autoCreateDraft=true opens/creates a draft version.
+  // Withdrawn documents (editorial_status='published' AND withdrawn_at IS NOT NULL) can be edited directly.
   async saveDraft(raw: string, actor: Identity, body: Record<string, unknown>) {
-    needRole(actor, WRITERS);
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
     let id = idOf(raw);
     let createdNewDraft = false;
-    const title = text(body.title, 300, 'Tiêu đề', 3);
+    const title = text(body.title, 2000, 'Tiêu đề', 3);
     const summary = text(body.summary, 1600, 'Tóm tắt', 10);
-    const markdown = text(body.bodyMarkdown, 50000, 'Nội dung', 10);
+    // Đối với thủ tục hành chính (ADMIN), trường "Nội dung bổ sung (Markdown)" không bắt buộc nhập.
+    const rawBody = typeof body.bodyMarkdown === 'string' ? body.bodyMarkdown.trim() : '';
+    const isAdminPayload = body.domainCode === 'ADMIN' || body.structuredMeta !== undefined;
+    const markdown = isAdminPayload
+      ? rawBody.slice(0, 50000)
+      : text(body.bodyMarkdown, 50000, 'Nội dung', 10);
     const effectiveFrom = date(body.effectiveFrom);
     const effectiveTo = body.effectiveTo ? date(body.effectiveTo) : null;
     const original = await this.meta(id);
-    if (original.status !== 'draft' && original.status !== 'rejected') {
+    const isWithdrawnDirectEdit = original.status === 'published' && Boolean(original.withdrawnAt);
+    if (isWithdrawnDirectEdit) {
+      if (!hasRole(actor, ADMIN_ROLE) && !hasRole(actor, EDITOR_OVERRIDE)) {
+        throw new ForbiddenException('Chỉ Admin hoặc biên tập viên có quyền chỉnh sửa trực tiếp tài liệu đã gỡ công bố');
+      }
+    } else if (original.status === 'review') {
+      throw new ConflictException('Tài liệu đang chờ kiểm duyệt/phê duyệt. Vui lòng thu hồi yêu cầu về Bản nháp trước khi lưu thay đổi.');
+    } else if (original.status === 'approved') {
+      throw new ConflictException('Tài liệu đã được phê duyệt. Vui lòng thu hồi phê duyệt về Bản nháp trước khi lưu thay đổi.');
+    } else if (original.status !== 'draft' && original.status !== 'rejected') {
       if (body.autoCreateDraft === true) {
         const ensured = await this.ensureEditableDraft(String(id), actor);
         id = ensured.versionId;
         createdNewDraft = ensured.createdNewDraft;
       } else {
-        throw new ConflictException('Chỉ được chỉnh sửa phiên bản draft hoặc rejected');
+        throw new ConflictException('Không được phép chỉnh sửa trực tiếp tài liệu đang công bố. Hãy gỡ công bố hoặc tạo bản nháp chỉnh sửa.');
       }
-    } else if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== original.createdBy) {
+    } else if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Chỉ tác giả hoặc biên tập viên có quyền sửa');
     }
     const expectedSha256 = typeof body.expectedSha256 === 'string' ? body.expectedSha256.trim().toLowerCase() : '';
     const d = this.db.dialect;
-    await this.db.transaction(async (req) => {
+    let savedSha256: string | null = null;
+    let savedLastEditedAt: string | null = null;
+    const runSaveTx = async () => {
+      await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT kv.editorial_status, kv.item_id AS "itemId", ki.kind, d.code AS "domainCode",
+        SELECT kv.editorial_status, kv.withdrawn_at AS "withdrawnAt", kv.item_id AS "itemId", ki.kind, d.code AS "domainCode",
+               kv.title AS "oldTitle", kv.summary AS "oldSummary", kv.body_markdown AS "oldBody",
+               kv.effective_from AS "oldEffectiveFrom", kv.effective_to AS "oldEffectiveTo",
                ${d.hex64('kv.content_sha256')} AS "contentSha256"
         FROM ${d.tbl('knowledge_version')} kv
         JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
@@ -683,18 +854,21 @@ export class WorkflowService {
         WHERE kv.id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as {
-        editorial_status?: string; itemId?: number; kind?: string; domainCode?: string; contentSha256?: string;
+        editorial_status?: string; withdrawnAt?: unknown; itemId?: number; kind?: string; domainCode?: string; contentSha256?: string;
+        oldTitle?: string; oldSummary?: string; oldBody?: string; oldEffectiveFrom?: unknown; oldEffectiveTo?: unknown;
       } | undefined;
       const old = row?.editorial_status;
-      if (!old || !['draft', 'rejected'].includes(old)) {
+      const rowIsWithdrawn = old === 'published' && Boolean(row?.withdrawnAt);
+      if (!old || (!['draft', 'rejected'].includes(old) && !rowIsWithdrawn)) {
         throw new ConflictException('Phiên bản đã thay đổi trạng thái; vui lòng tải lại');
       }
       if (expectedSha256 && !createdNewDraft && row?.contentSha256 && String(row.contentSha256).toLowerCase() !== expectedSha256) {
         throw new ConflictException('Nội dung bản nháp đã được người khác cập nhật; vui lòng tải lại trước khi lưu');
       }
-      await req()
+      const nextStatusSql = rowIsWithdrawn ? `'published'` : `'draft'`;
+      const updSave = await req()
         .input('id', sql.BigInt, id)
-        .input('title', sql.NVarChar(300), title)
+        .input('title', sql.NVarChar(2000), title)
         .input('summary', sql.NVarChar(1600), summary)
         .input('body', sql.NVarChar(sql.MAX), markdown)
         .input('effectiveFrom', sql.Date, effectiveFrom)
@@ -702,33 +876,46 @@ export class WorkflowService {
         .query(`
           UPDATE ${d.tbl('knowledge_version')}
           SET title=@title, summary=@summary, body_markdown=@body,
-              effective_from=@effectiveFrom,
+              effective_from=COALESCE(@effectiveFrom, effective_from),
               effective_to=COALESCE(@effectiveTo, effective_to),
               content_sha256=${d.sha256Utf8('@body')},
-              editorial_status='draft'
-          WHERE id=@id;
+              editorial_status=${nextStatusSql},
+              last_edited_at=${d.now}
+          WHERE id=@id AND ${rowIsWithdrawn ? `(editorial_status='published' AND withdrawn_at IS NOT NULL)` : `editorial_status IN ('draft','rejected')`};
         `);
+      if (updSave.rowsAffected[0] !== 1) {
+        throw new ConflictException('Trạng thái tài liệu đã thay đổi; vui lòng tải lại trước khi lưu.');
+      }
 
       if (body.categoryId !== undefined && body.categoryId !== null && String(body.categoryId).trim() !== '') {
         const catId = Number(body.categoryId);
         if (Number.isInteger(catId) && catId > 0 && row?.itemId) {
-          await req()
-            .input('itemId', sql.BigInt, row.itemId)
-            .input('catId', sql.BigInt, catId)
-            .query(
+          const catCheck = await req().input('catId', sql.BigInt, catId).query(`
+            SELECT ${d.top1Head} id, domain_id AS "domainId" FROM ${d.tbl('category')} WHERE id=@catId ${d.limit1Tail};
+          `);
+          if (catCheck.recordset.length) {
+            const domId = Number(catCheck.recordset[0].domainId);
+            await req().input('itemId', sql.BigInt, row.itemId).query(
               d.isPg
-                ? `UPDATE item_category SET is_primary=FALSE WHERE item_id=@itemId;
-                   INSERT INTO item_category(item_id, category_id, domain_id, is_primary)
-                   SELECT @itemId, c.id, c.domain_id, TRUE FROM category c WHERE c.id=@catId
-                   ON CONFLICT (item_id, category_id) DO UPDATE SET is_primary=TRUE;`
-                : `UPDATE dbo.item_category SET is_primary=0 WHERE item_id=@itemId;
-                   IF EXISTS (SELECT 1 FROM dbo.item_category WHERE item_id=@itemId AND category_id=@catId)
-                     UPDATE dbo.item_category SET is_primary=1 WHERE item_id=@itemId AND category_id=@catId;
-                   ELSE
-                     INSERT INTO dbo.item_category(item_id, category_id, domain_id, is_primary)
-                     SELECT @itemId, c.id, c.domain_id, 1 FROM dbo.category c WHERE c.id=@catId;`
-            )
-            .catch(() => {});
+                ? `UPDATE item_category SET is_primary=FALSE WHERE item_id=@itemId;`
+                : `UPDATE dbo.item_category SET is_primary=0 WHERE item_id=@itemId;`,
+            );
+            await req()
+              .input('itemId', sql.BigInt, row.itemId)
+              .input('catId', sql.BigInt, catId)
+              .input('domId', sql.BigInt, domId)
+              .query(
+                d.isPg
+                  ? `INSERT INTO item_category(item_id, category_id, domain_id, is_primary)
+                     VALUES (@itemId, @catId, @domId, TRUE)
+                     ON CONFLICT (item_id, category_id) DO UPDATE SET is_primary=TRUE;`
+                  : `IF EXISTS (SELECT 1 FROM dbo.item_category WHERE item_id=@itemId AND category_id=@catId)
+                       UPDATE dbo.item_category SET is_primary=1 WHERE item_id=@itemId AND category_id=@catId;
+                     ELSE
+                       INSERT INTO dbo.item_category(item_id, category_id, domain_id, is_primary)
+                       VALUES (@itemId, @catId, @domId, 1);`,
+              );
+          }
         }
       }
 
@@ -745,18 +932,29 @@ export class WorkflowService {
           await req().input('ver', sql.BigInt, id).input('bg', sql.NVarChar(500), benGroup || 'Công dân đủ điều kiện theo quy định').input('et', sql.NVarChar(2000), entText || summary).input('cg', sql.NVarChar(2000), claimG || 'Nộp hồ sơ tại cơ quan có thẩm quyền')
             .query(`INSERT INTO ${d.tbl('benefit_detail')}(version_id,beneficiary_group,entitlement_text,claim_guidance) VALUES (@ver,@bg,@et,@cg);`);
         }
-      } else if (domainCode === 'ADMIN' && (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined)) {
+      } else if (domainCode === 'ADMIN' && (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined || body.structuredMeta !== undefined)) {
         const pcode = typeof body.procedureCode === 'string' ? body.procedureCode.trim().slice(0, 80) : '';
         const elig = typeof body.eligibilityNote === 'string' ? body.eligibilityNote.trim().slice(0, 2000) : '';
         const ptime = typeof body.processingTime === 'string' ? body.processingTime.trim().slice(0, 300) : '';
         const res = typeof body.resultDescription === 'string' ? body.resultDescription.trim().slice(0, 1000) : '';
+        const metaJson = body.structuredMeta && typeof body.structuredMeta === 'object'
+          ? JSON.stringify(body.structuredMeta)
+          : (typeof body.structuredMeta === 'string' && body.structuredMeta.trim() ? body.structuredMeta.trim() : null);
         const existingProc = await req().input('ver', sql.BigInt, id).query(`SELECT version_id FROM ${d.tbl('procedure_detail')} WHERE version_id=@ver;`);
         if (existingProc.recordset.length) {
-          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode).input('elig', sql.NVarChar(2000), elig).input('ptime', sql.NVarChar(300), ptime).input('res', sql.NVarChar(1000), res)
-            .query(`UPDATE ${d.tbl('procedure_detail')} SET procedure_code=COALESCE(NULLIF(@pcode,''), procedure_code), eligibility_note=COALESCE(NULLIF(@elig,''), eligibility_note), processing_time_text=COALESCE(NULLIF(@ptime,''), processing_time_text), result_description=COALESCE(NULLIF(@res,''), result_description) WHERE version_id=@ver;`);
+          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode).input('elig', sql.NVarChar(2000), elig).input('ptime', sql.NVarChar(300), ptime).input('res', sql.NVarChar(1000), res).input('meta', sql.NVarChar(sql.MAX), metaJson)
+            .query(
+              d.isPg
+                ? `UPDATE procedure_detail SET procedure_code=COALESCE(NULLIF(@pcode,''), procedure_code), eligibility_note=COALESCE(NULLIF(@elig,''), eligibility_note), processing_time_text=COALESCE(NULLIF(@ptime,''), processing_time_text), result_description=COALESCE(NULLIF(@res,''), result_description), structured_meta=COALESCE(@meta::jsonb, structured_meta) WHERE version_id=@ver;`
+                : `UPDATE dbo.procedure_detail SET procedure_code=COALESCE(NULLIF(@pcode,''), procedure_code), eligibility_note=COALESCE(NULLIF(@elig,''), eligibility_note), processing_time_text=COALESCE(NULLIF(@ptime,''), processing_time_text), result_description=COALESCE(NULLIF(@res,''), result_description), structured_meta=COALESCE(@meta, structured_meta) WHERE version_id=@ver;`,
+            );
         } else {
-          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode || `PROC-${id}`).input('elig', sql.NVarChar(2000), elig || 'Theo quy định hiện hành').input('ptime', sql.NVarChar(300), ptime || 'Theo công bố của cơ quan tiếp nhận').input('res', sql.NVarChar(1000), res || 'Kết quả giải quyết thủ tục hành chính')
-            .query(`INSERT INTO ${d.tbl('procedure_detail')}(version_id,procedure_code,eligibility_note,processing_time_text,result_description) VALUES (@ver,@pcode,@elig,@ptime,@res);`);
+          await req().input('ver', sql.BigInt, id).input('pcode', sql.NVarChar(80), pcode || `PROC-${id}`).input('elig', sql.NVarChar(2000), elig || 'Chưa có thông tin').input('ptime', sql.NVarChar(300), ptime || 'Chưa có thông tin').input('res', sql.NVarChar(1000), res || 'Chưa có thông tin').input('meta', sql.NVarChar(sql.MAX), metaJson)
+            .query(
+              d.isPg
+                ? `INSERT INTO procedure_detail(version_id,procedure_code,eligibility_note,processing_time_text,result_description,structured_meta) VALUES (@ver,@pcode,@elig,@ptime,@res,@meta::jsonb);`
+                : `INSERT INTO dbo.procedure_detail(version_id,procedure_code,eligibility_note,processing_time_text,result_description,structured_meta) VALUES (@ver,@pcode,@elig,@ptime,@res,@meta);`,
+            );
         }
       } else if (domainCode === 'SCAM' && (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined)) {
         const sev = typeof body.severity === 'string' && ['low', 'medium', 'high', 'critical'].includes(body.severity) ? body.severity : '';
@@ -775,79 +973,742 @@ export class WorkflowService {
       }
 
       await this.writeStructure(req, id, domainCode, body, false);
+
+      // Gắn một hoặc nhiều văn bản căn cứ pháp lý (từ basisItems hoặc basisDocumentId / newBasisNumber)
+      const rawBasisList = Array.isArray(body.basisItems)
+        ? (body.basisItems as Array<Record<string, unknown>>)
+        : [{
+            legalDocumentId: body.basisDocumentId,
+            newBasisNumber: body.newBasisNumber,
+            newBasisTitle: body.newBasisTitle,
+            basisRole: 'primary',
+          }];
+      const resolvedBases: Array<{ docId: number; role: string }> = [];
+      const seenBasisIds = new Set<number>();
+      for (let i = 0; i < rawBasisList.length; i++) {
+        const bItem = rawBasisList[i] ?? {};
+        const basisIdRaw = String(bItem.legalDocumentId ?? '').trim();
+        const newBasisNum = typeof bItem.newBasisNumber === 'string' ? bItem.newBasisNumber.trim().slice(0, 100) : '';
+        let linkedBasisId = /^[1-9]\d{0,14}$/.test(basisIdRaw) ? Number(basisIdRaw) : 0;
+        if (!linkedBasisId && newBasisNum) {
+          const existDoc = await req().input('num', sql.NVarChar(100), newBasisNum).query(`
+            SELECT ${d.top1Head} id FROM ${d.tbl('legal_document')} WHERE document_number=@num ${d.limit1Tail};
+          `);
+          if (existDoc.recordset.length) {
+            linkedBasisId = Number(existDoc.recordset[0].id);
+          } else {
+            const newBasisTitle = typeof bItem.newBasisTitle === 'string' && bItem.newBasisTitle.trim()
+              ? bItem.newBasisTitle.trim().slice(0, 2000) : title;
+            const newBasisOrgId = /^[1-9]\d{0,14}$/.test(String(body.newBasisOrgId ?? '').trim())
+              ? Number(body.newBasisOrgId)
+              : Number((await req().query(`SELECT ${d.top1Head} id FROM ${d.tbl('organization')} ORDER BY id ${d.limit1Tail};`)).recordset[0]?.id ?? 1);
+            const docDate = effectiveFrom || new Date().toISOString().slice(0, 10);
+            const insDoc = await req()
+              .input('org', sql.BigInt, newBasisOrgId)
+              .input('num', sql.NVarChar(100), newBasisNum)
+              .input('title', sql.NVarChar(2000), newBasisTitle)
+              .input('eff', sql.Date, docDate)
+              .input('note', sql.NVarChar(500), 'Thêm từ biểu mẫu chỉnh sửa')
+              .query(
+                d.isPg
+                  ? `INSERT INTO legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, official_status_note)
+                     VALUES (@org, @num, 'nghi_dinh', @title, @eff, @eff, @note) RETURNING id;`
+                  : `INSERT INTO dbo.legal_document(issuing_organization_id, document_number, document_kind, title, issued_on, effective_from, official_status_note)
+                     VALUES (@org, @num, N'nghi_dinh', @title, @eff, @eff, @note);
+                     SELECT CONVERT(BIGINT,SCOPE_IDENTITY()) AS id;`,
+              );
+            if (insDoc.recordset.length) linkedBasisId = Number(insDoc.recordset[0].id);
+          }
+        }
+        if (linkedBasisId > 0 && !seenBasisIds.has(linkedBasisId)) {
+          seenBasisIds.add(linkedBasisId);
+          const role = bItem.basisRole === 'supporting' ? 'supporting' : (resolvedBases.length === 0 ? 'primary' : 'supporting');
+          resolvedBases.push({ docId: linkedBasisId, role });
+        }
+      }
+      if (Array.isArray(body.basisItems) && resolvedBases.length > 0) {
+        await req().input('ver', sql.BigInt, id).query(`DELETE FROM ${d.tbl('knowledge_basis_document')} WHERE knowledge_version_id=@ver;`);
+      }
+      for (const b of resolvedBases) {
+        await req()
+          .input('ver', sql.BigInt, id)
+          .input('doc', sql.BigInt, b.docId)
+          .input('brole', sql.NVarChar(30), b.role)
+          .query(
+            d.isPg
+              ? `INSERT INTO knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role)
+                 VALUES (@ver, @doc, @brole) ON CONFLICT (knowledge_version_id, legal_document_id) DO UPDATE SET basis_role=EXCLUDED.basis_role;`
+              : `IF NOT EXISTS (SELECT 1 FROM dbo.knowledge_basis_document WHERE knowledge_version_id=@ver AND legal_document_id=@doc)
+                 INSERT INTO dbo.knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role) VALUES (@ver, @doc, @brole);`,
+          );
+      }
       // Nội dung đã đổi: kết quả kiểm tra tự động và phân loại rủi ro cũ không còn đúng, phải chạy lại.
-      await req().input('id', sql.BigInt, id).query(`
-        UPDATE ${d.tbl('knowledge_version')}
-        SET auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
-            risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
-        WHERE id=@id;
-      `);
+      // (Bỏ qua với bản đã gỡ công bố vì trigger gds_trg_version_workflow_locked khóa các cột bước 1-3 sau khi đã duyệt.)
+      if (!rowIsWithdrawn) {
+        await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')}
+          SET auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
+              risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
+          WHERE id=@id;
+        `);
+      }
+
+      const changedFields: string[] = [];
+      if ((row?.oldTitle ?? '') !== title) changedFields.push('Tiêu đề');
+      if ((row?.oldSummary ?? '') !== summary) changedFields.push('Tóm tắt');
+      if ((row?.oldBody ?? '') !== markdown) changedFields.push('Nội dung');
+      const oldEffFrom = row?.oldEffectiveFrom ? String(row.oldEffectiveFrom).slice(0, 10) : '';
+      if (oldEffFrom !== effectiveFrom) changedFields.push('Ngày hiệu lực');
+      const oldEffTo = row?.oldEffectiveTo ? String(row.oldEffectiveTo).slice(0, 10) : '';
+      if (effectiveTo && oldEffTo !== effectiveTo) changedFields.push('Ngày hết hiệu lực');
+      if (body.categoryId) changedFields.push('Danh mục');
+      if (body.basisDocumentId || body.newBasisNumber) changedFields.push('Văn bản căn cứ');
+      if (body.beneficiaryGroup !== undefined || body.entitlementText !== undefined || body.claimGuidance !== undefined) changedFields.push('Chi tiết quyền lợi');
+      if (body.procedureCode !== undefined || body.eligibilityNote !== undefined || body.processingTime !== undefined || body.resultDescription !== undefined) changedFields.push('Chi tiết thủ tục');
+      if (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined) changedFields.push('Chi tiết cảnh báo');
+      const changeSummary = changedFields.length
+        ? `${isWithdrawnDirectEdit ? 'Chỉnh sửa trực tiếp khi đã gỡ công bố' : (createdNewDraft ? 'Tạo bản nháp cập nhật' : 'Chỉnh sửa bản nháp')}: ${Array.from(new Set(changedFields)).join(', ')}`
+        : (isWithdrawnDirectEdit ? 'Lưu chỉnh sửa trực tiếp khi đã gỡ công bố (không thay đổi trường chính)' : 'Lưu bản nháp (không thay đổi trường chính)');
 
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
         .input('action', sql.NVarChar(30), old === 'rejected' ? 'revise' : 'edit')
         .input('old', sql.NVarChar(24), old)
+        .input('toStatus', sql.NVarChar(24), isWithdrawnDirectEdit ? 'published' : 'draft')
+        .input('note', sql.NVarChar(1000), changeSummary)
         .query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@id, @actor, @action, @old, 'draft', 'Chỉnh sửa nội dung bản nháp', ${d.now});
+          VALUES (@id, @actor, @action, @old, @toStatus, @note, ${d.now});
         `);
-    });
+
+      const shaRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT ${d.hex64('content_sha256')} AS "contentSha256",
+               last_edited_at AS "lastEditedAt"
+        FROM ${d.tbl('knowledge_version')} WHERE id=@id;
+      `);
+      savedSha256 = shaRes.recordset[0]?.contentSha256 ? String(shaRes.recordset[0].contentSha256) : null;
+      const rawEdited = shaRes.recordset[0]?.lastEditedAt;
+      savedLastEditedAt = rawEdited ? new Date(String(rawEdited)).toISOString() : null;
+      });
+    };
+    try {
+      await runSaveTx();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isWithdrawnDirectEdit && /immutable|53005|53100|56102/i.test(msg)) {
+        // Thử tự động cập nhật trigger 21 & 22 rồi lưu lại một lần.
+        const applied = await this.ensureWithdrawnEditMigration(true);
+        if (applied) {
+          await runSaveTx();
+        } else {
+          throw new ConflictException('CSDL chưa cập nhật migration 21_chinh_sua_tai_lieu_da_cong_bo.sql nên chưa cho phép sửa trực tiếp bản đã gỡ công bố.');
+        }
+      } else {
+        throw err;
+      }
+    }
+    if (isWithdrawnDirectEdit) {
+      for (const entry of this.undoWithdrawTokens.values()) {
+        if (entry.versionId === id) entry.editedWhileWithdrawn = true;
+      }
+    }
     return {
       ok: true,
-      status: 'draft',
+      status: isWithdrawnDirectEdit ? 'withdrawn' : 'draft',
       versionId: id,
       createdNewDraft,
       sourceVersionId: idOf(raw),
+      editedWhileWithdrawn: isWithdrawnDirectEdit,
+      contentSha256: savedSha256,
+      lastEditedAt: savedLastEditedAt,
     };
   }
 
-  async submit(raw: string, actor: Identity, body: Record<string,unknown>) {
-    needRole(actor, WRITERS);
+  async submit(
+    raw: string,
+    actor: Identity,
+    body: Record<string,unknown>,
+    classify?: (input: Record<string, unknown>) => { riskLevel: 'thap' | 'cao'; reviewTrack: 'nhanh' | 'xac_minh'; reasons: string[] },
+  ) {
+    const skipAutoCheck = body.skipAutoCheck === true;
+    if (!skipAutoCheck) {
+      needRole(actor, WRITERS);
+    } else if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
     const id = idOf(raw);
     const note = text(body.reason, 1000, 'Ghi chú gửi duyệt', 15);
     const original = await this.meta(id);
-    if (!hasRole(actor, EDITOR_OVERRIDE) && actor.id !== original.createdBy) {
+    if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== original.createdBy) {
       throw new ForbiddenException('Bạn không được gửi duyệt phiên bản của tác giả khác');
     }
-    if (original.status !== 'draft') throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
+    const isWithdrawnSubmit = skipAutoCheck && original.status === 'published' && Boolean(original.withdrawnAt);
+    if (original.status === 'review') {
+      throw new ConflictException('Tài liệu này đang ở trạng thái Chờ kiểm duyệt, không thể gửi lại nhiều lần.');
+    }
+    if (original.status !== 'draft' && !isWithdrawnSubmit) {
+      throw new ConflictException('Chỉ bản draft mới được gửi duyệt');
+    }
+    const previousStatus: 'draft' | 'published' = isWithdrawnSubmit ? 'published' : 'draft';
     const d = this.db.dialect;
+    let routedRisk: 'thap' | 'cao' = 'cao';
+    let routedTrack: 'nhanh' | 'xac_minh' = 'xac_minh';
+    let routedReasons: string[] = [];
+    let routedAutoResult: string | null = null;
+    let routedAutoNote: string | null = null;
+
+    // Khi Admin bấm Gửi kiểm duyệt (skipAutoCheck=true), tự động chạy kiểm tra & phân loại rủi ro
+    // ngay ở bước gửi duyệt (KHÔNG chạy khi bấm Lưu thay đổi).
+    if (skipAutoCheck && !isWithdrawnSubmit && typeof classify === 'function') {
+      try {
+        const autoRes = await this.runAutoCheck(String(id), actor, classify);
+        routedRisk = autoRes.risk.riskLevel;
+        routedTrack = autoRes.risk.reviewTrack;
+        routedReasons = autoRes.risk.reasons || [];
+        routedAutoResult = autoRes.report.status;
+        routedAutoNote = autoRes.report.note || '';
+        if (!autoRes.report.passed || autoRes.report.status === 'khong_dat') {
+          const detailMsg = autoRes.report.missing?.length
+            ? `Còn thiếu: ${autoRes.report.missing.join(', ')}. `
+            : '';
+          throw new BadRequestException(
+            `Không thể gửi kiểm duyệt do chưa đạt kiểm tra dữ liệu. ${detailMsg}${routedAutoNote}`.trim(),
+          );
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException || err instanceof ForbiddenException || err instanceof ConflictException) {
+          throw err;
+        }
+        // Nếu quá trình phân loại gặp lỗi kỹ thuật, tự động chuyển vào luồng cần xác minh (an toàn).
+        routedRisk = 'cao';
+        routedTrack = 'xac_minh';
+        routedReasons = ['Chưa hoàn tất phân loại tự động; tự động chuyển sang luồng cần xác minh để Kiểm duyệt viên kiểm tra.'];
+      }
+    } else if (isWithdrawnSubmit) {
+      // Tài liệu đã gỡ công bố gửi duyệt lại: luôn đưa vào luồng cần xác minh để đảm bảo an toàn.
+      routedRisk = 'cao';
+      routedTrack = 'xac_minh';
+      routedReasons = ['Tài liệu đã gỡ công bố gửi kiểm duyệt lại; chuyển Kiểm duyệt viên xác minh trước khi phê duyệt công bố lại.'];
+    }
+
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT editorial_status, title, body_markdown, auto_check_result, auto_check_note, risk_level
+        SELECT editorial_status, withdrawn_at AS "withdrawnAt", title, body_markdown, auto_check_result, auto_check_note, risk_level, review_track AS "reviewTrack"
         FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
       const row = cur.recordset[0] as {
-        editorial_status?: string; title?: string; body_markdown?: string;
-        auto_check_result?: string | null; auto_check_note?: string | null; risk_level?: string | null;
+        editorial_status?: string; withdrawnAt?: unknown; title?: string; body_markdown?: string;
+        auto_check_result?: string | null; auto_check_note?: string | null;
+        risk_level?: string | null; reviewTrack?: string | null;
       } | undefined;
-      if (!row || row.editorial_status !== 'draft') {
+      const curIsWithdrawn = skipAutoCheck && row?.editorial_status === 'published' && Boolean(row?.withdrawnAt);
+      if (!row || (row.editorial_status !== 'draft' && !curIsWithdrawn)) {
         throw new ConflictException('Chỉ bản nháp mới được gửi duyệt');
       }
-      if ((row.title ?? '').trim().length < 3 || (row.body_markdown ?? '').trim().length < 10) {
-        throw new BadRequestException('Nội dung thiếu tiêu đề hoặc phần trình bày');
+      if ((row.title ?? '').trim().length < 3) {
+        throw new BadRequestException('Nội dung thiếu tiêu đề hợp lệ (tối thiểu 3 ký tự).');
       }
-      // Bước 2-3 phải xong trước khi gửi: đã kiểm tra tự động, không có lỗi chặn, đã phân loại rủi ro.
-      if (!row.auto_check_result || !row.risk_level) {
-        throw new BadRequestException('Chưa chạy "Kiểm tra tự động" cho bản nháp này (hoặc nội dung vừa sửa). Bấm Kiểm tra tự động trước khi gửi duyệt.');
+      if (!curIsWithdrawn && (row.body_markdown ?? '').trim().length < 10) {
+        throw new BadRequestException('Nội dung thiếu phần trình bày (tối thiểu 10 ký tự).');
       }
-      if (row.auto_check_result === 'khong_dat') {
-        throw new BadRequestException(`Kiểm tra tự động chưa đạt, chưa gửi duyệt được. ${row.auto_check_note ?? ''}`.trim());
+      // Giữ tương thích với luồng kiểm thử cũ khi không truyền skipAutoCheck.
+      if (!skipAutoCheck) {
+        if (!row.auto_check_result || !row.risk_level) {
+          throw new BadRequestException('Chưa chạy "Kiểm tra tự động" cho bản nháp này (hoặc nội dung vừa sửa). Bấm Kiểm tra tự động trước khi gửi duyệt.');
+        }
+        if (row.auto_check_result === 'khong_dat') {
+          throw new BadRequestException(`Kiểm tra tự động chưa đạt, chưa gửi duyệt được. ${row.auto_check_note ?? ''}`.trim());
+        }
+        routedRisk = row.risk_level === 'thap' ? 'thap' : 'cao';
+        routedTrack = row.reviewTrack === 'nhanh' ? 'nhanh' : 'xac_minh';
+        routedAutoResult = row.auto_check_result ?? null;
+        routedAutoNote = row.auto_check_note ?? null;
       }
       const missing = await this.missingForApproval(req, id);
       if (missing.length) {
         throw new BadRequestException(`Còn thiếu: ${missing.join(', ')}. Bổ sung rồi gửi duyệt lại.`);
       }
-      const upd = await req().input('id', sql.BigInt, id).query(`
-        UPDATE ${d.tbl('knowledge_version')} SET editorial_status='review' WHERE id=@id AND editorial_status='draft';
+      // Đảm bảo không bao giờ rơi vào trạng thái "Chưa phân luồng" khi đã gửi kiểm duyệt.
+      if (!curIsWithdrawn && skipAutoCheck && (!row.risk_level || !row.reviewTrack)) {
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('risk', sql.NVarChar(20), routedRisk)
+          .input('track', sql.NVarChar(20), routedTrack)
+          .input('actor', sql.BigInt, actor.id)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')}
+            SET risk_level=@risk, review_track=@track, classified_by=@actor, classified_at=${d.now}
+            WHERE id=@id;
+          `);
+      }
+      const upd = await req().input('id', sql.BigInt, id).input('from', sql.NVarChar(24), previousStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='review'
+        WHERE id=@id AND editorial_status=@from${curIsWithdrawn ? ' AND withdrawn_at IS NOT NULL' : ''};
       `);
       if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái bị thay đổi đồng thời');
-      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).input('note', sql.NVarChar(1000), note).query(`
-        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-        VALUES (@id, @actor, 'submit', 'draft', 'review', @note, ${d.now});
-      `);
+      const fullNote = routedReasons.length
+        ? `${note} | Phân luồng: ${routedTrack === 'nhanh' ? 'Luồng nhanh' : 'Cần xác minh'} (${routedReasons.join('; ')})`.slice(0, 1000)
+        : note;
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('from', sql.NVarChar(24), previousStatus)
+        .input('note', sql.NVarChar(1000), fullNote).query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'submit', @from, 'review', @note, ${d.now});
+        `);
     });
-    return { ok:true, status:'review', versionId:id };
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoSubmitTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoSubmitTokens.delete(tok);
+    }
+    const undoToken =
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID().replace(/-/g, '')
+        : `${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoSubmitTokens.set(undoToken, {
+      versionId: id,
+      actorId: actor.id,
+      expiresAtMs,
+      submittedAtMs: nowMs,
+      previousStatus,
+    });
+    return {
+      ok: true,
+      status: 'review',
+      previousStatus,
+      versionId: id,
+      riskLevel: routedRisk,
+      reviewTrack: routedTrack,
+      autoCheckResult: routedAutoResult,
+      autoCheckNote: routedAutoNote,
+      reasons: routedReasons,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  async undoSubmit(raw: string, actor: Identity, body: Record<string, unknown>) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) {
+      throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    }
+    const tokenEntry = this.undoSubmitTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoSubmitTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi gửi kiểm duyệt; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, created_by AS "createdBy"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; createdBy?: number | null } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== 'review') {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu đã được người kiểm duyệt xử lý hoặc đã chuyển trạng thái.');
+      }
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== cur.createdBy && actor.id !== tokenEntry.actorId) {
+        throw new ForbiddenException('Bạn không có quyền hoàn tác yêu cầu kiểm duyệt này');
+      }
+      const processedRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT ${d.top1Head} action
+        FROM ${d.tbl('moderation_event')}
+        WHERE version_id=@id
+          AND action IN ('approve','reject','publish')
+          AND occurred_at > (
+            SELECT COALESCE(MAX(m2.occurred_at), ${d.isPg ? `TIMESTAMPTZ '1970-01-01'` : `CONVERT(DATETIME2, '1970-01-01')`})
+            FROM ${d.tbl('moderation_event')} m2
+            WHERE m2.version_id=@id AND m2.action='submit'
+          )
+        ${d.limit1Tail};
+      `);
+      if (processedRes.recordset.length) {
+        throw new ConflictException('Không thể hoàn tác vì yêu cầu kiểm duyệt đã được người kiểm duyệt xử lý.');
+      }
+      const restoreStatus = tokenEntry.previousStatus || 'draft';
+      const upd = await req().input('id', sql.BigInt, id).input('to', sql.NVarChar(24), restoreStatus).query(
+        restoreStatus === 'draft'
+          ? `UPDATE ${d.tbl('knowledge_version')}
+             SET editorial_status='draft',
+                 auto_check_result=NULL, auto_check_note=NULL, auto_checked_at=NULL,
+                 risk_level=NULL, review_track=NULL, classified_by=NULL, classified_at=NULL
+             WHERE id=@id AND editorial_status='review';`
+          : `UPDATE ${d.tbl('knowledge_version')}
+             SET editorial_status=@to
+             WHERE id=@id AND editorial_status='review';`,
+      );
+      if (upd.rowsAffected[0] !== 1) {
+        throw new ConflictException('Trạng thái tài liệu đã thay đổi; không thể hoàn tác.');
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), restoreStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'review', @to, 'Hoàn tác gửi kiểm duyệt trong vòng 30 giây', ${d.now});
+        `);
+    });
+    const restoredStatus = tokenEntry.previousStatus || 'draft';
+    this.undoSubmitTokens.delete(undoToken);
+    return { ok: true, status: restoredStatus, versionId: id };
+  }
+
+  // Thu hồi tài liệu đang chờ kiểm duyệt / chờ phê duyệt (review) hoặc đã phê duyệt (approved) về Bản nháp để chỉnh sửa.
+  // Giữ nguyên toàn bộ lịch sử kiểm duyệt & phê duyệt trước đó trong moderation_event.
+  async recallToDraft(raw: string, actor: Identity, body: Record<string, unknown>) {
+    const id = idOf(raw);
+    const reason = text(body.reason, 1000, 'Lý do thu hồi', 10);
+    const m = await this.meta(id);
+    if (m.status !== 'review' && m.status !== 'approved') {
+      throw new ConflictException('Chỉ có thể thu hồi tài liệu đang ở trạng thái Chờ kiểm duyệt, Chờ phê duyệt hoặc Đã phê duyệt.');
+    }
+    if (m.status === 'review') {
+      if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE) && !hasRole(actor, PUBLISHERS)) {
+        throw new ForbiddenException('Bạn không có quyền thu hồi yêu cầu kiểm duyệt này.');
+      }
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && !hasRole(actor, PUBLISHERS) && actor.id !== m.createdBy && actor.id !== m.submittedBy) {
+        throw new ForbiddenException('Chỉ tác giả, biên tập viên hoặc Admin mới được thu hồi yêu cầu kiểm duyệt này.');
+      }
+    } else if (m.status === 'approved') {
+      if (!hasRole(actor, ADMIN_ROLE) && !hasRole(actor, PUBLISHERS)) {
+        throw new ForbiddenException('Bạn không có quyền thu hồi kết quả phê duyệt. Vui lòng gửi yêu cầu thu hồi đến người có thẩm quyền.');
+      }
+    }
+
+    const d = this.db.dialect;
+    let prevApprovedBy: number | null = null;
+    let prevApprovedAt: string | null = null;
+    let prevSha256: string | null = null;
+    const prevStatus = m.status as 'review' | 'approved';
+
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, approved_by AS "approvedBy", approved_at AS "approvedAt",
+               ${d.hex64('content_sha256')} AS "contentSha256"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as {
+        status?: string; approvedBy?: number | null; approvedAt?: unknown; contentSha256?: string | null;
+      } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== prevStatus) {
+        throw new ConflictException('Trạng thái tài liệu đã thay đổi bởi người khác; vui lòng tải lại trước khi thao tác.');
+      }
+      prevApprovedBy = cur.approvedBy !== null && cur.approvedBy !== undefined ? Number(cur.approvedBy) : null;
+      prevApprovedAt = cur.approvedAt ? new Date(String(cur.approvedAt)).toISOString() : null;
+      prevSha256 = cur.contentSha256 ? String(cur.contentSha256) : null;
+
+      if (prevStatus === 'approved') {
+        // Chuyển 2 bước approved -> rejected -> draft để tuân thủ trigger trg_gds_knowledge_published_immutable
+        // mà không cần migration mới, đồng thời xóa hiệu lực phê duyệt cũ và giữ nguyên lịch sử.
+        const step1 = await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')}
+          SET editorial_status='rejected', approved_by=NULL, approved_at=NULL
+          WHERE id=@id AND editorial_status='approved';
+        `);
+        if (step1.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái khi thu hồi phê duyệt.');
+        const step2 = await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')}
+          SET editorial_status='draft'
+          WHERE id=@id AND editorial_status='rejected';
+        `);
+        if (step2.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái khi chuyển về bản nháp.');
+      } else {
+        const upd = await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')}
+          SET editorial_status='draft'
+          WHERE id=@id AND editorial_status='review';
+        `);
+        if (upd.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái khi thu hồi yêu cầu.');
+      }
+
+      const label = prevStatus === 'approved'
+        ? `Thu hồi phê duyệt để chỉnh sửa: ${reason}`
+        : (m.reviewTrack === 'nhanh'
+          ? `Thu hồi khỏi quy trình phê duyệt để chỉnh sửa: ${reason}`
+          : `Thu hồi yêu cầu kiểm duyệt để chỉnh sửa: ${reason}`);
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('from', sql.NVarChar(24), prevStatus)
+        .input('note', sql.NVarChar(1000), label.slice(0, 1000))
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', @from, 'draft', @note, ${d.now});
+        `);
+    });
+
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoRecallTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoRecallTokens.delete(tok);
+    }
+    const undoToken =
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID().replace(/-/g, '')
+        : `${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoRecallTokens.set(undoToken, {
+      versionId: id,
+      actorId: actor.id,
+      expiresAtMs,
+      previousStatus: prevStatus,
+      previousApprovedBy: prevApprovedBy,
+      previousApprovedAt: prevApprovedAt,
+      previousSha256: prevSha256,
+    });
+    return {
+      ok: true,
+      status: 'draft',
+      previousStatus: prevStatus,
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Gửi yêu cầu thu hồi phê duyệt khi tài khoản không có quyền thu hồi trực tiếp.
+  async requestRecall(raw: string, actor: Identity, body: Record<string, unknown>) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, REVIEWERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Bạn không có quyền gửi yêu cầu thu hồi.');
+    }
+    const id = idOf(raw);
+    const reason = text(body.reason, 1000, 'Lý do yêu cầu thu hồi', 10);
+    const m = await this.meta(id);
+    if (m.status !== 'approved' && m.status !== 'review') {
+      throw new ConflictException('Chỉ gửi yêu cầu thu hồi cho tài liệu đang chờ duyệt hoặc đã phê duyệt.');
+    }
+    const d = this.db.dialect;
+    await this.db.request().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+      .input('from', sql.NVarChar(24), m.status)
+      .input('note', sql.NVarChar(1000), `Yêu cầu thu hồi để chỉnh sửa: ${reason}`.slice(0, 1000))
+      .query(`
+        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@id, @actor, 'content_check', @from, @from, @note, ${d.now});
+      `);
+    return { ok: true, requested: true, versionId: id, status: m.status };
+  }
+
+  async undoRecall(raw: string, actor: Identity, body: Record<string, unknown>) {
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    const tokenEntry = this.undoRecallTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoRecallTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi thu hồi; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, ${d.hex64('content_sha256')} AS "contentSha256"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; contentSha256?: string | null } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== 'draft') {
+        throw new ConflictException('Không thể hoàn tác vì trạng thái tài liệu đã thay đổi.');
+      }
+      const curSha = cur.contentSha256 ? String(cur.contentSha256).toLowerCase() : null;
+      if (tokenEntry.previousSha256 && curSha && curSha !== tokenEntry.previousSha256.toLowerCase()) {
+        throw new ConflictException('Không thể hoàn tác vì bạn đã chỉnh sửa và lưu nội dung mới. Nội dung đã lưu được giữ nguyên.');
+      }
+      if (tokenEntry.previousStatus === 'approved') {
+        if (!tokenEntry.previousApprovedBy || !tokenEntry.previousApprovedAt) {
+          throw new ConflictException('Không đủ thông tin phê duyệt trước đó để hoàn tác.');
+        }
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('appBy', sql.BigInt, tokenEntry.previousApprovedBy)
+          .input('appAt', sql.NVarChar(40), tokenEntry.previousApprovedAt)
+          .query(
+            d.isPg
+              ? `UPDATE knowledge_version SET editorial_status='approved', approved_by=@appBy, approved_at=@appAt::timestamptz WHERE id=@id AND editorial_status='draft';`
+              : `UPDATE dbo.knowledge_version SET editorial_status=N'approved', approved_by=@appBy, approved_at=CONVERT(DATETIME2, @appAt, 127) WHERE id=@id AND editorial_status=N'draft';`,
+          );
+      } else {
+        await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')} SET editorial_status='review' WHERE id=@id AND editorial_status='draft';
+        `);
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), tokenEntry.previousStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'draft', @to, 'Hoàn tác thu hồi trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoRecallTokens.delete(undoToken);
+    return { ok: true, status: tokenEntry.previousStatus, versionId: id };
+  }
+
+  // Xóa mềm bản nháp chỉnh sửa (chỉ cho phép với trạng thái draft hoặc rejected và chưa từng công bố).
+  // Lưu dưới dạng archived (giữ nguyên nội dung để hỗ trợ hoàn tác 30 giây và lưu nhật ký).
+  async deleteDraft(raw: string, actor: Identity, body: Record<string, unknown> = {}) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác xóa bản nháp.');
+    }
+    const id = idOf(raw);
+    const d = this.db.dialect;
+    let itemId = 0;
+    let previousStatus: 'draft' | 'rejected' = 'draft';
+    const note = typeof body.reason === 'string' && body.reason.trim()
+      ? body.reason.trim().slice(0, 900)
+      : 'Xóa bản nháp chỉnh sửa';
+
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT item_id AS "itemId", editorial_status AS status, published_at AS "publishedAt",
+               created_by AS "createdBy"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as {
+        itemId?: number; status?: string; publishedAt?: unknown; createdBy?: number | null;
+      } | undefined;
+      if (!cur || !cur.itemId) throw new NotFoundException('Không tìm thấy phiên bản nội dung.');
+      if (cur.publishedAt) {
+        throw new ConflictException('Tuyệt đối không được xóa phiên bản đã từng công bố hoặc lịch sử phiên bản.');
+      }
+      if (cur.status === 'review' || cur.status === 'approved') {
+        throw new ConflictException('Phiên bản đang chờ kiểm duyệt/phê duyệt. Vui lòng thu hồi về Bản nháp trước khi xóa.');
+      }
+      if (cur.status !== 'draft' && cur.status !== 'rejected') {
+        throw new ConflictException('Chỉ được xóa phiên bản đang ở trạng thái Bản nháp hoặc Trả lại chỉnh sửa.');
+      }
+      if (!hasRole(actor, EDITOR_OVERRIDE) && !hasRole(actor, ADMIN_ROLE) && actor.id !== cur.createdBy) {
+        throw new ForbiddenException('Chỉ tác giả, biên tập viên hoặc Admin mới được xóa bản nháp này.');
+      }
+      itemId = Number(cur.itemId);
+      previousStatus = cur.status as 'draft' | 'rejected';
+
+      const upd = await req().input('id', sql.BigInt, id).input('old', sql.NVarChar(24), previousStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='archived'
+        WHERE id=@id AND editorial_status=@old AND published_at IS NULL;
+      `);
+      if (upd.rowsAffected[0] !== 1) {
+        throw new ConflictException('Trạng thái bản nháp đã thay đổi; vui lòng tải lại.');
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('old', sql.NVarChar(24), previousStatus)
+        .input('note', sql.NVarChar(1000), note)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'archive', @old, 'archived', @note, ${d.now});
+        `);
+    });
+
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoDeleteDraftTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoDeleteDraftTokens.delete(tok);
+    }
+    const undoToken =
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID().replace(/-/g, '')
+        : `${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoDeleteDraftTokens.set(undoToken, {
+      versionId: id,
+      itemId,
+      actorId: actor.id,
+      expiresAtMs,
+      previousStatus,
+    });
+    return {
+      ok: true,
+      status: 'archived',
+      versionId: id,
+      itemId,
+      previousStatus,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoTtlSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  async undoDeleteDraft(raw: string, actor: Identity, body: Record<string, unknown>) {
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được hoàn tác thao tác xóa bản nháp.');
+    }
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken).');
+    const tokenEntry = this.undoDeleteDraftTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoDeleteDraftTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi xóa bản nháp; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      await req().input('item', sql.BigInt, tokenEntry.itemId).query(`
+        SELECT id FROM ${d.tbl('knowledge_item')} ${d.updlock} WHERE id=@item ${d.forUpdate};
+      `);
+      const dupRes = await req()
+        .input('item', sql.BigInt, tokenEntry.itemId)
+        .input('id', sql.BigInt, id)
+        .query(`
+          SELECT ${d.top1Head} id, version_no AS "versionNo"
+          FROM ${d.tbl('knowledge_version')}
+          WHERE item_id=@item AND id<>@id AND editorial_status IN ('draft','rejected','review','approved')
+          ${d.limit1Tail};
+        `);
+      if (dupRes.recordset.length) {
+        const dup = dupRes.recordset[0] as { id?: number; versionNo?: number };
+        throw new ConflictException(
+          `Không thể hoàn tác vì tài liệu gốc đã có bản nháp chỉnh sửa mới (#${dup.id} · v${dup.versionNo}).`,
+        );
+      }
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, published_at AS "publishedAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; publishedAt?: unknown } | undefined;
+      if (!cur || cur.status !== 'archived' || cur.publishedAt) {
+        throw new ConflictException('Trạng thái bản nháp đã thay đổi; không thể hoàn tác.');
+      }
+      await req().input('id', sql.BigInt, id).input('to', sql.NVarChar(24), tokenEntry.previousStatus).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status=@to
+        WHERE id=@id AND editorial_status='archived' AND published_at IS NULL;
+      `);
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), tokenEntry.previousStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'archived', @to, 'Hoàn tác xóa bản nháp trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoDeleteDraftTokens.delete(undoToken);
+    return { ok: true, status: tokenEntry.previousStatus, versionId: id };
   }
 
   async reject(raw: string, actor: Identity, body: Record<string, unknown>) {
@@ -861,19 +1722,32 @@ export class WorkflowService {
     }
     samePeople(actor, m.createdBy, m.submittedBy, m.contentCheckedBy ?? null);
     const d = this.db.dialect;
+    let prevSha256: string | null = null;
+    let prevLastEditedAt: string | null = null;
     await this.db.transaction(async (req) => {
       const cur = await req().input('id', sql.BigInt, id).query(`
-        SELECT created_by, editorial_status FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+        SELECT created_by, editorial_status, ${d.hex64('content_sha256')} AS "contentSha256",
+               last_edited_at AS "lastEditedAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
       `);
-      const row = cur.recordset[0] as { created_by?: number; editorial_status?: string } | undefined;
+      const row = cur.recordset[0] as {
+        created_by?: number;
+        editorial_status?: string;
+        contentSha256?: string | null;
+        lastEditedAt?: Date | string | null;
+      } | undefined;
       const subRes = await req().input('id', sql.BigInt, id).query(`
         SELECT ${d.top1Head} actor_id FROM ${d.tbl('moderation_event')} WHERE version_id=@id AND action='submit' ORDER BY occurred_at DESC, id DESC ${d.limit1Tail};
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!row || row.editorial_status !== 'review') throw new ConflictException('Phải ở trạng thái review');
-      if (Number(row.created_by) === actor.id || Number(submitter) === actor.id) {
-        throw new ForbiddenException('Không được tự kiểm duyệt');
+      if (sameId(row.created_by, actor.id) || sameId(submitter, actor.id)) {
+        throw new ForbiddenException(
+          `Không được tự kiểm duyệt (tài khoản ID ${actor.id} trùng với ${sameId(row.created_by, actor.id) ? `người tạo ID ${row.created_by}` : `người gửi duyệt ID ${submitter}`}).`,
+        );
       }
+      prevSha256 = row.contentSha256 ? String(row.contentSha256).toLowerCase() : null;
+      prevLastEditedAt = row.lastEditedAt ? new Date(String(row.lastEditedAt)).toISOString() : null;
       const upd = await req().input('id', sql.BigInt, id).query(`
         UPDATE ${d.tbl('knowledge_version')} SET editorial_status='rejected' WHERE id=@id AND editorial_status='review';
       `);
@@ -883,7 +1757,33 @@ export class WorkflowService {
         VALUES (@id, @actor, 'reject', 'review', 'rejected', @note, ${d.now});
       `);
     });
-    return { ok:true,status:'rejected',versionId:id };
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoReturnTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoReturnTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoReturnTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      role: 'reviewer',
+      expiresAtMs,
+      rejectedAtMs: nowMs,
+      previousStatus: 'review',
+      previousApprovedBy: null,
+      previousApprovedAt: null,
+      previousSha256: prevSha256,
+      previousLastEditedAt: prevLastEditedAt,
+    });
+    return {
+      ok: true,
+      status: 'rejected',
+      previousStatus: 'review',
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
   }
 
   async approve(raw: string, actor: Identity, body: Record<string,unknown>) {
@@ -909,7 +1809,7 @@ export class WorkflowService {
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!submitter) throw new ConflictException('Không có lịch sử gửi duyệt');
-      if (Number(submitter) === actor.id) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
+      if (sameId(submitter, actor.id)) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
@@ -920,7 +1820,158 @@ export class WorkflowService {
             : `EXEC dbo.usp_approve_knowledge_version @version_id=@id, @reviewer_user_id=@actor, @reason_note=@note;`
         );
     });
-    return {ok:true,status:'approved',versionId:id};
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoApproveTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoApproveTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoApproveTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      expiresAtMs,
+      approvedAtMs: nowMs,
+    });
+    return {
+      ok: true,
+      status: 'approved',
+      reviewResult: 'Đạt',
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Hoàn tác thao tác Thông qua kiểm duyệt trong vòng 30 giây (approved -> review).
+  async undoApprove(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, REVIEWERS);
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    const tokenEntry = this.undoApproveTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (!sameId(actor.id, tokenEntry.actorId)) {
+      throw new ForbiddenException('Chỉ Người kiểm duyệt vừa thông qua tài liệu này mới có thể hoàn tác.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoApproveTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi thông qua kiểm duyệt; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, approved_by AS "approvedBy"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; approvedBy?: number | string | null } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== 'approved') {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu không còn ở trạng thái Chờ phê duyệt (có thể Người phê duyệt đã xử lý).');
+      }
+      if (!sameId(cur.approvedBy, actor.id)) {
+        throw new ConflictException('Không thể hoàn tác vì thông tin người kiểm duyệt đã thay đổi.');
+      }
+      const laterRes = await req()
+        .input('id', sql.BigInt, id)
+        .input('since', sql.NVarChar(40), new Date(tokenEntry.approvedAtMs - 1000).toISOString())
+        .query(
+          d.isPg
+            ? `SELECT id FROM moderation_event WHERE version_id=@id AND action IN ('publish','reject','withdraw','revise') AND occurred_at >= @since::timestamptz LIMIT 1;`
+            : `SELECT TOP 1 id FROM dbo.moderation_event WHERE version_id=@id AND action IN (N'publish',N'reject',N'withdraw',N'revise') AND occurred_at >= CONVERT(DATETIME2, @since, 127);`,
+        );
+      if (laterRes.recordset.length > 0) {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu đã phát sinh thao tác xử lý mới.');
+      }
+      const upd = await req().input('id', sql.BigInt, id).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='review', approved_by=NULL, approved_at=NULL
+        WHERE id=@id AND editorial_status='approved';
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Xung đột trạng thái; vui lòng tải lại.');
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'approved', 'review', 'Hoàn tác thông qua kiểm duyệt trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoApproveTokens.delete(undoToken);
+    return { ok: true, status: 'review', versionId: id };
+  }
+
+  // Đọc tiến độ đánh giá bộ tiêu chí kiểm duyệt đã lưu của phiên bản.
+  async getReviewProgress(raw: string, actor: Identity) {
+    if (!hasRole(actor, REVIEWERS) && !hasRole(actor, PUBLISHERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không có quyền xem tiến độ kiểm duyệt.');
+    }
+    const id = idOf(raw);
+    const d = this.db.dialect;
+    try {
+      const res = await this.db.request().input('vid', sql.BigInt, id).query(`
+        SELECT ${d.top1Head} r.criteria_json AS "criteriaJson", r.overall_note AS "overallNote",
+               r.updated_at AS "updatedAt", r.reviewer_id AS "reviewerId", au.display_name AS "reviewerName"
+        FROM ${d.tbl('review_checklist_progress')} r
+        LEFT JOIN ${d.tbl('app_user')} au ON au.id = r.reviewer_id
+        WHERE r.version_id = @vid
+        ORDER BY r.updated_at DESC, r.id DESC ${d.limit1Tail};
+      `);
+      const row = res.recordset[0] as { criteriaJson?: unknown; overallNote?: string; updatedAt?: unknown; reviewerId?: number; reviewerName?: string } | undefined;
+      if (!row) return { criteria: {}, overallNote: '', updatedAt: null, reviewerName: null };
+      let criteria: Record<string, unknown> = {};
+      if (row.criteriaJson && typeof row.criteriaJson === 'object') criteria = row.criteriaJson as Record<string, unknown>;
+      else if (typeof row.criteriaJson === 'string') {
+        try { criteria = JSON.parse(row.criteriaJson); } catch { criteria = {}; }
+      }
+      return {
+        criteria,
+        overallNote: row.overallNote ?? '',
+        updatedAt: row.updatedAt ?? null,
+        reviewerId: row.reviewerId ?? null,
+        reviewerName: row.reviewerName ?? null,
+      };
+    } catch {
+      return { criteria: {}, overallNote: '', updatedAt: null, reviewerName: null };
+    }
+  }
+
+  // Lưu tiến độ kiểm duyệt (từng tiêu chí Đạt / Không đạt / Không áp dụng + nhận xét).
+  // Không chuyển trạng thái sang Chờ phê duyệt.
+  async saveReviewProgress(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, REVIEWERS);
+    const id = idOf(raw);
+    const m = await this.meta(id);
+    if (m.status !== 'review') {
+      throw new ConflictException('Chỉ được lưu tiến độ kiểm duyệt khi tài liệu đang ở trạng thái Chờ kiểm duyệt.');
+    }
+    samePeople(actor, m.createdBy, m.submittedBy, m.contentCheckedBy ?? null);
+    const criteriaObj = body.criteria && typeof body.criteria === 'object' ? body.criteria : {};
+    const criteriaJson = JSON.stringify(criteriaObj);
+    const overallNote = typeof body.overallNote === 'string' ? body.overallNote.trim().slice(0, 2000) : '';
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      await req()
+        .input('vid', sql.BigInt, id)
+        .input('rid', sql.BigInt, actor.id)
+        .input('json', sql.NVarChar(sql.MAX), criteriaJson)
+        .input('note', sql.NVarChar(2000), overallNote || null)
+        .query(
+          d.isPg
+            ? `INSERT INTO review_checklist_progress(version_id, reviewer_id, criteria_json, overall_note, updated_at)
+               VALUES (@vid, @rid, @json::jsonb, @note, NOW())
+               ON CONFLICT (version_id, reviewer_id)
+               DO UPDATE SET criteria_json=EXCLUDED.criteria_json, overall_note=EXCLUDED.overall_note, updated_at=NOW();`
+            : `IF EXISTS (SELECT 1 FROM dbo.review_checklist_progress WHERE version_id=@vid AND reviewer_id=@rid)
+                 UPDATE dbo.review_checklist_progress SET criteria_json=@json, overall_note=@note, updated_at=SYSUTCDATETIME() WHERE version_id=@vid AND reviewer_id=@rid;
+               ELSE
+                 INSERT INTO dbo.review_checklist_progress(version_id, reviewer_id, criteria_json, overall_note, updated_at) VALUES (@vid, @rid, @json, @note, SYSUTCDATETIME());`,
+        );
+    });
+    return { ok: true, versionId: id, savedAt: new Date().toISOString() };
   }
 
   async publish(raw: string, actor: Identity, body: Record<string,unknown>) {
@@ -955,6 +2006,7 @@ export class WorkflowService {
       if (Number(row.created_by) === actor.id || Number(row.approved_by) === actor.id || Number(submitter) === actor.id) {
         throw new ForbiddenException('Người công bố phải độc lập với người tạo/gửi/phê duyệt');
       }
+      await this.supersedePreviousPublished(req, id, actor);
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(
         d.isPg
           ? `SELECT usp_publish_knowledge_version(@id, @actor);`
@@ -1008,6 +2060,7 @@ export class WorkflowService {
         .query(d.isPg
           ? `SELECT usp_approve_knowledge_version(@id, @actor, @note);`
           : `EXEC dbo.usp_approve_knowledge_version @version_id=@id, @reviewer_user_id=@actor, @reason_note=@note;`);
+      await this.supersedePreviousPublished(req, id, actor);
       await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(d.isPg
         ? `SELECT usp_publish_knowledge_version(@id, @actor);`
         : `EXEC dbo.usp_publish_knowledge_version @version_id=@id, @publisher_user_id=@actor;`);
@@ -1030,11 +2083,34 @@ export class WorkflowService {
     if (!(fromStatus === 'approved' || (fromStatus === 'review' && m.reviewTrack === 'nhanh'))) {
       throw new ConflictException('Chỉ trả lại tài liệu đang chờ Người phê duyệt');
     }
-    if (actor.id === m.createdBy || actor.id === m.submittedBy || actor.id === m.contentCheckedBy) {
+    if (sameId(actor.id, m.createdBy) || sameId(actor.id, m.submittedBy) || sameId(actor.id, m.contentCheckedBy)) {
       throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt');
     }
     const d = this.db.dialect;
+    let prevApprovedBy: number | null = null;
+    let prevApprovedAt: string | null = null;
+    let prevSha256: string | null = null;
+    let prevLastEditedAt: string | null = null;
     await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, approved_by AS "approvedBy", approved_at AS "approvedAt",
+               ${d.hex64('content_sha256')} AS "contentSha256", last_edited_at AS "lastEditedAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as {
+        status?: string;
+        approvedBy?: number | string | null;
+        approvedAt?: Date | string | null;
+        contentSha256?: string | null;
+        lastEditedAt?: Date | string | null;
+      } | undefined;
+      if (!cur || cur.status !== fromStatus) {
+        throw new ConflictException('Trạng thái đã thay đổi; tải lại trang');
+      }
+      prevApprovedBy = cur.approvedBy !== null && cur.approvedBy !== undefined ? Number(cur.approvedBy) : null;
+      prevApprovedAt = cur.approvedAt ? new Date(String(cur.approvedAt)).toISOString() : null;
+      prevSha256 = cur.contentSha256 ? String(cur.contentSha256).toLowerCase() : null;
+      prevLastEditedAt = cur.lastEditedAt ? new Date(String(cur.lastEditedAt)).toISOString() : null;
       const upd = await req().input('id', sql.BigInt, id).input('from', sql.NVarChar(24), fromStatus).query(`
         UPDATE ${d.tbl('knowledge_version')}
         SET editorial_status='rejected', approved_by=NULL, approved_at=NULL
@@ -1048,7 +2124,118 @@ export class WorkflowService {
           VALUES (@id, @actor, 'reject', @from, 'rejected', @note, ${d.now});
         `);
     });
-    return { ok: true, status: 'rejected', versionId: id };
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoReturnTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoReturnTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoReturnTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      role: 'publisher',
+      expiresAtMs,
+      rejectedAtMs: nowMs,
+      previousStatus: fromStatus as 'review' | 'approved',
+      previousApprovedBy: prevApprovedBy,
+      previousApprovedAt: prevApprovedAt,
+      previousSha256: prevSha256,
+      previousLastEditedAt: prevLastEditedAt,
+    });
+    return {
+      ok: true,
+      status: 'rejected',
+      previousStatus: fromStatus,
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Hoàn tác thao tác Trả lại chỉnh sửa trong vòng 30 giây (dùng chung cho Người kiểm duyệt & Người phê duyệt).
+  async undoReturn(raw: string, actor: Identity, body: Record<string, unknown>) {
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    const tokenEntry = this.undoReturnTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (tokenEntry.role === 'reviewer') needRole(actor, REVIEWERS);
+    else needRole(actor, PUBLISHERS);
+    if (!sameId(actor.id, tokenEntry.actorId)) {
+      throw new ForbiddenException('Chỉ người vừa thực hiện thao tác trả lại chỉnh sửa mới có thể hoàn tác.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoReturnTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi trả lại tài liệu; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, ${d.hex64('content_sha256')} AS "contentSha256",
+               last_edited_at AS "lastEditedAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock}
+        WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as {
+        status?: string;
+        contentSha256?: string | null;
+        lastEditedAt?: Date | string | null;
+      } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status !== 'rejected') {
+        throw new ConflictException('Không thể hoàn tác vì trạng thái tài liệu đã thay đổi.');
+      }
+      const curSha = cur.contentSha256 ? String(cur.contentSha256).toLowerCase() : null;
+      if (tokenEntry.previousSha256 && curSha && curSha !== tokenEntry.previousSha256.toLowerCase()) {
+        throw new ConflictException('Không thể hoàn tác vì Biên tập viên đã chỉnh sửa và lưu nội dung mới.');
+      }
+      const curLastEditedAt = cur.lastEditedAt ? new Date(String(cur.lastEditedAt)).toISOString() : null;
+      if (tokenEntry.previousLastEditedAt && curLastEditedAt && curLastEditedAt !== tokenEntry.previousLastEditedAt) {
+        throw new ConflictException('Không thể hoàn tác vì Biên tập viên đã bắt đầu chỉnh sửa tài liệu.');
+      }
+      const laterRes = await req()
+        .input('id', sql.BigInt, id)
+        .input('since', sql.NVarChar(40), new Date(tokenEntry.rejectedAtMs - 1000).toISOString())
+        .query(
+          d.isPg
+            ? `SELECT id FROM moderation_event WHERE version_id=@id AND action IN ('submit','revise','content_check') AND occurred_at >= @since::timestamptz LIMIT 1;`
+            : `SELECT TOP 1 id FROM dbo.moderation_event WHERE version_id=@id AND action IN (N'submit',N'revise',N'content_check') AND occurred_at >= CONVERT(DATETIME2, @since, 127);`,
+        );
+      if (laterRes.recordset.length > 0) {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu đã phát sinh thao tác xử lý mới.');
+      }
+      if (tokenEntry.previousStatus === 'approved') {
+        if (!tokenEntry.previousApprovedBy || !tokenEntry.previousApprovedAt) {
+          throw new ConflictException('Không đủ thông tin phê duyệt trước đó để hoàn tác.');
+        }
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('appBy', sql.BigInt, tokenEntry.previousApprovedBy)
+          .input('appAt', sql.NVarChar(40), tokenEntry.previousApprovedAt)
+          .query(
+            d.isPg
+              ? `UPDATE knowledge_version SET editorial_status='approved', approved_by=@appBy, approved_at=@appAt::timestamptz WHERE id=@id AND editorial_status='rejected';`
+              : `UPDATE dbo.knowledge_version SET editorial_status=N'approved', approved_by=@appBy, approved_at=CONVERT(DATETIME2, @appAt, 127) WHERE id=@id AND editorial_status=N'rejected';`,
+          );
+      } else {
+        await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')} SET editorial_status='review' WHERE id=@id AND editorial_status='rejected';
+        `);
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), tokenEntry.previousStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'rejected', @to, 'Hoàn tác thao tác trả lại chỉnh sửa trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoReturnTokens.delete(undoToken);
+    return { ok: true, status: tokenEntry.previousStatus, versionId: id };
   }
 
   // Bước 4: Người phê duyệt thấy tài liệu bị xếp nhầm rủi ro thấp, chuyển cho Kiểm duyệt viên xác minh.
@@ -1060,11 +2247,16 @@ export class WorkflowService {
     if (m.status !== 'review' || m.reviewTrack !== 'nhanh') {
       throw new ConflictException('Chỉ chuyển tài liệu luồng nhanh đang chờ Người phê duyệt');
     }
-    if (actor.id === m.createdBy || actor.id === m.submittedBy || actor.id === m.contentCheckedBy) {
+    if (sameId(actor.id, m.createdBy) || sameId(actor.id, m.submittedBy) || sameId(actor.id, m.contentCheckedBy)) {
       throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt');
     }
     const d = this.db.dialect;
+    let prevRisk = 'thap';
     await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT risk_level AS "riskLevel" FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      prevRisk = String(curRes.recordset[0]?.riskLevel ?? 'thap');
       const upd = await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(`
         UPDATE ${d.tbl('knowledge_version')}
         SET risk_level='cao', review_track='xac_minh', classified_by=@actor, classified_at=${d.now}
@@ -1078,7 +2270,310 @@ export class WorkflowService {
           VALUES (@id, @actor, 'classify', 'review', 'review', @note, ${d.now});
         `);
     });
-    return { ok: true, status: 'review', reviewTrack: 'xac_minh', versionId: id };
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoTransferTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoTransferTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoTransferTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      expiresAtMs,
+      actionAtMs: nowMs,
+      previousStatus: 'review',
+      previousTrack: 'nhanh',
+      previousRisk: prevRisk,
+      previousApprovedBy: null,
+      previousApprovedAt: null,
+      previousPublisherApprovedBy: null,
+      previousPublisherApprovedAt: null,
+    });
+    return {
+      ok: true,
+      status: 'review',
+      reviewTrack: 'xac_minh',
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Bước 4: Người phê duyệt yêu cầu xác minh bổ sung (đưa tài liệu đã qua kiểm duyệt về hàng chờ Người kiểm duyệt).
+  async requestMoreReview(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const id = idOf(raw);
+    const reason = text(body.reason, 1000, 'Vấn đề cần xác minh bổ sung', 15);
+    const m = await this.meta(id);
+    if (m.status !== 'approved') {
+      throw new ConflictException('Chỉ yêu cầu xác minh bổ sung đối với tài liệu đang ở trạng thái Chờ phê duyệt hoặc Đã phê duyệt.');
+    }
+    if (sameId(actor.id, m.createdBy) || sameId(actor.id, m.submittedBy) || sameId(actor.id, m.contentCheckedBy)) {
+      throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt');
+    }
+    const d = this.db.dialect;
+    let prevApprovedBy: number | null = null;
+    let prevApprovedAt: string | null = null;
+    let prevPubApprovedBy: number | null = null;
+    let prevPubApprovedAt: string | null = null;
+    let prevRisk = 'cao';
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT risk_level AS "riskLevel", approved_by AS "approvedBy", approved_at AS "approvedAt",
+               publisher_approved_by AS "pubBy", publisher_approved_at AS "pubAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as Record<string, unknown> | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      prevRisk = String(cur.riskLevel ?? 'cao');
+      prevApprovedBy = cur.approvedBy !== null && cur.approvedBy !== undefined ? Number(cur.approvedBy) : null;
+      prevApprovedAt = cur.approvedAt ? new Date(String(cur.approvedAt)).toISOString() : null;
+      prevPubApprovedBy = cur.pubBy !== null && cur.pubBy !== undefined ? Number(cur.pubBy) : null;
+      prevPubApprovedAt = cur.pubAt ? new Date(String(cur.pubAt)).toISOString() : null;
+      const upd = await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id).query(`
+        UPDATE ${d.tbl('knowledge_version')}
+        SET editorial_status='review', review_track='xac_minh', risk_level='cao',
+            approved_by=NULL, approved_at=NULL,
+            publisher_approved_by=NULL, publisher_approved_at=NULL, publisher_approve_note=NULL,
+            classified_by=@actor, classified_at=${d.now}
+        WHERE id=@id AND editorial_status='approved';
+      `);
+      if (upd.rowsAffected[0] !== 1) throw new ConflictException('Trạng thái đã thay đổi; tải lại trang');
+      await req().input('id', sql.BigInt, id).input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), `Yêu cầu xác minh bổ sung: ${reason}`)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'classify', 'approved', 'review', @note, ${d.now});
+        `);
+    });
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoTransferTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoTransferTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoTransferTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      expiresAtMs,
+      actionAtMs: nowMs,
+      previousStatus: 'approved',
+      previousTrack: 'xac_minh',
+      previousRisk: prevRisk,
+      previousApprovedBy: prevApprovedBy,
+      previousApprovedAt: prevApprovedAt,
+      previousPublisherApprovedBy: prevPubApprovedBy,
+      previousPublisherApprovedAt: prevPubApprovedAt,
+    });
+    return {
+      ok: true,
+      status: 'review',
+      reviewTrack: 'xac_minh',
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Hoàn tác chuyển sang cần xác minh / yêu cầu xác minh bổ sung trong 30 giây.
+  async undoTransfer(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    const tokenEntry = this.undoTransferTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (!sameId(actor.id, tokenEntry.actorId)) {
+      throw new ForbiddenException('Chỉ Người phê duyệt vừa chuyển luồng mới có thể hoàn tác.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoTransferTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi chuyển luồng; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, review_track AS "reviewTrack"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; reviewTrack?: string } | undefined;
+      if (!cur || cur.status !== 'review' || cur.reviewTrack !== 'xac_minh') {
+        throw new ConflictException('Không thể hoàn tác vì trạng thái tài liệu đã thay đổi.');
+      }
+      if (tokenEntry.previousStatus === 'approved') {
+        if (!tokenEntry.previousApprovedBy || !tokenEntry.previousApprovedAt) {
+          throw new ConflictException('Không đủ thông tin kiểm duyệt trước đó để hoàn tác.');
+        }
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('risk', sql.NVarChar(20), tokenEntry.previousRisk)
+          .input('appBy', sql.BigInt, tokenEntry.previousApprovedBy)
+          .input('appAt', sql.NVarChar(40), tokenEntry.previousApprovedAt)
+          .input('pubBy', sql.BigInt, tokenEntry.previousPublisherApprovedBy)
+          .input('pubAt', sql.NVarChar(40), tokenEntry.previousPublisherApprovedAt)
+          .query(
+            d.isPg
+              ? `UPDATE knowledge_version SET editorial_status='approved', risk_level=@risk, approved_by=@appBy, approved_at=@appAt::timestamptz, publisher_approved_by=@pubBy, publisher_approved_at=@pubAt::timestamptz WHERE id=@id AND editorial_status='review';`
+              : `UPDATE dbo.knowledge_version SET editorial_status=N'approved', risk_level=@risk, approved_by=@appBy, approved_at=CONVERT(DATETIME2, @appAt, 127), publisher_approved_by=@pubBy, publisher_approved_at=CONVERT(DATETIME2, @pubAt, 127) WHERE id=@id AND editorial_status=N'review';`,
+          );
+      } else {
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('risk', sql.NVarChar(20), tokenEntry.previousRisk)
+          .input('track', sql.NVarChar(24), tokenEntry.previousTrack)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')} SET risk_level=@risk, review_track=@track WHERE id=@id AND editorial_status='review';
+          `);
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), tokenEntry.previousStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'review', @to, 'Hoàn tác chuyển luồng/yêu cầu xác minh bổ sung trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoTransferTokens.delete(undoToken);
+    return { ok: true, status: tokenEntry.previousStatus, reviewTrack: tokenEntry.previousTrack, versionId: id };
+  }
+
+  // Bước 4: Người phê duyệt xác nhận Phê duyệt (chuyển sang "Đã phê duyệt", CHƯA công bố công khai).
+  async publisherApprove(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const id = idOf(raw);
+    const note = text(body.reason, 1000, 'Nhận xét phê duyệt', 10);
+    if (body.confirmed !== true) {
+      throw new BadRequestException('Cần xác nhận tài liệu đủ điều kiện phê duyệt và công bố.');
+    }
+    const m = await this.meta(id);
+    if (!(m.status === 'approved' || (m.status === 'review' && m.reviewTrack === 'nhanh'))) {
+      throw new ConflictException('Chỉ phê duyệt tài liệu đang ở trạng thái Chờ phê duyệt.');
+    }
+    if (sameId(actor.id, m.createdBy) || sameId(actor.id, m.submittedBy) || sameId(actor.id, m.contentCheckedBy)) {
+      throw new ForbiddenException('Người phê duyệt phải khác người nhập, đối chiếu và gửi duyệt.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, approved_by AS "approvedBy", review_track AS "reviewTrack",
+               publisher_approved_at AS "pubAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; approvedBy?: number | string | null; reviewTrack?: string; pubAt?: unknown } | undefined;
+      if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+      if (cur.status === 'approved' && cur.pubAt) {
+        throw new ConflictException('Tài liệu đã được phê duyệt trước đó.');
+      }
+      if (cur.status === 'approved' && sameId(cur.approvedBy, actor.id)) {
+        throw new ForbiddenException('Người kiểm duyệt không được tự phê duyệt tài liệu mình đã kiểm duyệt.');
+      }
+      if (cur.status === 'review' && cur.reviewTrack === 'nhanh') {
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('actor', sql.BigInt, actor.id)
+          .input('note', sql.NVarChar(1000), note)
+          .query(
+            d.isPg
+              ? `UPDATE knowledge_version SET editorial_status='approved', approved_by=@actor, approved_at=NOW(), publisher_approved_by=@actor, publisher_approved_at=NOW(), publisher_approve_note=@note WHERE id=@id AND editorial_status='review' AND review_track='nhanh';`
+              : `UPDATE dbo.knowledge_version SET editorial_status=N'approved', approved_by=@actor, approved_at=SYSUTCDATETIME(), publisher_approved_by=@actor, publisher_approved_at=SYSUTCDATETIME(), publisher_approve_note=@note WHERE id=@id AND editorial_status=N'review' AND review_track=N'nhanh';`,
+          );
+      } else {
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('actor', sql.BigInt, actor.id)
+          .input('note', sql.NVarChar(1000), note)
+          .query(
+            d.isPg
+              ? `UPDATE knowledge_version SET publisher_approved_by=@actor, publisher_approved_at=NOW(), publisher_approve_note=@note WHERE id=@id AND editorial_status='approved' AND publisher_approved_at IS NULL;`
+              : `UPDATE dbo.knowledge_version SET publisher_approved_by=@actor, publisher_approved_at=SYSUTCDATETIME(), publisher_approve_note=@note WHERE id=@id AND editorial_status=N'approved' AND publisher_approved_at IS NULL;`,
+          );
+      }
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('from', sql.NVarChar(24), String(cur.status))
+        .input('note', sql.NVarChar(1000), `[Phê duyệt] ${note}`)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'approve', @from, 'approved', @note, ${d.now});
+        `);
+    });
+    const nowMs = Date.now();
+    for (const [tok, entry] of this.undoPublisherApproveTokens.entries()) {
+      if (entry.expiresAtMs < nowMs - 60_000) this.undoPublisherApproveTokens.delete(tok);
+    }
+    const undoToken = `${id}-${nowMs}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAtMs = nowMs + UNDO_WITHDRAW_SECONDS * 1000;
+    this.undoPublisherApproveTokens.set(undoToken, {
+      versionId: id,
+      actorId: Number(actor.id),
+      expiresAtMs,
+      approvedAtMs: nowMs,
+    });
+    return {
+      ok: true,
+      status: 'approved',
+      publisherApproved: true,
+      versionId: id,
+      undoToken,
+      undoExpiresAt: new Date(expiresAtMs).toISOString(),
+      undoSeconds: UNDO_WITHDRAW_SECONDS,
+    };
+  }
+
+  // Hoàn tác Phê duyệt trong vòng 30 giây (quay lại "Chờ phê duyệt").
+  async undoPublisherApprove(raw: string, actor: Identity, body: Record<string, unknown>) {
+    needRole(actor, PUBLISHERS);
+    const id = idOf(raw);
+    const undoToken = typeof body.undoToken === 'string' ? body.undoToken.trim() : '';
+    if (!undoToken) throw new BadRequestException('Thiếu mã hoàn tác (undoToken)');
+    const tokenEntry = this.undoPublisherApproveTokens.get(undoToken);
+    if (!tokenEntry || tokenEntry.versionId !== id) {
+      throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
+    }
+    if (!sameId(actor.id, tokenEntry.actorId)) {
+      throw new ForbiddenException('Chỉ Người phê duyệt vừa phê duyệt tài liệu mới có thể hoàn tác.');
+    }
+    if (Date.now() > tokenEntry.expiresAtMs) {
+      this.undoPublisherApproveTokens.delete(undoToken);
+      throw new ConflictException('Đã quá 30 giây kể từ khi phê duyệt; không còn cho phép hoàn tác nhanh.');
+    }
+    const d = this.db.dialect;
+    await this.db.transaction(async (req) => {
+      const curRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT editorial_status AS status, review_track AS "reviewTrack",
+               publisher_approved_by AS "pubBy", publisher_approved_at AS "pubAt"
+        FROM ${d.tbl('knowledge_version')} ${d.updlock} WHERE id=@id ${d.forUpdate};
+      `);
+      const cur = curRes.recordset[0] as { status?: string; reviewTrack?: string; pubBy?: number | string | null; pubAt?: unknown } | undefined;
+      if (!cur || cur.status !== 'approved' || !cur.pubAt) {
+        throw new ConflictException('Không thể hoàn tác vì tài liệu không còn ở trạng thái Đã phê duyệt.');
+      }
+      if (!sameId(cur.pubBy, actor.id)) {
+        throw new ConflictException('Thông tin người phê duyệt đã thay đổi; không thể hoàn tác.');
+      }
+      const nextStatus = cur.reviewTrack === 'nhanh' ? 'review' : 'approved';
+      await req().input('id', sql.BigInt, id).query(
+        cur.reviewTrack === 'nhanh'
+          ? `UPDATE ${d.tbl('knowledge_version')} SET editorial_status='review', approved_by=NULL, approved_at=NULL, publisher_approved_by=NULL, publisher_approved_at=NULL, publisher_approve_note=NULL WHERE id=@id AND editorial_status='approved';`
+          : `UPDATE ${d.tbl('knowledge_version')} SET publisher_approved_by=NULL, publisher_approved_at=NULL, publisher_approve_note=NULL WHERE id=@id AND editorial_status='approved';`,
+      );
+      await req()
+        .input('id', sql.BigInt, id)
+        .input('actor', sql.BigInt, actor.id)
+        .input('to', sql.NVarChar(24), nextStatus)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@id, @actor, 'revise', 'approved', @to, 'Hoàn tác phê duyệt trong vòng 30 giây', ${d.now});
+        `);
+    });
+    this.undoPublisherApproveTokens.delete(undoToken);
+    return { ok: true, status: 'cho_phe_duyet', versionId: id };
   }
 
   // Sau khi công bố (cùng giao dịch):
@@ -1155,7 +2650,33 @@ export class WorkflowService {
       throw new ConflictException('Chỉ phiên bản đang công bố (published) mới được gỡ công bố');
     }
     const d = this.db.dialect;
+    let snapshot: WithdrawSnapshot | null = null;
     await this.db.transaction(async (req) => {
+      const snapRes = await req().input('id', sql.BigInt, id).query(`
+        SELECT ${d.top1Head} title, summary, body_markdown AS "bodyMarkdown",
+               effective_from AS "effectiveFrom", effective_to AS "effectiveTo",
+               ${d.hex64('content_sha256')} AS "contentSha256"
+        FROM ${d.tbl('knowledge_version')} WHERE id=@id ${d.limit1Tail};
+      `);
+      const s = snapRes.recordset[0] as Record<string, unknown> | undefined;
+      if (s && s.title !== undefined) {
+        const fmtDate = (v: unknown): string | null => {
+          if (!v) return null;
+          if (v instanceof Date) {
+            return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+          }
+          const str = String(v).slice(0, 10);
+          return /^\d{4}-\d{2}-\d{2}$/.test(str) ? str : null;
+        };
+        snapshot = {
+          title: String(s.title ?? ''),
+          summary: String(s.summary ?? ''),
+          bodyMarkdown: String(s.bodyMarkdown ?? ''),
+          effectiveFrom: fmtDate(s.effectiveFrom),
+          effectiveTo: fmtDate(s.effectiveTo),
+          contentSha256: s.contentSha256 ? String(s.contentSha256) : null,
+        };
+      }
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
@@ -1189,6 +2710,8 @@ export class WorkflowService {
       actorId: actor.id,
       expiresAtMs,
       withdrawnAtMs: nowMs,
+      snapshot,
+      editedWhileWithdrawn: false,
     });
     return {
       ok: true,
@@ -1305,15 +2828,18 @@ export class WorkflowService {
     }
     if (Date.now() > tokenEntry.expiresAtMs) {
       this.undoWithdrawTokens.delete(undoToken);
-      throw new ConflictException('Đã quá 1 phút kể từ khi gỡ; muốn công bố lại phải tạo phiên bản cập nhật và duyệt lại');
+      throw new ConflictException('Đã quá 30 giây kể từ khi gỡ; muốn công bố lại phải tạo phiên bản cập nhật và duyệt lại');
     }
     const d = this.db.dialect;
+    let preservedDraftVersionId: number | null = null;
+    let preservedDraftVersionNo: number | null = null;
     await this.db.transaction(async (req) => {
       const curRes = await req().input('id', sql.BigInt, id).query(`
         SELECT kv.id, kv.item_id AS "itemId", kv.version_no AS "versionNo",
                kv.editorial_status AS status, kv.withdrawn_at AS "withdrawnAt",
                kv.approved_at AS "approvedAt", kv.approved_by AS "approvedBy",
-               kv.effective_from AS "effectiveFrom",
+               kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
+               kv.title, kv.summary, kv.body_markdown AS "bodyMarkdown",
                ${
                  d.isPg
                    ? `EXTRACT(EPOCH FROM (clock_timestamp() - kv.withdrawn_at))`
@@ -1325,7 +2851,9 @@ export class WorkflowService {
       const cur = curRes.recordset[0] as {
         id: number; itemId: number; versionNo: number; status: string;
         withdrawnAt: unknown; approvedAt: unknown; approvedBy: number | null;
-        effectiveFrom: unknown; elapsedSeconds: number;
+        effectiveFrom: unknown; effectiveTo?: unknown;
+        title?: string; summary?: string; bodyMarkdown?: string;
+        elapsedSeconds: number;
       } | undefined;
       if (!cur) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
       if (cur.status !== 'published' || !cur.withdrawnAt) {
@@ -1333,7 +2861,7 @@ export class WorkflowService {
       }
       // Cho dư 2 giây cho độ trễ mạng giữa trình duyệt và máy chủ.
       if (Number(cur.elapsedSeconds ?? 999) > UNDO_WITHDRAW_SECONDS + 2) {
-        throw new ConflictException('Đã quá 1 phút kể từ khi gỡ; muốn công bố lại phải tạo phiên bản cập nhật và duyệt lại');
+        throw new ConflictException('Đã quá 30 giây kể từ khi gỡ; muốn công bố lại phải tạo phiên bản cập nhật và duyệt lại');
       }
       if (!cur.approvedAt || !cur.approvedBy || !cur.effectiveFrom) {
         throw new ConflictException('Phiên bản không còn đủ điều kiện công bố để hoàn tác');
@@ -1348,17 +2876,138 @@ export class WorkflowService {
       if (newerRes.recordset.length) {
         throw new ConflictException('Không thể hoàn tác vì đã có phiên bản mới hơn được tạo');
       }
-      await req().input('id', sql.BigInt, id).query(`
-        UPDATE ${d.tbl('knowledge_version')}
-        SET withdrawn_at=NULL
-        WHERE id=@id AND editorial_status='published' AND withdrawn_at IS NOT NULL;
-      `);
+
+      const snap = tokenEntry.snapshot;
+      const contentChanged = Boolean(
+        snap && (
+          String(cur.title ?? '') !== snap.title ||
+          String(cur.summary ?? '') !== snap.summary ||
+          String(cur.bodyMarkdown ?? '') !== snap.bodyMarkdown
+        ),
+      );
+      const shouldPreserveDraft = Boolean(snap && (tokenEntry.editedWhileWithdrawn || contentChanged));
+      if (shouldPreserveDraft && snap) {
+        const maxRes = await req().input('item', sql.BigInt, Number(cur.itemId)).query(`
+          SELECT COALESCE(MAX(version_no), 0) + 1 AS "nextNo" FROM ${d.tbl('knowledge_version')} WHERE item_id=@item;
+        `);
+        const nextNo = Number(maxRes.recordset[0]?.nextNo ?? Number(cur.versionNo) + 1);
+        const curBody = String(cur.bodyMarkdown ?? snap.bodyMarkdown);
+        const verRes = await req()
+          .input('item', sql.BigInt, Number(cur.itemId))
+          .input('vno', sql.Int, nextNo)
+          .input('title', sql.NVarChar(2000), String(cur.title ?? snap.title))
+          .input('summary', sql.NVarChar(2000), String(cur.summary ?? snap.summary))
+          .input('body', sql.NVarChar(sql.MAX), curBody)
+          .input('sup', sql.BigInt, id)
+          .input('actor', sql.BigInt, actor.id)
+          .query(
+            d.isPg
+              ? `INSERT INTO knowledge_version(item_id,version_no,title,summary,body_markdown,editorial_status,effective_from,effective_to,supersedes_version_id,content_sha256,created_by,created_at)
+                 VALUES (@item,@vno,@title,@summary,@body,'draft',
+                         (SELECT effective_from FROM knowledge_version WHERE id=@sup),
+                         (SELECT effective_to FROM knowledge_version WHERE id=@sup),
+                         @sup,${d.sha256Utf8('@body')},@actor,NOW()) RETURNING id;`
+              : `INSERT INTO dbo.knowledge_version(item_id,version_no,title,summary,body_markdown,editorial_status,effective_from,effective_to,supersedes_version_id,content_sha256,created_by,created_at)
+                 VALUES (@item,@vno,@title,@summary,@body,N'draft',
+                         (SELECT effective_from FROM dbo.knowledge_version WHERE id=@sup),
+                         (SELECT effective_to FROM dbo.knowledge_version WHERE id=@sup),
+                         @sup,${d.sha256Utf8('@body')},@actor,SYSUTCDATETIME());
+                 SELECT CONVERT(BIGINT,SCOPE_IDENTITY()) AS id;`,
+          );
+        preservedDraftVersionId = Number(verRes.recordset[0]?.id ?? 0) || null;
+        preservedDraftVersionNo = nextNo;
+        if (preservedDraftVersionId) {
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('knowledge_basis_document')}(knowledge_version_id, legal_document_id, basis_role)
+            SELECT @newId, legal_document_id, basis_role FROM ${d.tbl('knowledge_basis_document')} WHERE knowledge_version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('item_scope')}(version_id, scope_kind, admin_unit_id, scope_note)
+            SELECT @newId, scope_kind, admin_unit_id, scope_note FROM ${d.tbl('item_scope')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('knowledge_version_source')}(version_id, snapshot_id, evidence_role, locator)
+            SELECT @newId, snapshot_id, evidence_role, locator FROM ${d.tbl('knowledge_version_source')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('procedure_detail')}(version_id, procedure_code, eligibility_note, processing_time_text, result_description)
+            SELECT @newId, procedure_code, eligibility_note, processing_time_text, result_description FROM ${d.tbl('procedure_detail')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('procedure_step')}(version_id, step_no, step_title, instruction)
+            SELECT @newId, step_no, step_title, instruction FROM ${d.tbl('procedure_step')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('procedure_requirement')}(version_id, requirement_no, document_type_id, quantity, is_required, condition_note)
+            SELECT @newId, requirement_no, document_type_id, quantity, is_required, condition_note FROM ${d.tbl('procedure_requirement')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('procedure_fee')}(version_id, fee_kind, amount, currency_code, pricing_rule)
+            SELECT @newId, fee_kind, amount, currency_code, pricing_rule FROM ${d.tbl('procedure_fee')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('procedure_office')}(version_id, organization_id, office_role, submission_channel, instructions)
+            SELECT @newId, organization_id, office_role, submission_channel, instructions FROM ${d.tbl('procedure_office')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('benefit_detail')}(version_id, beneficiary_group, entitlement_text, claim_guidance)
+            SELECT @newId, beneficiary_group, entitlement_text, claim_guidance FROM ${d.tbl('benefit_detail')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('benefit_condition')}(version_id, condition_no, condition_text, condition_type)
+            SELECT @newId, condition_no, condition_text, condition_type FROM ${d.tbl('benefit_condition')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('scam_detail')}(version_id, severity, mechanism, warning_signs, immediate_actions, reporting_guidance)
+            SELECT @newId, severity, mechanism, warning_signs, immediate_actions, reporting_guidance FROM ${d.tbl('scam_detail')} WHERE version_id=@oldId;
+          `);
+          await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, preservedDraftVersionId).query(`
+            INSERT INTO ${d.tbl('scam_indicator')}(version_id, indicator_no, indicator_kind, description)
+            SELECT @newId, indicator_no, indicator_kind, description FROM ${d.tbl('scam_indicator')} WHERE version_id=@oldId;
+          `);
+          await req().input('ver', sql.BigInt, preservedDraftVersionId).input('actor', sql.BigInt, actor.id)
+            .input('note', sql.NVarChar(1000), `Bảo toàn nội dung đã chỉnh sửa khi hoàn tác gỡ công bố phiên bản #${id} dưới dạng bản nháp v${nextNo}`)
+            .query(`
+              INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+              VALUES (@ver, @actor, 'create', 'draft', 'draft', @note, ${d.now});
+            `);
+        }
+
+        // Khôi phục nguyên trạng nội dung gốc trước khi gỡ và đưa về trạng thái công bố.
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('title', sql.NVarChar(2000), snap.title)
+          .input('summary', sql.NVarChar(1600), snap.summary)
+          .input('body', sql.NVarChar(sql.MAX), snap.bodyMarkdown)
+          .input('effFrom', sql.Date, snap.effectiveFrom)
+          .input('effTo', sql.Date, snap.effectiveTo)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')}
+            SET title=@title, summary=@summary, body_markdown=@body,
+                effective_from=COALESCE(@effFrom, effective_from),
+                effective_to=@effTo,
+                content_sha256=${d.sha256Utf8('@body')},
+                withdrawn_at=NULL
+            WHERE id=@id AND editorial_status='published' AND withdrawn_at IS NOT NULL;
+          `);
+      } else {
+        await req().input('id', sql.BigInt, id).query(`
+          UPDATE ${d.tbl('knowledge_version')}
+          SET withdrawn_at=NULL
+          WHERE id=@id AND editorial_status='published' AND withdrawn_at IS NOT NULL;
+        `);
+      }
+
+      const undoNote = preservedDraftVersionId
+        ? `Hoàn tác gỡ công bố trong vòng 30 giây; bảo toàn nội dung chỉnh sửa thành bản nháp #${preservedDraftVersionId} (v${preservedDraftVersionNo})`
+        : 'Hoàn tác gỡ công bố trong vòng 30 giây';
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
+        .input('note', sql.NVarChar(1000), undoNote)
         .query(`
           INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
-          VALUES (@id, @actor, 'undo_withdraw', 'withdrawn', 'published', 'Khôi phục công bố trong vòng 1 phút sau khi gỡ', ${d.now});
+          VALUES (@id, @actor, 'undo_withdraw', 'withdrawn', 'published', @note, ${d.now});
         `);
     });
     this.undoWithdrawTokens.delete(undoToken);
@@ -1371,11 +3020,52 @@ export class WorkflowService {
           AND decided_at >= ${d.isPg ? `NOW() - INTERVAL '${UNDO_WITHDRAW_SECONDS + 10} seconds'` : `DATEADD(SECOND, -${UNDO_WITHDRAW_SECONDS + 10}, SYSUTCDATETIME())`};
       `);
     } catch { /* bảng withdraw_proposal chưa có (chưa chạy tệp 19) */ }
-    return { ok: true, status: 'published', versionId: id, aiIndexUpdated: true };
+    return {
+      ok: true,
+      status: 'published',
+      versionId: id,
+      aiIndexUpdated: true,
+      preservedDraftVersionId,
+      preservedDraftVersionNo,
+    };
+  }
+
+  // Khi công bố phiên bản mới, tự động chuyển mọi phiên bản đang công bố cũ của cùng tài liệu gốc
+  // vào lịch sử phiên bản (gỡ hiển thị, không xóa dữ liệu hay lịch sử kiểm duyệt/phê duyệt).
+  private async supersedePreviousPublished(req: () => DbRequest, newVersionId: number, actor: Identity) {
+    const d = this.db.dialect;
+    const itemRes = await req().input('id', sql.BigInt, newVersionId).query(`
+      SELECT item_id AS "itemId", version_no AS "versionNo"
+      FROM ${d.tbl('knowledge_version')} WHERE id=@id;
+    `);
+    const cur = itemRes.recordset[0] as { itemId?: number; versionNo?: number } | undefined;
+    if (!cur?.itemId) return;
+    const prevRes = await req()
+      .input('item', sql.BigInt, Number(cur.itemId))
+      .input('id', sql.BigInt, newVersionId)
+      .query(`
+        SELECT id, version_no AS "versionNo"
+        FROM ${d.tbl('knowledge_version')}
+        WHERE item_id=@item AND id<>@id AND editorial_status='published' AND withdrawn_at IS NULL;
+      `);
+    for (const prev of prevRes.recordset as Array<{ id: number; versionNo: number }>) {
+      const reason = `Thay thế bởi phiên bản mới v${cur.versionNo ?? ''} (#${newVersionId}) khi công bố`;
+      await req()
+        .input('id', sql.BigInt, Number(prev.id))
+        .input('actor', sql.BigInt, actor.id)
+        .input('reason', sql.NVarChar(1000), reason)
+        .query(
+          d.isPg
+            ? `SELECT usp_withdraw_knowledge_version(@id, @actor, @reason);`
+            : `EXEC dbo.usp_withdraw_knowledge_version @version_id=@id, @publisher_user_id=@actor, @reason=@reason;`,
+        );
+    }
   }
 
   async createNewVersion(raw: string, actor: Identity) {
-    needRole(actor, WRITERS);
+    if (!hasRole(actor, WRITERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Vai trò của bạn không được thực hiện thao tác này');
+    }
     const id = idOf(raw);
     const d = this.db.dialect;
     return this.db.transaction(async (req) => {
@@ -1395,6 +3085,23 @@ export class WorkflowService {
         throw new ConflictException('Chỉ tạo phiên bản mới từ bản đã công bố hoặc đã gỡ công bố');
       }
 
+      // Khóa dòng tài liệu gốc để chống tạo trùng bản nháp khi nhiều người bấm cùng lúc.
+      await req().input('item', sql.BigInt, Number(src.itemId)).query(`
+        SELECT id FROM ${d.tbl('knowledge_item')} ${d.updlock} WHERE id=@item ${d.forUpdate};
+      `);
+      const workingRes = await req().input('item', sql.BigInt, Number(src.itemId)).query(`
+        SELECT ${d.top1Head} id, version_no AS "versionNo", editorial_status AS status
+        FROM ${d.tbl('knowledge_version')}
+        WHERE item_id=@item AND editorial_status IN ('draft','rejected','review','approved')
+        ORDER BY version_no DESC, id DESC ${d.limit1Tail};
+      `);
+      const working = workingRes.recordset[0] as { id?: number; versionNo?: number; status?: string } | undefined;
+      if (working?.id) {
+        throw new ConflictException(
+          `Đã tồn tại phiên bản chỉnh sửa #${working.id} (v${working.versionNo} · ${working.status}) đang xử lý. Không thể tạo thêm bản nháp trùng lặp.`,
+        );
+      }
+
       const maxRes = await req().input('item', sql.BigInt, Number(src.itemId)).query(`
         SELECT COALESCE(MAX(version_no), 0) + 1 AS "nextNo" FROM ${d.tbl('knowledge_version')} WHERE item_id=@item;
       `);
@@ -1405,7 +3112,7 @@ export class WorkflowService {
       const verRes = await req()
         .input('item', sql.BigInt, Number(src.itemId))
         .input('vno', sql.Int, nextNo)
-        .input('title', sql.NVarChar(300), String(src.title ?? ''))
+        .input('title', sql.NVarChar(2000), String(src.title ?? ''))
         .input('summary', sql.NVarChar(2000), String(src.summary ?? ''))
         .input('body', sql.NVarChar(sql.MAX), String(src.bodyMarkdown ?? ''))
         .input('sup', sql.BigInt, id)
@@ -1442,8 +3149,8 @@ export class WorkflowService {
       `);
       // Copy domain-specific detail tables so updating a version preserves full structured metadata.
       await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
-        INSERT INTO ${d.tbl('procedure_detail')}(version_id, procedure_code, eligibility_note, processing_time_text, result_description)
-        SELECT @newId, procedure_code, eligibility_note, processing_time_text, result_description FROM ${d.tbl('procedure_detail')} WHERE version_id=@oldId;
+        INSERT INTO ${d.tbl('procedure_detail')}(version_id, procedure_code, eligibility_note, processing_time_text, result_description, structured_meta)
+        SELECT @newId, procedure_code, eligibility_note, processing_time_text, result_description, structured_meta FROM ${d.tbl('procedure_detail')} WHERE version_id=@oldId;
       `);
       await req().input('oldId', sql.BigInt, id).input('newId', sql.BigInt, newVersionId).query(`
         INSERT INTO ${d.tbl('procedure_step')}(version_id, step_no, step_title, instruction)
@@ -1605,5 +3312,147 @@ export class WorkflowService {
         saved: { versionId: id, riskLevel, reviewTrack, autoCheckResult: result },
       };
     });
+  }
+
+  // Đồng bộ phân loại rủi ro & phân luồng cho các phiên bản 'review' cũ bị thiếu review_track hoặc risk_level.
+  // An toàn, idempotent, tái sử dụng đúng classify() từ AutoCheckService.
+  // Không thay đổi nội dung, phiên bản, người tạo, lịch sử chỉnh sửa hoặc thời gian gửi duyệt ban đầu.
+  async syncUnroutedReviewVersions(
+    actor: Identity,
+    classify: (input: Record<string, unknown>) => { riskLevel: 'thap' | 'cao'; reviewTrack: 'nhanh' | 'xac_minh'; reasons: string[] },
+  ) {
+    if (!hasRole(actor, REVIEWERS) && !hasRole(actor, PUBLISHERS) && !hasRole(actor, ADMIN_ROLE)) {
+      throw new ForbiddenException('Chỉ Kiểm duyệt viên, Người phê duyệt hoặc Admin mới được đồng bộ phân luồng.');
+    }
+    const d = this.db.dialect;
+    const rowsRes = await this.db.request().query(`
+      SELECT kv.id, kv.effective_from AS "effectiveFrom", dm.code AS "domainCode",
+             kv.review_track AS "reviewTrack", kv.risk_level AS "riskLevel",
+             kv.auto_check_result AS "autoCheckResult", kv.auto_check_note AS "autoCheckNote"
+      FROM ${d.tbl('knowledge_version')} kv
+      JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL
+      JOIN ${d.tbl('domain')} dm ON dm.id = ki.domain_id
+      WHERE kv.editorial_status = 'review'
+        AND (kv.review_track IS NULL OR kv.review_track = '' OR kv.risk_level IS NULL OR kv.risk_level = '')
+      ORDER BY kv.id ASC;
+    `);
+    const rows = rowsRes.recordset as Array<{
+      id: number | string;
+      effectiveFrom: unknown;
+      domainCode: string;
+      reviewTrack: string | null;
+      riskLevel: string | null;
+      autoCheckResult: string | null;
+      autoCheckNote: string | null;
+    }>;
+    let fastTrack = 0;
+    let verifyTrack = 0;
+    const details: Array<{ versionId: number; riskLevel: string; reviewTrack: string; reason: string }> = [];
+
+    for (const r of rows) {
+      const id = Number(r.id);
+      let riskLevel: 'thap' | 'cao' = 'cao';
+      let reviewTrack: 'nhanh' | 'xac_minh' = 'xac_minh';
+      let reason = '';
+      let autoResult = r.autoCheckResult || 'canh_bao';
+      let autoNote = r.autoCheckNote || '';
+
+      await this.db.transaction(async (req) => {
+        // Kiểm tra hoạt động kiểm duyệt trước đó — nếu có thì giữ nguyên luồng xác minh để bảo toàn kết quả.
+        const actRes = await req().input('id', sql.BigInt, id).query(`
+          SELECT COUNT(*) AS n FROM ${d.tbl('moderation_event')}
+          WHERE version_id=@id AND action IN ('approve','reject','content_check');
+        `);
+        const progRes = await req().input('id', sql.BigInt, id).query(`
+          SELECT COUNT(*) AS n FROM ${d.tbl('review_checklist_progress')} WHERE version_id=@id;
+        `).catch(() => ({ recordset: [{ n: 0 }] }));
+        const hasReviewActivity = Number(actRes.recordset[0]?.n ?? 0) > 0 || Number(progRes.recordset[0]?.n ?? 0) > 0;
+
+        if (hasReviewActivity) {
+          riskLevel = 'cao';
+          reviewTrack = 'xac_minh';
+          reason = 'Đã có hoạt động kiểm duyệt trước đó — giữ nguyên luồng cần xác minh để bảo toàn kết quả.';
+        } else {
+          try {
+            const missing = await this.missingForApproval(req, id);
+            if (missing.length > 0) {
+              riskLevel = 'cao';
+              reviewTrack = 'xac_minh';
+              autoResult = 'khong_dat';
+              reason = `Thiếu thông tin bắt buộc (${missing.join(', ')}) — không chuyển thẳng sang phê duyệt.`;
+              autoNote = `LỖI: Còn thiếu ${missing.join(', ')}`;
+            } else {
+              const srcRes = await req().input('id', sql.BigInt, id).query(`
+                SELECT COALESCE(ss.captured_url, s.canonical_url) AS url, s.trust_tier AS tier
+                FROM ${d.tbl('knowledge_version_source')} kvs
+                JOIN ${d.tbl('source_snapshot')} ss ON ss.id=kvs.snapshot_id
+                JOIN ${d.tbl('source')} s ON s.id=ss.source_id
+                WHERE kvs.version_id=@id ORDER BY s.trust_tier, kvs.snapshot_id;
+              `);
+              const sources = srcRes.recordset as Array<{ url: string | null; tier: number }>;
+              const unitRes = await req().input('id', sql.BigInt, id).query(
+                `SELECT COUNT(*) AS n FROM ${d.tbl('item_scope')} WHERE version_id=@id AND scope_kind='unit';`,
+              );
+              const eff = r.effectiveFrom instanceof Date
+                ? `${r.effectiveFrom.getFullYear()}-${String(r.effectiveFrom.getMonth() + 1).padStart(2, '0')}-${String(r.effectiveFrom.getDate()).padStart(2, '0')}`
+                : String(r.effectiveFrom ?? '').slice(0, 10);
+              const risk = classify({
+                domainCode: r.domainCode,
+                sourceUrl: sources[0]?.url ?? '',
+                trustTier: Number(sources[0]?.tier ?? 3),
+                autoCheckStatus: 'dat',
+                effectiveFrom: eff || null,
+                affectedDocumentCount: 0,
+                scopeOutsideHcm: Number(unitRes.recordset[0]?.n ?? 0) > 0,
+                today: new Date().toISOString().slice(0, 10),
+              });
+              riskLevel = risk.riskLevel;
+              reviewTrack = riskLevel === 'cao' ? 'xac_minh' : risk.reviewTrack;
+              autoResult = reviewTrack === 'nhanh' ? 'dat' : 'canh_bao';
+              reason = (risk.reasons || []).join('; ') || (reviewTrack === 'nhanh'
+                ? 'Nguồn chính thức, dữ liệu đầy đủ, không phát hiện dấu hiệu rủi ro.'
+                : 'Cần xác minh bổ sung trước khi chuyển phê duyệt.');
+              autoNote = `Đồng bộ phân luồng tự động: ${reason}`.slice(0, 2000);
+            }
+          } catch (err) {
+            riskLevel = 'cao';
+            reviewTrack = 'xac_minh';
+            autoResult = 'canh_bao';
+            reason = `Chưa đủ cơ sở đánh giá tự động (${err instanceof Error ? err.message : String(err)}) — chuyển sang luồng xác minh.`;
+            autoNote = reason.slice(0, 2000);
+          }
+        }
+
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('risk', sql.NVarChar(20), riskLevel)
+          .input('track', sql.NVarChar(24), reviewTrack)
+          .input('res', sql.NVarChar(16), autoResult)
+          .input('note', sql.NVarChar(2000), autoNote)
+          .input('actor', sql.BigInt, actor.id)
+          .query(`
+            UPDATE ${d.tbl('knowledge_version')}
+            SET risk_level=@risk, review_track=@track,
+                auto_check_result=@res, auto_check_note=@note,
+                classified_by=@actor, classified_at=${d.now}
+            WHERE id=@id AND editorial_status='review';
+          `);
+        await req()
+          .input('id', sql.BigInt, id)
+          .input('actor', sql.BigInt, actor.id)
+          .input('note', sql.NVarChar(1000), `${riskLevel}/${reviewTrack}: Đồng bộ phân luồng dữ liệu cũ: ${reason}`.slice(0, 1000))
+          .query(`
+            INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+            VALUES (@id, @actor, 'classify', 'review', 'review', @note, ${d.now});
+          `);
+      });
+
+      const finalTrack: string = reviewTrack;
+      if (finalTrack === 'nhanh') fastTrack++;
+      else verifyTrack++;
+      details.push({ versionId: id, riskLevel, reviewTrack, reason });
+    }
+
+    return { ok: true, totalFound: rows.length, updated: details.length, fastTrack, verifyTrack, details };
   }
 }

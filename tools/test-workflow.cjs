@@ -23,7 +23,8 @@ const exception = status => class extends Error {
 const common={
   BadRequestException:exception(400),ConflictException:exception(409),
   ForbiddenException:exception(403),NotFoundException:exception(404),
-  Injectable:()=>target=>target
+  Injectable:()=>target=>target,
+  Logger:class { log(){} warn(){} error(){} },
 };
 const stubSql={BigInt:'bigint',Date:'date',NVarChar:()=> 'nvarchar',MAX:999999};
 const moduleObj={exports:{}};
@@ -31,6 +32,8 @@ vm.runInNewContext(compiled.outputText,{
   exports:moduleObj.exports,module:moduleObj,
   require(name){
     if(name==='@nestjs/common')return common;
+    if(name==='node:fs'||name==='fs')return fs;
+    if(name==='node:path'||name==='path')return path;
     if(name==='mssql'||name==='../database/db-types')return stubSql;
     if(name==='../database/database.service')return {DatabaseService:class {}};
     if(name==='./procedure-docs'){
@@ -46,7 +49,7 @@ vm.runInNewContext(compiled.outputText,{
 },{filename:'workflow.test.transpiled.js'});
 const {WorkflowService}=moduleObj.exports;
 assert.equal(typeof WorkflowService,'function');
-const author={id:1,displayName:'Author Demo',email:'author@example.invalid',roles:['author','editor']};
+const author={id:1,displayName:'Author Demo',email:'author@example.invalid',roles:['editor']};
 const reviewer={id:2,displayName:'Reviewer Demo',email:'reviewer@example.invalid',roles:['reviewer']};
 const publisher={id:3,displayName:'Publisher Test',email:'publisher@example.invalid',roles:['publisher']};
 const visitor={id:4,displayName:'Visitor',email:'visitor@example.invalid',roles:[]};

@@ -721,3 +721,340 @@ IF NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code=N'M13_QUY
 GO
 SELECT N'PASS - 13_Quy_Trinh_5_Buoc_Va_Hieu_Luc da ap dung' AS KetQua;
 GO
+GO
+
+-- ============ HỢP NHẤT CÁC BỔ SUNG QUY TRÌNH 5 BƯỚC (từ 17, 18, 19, 20, 21, 26, 27) ============
+
+-- 1. Quan hệ văn bản chờ công bố (từ 17)
+IF OBJECT_ID(N'dbo.pending_document_relation', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.pending_document_relation (
+        id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_pending_document_relation PRIMARY KEY,
+        version_id BIGINT NOT NULL CONSTRAINT FK_pending_rel_version REFERENCES dbo.knowledge_version(id),
+        from_document_id BIGINT NOT NULL CONSTRAINT FK_pending_rel_from REFERENCES dbo.legal_document(id),
+        to_document_id BIGINT NOT NULL CONSTRAINT FK_pending_rel_to REFERENCES dbo.legal_document(id),
+        relation_kind NVARCHAR(40) NOT NULL CONSTRAINT CK_pending_rel_kind
+            CHECK (relation_kind IN (N'sua_doi',N'bo_sung',N'thay_the',N'thay_the_mot_phan',N'bai_bo',N'bai_bo_mot_phan')),
+        effective_on DATE NULL,
+        note NVARCHAR(500) NULL,
+        created_by BIGINT NOT NULL CONSTRAINT FK_pending_rel_actor REFERENCES dbo.app_user(id),
+        created_at DATETIME2(3) NOT NULL CONSTRAINT DF_pending_rel_created DEFAULT SYSUTCDATETIME(),
+        applied_at DATETIME2(3) NULL,
+        CONSTRAINT CK_pending_rel_diff CHECK (from_document_id <> to_document_id)
+    );
+    CREATE INDEX IX_pending_rel_version ON dbo.pending_document_relation(version_id) WHERE applied_at IS NULL;
+END
+GO
+
+IF OBJECT_ID(N'dbo.schema_migration', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = N'M18_SUA_QUY_TRINH_DUYET')
+    INSERT dbo.schema_migration(migration_code, description)
+    VALUES (N'M18_SUA_QUY_TRINH_DUYET', N'Sua quy trinh duyet: thao tac hoan tac, quan he van ban cho cong bo');
+GO
+GO
+
+-- 2. Thủ tục phê duyệt theo luồng duyệt nhanh / xác minh & bảng đề xuất gỡ công bố (từ 18)
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_approve_knowledge_version
+    @version_id BIGINT,
+    @reviewer_user_id BIGINT,
+    @reason_note NVARCHAR(1000)=NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @item_id BIGINT,@created_by BIGINT,@status NVARCHAR(24),@kind NVARCHAR(20),@domain_code NVARCHAR(24),
+            @track NVARCHAR(20),@now DATETIME2(3)=SYSUTCDATETIME(),@lock_result INT,@lock_resource NVARCHAR(255);
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        SELECT @item_id=item_id,@created_by=created_by,@status=editorial_status,@track=review_track
+        FROM dbo.knowledge_version WITH (UPDLOCK,HOLDLOCK)
+        WHERE id=@version_id;
+        IF @item_id IS NULL THROW 52020,'Version does not exist',1;
+        SET @lock_resource=CONCAT(N'gocdansinh:item:',CONVERT(NVARCHAR(30),@item_id));
+        EXEC @lock_result=sys.sp_getapplock
+             @Resource=@lock_resource,
+             @LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=15000;
+        IF @lock_result<0 THROW 52021,'Could not acquire item lock',1;
+        IF @status<>N'review' THROW 52022,'Only submitted version can be approved',1;
+        IF @created_by=@reviewer_user_id THROW 52023,'Reviewer must differ from author',1;
+        IF ISNULL(@track,N'xac_minh')=N'nhanh'
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM dbo.user_role ur
+                JOIN dbo.role r ON r.id=ur.role_id
+                JOIN dbo.app_user u ON u.id=ur.user_id
+                WHERE ur.user_id=@reviewer_user_id AND r.role_code IN (N'publisher',N'admin')
+                  AND u.account_status=N'active'
+            ) THROW 52024,'Fast track: only the approver (publisher) may approve',1;
+        END
+        ELSE IF NOT EXISTS (
+            SELECT 1 FROM dbo.user_role ur
+            JOIN dbo.role r ON r.id=ur.role_id
+            JOIN dbo.app_user u ON u.id=ur.user_id
+            WHERE ur.user_id=@reviewer_user_id AND r.role_code IN (N'reviewer',N'admin')
+              AND u.account_status=N'active'
+        ) THROW 52024,'Reviewer authorization missing',1;
+        SELECT @kind=i.kind,@domain_code=d.code
+        FROM dbo.knowledge_item i JOIN dbo.domain d ON d.id=i.domain_id
+        WHERE i.id=@item_id;
+        IF (@kind=N'procedure' AND @domain_code<>N'ADMIN') OR
+           (@kind=N'benefit' AND @domain_code<>N'LEGAL') OR
+           (@kind=N'scam' AND @domain_code<>N'SCAM')
+            THROW 52026,N'Incorrect item domain for its kind',1;
+        IF NOT EXISTS (SELECT 1 FROM dbo.item_category WHERE item_id=@item_id AND is_primary=1)
+           OR NOT EXISTS (SELECT 1 FROM dbo.item_scope WHERE version_id=@version_id)
+            THROW 52027,N'Primary category and item scope required before approval',1;
+        IF (@kind=N'procedure' AND (
+                NOT EXISTS(SELECT 1 FROM dbo.procedure_detail WHERE version_id=@version_id) OR
+                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id) OR
+                NOT EXISTS(SELECT 1 FROM dbo.procedure_office WHERE version_id=@version_id)))
+           OR (@kind=N'benefit' AND (
+                NOT EXISTS(SELECT 1 FROM dbo.benefit_detail WHERE version_id=@version_id) OR
+                NOT EXISTS(SELECT 1 FROM dbo.benefit_condition WHERE version_id=@version_id)))
+           OR (@kind=N'scam' AND (
+                NOT EXISTS(SELECT 1 FROM dbo.scam_detail WHERE version_id=@version_id) OR
+                NOT EXISTS(SELECT 1 FROM dbo.scam_indicator WHERE version_id=@version_id)))
+            THROW 52028,N'Incomplete subtype content cannot be approved',1;
+        IF (@kind<>N'procedure' AND EXISTS(SELECT 1 FROM dbo.procedure_detail WHERE version_id=@version_id))
+           OR (@kind<>N'benefit' AND EXISTS(SELECT 1 FROM dbo.benefit_detail WHERE version_id=@version_id))
+           OR (@kind<>N'scam' AND EXISTS(SELECT 1 FROM dbo.scam_detail WHERE version_id=@version_id))
+            THROW 52029,N'Wrong subtype cannot be approved',1;
+        IF @kind IN (N'procedure',N'benefit') AND
+           NOT EXISTS(SELECT 1 FROM dbo.knowledge_basis_document WHERE knowledge_version_id=@version_id) AND
+           NOT EXISTS(SELECT 1 FROM dbo.knowledge_basis_provision WHERE knowledge_version_id=@version_id)
+            THROW 52030,N'Missing legal basis',1;
+        IF NOT EXISTS(SELECT 1 FROM dbo.knowledge_version_source WHERE version_id=@version_id)
+            THROW 52031,N'No evidence snapshot',1;
+        IF @kind IN(N'procedure',N'benefit') AND NOT EXISTS(
+           SELECT 1 FROM dbo.knowledge_version_source ks
+           JOIN dbo.source_snapshot ss ON ss.id=ks.snapshot_id
+           JOIN dbo.source src ON src.id=ss.source_id
+           WHERE ks.version_id=@version_id AND src.trust_tier<=2)
+            THROW 52032,N'Legal guidance requires an authoritative source',1;
+        IF EXISTS(
+           SELECT 1 FROM dbo.knowledge_version_source ks
+           OUTER APPLY (SELECT TOP (1) v.decision,v.valid_until FROM dbo.source_verification v
+              WHERE v.source_snapshot_id=ks.snapshot_id AND v.verified_at<=@now
+              ORDER BY v.verified_at DESC,v.id DESC) last_v
+           WHERE ks.version_id=@version_id AND
+              (last_v.decision IS NULL OR last_v.decision<>N'accepted' OR
+               (last_v.valid_until IS NOT NULL AND last_v.valid_until<=@now)))
+            THROW 52033,N'Unverified snapshot in evidence set',1;
+
+        UPDATE dbo.knowledge_version
+          SET editorial_status=N'approved',approved_at=@now,approved_by=@reviewer_user_id
+          WHERE id=@version_id AND editorial_status=N'review';
+        IF @@ROWCOUNT<>1 THROW 52025,'Approval state conflict',1;
+        INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
+        VALUES(@version_id,@reviewer_user_id,N'approve',N'review',N'approved',@reason_note,@now);
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+        THROW;
+GO
+
+IF OBJECT_ID(N'dbo.withdraw_proposal', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.withdraw_proposal (
+        id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_withdraw_proposal PRIMARY KEY,
+        version_id BIGINT NOT NULL CONSTRAINT FK_withdraw_proposal_version REFERENCES dbo.knowledge_version(id),
+        proposed_by BIGINT NOT NULL CONSTRAINT FK_withdraw_proposal_by REFERENCES dbo.app_user(id),
+        reason_kind NVARCHAR(20) NOT NULL CONSTRAINT CK_withdraw_proposal_kind
+            CHECK (reason_kind IN (N'sai_noi_dung',N'het_hieu_luc',N'nguon_hong',N'trung_lap',N'khac')),
+        reason_note NVARCHAR(1000) NOT NULL CONSTRAINT CK_withdraw_proposal_note CHECK (LEN(reason_note) >= 15),
+        proposal_status NVARCHAR(12) NOT NULL CONSTRAINT DF_withdraw_proposal_status DEFAULT N'pending'
+            CONSTRAINT CK_withdraw_proposal_status CHECK (proposal_status IN (N'pending',N'accepted',N'declined')),
+        decided_by BIGINT NULL CONSTRAINT FK_withdraw_proposal_decider REFERENCES dbo.app_user(id),
+        decision_note NVARCHAR(1000) NULL,
+        created_at DATETIME2(3) NOT NULL CONSTRAINT DF_withdraw_proposal_created DEFAULT SYSUTCDATETIME(),
+        decided_at DATETIME2(3) NULL,
+        CONSTRAINT CK_withdraw_proposal_decided CHECK (
+            (proposal_status = N'pending' AND decided_by IS NULL AND decided_at IS NULL)
+            OR (proposal_status <> N'pending' AND decided_by IS NOT NULL AND decided_at IS NOT NULL))
+    );
+    CREATE UNIQUE INDEX UX_withdraw_proposal_pending ON dbo.withdraw_proposal(version_id) WHERE proposal_status = N'pending';
+    CREATE INDEX IX_withdraw_proposal_status ON dbo.withdraw_proposal(proposal_status, created_at);
+END
+GO
+
+IF OBJECT_ID(N'dbo.schema_migration', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = N'M19_LUONG_DUYET_NHANH')
+    INSERT dbo.schema_migration(migration_code, description)
+    VALUES (N'M19_LUONG_DUYET_NHANH', N'Luong duyet nhanh cho Nguoi phe duyet; Nguoi phe duyet tra lai ban da xac minh; de xuat go cong bo');
+GO
+GO
+
+-- 3. Cột last_edited_at, publisher_approved_* & chỉ mục 1 phiên bản đang xử lý (từ 20, 21, 27)
+IF COL_LENGTH(N'dbo.knowledge_version', N'last_edited_at') IS NULL
+BEGIN
+    ALTER TABLE dbo.knowledge_version ADD last_edited_at DATETIME2 NULL;
+END
+GO
+
+UPDATE kv
+SET kv.last_edited_at = sub.max_at
+FROM dbo.knowledge_version kv
+JOIN (
+    SELECT version_id, MAX(occurred_at) AS max_at
+    FROM dbo.moderation_event
+    WHERE action IN (N'edit', N'revise')
+    GROUP BY version_id
+) sub ON sub.version_id = kv.id
+WHERE kv.last_edited_at IS NULL;
+GO
+GO
+
+IF COL_LENGTH('dbo.knowledge_version', 'publisher_approved_by') IS NULL
+  ALTER TABLE dbo.knowledge_version ADD publisher_approved_by BIGINT NULL REFERENCES dbo.app_user(id);
+
+IF COL_LENGTH('dbo.knowledge_version', 'publisher_approved_at') IS NULL
+  ALTER TABLE dbo.knowledge_version ADD publisher_approved_at DATETIME2 NULL;
+
+IF COL_LENGTH('dbo.knowledge_version', 'publisher_approve_note') IS NULL
+  ALTER TABLE dbo.knowledge_version ADD publisher_approve_note NVARCHAR(1000) NULL;
+
+IF OBJECT_ID('dbo.schema_migration', 'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = 'M27_PUBLISHER_APPROVAL_STEP')
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'ux_knowledge_version_one_working'
+      AND object_id = OBJECT_ID(N'dbo.knowledge_version')
+)
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM dbo.knowledge_version
+        WHERE editorial_status IN (N'draft', N'rejected', N'review', N'approved')
+        GROUP BY item_id
+        HAVING COUNT(*) > 1
+    )
+    BEGIN
+        CREATE UNIQUE NONCLUSTERED INDEX ux_knowledge_version_one_working
+            ON dbo.knowledge_version(item_id)
+            WHERE editorial_status IN (N'draft', N'rejected', N'review', N'approved');
+    END
+    ELSE
+    BEGIN
+        PRINT N'GocDanSinh: Co tai lieu dang co nhieu hon 1 phien ban dang xu ly; vui long xac minh truoc khi tao index ux_knowledge_version_one_working.';
+    END
+END
+GO
+
+-- 4. Trigger bảo vệ bản approved/published bản mới nhất (cho phép sửa bản đã gỡ & hoàn tác 30s) (từ 19, 21, 26)
+DROP TRIGGER IF EXISTS dbo.trg_knowledge_published_immutable;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_gds_knowledge_published_immutable ON dbo.knowledge_version
+AFTER UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted d WHERE d.editorial_status IN (N'approved', N'published')
+               AND NOT EXISTS (SELECT 1 FROM inserted i WHERE i.id = d.id))
+        THROW 53005, N'Approved or published knowledge content is immutable', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        JOIN inserted i ON i.id = d.id
+        WHERE (d.editorial_status = N'approved'
+               OR (d.editorial_status = N'published' AND d.withdrawn_at IS NULL))
+          AND (
+               (d.editorial_status = N'published' AND i.editorial_status <> N'published')
+            OR (d.editorial_status = N'approved' AND i.editorial_status NOT IN (N'approved', N'published', N'rejected', N'review'))
+            OR i.item_id <> d.item_id OR i.version_no <> d.version_no
+            OR i.title <> d.title OR i.summary <> d.summary OR i.body_markdown <> d.body_markdown
+            OR i.content_sha256 <> d.content_sha256
+            OR ISNULL(CONVERT(NVARCHAR(10), i.effective_from, 23), N'') <> ISNULL(CONVERT(NVARCHAR(10), d.effective_from, 23), N'')
+            OR ISNULL(CONVERT(NVARCHAR(10), i.effective_to, 23), N'') <> ISNULL(CONVERT(NVARCHAR(10), d.effective_to, 23), N'')
+            OR (i.editorial_status NOT IN (N'rejected', N'review') AND (ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
+                OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')))
+            OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
+            OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
+            OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)
+          )
+    )
+        THROW 53005, N'Approved or published knowledge content is immutable', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        JOIN inserted i ON i.id = d.id
+        WHERE d.editorial_status = N'published' AND d.withdrawn_at IS NOT NULL
+          AND (
+               i.editorial_status NOT IN (N'published', N'review')
+            OR i.item_id <> d.item_id OR i.version_no <> d.version_no
+            OR ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
+            OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')
+            OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
+            OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
+            OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)
+          )
+    )
+        THROW 53005, N'Approved or published knowledge content is immutable', 1;
+END;
+GO
+
+END;
+GO
+
+-- Cap nhat 14 trigger bang con: chi khoa khi approved hoac (published AND withdrawn_at IS NULL).
+DECLARE @guards TABLE (trg_name SYSNAME, tbl_name SYSNAME, col_name SYSNAME);
+INSERT INTO @guards VALUES
+  (N'trg_gds_item_scope_published_guard', N'item_scope', N'version_id'),
+  (N'trg_gds_knowledge_version_source_published_guard', N'knowledge_version_source', N'version_id'),
+  (N'trg_gds_procedure_detail_published_guard', N'procedure_detail', N'version_id'),
+  (N'trg_gds_procedure_step_published_guard', N'procedure_step', N'version_id'),
+  (N'trg_gds_procedure_requirement_published_guard', N'procedure_requirement', N'version_id'),
+  (N'trg_gds_procedure_fee_published_guard', N'procedure_fee', N'version_id'),
+  (N'trg_gds_procedure_office_published_guard', N'procedure_office', N'version_id'),
+  (N'trg_gds_benefit_detail_published_guard', N'benefit_detail', N'version_id'),
+  (N'trg_gds_benefit_condition_published_guard', N'benefit_condition', N'version_id'),
+  (N'trg_gds_scam_detail_published_guard', N'scam_detail', N'version_id'),
+  (N'trg_gds_scam_indicator_published_guard', N'scam_indicator', N'version_id'),
+  (N'trg_gds_knowledge_version_chunk_published_guard', N'knowledge_version_chunk', N'version_id'),
+  (N'trg_gds_knowledge_basis_document_published_guard', N'knowledge_basis_document', N'knowledge_version_id'),
+  (N'trg_gds_knowledge_basis_provision_published_guard', N'knowledge_basis_provision', N'knowledge_version_id');
+
+DECLARE @trg SYSNAME, @tbl SYSNAME, @col SYSNAME, @sql NVARCHAR(MAX);
+DECLARE cur CURSOR LOCAL FAST_FORWARD FOR SELECT trg_name, tbl_name, col_name FROM @guards;
+OPEN cur;
+FETCH NEXT FROM cur INTO @trg, @tbl, @col;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SET @sql = N'CREATE OR ALTER TRIGGER dbo.' + QUOTENAME(@trg) + N' ON dbo.' + QUOTENAME(@tbl)
+      + N' AFTER INSERT, UPDATE, DELETE AS BEGIN SET NOCOUNT ON; '
+      + N'IF EXISTS (SELECT 1 FROM dbo.knowledge_version v '
+      + N'WHERE v.id IN (SELECT ' + QUOTENAME(@col) + N' FROM inserted UNION SELECT ' + QUOTENAME(@col) + N' FROM deleted) '
+      + N'AND (v.editorial_status = N''approved'' OR (v.editorial_status = N''published'' AND v.withdrawn_at IS NULL))) '
+      + N'THROW 53100, N''Approved/published content relations are immutable; create a new version'', 1; END;';
+    EXEC sp_executesql @sql;
+    FETCH NEXT FROM cur INTO @trg, @tbl, @col;
+END;
+CLOSE cur;
+DEALLOCATE cur;
+GO
+GO
+
+-- 5. Ghi nhận các mốc schema_migration
+IF OBJECT_ID('dbo.schema_migration','U') IS NOT NULL
+BEGIN
+    MERGE dbo.schema_migration AS t
+    USING (VALUES
+        ('M17_SUA_QUY_TRINH_DUYET', N'Sửa quy trình duyệt: thêm thao tác hoàn tác, quan hệ văn bản chờ công bố'),
+        ('M18_LUONG_DUYET_NHANH', N'Luồng duyệt nhanh cho Người phê duyệt; trả lại bản đã xác minh; đề xuất gỡ công bố'),
+        ('M19_WITHDRAWN_DIRECT_EDIT', N'Cho phép sửa trực tiếp bản đã gỡ công bố; giữ bản đang công bố bất biến'),
+        ('M20_ONE_WORKING_VERSION', N'Mỗi tài liệu chỉ có tối đa 1 phiên bản đang xử lý'),
+        ('M21_LAST_EDITED_AND_WITHDRAWN_SUBMIT', N'Thêm last_edited_at và cho phép gửi duyệt lại bản đã gỡ công bố'),
+        ('M26_UNDO_APPROVE_TO_REVIEW', N'Cho phép hoàn tác kiểm duyệt trong 30 giây (approved -> review)'),
+        ('M27_PUBLISHER_APPROVAL_STEP', N'Tách bước Chờ phê duyệt và Đã phê duyệt trước khi công bố')
+    ) AS s(migration_code, description)
+    ON t.migration_code = s.migration_code
+    WHEN NOT MATCHED THEN INSERT (migration_code, description) VALUES (s.migration_code, s.description);
+END
+GO

@@ -7,7 +7,7 @@ async function main() {
   const email = (process.argv[2] || 'gocdansinh@gmail.com').trim().toLowerCase();
   const connectionString = process.env.DATABASE_URL?.trim();
   if (!connectionString) {
-    console.error('Thiếu DATABASE_URL trong .env. Hãy cấu hình DATABASE_URL (Supabase/PostgreSQL) hoặc chạy db/postgres/13_grant_admin_role.sql trực tiếp trên Supabase SQL Editor.');
+    console.error('Thiếu DATABASE_URL trong .env. Hãy cấu hình DATABASE_URL (Supabase/PostgreSQL) hoặc chạy db/postgres/02_core_seed_and_rbac.sql trực tiếp trên Supabase SQL Editor.');
     process.exit(1);
   }
   const pool = new Pool({

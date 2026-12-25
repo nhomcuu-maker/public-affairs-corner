@@ -100,9 +100,7 @@ async function rejects(fn, pattern, label) {
 async function run() {
   const pg = await PGlite.create({ extensions: { pgcrypto } });
   await pg.exec('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;');
-  for (const f of ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql',
-    '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '18_sua_quy_trinh_duyet_21122026.sql',
-    '19_luong_duyet_nhanh_va_tra_lai_21122026.sql']) {
+  for (const f of ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql', '04_triggers_constraints_security.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
   const db = makeDb(pg);
@@ -126,11 +124,11 @@ async function run() {
     RETURNING id;`)).rows.map((r) => Number(r.id));
   await pg.query(`
     INSERT INTO user_role (user_id, role_id, granted_at)
-    SELECT $1::bigint, id, NOW() FROM role WHERE role_code IN ('author','editor')
+    SELECT $1::bigint, id, NOW() FROM role WHERE role_code IN ('editor')
     UNION ALL SELECT $2::bigint, id, NOW() FROM role WHERE role_code = 'reviewer'
     UNION ALL SELECT $3::bigint, id, NOW() FROM role WHERE role_code = 'publisher'
     UNION ALL SELECT $4::bigint, id, NOW() FROM role WHERE role_code = 'admin';`, ids);
-  const tvA = { id: ids[0], displayName: 'TV-A', email: 'tva.e2e@local.test', roles: ['author', 'editor'] };
+  const tvA = { id: ids[0], displayName: 'TV-A', email: 'tva.e2e@local.test', roles: ['editor'] };
   const tvB = { id: ids[1], displayName: 'TV-B', email: 'tvb.e2e@local.test', roles: ['reviewer'] };
   const tvC = { id: ids[2], displayName: 'TV-C', email: 'tvc.e2e@local.test', roles: ['publisher'] };
   const po = { id: ids[3], displayName: 'PO', email: 'admin.e2e@local.test', roles: ['admin'] };
@@ -253,13 +251,13 @@ async function run() {
     await pg.query(`ALTER TABLE knowledge_version ADD CONSTRAINT ck_gds_publication_chronology ${def} NOT VALID`);
   }
 
-  await step('Lỗi 6: gỡ công bố rồi khôi phục trong vòng 1 phút (kể cả sau 30 giây) ghi được lịch sử', async () => {
+  await step('Lỗi 6: gỡ công bố rồi hoàn tác trong vòng 30 giây (kể cả sau 15 giây) ghi được lịch sử', async () => {
     const w = await workflow.withdraw(String(v1), tvC, { reason: 'Thu go cong bo de kiem tra hoan tac' });
-    assert.equal(w.undoTtlSeconds, 60);
+    assert.equal(w.undoTtlSeconds, 30);
     const u = await workflow.undoWithdraw(String(v1), tvC, { undoToken: w.undoToken });
     assert.equal(u.status, 'published');
-    const w2 = await workflow.withdraw(String(v1), tvC, { reason: 'Go lan hai, khoi phuc sau 30 giay' });
-    await withdrawnSecondsAgo(v1, 30);
+    const w2 = await workflow.withdraw(String(v1), tvC, { reason: 'Go lan hai, hoan tac sau 15 giay' });
+    await withdrawnSecondsAgo(v1, 15);
     const u2 = await workflow.undoWithdraw(String(v1), tvC, { undoToken: w2.undoToken });
     assert.equal(u2.status, 'published');
     const n = (await pg.query(`SELECT count(*)::int AS n FROM moderation_event WHERE version_id=$1 AND action='undo_withdraw'`, [v1])).rows[0].n;
@@ -505,8 +503,8 @@ async function run() {
     await rejects(() => workflow.proposeWithdraw(id, tvA, { reasonKind: 'khac', reason: 'Bai da go roi van de xuat' }), /đang công bố/, 'đề xuất bài đã gỡ');
   });
 
-  await step('Khôi phục công bố: gỡ nhầm thì đề xuất quay lại chờ; quá 1 phút thì không khôi phục được', async () => {
-    // Bài mới công bố, chưa có phiên bản mới hơn (bài có bản mới hơn thì không khôi phục được).
+  await step('Hoàn tác gỡ công bố: gỡ nhầm thì đề xuất quay lại chờ; quá 30 giây thì không hoàn tác được', async () => {
+    // Bài mới công bố, chưa có phiên bản mới hơn (bài có bản mới hơn thì không hoàn tác được).
     const fv = await makeFastSubmitted();
     await evidence.verifyLink(String(fv), tvC, {
       snapshotId: await snapOf(fv), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc',
@@ -517,10 +515,10 @@ async function run() {
     const w = await workflow.withdraw(id, tvC, { reason: 'Theo de xuat: link nguon bi hong' });
     await workflow.undoWithdraw(id, tvC, { undoToken: w.undoToken });
     const st = (await pg.query(`SELECT proposal_status AS s FROM withdraw_proposal WHERE version_id=$1 ORDER BY id DESC LIMIT 1`, [fv])).rows[0].s;
-    assert.equal(st, 'pending', 'gỡ nhầm rồi khôi phục: đề xuất phải chờ quyết định lại');
-    const w2 = await workflow.withdraw(id, tvC, { reason: 'Go lai, thu khoi phuc qua 1 phut' });
-    await withdrawnSecondsAgo(fv, 70);
-    await rejects(() => workflow.undoWithdraw(id, tvC, { undoToken: w2.undoToken }), /quá 1 phút/, 'khôi phục sau 70 giây');
+    assert.equal(st, 'pending', 'gỡ nhầm rồi hoàn tác: đề xuất phải chờ quyết định lại');
+    const w2 = await workflow.withdraw(id, tvC, { reason: 'Go lai, thu hoan tac qua 30 giay' });
+    await withdrawnSecondsAgo(fv, 40);
+    await rejects(() => workflow.undoWithdraw(id, tvC, { undoToken: w2.undoToken }), /quá 30 giây/, 'hoàn tác sau 40 giây');
   });
 
   await pg.close();

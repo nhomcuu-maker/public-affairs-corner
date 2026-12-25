@@ -27,6 +27,7 @@ function loadTs(relPath, extraMocks = {}) {
       ForbiddenException: class ForbiddenException extends Error { constructor(m) { super(m); this.status = 403; } },
       NotFoundException: class NotFoundException extends Error { constructor(m) { super(m); this.status = 404; } },
       Injectable: () => () => {},
+      Logger: class { log(){} warn(){} error(){} },
     },
     'crypto': require('node:crypto'),
     'node:fs': require('node:fs'),
@@ -162,9 +163,9 @@ async function run() {
     assert.equal(list.items[0].reviewTrack, 'nhanh');
   });
 
-  // 3. WorkflowService: ensureEditableDraft + saveDraft optimistic concurrency + withdraw/undoWithdraw 60s TTL (khôi phục trong 1 phút)
+  // 3. WorkflowService: ensureEditableDraft + saveDraft optimistic concurrency + withdraw/undoWithdraw 30s TTL
   const adminActor = { id: 1, displayName: 'Admin', email: 'gocdansinh@gmail.com', roles: ['admin', 'editor', 'publisher'] };
-  await t('Withdraw returns 60s undoToken and undoWithdraw restores published', async () => {
+  await t('Withdraw returns 30s undoToken and undoWithdraw restores published', async () => {
     let withdrawnAt = null;
     const events = [];
     const db = {
@@ -208,7 +209,7 @@ async function run() {
     const wf = new WorkflowService(db);
     const wd = await wf.withdraw('55', adminActor, { reason: 'Hết hiệu lực cần kiểm tra lại' });
     assert.equal(wd.ok, true);
-    assert.equal(wd.undoTtlSeconds, 60);
+    assert.equal(wd.undoTtlSeconds, 30);
     assert.ok(wd.undoToken);
     assert.ok(withdrawnAt);
 
@@ -226,7 +227,7 @@ async function run() {
     await assert.rejects(() => wf.undoWithdraw('55', adminActor, { undoToken: wd.undoToken }), /không hợp lệ/);
   });
 
-  await t('UndoWithdraw rejects when backend elapsed time > 1 minute', async () => {
+  await t('UndoWithdraw rejects when backend elapsed time > 30 seconds', async () => {
     const db = {
       dialect: pgDialect,
       request: () => makeReqRunner(() => ({
@@ -237,9 +238,9 @@ async function run() {
           return {
             recordset: [{
               id: 56, itemId: 11, versionNo: 1, status: 'published',
-              withdrawnAt: new Date(Date.now() - 70000).toISOString(),
+              withdrawnAt: new Date(Date.now() - 40000).toISOString(),
               approvedAt: new Date().toISOString(), approvedBy: 3,
-              effectiveFrom: '2025-01-01', elapsedSeconds: 70,
+              effectiveFrom: '2025-01-01', elapsedSeconds: 40,
             }],
           };
         }
@@ -248,7 +249,7 @@ async function run() {
     };
     const wf = new WorkflowService(db);
     const wd = await wf.withdraw('56', adminActor, { reason: 'Gỡ tạm thời để rà soát' });
-    await assert.rejects(() => wf.undoWithdraw('56', adminActor, { undoToken: wd.undoToken }), /quá 1 phút/i);
+    await assert.rejects(() => wf.undoWithdraw('56', adminActor, { undoToken: wd.undoToken }), /quá 30 giây/i);
   });
 
   // 4. Real local HTTP server test for AdminDiagnosticsService.checkUrlStatus
@@ -288,8 +289,8 @@ async function run() {
           businessCode: 'ADM-77',
           domainCode: 'ADMIN',
           editorialStatus: 'draft',
-          title: 'OK', // too short
-          summary: 'Ngắn', // too short
+          title: '', // empty NOT NULL field
+          summary: 'Ngắn',
           bodyMarkdown: 'Chưa đủ chi tiết',
           effectiveFrom: null,
           effectiveTo: null,
@@ -308,14 +309,14 @@ async function run() {
     };
     const diag = new AdminDiagnosticsService(mockDb, mockAdmin, {});
     const res = await diag.getIssues('77');
-    assert.ok(res.criticalCount >= 1); // missing evidence
-    assert.ok(res.issues.some((i) => i.code === 'TECH_SHORT_TITLE' && i.tab === 'content' && i.fieldKey === 'title'));
+    assert.ok(res.criticalCount >= 1); // missing evidence / title
+    assert.ok(res.issues.some((i) => i.code === 'TECH_MISSING_TITLE' && i.tab === 'content' && i.fieldKey === 'title'));
     assert.ok(res.issues.some((i) => i.code === 'VAL_MISSING_EFFECTIVE_FROM' && i.suggestedPatch?.effectiveFrom));
     assert.ok(res.issues.some((i) => i.code === 'ADM_MISSING_STEPS'));
 
-    await diag.dismissIssue('77', adminActor, { issueCode: 'TECH_SHORT_TITLE', reason: 'Đã kiểm tra tiêu đề ngắn theo mẫu' });
+    await diag.dismissIssue('77', adminActor, { issueCode: 'TECH_MISSING_TITLE', reason: 'Đã kiểm tra tiêu đề theo mẫu' });
     const res2 = await diag.getIssues('77');
-    const dismissed = res2.issues.find((i) => i.code === 'TECH_SHORT_TITLE');
+    const dismissed = res2.issues.find((i) => i.code === 'TECH_MISSING_TITLE');
     assert.equal(dismissed.dismissed, true);
   });
 

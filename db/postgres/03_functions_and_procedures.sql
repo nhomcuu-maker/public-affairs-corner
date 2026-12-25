@@ -1,4 +1,10 @@
 -- ============================================================================
+-- 03_functions_and_procedures.sql - GocDanSinh (PostgreSQL / Supabase)
+-- Toàn bộ hàm trợ giúp (gds_*) và thủ tục nghiệp vụ (usp_*, fn_*).
+-- Đã hợp nhất bản mới nhất từ các lần sửa (luồng duyệt nhanh, 5 vai trò...).
+-- ============================================================================
+
+-- ============================================================================
 -- GocDanSinh - PostgreSQL / Supabase: ham va thu tuc
 -- Dich 1-1 tu dbo.* cua SQL Server (sql/01 muc 03-04, sql/11). Cung ten, cung
 -- tham so, cung ma loi (ma loi nam o DETAIL dang 'GDS-52003').
@@ -62,18 +68,25 @@ CREATE OR REPLACE FUNCTION usp_approve_knowledge_version(
 ) RETURNS VOID
 LANGUAGE plpgsql AS $$
 DECLARE
-  v_item_id BIGINT; v_created_by BIGINT; v_status TEXT; v_kind TEXT; v_domain TEXT;
+  v_item_id BIGINT; v_created_by BIGINT; v_status TEXT; v_kind TEXT; v_domain TEXT; v_track TEXT;
   v_now TIMESTAMPTZ := clock_timestamp();
   v_rows INT;
 BEGIN
-  SELECT item_id, created_by, editorial_status INTO v_item_id, v_created_by, v_status
+  SELECT item_id, created_by, editorial_status, review_track INTO v_item_id, v_created_by, v_status, v_track
   FROM knowledge_version WHERE id = p_version_id FOR UPDATE;
   IF v_item_id IS NULL THEN PERFORM gds_throw(52020, 'Version does not exist'); END IF;
   PERFORM gds_lock('gocdansinh:item:' || v_item_id);
   IF v_status <> 'review' THEN PERFORM gds_throw(52022, 'Only submitted version can be approved'); END IF;
   IF v_created_by = p_reviewer_user_id THEN PERFORM gds_throw(52023, 'Reviewer must differ from author'); END IF;
-  IF NOT gds_has_role(p_reviewer_user_id, ARRAY['reviewer','admin']) THEN
-    PERFORM gds_throw(52024, 'Reviewer authorization missing');
+  IF coalesce(v_track, 'xac_minh') = 'nhanh' THEN
+    -- Buoc 3 -> 4: rui ro thap di thang toi Nguoi phe duyet.
+    IF NOT gds_has_role(p_reviewer_user_id, ARRAY['publisher','admin']) THEN
+      PERFORM gds_throw(52024, 'Fast track: only the approver (publisher) may approve');
+    END IF;
+  ELSE
+    IF NOT gds_has_role(p_reviewer_user_id, ARRAY['reviewer','admin']) THEN
+      PERFORM gds_throw(52024, 'Reviewer authorization missing');
+    END IF;
   END IF;
   SELECT i.kind, d.code INTO v_kind, v_domain
   FROM knowledge_item i JOIN domain d ON d.id = i.domain_id WHERE i.id = v_item_id;
@@ -456,7 +469,7 @@ RETURNS TABLE (id BIGINT, feedback_kind TEXT, subject TEXT, message TEXT, contac
                created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, handled_by BIGINT, handled_at TIMESTAMPTZ)
 LANGUAGE plpgsql STABLE AS $$
 BEGIN
-  IF NOT gds_has_role(p_staff_user_id, ARRAY['admin','reviewer','editor','author']) THEN
+  IF NOT gds_has_role(p_staff_user_id, ARRAY['admin','reviewer','editor']) THEN
     PERFORM gds_throw(59711, 'Khong co quyen xem hang cho phan hoi.');
   END IF;
   IF p_top IS NULL OR p_top < 1 OR p_top > 500 THEN p_top := 100; END IF;
@@ -468,8 +481,7 @@ BEGIN
     WHERE (p_status IS NULL OR f.status = p_status)
     ORDER BY CASE f.status WHEN 'received' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END, f.created_at DESC
     LIMIT p_top;
-END;
-$$;
+END $$;
 
 CREATE OR REPLACE FUNCTION usp_site_feedback_resolve(
   p_feedback_id BIGINT, p_staff_user_id BIGINT, p_new_status TEXT, p_public_reply TEXT DEFAULT NULL)
@@ -498,5 +510,333 @@ BEGIN
   INSERT INTO audit_log(actor_id, entity_name, entity_id, action, change_json, occurred_at, entry_sha256)
   VALUES (p_staff_user_id, 'site_feedback', p_feedback_id, 'feedback_status_change', v_json, v_now,
           digest(gds_utf16le(v_json), 'sha256'));
+END;
+$$;
+
+-- --- Hàm thêm ràng buộc an toàn (từ 05) ---
+CREATE OR REPLACE FUNCTION gds_add_constraint(p_table TEXT, p_name TEXT, p_def TEXT) RETURNS VOID
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = lower(p_name) AND conrelid = p_table::regclass) THEN
+    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I %s', p_table, lower(p_name), p_def);
+  END IF;
+END;
+$$;
+
+-- --- Thủ tục bước 1-3, hậu kiểm, hiệu lực văn bản & xóa hội thoại (từ 05) ---
+CREATE OR REPLACE FUNCTION usp_record_content_check(p_version_id BIGINT, p_actor_user_id BIGINT, p_note TEXT)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_status TEXT; v_now TIMESTAMPTZ := clock_timestamp();
+BEGIN
+  SELECT editorial_status INTO v_status FROM knowledge_version WHERE id = p_version_id FOR UPDATE;
+  IF v_status IS NULL THEN PERFORM gds_throw(56110, 'Knowledge version missing'); END IF;
+  IF v_status NOT IN ('draft','review') THEN PERFORM gds_throw(56111, 'Content check only for draft/review versions'); END IF;
+  IF NULLIF(btrim(p_note), '') IS NULL THEN PERFORM gds_throw(56112, 'Content check note required'); END IF;
+  IF NOT gds_has_role(p_actor_user_id, ARRAY['author','editor','admin']) THEN PERFORM gds_throw(56113, 'Editor role required'); END IF;
+  UPDATE knowledge_version SET content_checked_by = p_actor_user_id, content_checked_at = v_now WHERE id = p_version_id;
+  INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+  VALUES (p_version_id, p_actor_user_id, 'content_check', v_status, v_status, p_note, v_now);
+END;
+$$;
+
+-- Buoc 2: kiem tra tu dong. khong_dat = thieu dieu kien bat buoc; canh_bao = can nguoi xem xet.
+CREATE OR REPLACE FUNCTION usp_run_auto_check(p_version_id BIGINT, p_actor_user_id BIGINT)
+RETURNS TABLE (auto_check_result TEXT, auto_check_note TEXT)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_status TEXT; v_kind TEXT; v_item_id BIGINT; v_from DATE; v_title TEXT; v_summary TEXT; v_body TEXT;
+  v_now TIMESTAMPTZ := clock_timestamp(); v_fail TEXT := ''; v_warn TEXT := ''; v_result TEXT; v_note TEXT;
+BEGIN
+  SELECT v.editorial_status, i.kind, v.item_id, v.effective_from, v.title, v.summary, v.body_markdown
+    INTO v_status, v_kind, v_item_id, v_from, v_title, v_summary, v_body
+  FROM knowledge_version v JOIN knowledge_item i ON i.id = v.item_id
+  WHERE v.id = p_version_id FOR UPDATE OF v;
+  IF v_status IS NULL THEN PERFORM gds_throw(56120, 'Knowledge version missing'); END IF;
+  IF v_status NOT IN ('draft','review') THEN PERFORM gds_throw(56121, 'Automatic check only for draft/review versions'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM app_user WHERE id = p_actor_user_id AND account_status = 'active') THEN
+    PERFORM gds_throw(56122, 'Active actor required');
+  END IF;
+
+  IF char_length(btrim(v_title)) < 5 THEN v_fail := v_fail || 'Tiêu đề quá ngắn; '; END IF;
+  IF char_length(btrim(v_body)) < 50 THEN v_fail := v_fail || 'Nội dung quá ngắn; '; END IF;
+  IF char_length(btrim(v_summary)) < 10 THEN v_warn := v_warn || 'Tóm tắt quá ngắn; '; END IF;
+  IF v_from IS NULL THEN v_fail := v_fail || 'Thiếu ngày hiệu lực; '; END IF;
+  IF NOT EXISTS (SELECT 1 FROM item_scope WHERE version_id = p_version_id) THEN v_fail := v_fail || 'Thiếu phạm vi áp dụng; '; END IF;
+  IF NOT EXISTS (SELECT 1 FROM knowledge_version_source WHERE version_id = p_version_id) THEN v_fail := v_fail || 'Thiếu nguồn chứng cứ; '; END IF;
+  IF EXISTS (
+       SELECT 1 FROM knowledge_version_source ks
+       LEFT JOIN LATERAL (SELECT sv.decision, sv.valid_until FROM source_verification sv
+                          WHERE sv.source_snapshot_id = ks.snapshot_id AND sv.verified_at <= v_now
+                          ORDER BY sv.verified_at DESC, sv.id DESC LIMIT 1) r ON TRUE
+       WHERE ks.version_id = p_version_id
+         AND (r.decision IS NULL OR r.decision <> 'accepted' OR (r.valid_until IS NOT NULL AND r.valid_until <= v_now))) THEN
+    v_warn := v_warn || 'Có nguồn chưa được xác minh hoặc đã hết hạn xác minh; ';
+  END IF;
+  IF v_kind IN ('procedure','benefit') AND NOT EXISTS (
+       SELECT 1 FROM knowledge_version_source ks JOIN source_snapshot ss ON ss.id = ks.snapshot_id
+       JOIN source s ON s.id = ss.source_id WHERE ks.version_id = p_version_id AND s.trust_tier <= 2) THEN
+    v_fail := v_fail || 'Hướng dẫn pháp lý cần nguồn chính thống (mức tin cậy 1-2); ';
+  END IF;
+  IF v_kind IN ('procedure','benefit')
+     AND NOT EXISTS (SELECT 1 FROM knowledge_basis_document WHERE knowledge_version_id = p_version_id)
+     AND NOT EXISTS (SELECT 1 FROM knowledge_basis_provision WHERE knowledge_version_id = p_version_id) THEN
+    v_fail := v_fail || 'Thiếu căn cứ pháp lý; ';
+  END IF;
+  IF EXISTS (
+       SELECT 1 FROM legal_document d
+       WHERE d.validity_status IN ('het_hieu_luc','ngung_hieu_luc')
+         AND (d.id IN (SELECT legal_document_id FROM knowledge_basis_document WHERE knowledge_version_id = p_version_id)
+           OR d.id IN (SELECT lp.legal_document_id FROM knowledge_basis_provision kbp
+                       JOIN legal_provision_version lpv ON lpv.id = kbp.provision_version_id
+                       JOIN legal_provision lp ON lp.id = lpv.provision_id
+                       WHERE kbp.knowledge_version_id = p_version_id))) THEN
+    v_fail := v_fail || 'Căn cứ pháp lý đã hết hiệu lực hoặc bị ngưng hiệu lực; ';
+  END IF;
+  IF EXISTS (
+       SELECT 1 FROM legal_document d
+       WHERE (d.validity_status IN ('het_hieu_luc_mot_phan','chua_xac_dinh') OR d.editorial_status NOT IN ('published'))
+         AND d.id IN (SELECT legal_document_id FROM knowledge_basis_document WHERE knowledge_version_id = p_version_id)) THEN
+    v_warn := v_warn || 'Căn cứ pháp lý hết hiệu lực một phần, chưa xác định hiệu lực hoặc chưa được công bố; ';
+  END IF;
+  IF EXISTS (SELECT 1 FROM knowledge_version v2
+             WHERE v2.item_id = v_item_id AND v2.id <> p_version_id AND v2.editorial_status IN ('draft','review')) THEN
+    v_warn := v_warn || 'Mục này đang có bản nháp/bản chờ duyệt khác; ';
+  END IF;
+
+  v_result := CASE WHEN v_fail <> '' THEN 'khong_dat' WHEN v_warn <> '' THEN 'canh_bao' ELSE 'dat' END;
+  v_note := left(CASE WHEN v_fail <> '' THEN 'LỖI: ' || v_fail ELSE '' END
+              || CASE WHEN v_warn <> '' THEN 'CẢNH BÁO: ' || v_warn ELSE '' END
+              || CASE WHEN v_result = 'dat' THEN 'Đạt tất cả tiêu chí tự động.' ELSE '' END, 2000);
+  UPDATE knowledge_version SET auto_check_result = v_result, auto_check_note = v_note, auto_checked_at = v_now
+   WHERE id = p_version_id;
+  INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+  VALUES (p_version_id, p_actor_user_id, 'auto_check', v_status, v_status, left(v_result || ': ' || v_note, 1000), v_now);
+  auto_check_result := v_result; auto_check_note := v_note;
+  RETURN NEXT;
+END;
+$$;
+
+-- Buoc 3: Kiem duyet vien phan loai rui ro. thap -> nhanh (duyet nhanh); cao -> xac_minh (bat buoc).
+CREATE OR REPLACE FUNCTION usp_classify_knowledge_version(
+  p_version_id BIGINT, p_actor_user_id BIGINT, p_risk_level TEXT, p_note TEXT)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_status TEXT; v_created_by BIGINT; v_checked_by BIGINT; v_auto TEXT; v_track TEXT; v_now TIMESTAMPTZ := clock_timestamp();
+BEGIN
+  SELECT editorial_status, created_by, content_checked_by, auto_check_result
+    INTO v_status, v_created_by, v_checked_by, v_auto
+  FROM knowledge_version WHERE id = p_version_id FOR UPDATE;
+  IF v_status IS NULL THEN PERFORM gds_throw(56130, 'Knowledge version missing'); END IF;
+  IF v_status <> 'review' THEN PERFORM gds_throw(56131, 'Only submitted (review) versions can be classified'); END IF;
+  IF p_risk_level IS NULL OR p_risk_level NOT IN ('thap','cao') THEN PERFORM gds_throw(56132, 'Risk level must be thap or cao'); END IF;
+  IF v_auto IS NULL THEN PERFORM gds_throw(56133, 'Run the automatic check before classification'); END IF;
+  IF v_auto = 'canh_bao' AND p_risk_level = 'thap' THEN
+    PERFORM gds_throw(56134, 'Automatic check has warnings; low-risk fast track not allowed');
+  END IF;
+  IF NOT gds_has_role(p_actor_user_id, ARRAY['reviewer','publisher','admin']) THEN
+    PERFORM gds_throw(56135, 'Reviewer or publisher role required');
+  END IF;
+  IF p_actor_user_id = v_created_by OR p_actor_user_id = v_checked_by THEN
+    PERFORM gds_throw(56136, 'Author/content checker cannot classify own content');
+  END IF;
+  v_track := CASE WHEN p_risk_level = 'thap' THEN 'nhanh' ELSE 'xac_minh' END;
+  UPDATE knowledge_version SET risk_level = p_risk_level, review_track = v_track,
+         classified_by = p_actor_user_id, classified_at = v_now
+   WHERE id = p_version_id;
+  INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+  VALUES (p_version_id, p_actor_user_id, 'classify', v_status, v_status,
+          left(p_risk_level || '/' || v_track || ': ' || coalesce(p_note, ''), 1000), v_now);
+END;
+$$;
+
+-- Buoc 5: hau kiem noi dung dang cong bo.
+CREATE OR REPLACE FUNCTION usp_record_post_review(
+  p_version_id BIGINT, p_actor_user_id BIGINT, p_outcome TEXT, p_next_review_at DATE, p_note TEXT)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_status TEXT; v_withdrawn TIMESTAMPTZ; v_now TIMESTAMPTZ := clock_timestamp();
+BEGIN
+  SELECT editorial_status, withdrawn_at INTO v_status, v_withdrawn FROM knowledge_version WHERE id = p_version_id FOR UPDATE;
+  IF v_status IS NULL THEN PERFORM gds_throw(56140, 'Knowledge version missing'); END IF;
+  IF v_status <> 'published' OR v_withdrawn IS NOT NULL THEN PERFORM gds_throw(56141, 'Post review only for active published versions'); END IF;
+  IF p_outcome IS NULL OR p_outcome NOT IN ('con_phu_hop','can_cap_nhat') THEN
+    PERFORM gds_throw(56142, 'Outcome must be con_phu_hop or can_cap_nhat (use withdraw procedure to withdraw)');
+  END IF;
+  IF NULLIF(btrim(p_note), '') IS NULL THEN PERFORM gds_throw(56143, 'Post review note required'); END IF;
+  IF p_outcome = 'con_phu_hop' AND (p_next_review_at IS NULL OR p_next_review_at <= v_now::DATE) THEN
+    PERFORM gds_throw(56144, 'Next review date must be in the future');
+  END IF;
+  IF NOT gds_has_role(p_actor_user_id, ARRAY['reviewer','publisher','admin']) THEN
+    PERFORM gds_throw(56145, 'Reviewer or publisher role required');
+  END IF;
+  UPDATE knowledge_version
+     SET last_reviewed_by = p_actor_user_id, last_reviewed_at = v_now,
+         next_review_at = CASE WHEN p_outcome = 'con_phu_hop' THEN p_next_review_at ELSE v_now::DATE END
+   WHERE id = p_version_id;
+  IF p_outcome = 'con_phu_hop' THEN
+    UPDATE validity_notice SET resolved_by = p_actor_user_id, resolved_at = v_now, resolution_note = left(p_note, 1000)
+     WHERE knowledge_version_id = p_version_id AND resolved_at IS NULL;
+  END IF;
+  INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+  VALUES (p_version_id, p_actor_user_id, 'post_review', 'published', 'published', left(p_outcome || ': ' || p_note, 1000), v_now);
+END;
+$$;
+
+-- ============ 6. VAN BAN PHAP LUAT: CHUYEN TRANG THAI THEO QUY TRINH ============
+CREATE OR REPLACE FUNCTION usp_legal_document_transition(
+  p_legal_document_id BIGINT, p_actor_user_id BIGINT, p_action TEXT, p_note TEXT DEFAULT NULL)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_status TEXT; v_entered BIGINT; v_approved BIGINT; v_to TEXT; v_need TEXT[]; v_now TIMESTAMPTZ := clock_timestamp();
+BEGIN
+  SELECT editorial_status, entered_by, approved_by INTO v_status, v_entered, v_approved
+  FROM legal_document WHERE id = p_legal_document_id FOR UPDATE;
+  IF v_status IS NULL THEN PERFORM gds_throw(56150, 'Legal document missing'); END IF;
+  v_to := CASE
+    WHEN p_action = 'submit'        AND v_status IN ('draft','rejected') THEN 'review'
+    WHEN p_action = 'content_check' AND v_status IN ('draft','review')   THEN v_status
+    WHEN p_action = 'approve'       AND v_status = 'review'              THEN 'approved'
+    WHEN p_action = 'reject'        AND v_status = 'review'              THEN 'rejected'
+    WHEN p_action = 'publish'       AND v_status = 'approved'            THEN 'published'
+    WHEN p_action = 'archive'       AND v_status = 'published'           THEN 'archived'
+    WHEN p_action = 'post_check'    AND v_status = 'published'           THEN 'published' END;
+  IF v_to IS NULL THEN PERFORM gds_throw(56151, 'Invalid legal document transition'); END IF;
+  v_need := CASE WHEN p_action IN ('submit','content_check') THEN ARRAY['author','editor','admin']
+                 WHEN p_action IN ('approve','reject') THEN ARRAY['reviewer','admin']
+                 ELSE ARRAY['publisher','admin'] END;
+  IF NOT gds_has_role(p_actor_user_id, v_need) THEN PERFORM gds_throw(56152, 'Role not permitted for this legal document action'); END IF;
+  IF p_action IN ('reject','archive') AND NULLIF(btrim(p_note), '') IS NULL THEN PERFORM gds_throw(56153, 'Reason required'); END IF;
+  IF p_action IN ('approve','reject') AND p_actor_user_id = v_entered THEN PERFORM gds_throw(56154, 'Self-approval forbidden'); END IF;
+  IF p_action = 'publish' AND (p_actor_user_id = v_entered OR p_actor_user_id = v_approved) THEN
+    PERFORM gds_throw(56155, 'Publisher must differ from editor and reviewer');
+  END IF;
+  UPDATE legal_document SET
+      editorial_status = v_to,
+      entered_by = CASE WHEN p_action IN ('submit','content_check') AND entered_by IS NULL THEN p_actor_user_id ELSE entered_by END,
+      content_checked_at = CASE WHEN p_action = 'content_check' THEN v_now ELSE content_checked_at END,
+      approved_by = CASE WHEN p_action = 'approve' THEN p_actor_user_id ELSE approved_by END,
+      approved_at = CASE WHEN p_action = 'approve' THEN v_now ELSE approved_at END,
+      published_by = CASE WHEN p_action = 'publish' THEN p_actor_user_id ELSE published_by END,
+      published_at = CASE WHEN p_action = 'publish' THEN v_now ELSE published_at END,
+      last_checked_by = CASE WHEN p_action IN ('publish','post_check') THEN p_actor_user_id ELSE last_checked_by END,
+      last_checked_at = CASE WHEN p_action IN ('publish','post_check') THEN v_now ELSE last_checked_at END,
+      next_check_at = CASE WHEN p_action IN ('publish','post_check') THEN v_now::DATE + 180 ELSE next_check_at END,
+      is_legacy_import = CASE WHEN p_action = 'post_check' THEN FALSE ELSE is_legacy_import END
+   WHERE id = p_legal_document_id;
+  INSERT INTO legal_document_event(legal_document_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+  VALUES (p_legal_document_id, p_actor_user_id, p_action, v_status, v_to, p_note, v_now);
+END;
+$$;
+
+-- ============ 7. TINH LAI HIEU LUC + THONG BAO HET HIEU LUC ============
+CREATE OR REPLACE FUNCTION usp_refresh_legal_validity(p_as_of DATE DEFAULT NULL)
+RETURNS TABLE (changed_documents INT)
+LANGUAGE plpgsql AS $$
+DECLARE v_as_of DATE := coalesce(p_as_of, CURRENT_DATE); v_count INT;
+BEGIN
+  -- Van ban bi thay the/bai bo toan bo: dong ngay het hieu luc neu chua co.
+  UPDATE legal_document d SET effective_to = r.first_end
+  FROM (SELECT rel.to_document_id, MIN(rel.effective_on) AS first_end FROM legal_document_relation rel
+        WHERE rel.relation_kind IN ('thay_the','bai_bo') GROUP BY rel.to_document_id) r
+  WHERE r.to_document_id = d.id AND d.effective_to IS NULL
+    AND (d.effective_from IS NULL OR d.effective_from < r.first_end);
+
+  CREATE TEMP TABLE IF NOT EXISTS gds_changed (id BIGINT PRIMARY KEY, old_status TEXT, new_status TEXT) ON COMMIT DROP;
+  TRUNCATE gds_changed;
+  WITH calc AS (
+    SELECT d.id, d.validity_status AS old_status,
+      CASE
+        WHEN (d.effective_to IS NOT NULL AND d.effective_to <= v_as_of)
+          OR EXISTS (SELECT 1 FROM legal_document_relation r WHERE r.to_document_id = d.id
+                     AND r.relation_kind IN ('thay_the','bai_bo') AND r.effective_on <= v_as_of) THEN 'het_hieu_luc'
+        WHEN d.effective_from IS NOT NULL AND d.effective_from > v_as_of THEN 'chua_hieu_luc'
+        WHEN EXISTS (SELECT 1 FROM legal_document_relation r WHERE r.to_document_id = d.id
+                     AND r.relation_kind IN ('thay_the_mot_phan','bai_bo_mot_phan') AND r.effective_on <= v_as_of) THEN 'het_hieu_luc_mot_phan'
+        WHEN d.effective_from IS NOT NULL THEN 'con_hieu_luc'
+        ELSE 'chua_xac_dinh' END AS new_status
+    FROM legal_document d
+    WHERE d.validity_status <> 'ngung_hieu_luc'   -- ngung hieu luc: do nguoi quyet dinh, khong tu tinh
+  ), upd AS (
+    UPDATE legal_document d SET validity_status = c.new_status
+    FROM calc c WHERE c.id = d.id AND c.new_status <> c.old_status
+    RETURNING d.id, c.old_status, c.new_status
+  )
+  INSERT INTO gds_changed SELECT * FROM upd;
+
+  INSERT INTO validity_notice(legal_document_id, knowledge_version_id, notice_kind, old_status, new_status)
+  SELECT c.id, NULL, 'doi_trang_thai', c.old_status, c.new_status FROM gds_changed c
+  WHERE c.old_status <> 'chua_xac_dinh'   -- lan xac dinh dau tien khong phai la "thay doi"
+    AND NOT EXISTS (SELECT 1 FROM validity_notice n WHERE n.legal_document_id = c.id AND n.knowledge_version_id IS NULL
+                    AND n.notice_kind = 'doi_trang_thai' AND n.new_status = c.new_status AND n.resolved_at IS NULL);
+
+  WITH affected AS (
+    SELECT DISTINCT c.id AS legal_document_id, v.id AS version_id, c.new_status
+    FROM gds_changed c
+    JOIN (SELECT kbd.knowledge_version_id, kbd.legal_document_id FROM knowledge_basis_document kbd
+          UNION
+          SELECT kbp.knowledge_version_id, lp.legal_document_id FROM knowledge_basis_provision kbp
+          JOIN legal_provision_version lpv ON lpv.id = kbp.provision_version_id
+          JOIN legal_provision lp ON lp.id = lpv.provision_id) b ON b.legal_document_id = c.id
+    JOIN knowledge_version v ON v.id = b.knowledge_version_id
+    WHERE c.new_status IN ('het_hieu_luc','het_hieu_luc_mot_phan')
+      AND v.editorial_status = 'published' AND v.withdrawn_at IS NULL
+  )
+  INSERT INTO validity_notice(legal_document_id, knowledge_version_id, notice_kind, old_status, new_status)
+  SELECT a.legal_document_id, a.version_id, 'can_cu_het_hieu_luc', NULL, a.new_status FROM affected a
+  WHERE NOT EXISTS (SELECT 1 FROM validity_notice n WHERE n.legal_document_id = a.legal_document_id
+                    AND n.knowledge_version_id = a.version_id AND n.notice_kind = 'can_cu_het_hieu_luc'
+                    AND n.new_status = a.new_status AND n.resolved_at IS NULL);
+
+  -- Dua noi dung bi anh huong vao hang doi hau kiem ngay hom nay.
+  UPDATE knowledge_version v SET next_review_at = v_as_of
+   WHERE EXISTS (SELECT 1 FROM validity_notice n WHERE n.knowledge_version_id = v.id AND n.resolved_at IS NULL)
+     AND (v.next_review_at IS NULL OR v.next_review_at > v_as_of);
+  SELECT count(*) INTO v_count FROM gds_changed;
+  changed_documents := v_count;
+  RETURN NEXT;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION usp_delete_conversation(
+  p_conversation_id BIGINT, p_client_token_hash BYTEA DEFAULT NULL,
+  p_actor_user_id BIGINT DEFAULT NULL, p_reason TEXT DEFAULT 'nguoi_dung_yeu_cau')
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_owner BYTEA; v_retention TIMESTAMPTZ; v_now TIMESTAMPTZ := clock_timestamp(); v_json TEXT;
+BEGIN
+  SELECT client_token_hash, retention_until INTO v_owner, v_retention FROM conversation WHERE id = p_conversation_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM gds_throw(56160, 'Conversation not found'); END IF;
+  IF p_reason IS NULL OR p_reason NOT IN ('nguoi_dung_yeu_cau','het_han_luu_tru','quan_tri') THEN
+    PERFORM gds_throw(56161, 'Invalid deletion reason');
+  END IF;
+  IF NOT ((p_client_token_hash IS NOT NULL AND v_owner IS NOT NULL AND p_client_token_hash = v_owner)
+       OR (p_reason = 'het_han_luu_tru' AND v_retention <= v_now)
+       OR gds_has_role(p_actor_user_id, ARRAY['admin'])) THEN
+    PERFORM gds_throw(56162, 'Not authorized to delete this conversation');
+  END IF;
+  PERFORM set_config('gds.purge', 'on', true);
+  DELETE FROM answer_citation  WHERE conversation_id = p_conversation_id;
+  DELETE FROM generated_answer WHERE conversation_id = p_conversation_id;
+  DELETE FROM retrieval_result WHERE conversation_id = p_conversation_id;
+  DELETE FROM retrieval_run    WHERE conversation_id = p_conversation_id;
+  DELETE FROM query_analysis   WHERE conversation_id = p_conversation_id;
+  DELETE FROM message          WHERE conversation_id = p_conversation_id;
+  DELETE FROM conversation     WHERE id = p_conversation_id;
+  PERFORM set_config('gds.purge', '', true);
+  -- Nhat ky KHONG chua noi dung tro chuyen.
+  v_json := json_build_object('reason', p_reason)::text;
+  INSERT INTO audit_log(actor_id, entity_name, entity_id, action, change_json, occurred_at, entry_sha256)
+  VALUES (p_actor_user_id, 'conversation', p_conversation_id, 'conversation_deleted', v_json, v_now,
+          digest(gds_utf16le(p_conversation_id || '|' || v_json), 'sha256'));
+END;
+$$;
+
+-- Chay dinh ky (hang ngay): xoa hoi thoai qua han luu tru.
+CREATE OR REPLACE FUNCTION usp_purge_expired_conversations(p_batch_size INT DEFAULT 500)
+RETURNS TABLE (purged_conversations INT) LANGUAGE plpgsql AS $$
+DECLARE r RECORD; n INT := 0;
+BEGIN
+  FOR r IN SELECT id FROM conversation WHERE retention_until <= clock_timestamp() ORDER BY retention_until LIMIT p_batch_size LOOP
+    PERFORM usp_delete_conversation(r.id, NULL, NULL, 'het_han_luu_tru');
+    n := n + 1;
+  END LOOP;
+  purged_conversations := n;
+  RETURN NEXT;
 END;
 $$;

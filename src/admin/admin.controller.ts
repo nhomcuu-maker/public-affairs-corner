@@ -68,6 +68,14 @@ export class AdminController {
     await this.auth.profile(getToken(req));
     return this.autoCheck.classifyRisk(body ?? {});
   }
+  @Post('content/sync-unrouted')
+  async syncUnrouted(@Req() req: Request, @Res({passthrough:true}) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.syncUnroutedReviewVersions(
+      await this.auth.profile(getToken(req)),
+      (input) => this.autoCheck.classifyRisk(input),
+    );
+  }
   @Post('content/intake')
   async createIntake(@Body() body: Record<string,unknown>,
                      @Req() req: Request, @Res({passthrough:true}) res: Response) {
@@ -75,9 +83,26 @@ export class AdminController {
     return this.workflow.createIntake(await this.auth.profile(getToken(req)), body ?? {});
   }
   @Get('content')
-  list(@Query() query: {domain?:string;status?:string;q?:string;page?:string;reviewTrack?:string},
+  list(@Query() query: {domain?:string;status?:string;q?:string;page?:string;reviewTrack?:string;grouped?:string;sort?:string},
        @Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.list(query);
+  }
+  @Get('content/duplicates-report')
+  duplicatesReport(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.duplicatesReport();
+  }
+  @Get('content/nav-counts')
+  navCounts(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.navCounts();
+  }
+  @Get('content/publisher-queue-counts')
+  publisherQueueCounts(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.publisherQueueCounts();
+  }
+  @Get('content/publisher-history')
+  publisherHistory(@Query() query: {action?:string;q?:string;from?:string;to?:string},
+                   @Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.publisherHistory(query);
   }
   @Get('content/:versionId')
   detail(@Param('versionId') id: string, @Res({passthrough:true}) res: Response) {
@@ -120,7 +145,48 @@ export class AdminController {
   async submit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
-    return this.workflow.submit(id,await this.auth.profile(getToken(req)),body??{});
+    return this.workflow.submit(
+      id,
+      await this.auth.profile(getToken(req)),
+      body ?? {},
+      (input) => this.autoCheck.classifyRisk(input),
+    );
+  }
+  @Post('content/:versionId/undo-submit')
+  async undoSubmit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                   @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoSubmit(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/recall-to-draft')
+  async recallToDraft(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                      @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.recallToDraft(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/request-recall')
+  async requestRecall(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                      @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.requestRecall(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-recall')
+  async undoRecall(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                   @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoRecall(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/delete-draft')
+  async deleteDraft(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                    @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.deleteDraft(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-delete-draft')
+  async undoDeleteDraft(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                        @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoDeleteDraft(id,await this.auth.profile(getToken(req)),body??{});
   }
   @Post('content/:versionId/reject')
   async reject(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
@@ -128,11 +194,34 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.reject(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/undo-reject')
+  async undoReject(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                   @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoReturn(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/approve')
   async approve(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                 @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
     return this.workflow.approve(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-approve')
+  async undoApprove(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                    @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoApprove(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Get('content/:versionId/review-progress')
+  async getReviewProgress(@Param('versionId') id:string,@Req() req:Request,@Res({passthrough:true}) res:Response) {
+    noCache(res);
+    return this.workflow.getReviewProgress(id,await this.auth.profile(getToken(req)));
+  }
+  @Post('content/:versionId/review-progress')
+  async saveReviewProgress(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                           @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.saveReviewProgress(id,await this.auth.profile(getToken(req)),body??{});
   }
   @Post('content/:versionId/publish')
   async publish(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
@@ -165,11 +254,41 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.returnByApprover(id,await this.auth.profile(getToken(req)),body??{});
   }
+  @Post('content/:versionId/undo-return')
+  async undoReturnByApprover(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoReturn(id,await this.auth.profile(getToken(req)),body??{});
+  }
   @Post('content/:versionId/transfer-to-review')
   async transferToReview(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                 @Req() req:Request,@Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
     return this.workflow.transferToReview(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/request-more-review')
+  async requestMoreReview(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.requestMoreReview(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-transfer')
+  async undoTransfer(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoTransfer(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/publisher-approve')
+  async publisherApprove(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.publisherApprove(id,await this.auth.profile(getToken(req)),body??{});
+  }
+  @Post('content/:versionId/undo-publisher-approve')
+  async undoPublisherApprove(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
+                @Req() req:Request,@Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.undoPublisherApprove(id,await this.auth.profile(getToken(req)),body??{});
   }
   @Post('content/:versionId/edit-draft')
   async editDraft(@Param('versionId') id: string,
