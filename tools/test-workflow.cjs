@@ -108,9 +108,14 @@ async function run(){
   await t('Reviewer role alone cannot submit',async()=>{
     await fails(()=>fixture().service.submit('17',reviewer,{reason:'Synthetic approval request for a test'}),403,'role');
   });
-  await t('Self-review is forbidden, even with admin role',async()=>{
-    await fails(()=>fixture({status:'review',createdBy:3,submittedBy:3}).service.approve('17',admin,
+  await t('Self-review is forbidden for non-admin roles',async()=>{
+    await fails(()=>fixture({status:'review',createdBy:reviewer.id,submittedBy:reviewer.id}).service.approve('17',reviewer,
       {reason:'Synthetic approval reasoning documented here',verifiedLegal:true,verifiedEvidence:true}),403,'self approve');
+  });
+  await t('Admin can self-approve content',async()=>{
+    const result=await fixture({status:'review',createdBy:admin.id,submittedBy:admin.id}).service.approve('17',admin,
+      {reason:'Synthetic approval reasoning documented here',verifiedLegal:true,verifiedEvidence:true});
+    assert.equal(result.status,'approved');
   });
   await t('Approval requires evidence/legal confirmations',async()=>{
     await fails(()=>fixture({status:'review'}).service.approve('17',reviewer,

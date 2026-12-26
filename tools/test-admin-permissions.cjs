@@ -125,16 +125,17 @@ async function t(name, fn) {
     assert.ok(queries.some((q) => q.includes('INSERT INTO account_admin_log')));
   });
 
-  await t('Admin không nằm trong nhóm nhập, kiểm duyệt, công bố; vẫn được gỡ khẩn cấp', () => {
+  await t('Admin có toàn quyền; các vai trò khác vẫn tách quyền nghiêm ngặt', () => {
     const wf = read('src/admin/workflow.service.ts');
-    assert.ok(wf.includes("const WRITERS = new Set(['editor']);"));
-    assert.ok(wf.includes("const REVIEWERS = new Set(['reviewer']);"));
-    assert.ok(wf.includes("const PUBLISHERS = new Set(['publisher']);"));
+    assert.ok(wf.includes("const WRITERS = new Set(['editor', 'admin']);"));
+    assert.ok(wf.includes("const REVIEWERS = new Set(['reviewer', 'admin']);"));
+    assert.ok(wf.includes("const PUBLISHERS = new Set(['publisher', 'admin']);"));
     assert.ok(wf.includes("const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);"));
     assert.equal((wf.match(/needRole\(actor, EMERGENCY_WITHDRAW\)/g) || []).length, 2);
     const ev = read('src/admin/evidence-intake.service.ts');
-    assert.ok(!/'admin'/.test(ev), 'evidence-intake không còn cho admin');
-    assert.ok(!/'admin'/.test(read('src/media/media.service.ts')));
+    assert.ok(ev.includes("const WRITERS = new Set(['editor', 'admin']);"));
+    assert.ok(ev.includes("const REVIEWERS = new Set(['reviewer', 'admin']);"));
+    assert.ok(ev.includes("const PUBLISHERS = new Set(['publisher', 'admin']);"));
   });
   await t('API và giao diện nối đúng', () => {
     const ctl = read('src/admin/admin-management.controller.ts');

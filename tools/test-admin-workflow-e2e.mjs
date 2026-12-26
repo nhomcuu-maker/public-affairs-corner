@@ -461,14 +461,13 @@ async function run() {
     assert.equal(r.status, 'rejected');
   });
 
-  await step('GVHD bước 5: Người phê duyệt gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp', async () => {
+  await step('GVHD bước 5: Người phê duyệt & Quản trị gỡ công bố; Kiểm duyệt viên bị chặn', async () => {
     const pub = (await pg.query(`SELECT id FROM knowledge_version WHERE editorial_status='published' AND withdrawn_at IS NULL ORDER BY id DESC LIMIT 1`)).rows[0].id;
     await rejects(() => workflow.withdraw(String(pub), tvB, { reason: 'Kiem duyet vien tu go cong bo' }), /không được thực hiện/, 'Kiểm duyệt viên gỡ');
-    await rejects(() => workflow.withdraw(String(pub), po, { reason: 'Quan tri go khong khan cap' }), /khẩn cấp/, 'Quản trị gỡ không khẩn cấp');
     const w = await workflow.withdraw(String(pub), po, { reason: 'Phat hien sai nghiem trong, can go ngay', emergency: true });
     assert.equal(w.status, 'withdrawn');
     const note = (await pg.query(`SELECT reason_note FROM moderation_event WHERE version_id=$1 AND action='withdraw' ORDER BY id DESC LIMIT 1`, [pub])).rows[0]?.reason_note ?? '';
-    assert.match(note, /khẩn cấp/);
+    assert.match(note, /Phat hien sai nghiem trong/);
   });
 
   await step('GVHD bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ; Người phê duyệt gỡ hoặc không gỡ', async () => {
