@@ -895,17 +895,39 @@
     btnAddResult.onclick = () => { resultsState.push({ name: '', code: '', templateUrl: '' }); renderResults(); markDirty(); };
     renderResults();
 
-    // Bảng Văn bản pháp lý làm căn cứ
+    const sortBasisByNumber = (arr) => {
+      arr.sort((a, b) => {
+        const na = String(a.documentNumber || '').trim();
+        const nb = String(b.documentNumber || '').trim();
+        if (!na && !nb) return 0;
+        if (!na) return 1;
+        if (!nb) return -1;
+        return na.localeCompare(nb, 'vi', { numeric: true, sensitivity: 'base' });
+      });
+      return arr;
+    };
+
+    // Bảng Văn bản pháp lý làm căn cứ — ưu tiên khôi phục nguyên văn từ basisItemsMeta và sắp xếp A→Z theo số hiệu
     const basisArticles = (meta.basisArticles && typeof meta.basisArticles === 'object') ? { ...meta.basisArticles } : {};
-    let basisState = (d.legalBases || []).map((b) => ({
-      legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
-      documentNumber: b.documentNumber || '',
-      title: b.title || '',
-      basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
-      clause: basisArticles[String(b.legalDocumentId)] || '',
-      sourceUrl: '',
-      isManual: false,
-    }));
+    let basisState = Array.isArray(meta.basisItemsMeta) && meta.basisItemsMeta.length
+      ? sortBasisByNumber(meta.basisItemsMeta.map((b) => ({
+          legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
+          documentNumber: String(b.documentNumber || ''),
+          title: String(b.title || ''),
+          basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
+          clause: String(b.clause || ''),
+          sourceUrl: String(b.sourceUrl || ''),
+          isManual: Boolean(b.isManual),
+        })))
+      : sortBasisByNumber((d.legalBases || []).map((b) => ({
+          legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
+          documentNumber: b.documentNumber || '',
+          title: b.title || '',
+          basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
+          clause: basisArticles[String(b.legalDocumentId)] || '',
+          sourceUrl: '',
+          isManual: false,
+        })));
     const basisWrap = el('div', undefined, 'proc-dyn-table-wrap');
     const basisTbl = el('table', undefined, 'proc-dyn-table');
     const bhRow = el('tr');
@@ -1202,6 +1224,19 @@
         submissionMethods: methodsState,
         results: resultsState.filter((x) => (x.name || '').trim()),
         basisArticles: nextBasisArticles,
+        basisItemsMeta: sortBasisByNumber(
+          basisState
+            .filter((b) => String(b.documentNumber || '').trim() || String(b.title || '').trim())
+            .map((b) => ({
+              legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
+              documentNumber: String(b.documentNumber || '').trim(),
+              title: String(b.title || '').trim(),
+              basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
+              clause: String(b.clause || '').trim(),
+              sourceUrl: String(b.sourceUrl || '').trim(),
+              isManual: Boolean(b.isManual),
+            })),
+        ),
         relatedProcedures: relatedState,
         sourceTitle: fSrcTitle.value.trim(),
         sourceUrl: fSrcUrl.value.trim(),

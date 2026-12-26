@@ -209,9 +209,20 @@
       }
 
       // 10. Căn cứ pháp lý
-      if (Array.isArray(item.legalBases) && item.legalBases.length) {
+      const basisDisplayList = (Array.isArray(meta.basisItemsMeta) && meta.basisItemsMeta.length
+        ? meta.basisItemsMeta.slice()
+        : (Array.isArray(item.legalBases) ? item.legalBases.slice() : [])
+      ).sort((a, b) => {
+        const na = String(a.documentNumber || '').trim();
+        const nb = String(b.documentNumber || '').trim();
+        if (!na && !nb) return 0;
+        if (!na) return 1;
+        if (!nb) return -1;
+        return na.localeCompare(nb, 'vi', { numeric: true, sensitivity: 'base' });
+      });
+      if (basisDisplayList.length) {
         create('h4', 'Căn cứ pháp lý');
-        for (const b of item.legalBases) create('p', '• ' + (b.documentNumber ? b.documentNumber + ' — ' : '') + (b.title || ''));
+        for (const b of basisDisplayList) create('p', '• ' + (b.documentNumber ? b.documentNumber + ' — ' : '') + (b.title || ''));
       }
 
       // 11. Thủ tục hành chính liên quan
