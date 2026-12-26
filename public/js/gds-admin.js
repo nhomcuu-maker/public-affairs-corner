@@ -3186,7 +3186,7 @@
           const linkData = await api(`/api/admin/content/${d.versionId}/links`);
           body.replaceChildren();
           const topBar = el('div', undefined, 'section-head');
-          topBar.append(el('h3', `Đường dẫn công khai: ${linkData.internalPath}`));
+          topBar.append(el('h3', 'Đường dẫn nguồn & minh chứng'));
           const btnCheckAll = el('button', 'Kiểm tra tất cả link', 'primary');
           btnCheckAll.type = 'button';
           btnCheckAll.onclick = async () => {
@@ -3202,6 +3202,9 @@
           };
           topBar.append(btnCheckAll);
           body.append(topBar);
+          const checkNote = el('p', 'Lưu ý: "Kiểm tra HTTP" chỉ kiểm tra URL có truy cập được hay không (mã 200/302/403/404), KHÔNG tự kiểm tra nội dung bên trong trang — hãy bấm mở link để đối chiếu nội dung.', 'sub');
+          checkNote.style.margin = '0 0 10px';
+          body.append(checkNote);
 
           const wrap = el('div', undefined, 'tablewrap');
           const tbl = el('table');
@@ -3228,7 +3231,7 @@
             const tdVer = el('td', l.verificationDecision || 'needs_review', 'cell-nowrap');
             const tdAct = el('td', undefined, 'cell-nowrap');
             const acts = el('div', undefined, 'inline-actions');
-            const btnChk = el('button', 'Kiểm tra', 'btn-compact');
+            const btnChk = el('button', 'Kiểm tra HTTP', 'btn-compact');
             btnChk.type = 'button';
             btnChk.onclick = async () => {
               try {
