@@ -52,7 +52,6 @@ export function parseRequirements(value: unknown): RequirementLine[] | null {
     if (name.length < 3) throw new BadRequestException(`Giấy tờ cần chuẩn bị: thiếu tên giấy tờ ở dòng "${line}"`);
     if (name.length > 220) throw new BadRequestException('Giấy tờ cần chuẩn bị: tên giấy tờ tối đa 220 ký tự');
     const applies = rest.join(' | ').trim();
-    if (applies.length > 1000) throw new BadRequestException('Giấy tờ cần chuẩn bị: trường hợp áp dụng tối đa 1000 ký tự');
     const original = count(o, 1, 'bản chính');
     const copies = count(c, 0, 'bản sao');
     const isRequired = !/\(\s*nếu có\s*\)/i.test(name + ' ' + applies);

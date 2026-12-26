@@ -316,7 +316,7 @@ export class WorkflowService implements OnModuleInit {
             typeId = Number(ins.recordset[0].id);
           }
           await req().input('v', sql.BigInt, versionId).input('n', sql.Int, i + 1).input('t', sql.BigInt, typeId)
-            .input('q', sql.Int, r.quantity).input('r', sql.Bit, r.isRequired).input('c', sql.NVarChar(1200), r.conditionNote)
+            .input('q', sql.Int, r.quantity).input('r', sql.Bit, r.isRequired).input('c', sql.NVarChar(sql.MAX), r.conditionNote)
             .query(`INSERT INTO ${d.tbl('procedure_requirement')}(version_id, requirement_no, document_type_id, is_required, quantity, condition_note)
                     VALUES (@v, @n, @t, @r, @q, @c);`);
         }
