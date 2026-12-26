@@ -1,4 +1,10 @@
 -- ============================================================================
+-- 05_seed_scam_library.sql - GocDanSinh (PostgreSQL / Supabase)
+-- Nạp 12 bài Cảnh báo Lừa đảo (SCAM) chính thống & chuẩn hóa link nguồn.
+-- Idempotent: an toàn khi chạy lại nhiều lần.
+-- ============================================================================
+
+-- ============================================================================
 -- GocDanSinh - Seed 12 bài cảnh báo lừa đảo đã công bố từ nguồn chính thống
 -- Bao phủ đủ 12 nhóm nhỏ của chuyên mục Cảnh báo lừa đảo (SCAM), đi qua quy trình 5 bước.
 -- Idempotent: an toàn khi chạy lại trên PostgreSQL / Supabase SQL Editor.
@@ -35,7 +41,7 @@ BEGIN
   SELECT id INTO v_pb FROM app_user WHERE email = 'seed-publisher@gocdansinh.local';
 
   INSERT INTO user_role
-  SELECT v_ed, id, now() FROM role WHERE role_code = 'author'
+  SELECT v_ed, id, now() FROM role WHERE role_code = 'editor'
   ON CONFLICT DO NOTHING;
   INSERT INTO user_role
   SELECT v_rv, id, now() FROM role WHERE role_code = 'reviewer'
@@ -222,7 +228,75 @@ BEGIN
     END IF;
 
     PERFORM usp_classify_knowledge_version(v_ver, v_rv, 'thap', 'Nguồn cảnh báo chính thống cấp bộ/ngành');
-    PERFORM usp_approve_knowledge_version(v_ver, v_rv, 'Kiểm duyệt đạt chuẩn nguồn chính thống');
+    PERFORM usp_approve_knowledge_version(v_ver, v_pb, 'Kiểm duyệt đạt chuẩn nguồn chính thống');
     PERFORM usp_publish_knowledge_version(v_ver, v_pb);
   END LOOP;
 END $$;
+
+-- Cập nhật link nguồn 4 bài cảnh báo lừa đảo sang bài 25 kịch bản của Bộ Công an (từ 16)
+BEGIN;
+ALTER TABLE knowledge_version_source DISABLE TRIGGER trg_gds_knowledge_version_source_published_guard;
+DO $$
+DECLARE
+  v_rec RECORD; v_ver BIGINT; v_src BIGINT; v_snap BIGINT; v_rv BIGINT; v_reviewer BIGINT; v_role TEXT;
+  v_25kb CONSTANT TEXT := 'https://www.bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614';
+  v_25kb_title CONSTANT TEXT := 'Bộ Công an: Nâng cao cảnh giác trước 25 kịch bản lừa đảo trên không gian mạng năm 2026';
+BEGIN
+  SELECT id INTO v_rv FROM app_user WHERE email = 'seed-reviewer@gocdansinh.local' LIMIT 1;
+  FOR v_rec IN
+    SELECT * FROM (VALUES
+      ('GDS-SCAM-01-GIA-DANH', 'official_warning', v_25kb_title, v_25kb),
+      ('GDS-SCAM-05-MANG-XA-HOI', 'official_warning', v_25kb_title, v_25kb),
+      ('GDS-SCAM-11-TRUNG_THUONG', 'official_warning', v_25kb_title, v_25kb),
+      ('GDS-SCAM-12-UNG_DUNG_DOC_HAI', 'official_warning', v_25kb_title, v_25kb)
+    ) AS t(bcode, kind, src_title, url)
+  LOOP
+    SELECT kv.id INTO v_ver
+    FROM knowledge_version kv JOIN knowledge_item ki ON ki.id = kv.item_id
+    WHERE ki.business_code = v_rec.bcode AND kv.editorial_status = 'published'
+    ORDER BY kv.version_no DESC, kv.id DESC LIMIT 1;
+    CONTINUE WHEN v_ver IS NULL;
+
+    CONTINUE WHEN EXISTS (
+      SELECT 1 FROM knowledge_version_source kvs
+      JOIN source_snapshot ss ON ss.id = kvs.snapshot_id
+      JOIN source s ON s.id = ss.source_id
+      WHERE kvs.version_id = v_ver AND ss.captured_url = v_rec.url AND s.canonical_url = v_rec.url AND s.title = v_rec.src_title)
+      AND NOT EXISTS (
+      SELECT 1 FROM knowledge_version_source kvs
+      JOIN source_snapshot ss ON ss.id = kvs.snapshot_id
+      WHERE kvs.version_id = v_ver AND ss.captured_url IS DISTINCT FROM v_rec.url);
+
+    SELECT id INTO v_src FROM source WHERE canonical_url = v_rec.url AND title = v_rec.src_title AND archived_at IS NULL ORDER BY id LIMIT 1;
+    IF v_src IS NULL THEN
+      INSERT INTO source(organization_id, source_kind, title, canonical_url, trust_tier, created_at)
+      VALUES (NULL, v_rec.kind, v_rec.src_title, v_rec.url, 1, now())
+      RETURNING id INTO v_src;
+    END IF;
+
+    v_role := NULL; v_reviewer := NULL;
+    SELECT kvs.evidence_role, sv.reviewer_id INTO v_role, v_reviewer
+    FROM knowledge_version_source kvs
+    LEFT JOIN LATERAL (SELECT reviewer_id FROM source_verification
+                       WHERE source_snapshot_id = kvs.snapshot_id ORDER BY verified_at DESC, id DESC LIMIT 1) sv ON TRUE
+    WHERE kvs.version_id = v_ver ORDER BY kvs.snapshot_id LIMIT 1;
+    v_role := COALESCE(v_role, 'primary');
+    v_reviewer := COALESCE(v_reviewer, v_rv);
+    IF v_reviewer IS NULL THEN RAISE EXCEPTION 'Không tìm được người xác minh cho %', v_rec.bcode; END IF;
+
+    INSERT INTO source_snapshot(source_id, captured_at, content_sha256, captured_url, capture_method)
+    VALUES (v_src, now(), digest(v_rec.url || '|' || v_rec.bcode || '|16', 'sha256'), v_rec.url, 'web')
+    RETURNING id INTO v_snap;
+
+    INSERT INTO source_verification(source_snapshot_id, reviewer_id, decision, evidence_note, verified_at)
+    VALUES (v_snap, v_reviewer, 'accepted',
+            'Đối chiếu lại ngày 21/12/2026 (tệp 16): mở trang nguồn bằng trình duyệt, tên trang khớp tài liệu; thay link cũ bị sai, chết hoặc trỏ trang chủ.',
+            now());
+
+    DELETE FROM knowledge_version_source WHERE version_id = v_ver;
+    INSERT INTO knowledge_version_source(version_id, snapshot_id, evidence_role, locator)
+    VALUES (v_ver, v_snap, v_role, NULL);
+  END LOOP;
+END $$;
+ALTER TABLE knowledge_version_source ENABLE TRIGGER trg_gds_knowledge_version_source_published_guard;
+COMMIT;

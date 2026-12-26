@@ -6,10 +6,15 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261219">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261224g">
+  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261224g">
+  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261224g">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-admin.js?v=20261219"></script>
+  <script defer src="./js/gds-procedure-editor.js?v=20261224g"></script>
+  <script defer src="./js/gds-reviewer-panel.js?v=20261224g"></script>
+  <script defer src="./js/gds-publisher-panel.js?v=20261224g"></script>
+  <script defer src="./js/gds-admin.js?v=20261224g"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -29,7 +34,7 @@
         <button type="button" class="nav-item" data-section="knowledge"><i class="nav-icon">📚</i><span class="nav-label">Quản lý kho tri thức</span></button>
         <button type="button" class="nav-item" data-section="intake"><i class="nav-icon">📥</i><span class="nav-label">Tiếp nhận &amp; nguồn tài liệu</span></button>
         <button type="button" class="nav-item" data-section="workflow"><i class="nav-icon">✅</i><span class="nav-label">Kiểm duyệt &amp; công bố</span><span id="badgeWorkflow" class="nav-badge" hidden>0</span></button>
-        <button type="button" class="nav-item" data-section="validity"><i class="nav-icon">⚖️</i><span class="nav-label">Hiệu lực &amp; hậu kiểm</span><span id="badgeValidity" class="nav-badge" hidden>0</span></button>
+        <button type="button" class="nav-item" data-section="validity"><i class="nav-icon">⚖️</i><span class="nav-label">Hậu kiểm &amp; Quản lý vòng đời</span><span id="badgeValidity" class="nav-badge" hidden>0</span></button>
         <div class="nav-group-title">AI &amp; phản hồi</div>
         <button type="button" class="nav-item" data-section="rag"><i class="nav-icon">🤖</i><span class="nav-label">Dữ liệu AI</span></button>
         <button type="button" class="nav-item" data-section="feedback"><i class="nav-icon">💬</i><span class="nav-label">Phản hồi người dùng</span><span id="badgeFeedback" class="nav-badge" hidden>0</span></button>
@@ -110,6 +115,7 @@
             <form id="filters" class="filters">
               <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="draft">Bản nháp (draft)</option><option value="review">Chờ duyệt (review)</option><option value="rejected">Cần sửa (rejected)</option><option value="approved">Đã phê duyệt (approved)</option><option value="published">Đã công bố (published)</option><option value="archived">Đã lưu trữ (archived)</option></select></label>
               <label>Luồng duyệt<select name="reviewTrack"><option value="">Tất cả luồng</option><option value="nhanh">Luồng nhanh (nhanh)</option><option value="xac_minh">Cần xác minh (xac_minh)</option></select></label>
+              <label>Sắp xếp<select name="sort"><option value="">Mới tạo nhất</option><option value="edited_desc">Chỉnh sửa mới nhất</option><option value="edited_asc">Chỉnh sửa cũ nhất</option></select></label>
               <label>Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
               <button type="submit" class="primary">Tìm kiếm</button>
             </form>
@@ -121,7 +127,7 @@
             </div>
             <div class="tablewrap">
               <table>
-                <thead><tr><th><input type="checkbox" id="kmSelectAll" aria-label="Chọn tất cả"></th><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái &amp; Hiệu lực</th><th>Luồng / Rủi ro</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th><input type="checkbox" id="kmSelectAll" aria-label="Chọn tất cả"></th><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái &amp; Hiệu lực</th><th>Luồng / Rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Thao tác</th></tr></thead>
                 <tbody id="items"></tbody>
               </table>
             </div>
@@ -147,7 +153,7 @@
                 <label>Danh mục *<select name="categoryId" id="intakeCategory" required></select></label>
                 <label>Mã nghiệp vụ *<input name="businessCode" maxlength="60" minlength="3" required placeholder="VD: ND-123-2026"></label>
                 <label>Cơ quan ban hành / nguồn *<select name="issuingOrganizationId" id="intakeOrg" required></select></label>
-                <label class="span-full">Tiêu đề *<input name="title" maxlength="300" minlength="5" required placeholder="Tên đầy đủ văn bản / thủ tục / cảnh báo"></label>
+                <label class="span-full">Tiêu đề *<input name="title" maxlength="2000" minlength="3" required placeholder="Tên đầy đủ văn bản / thủ tục / cảnh báo"></label>
                 <label class="span-full">URL nguồn chính thức (https://) *<input type="url" name="sourceUrl" maxlength="500" required placeholder="https://congbao.chinhphu.vn/..."></label>
                 <label class="span-full">Tóm tắt *<textarea name="summary" rows="2" maxlength="2000" minlength="10" required></textarea></label>
                 <label class="span-full">Nội dung chính (Markdown) *<textarea name="bodyMarkdown" rows="4" maxlength="20000" minlength="20" required></textarea></label>
@@ -231,31 +237,53 @@
             </div>
           </section>
 
-          <!-- 4. KIỂM DUYỆT & CÔNG BỐ -->
+          <!-- 4. PHÊ DUYỆT & CÔNG BỐ -->
           <section id="sec-workflow" class="admin-sec" hidden>
-            <div class="section-head"><h2>Kiểm duyệt &amp; công bố (Kiểm duyệt độc lập 5 bước)</h2><button id="refreshWorkflow" type="button">Tải lại hàng chờ</button></div>
-            <div class="notice">Quy trình 5 bước: tài liệu rủi ro thấp đi thẳng tới Người phê duyệt; rủi ro cao phải qua Kiểm duyệt viên xác minh trước. Không ai được kiểm duyệt hay công bố tài liệu do chính mình nhập hoặc gửi.</div>
+            <div class="section-head"><h2 id="wfHeading">Phê duyệt &amp; công bố</h2><button id="refreshWorkflow" type="button">Tải lại hàng chờ</button></div>
+            <div class="notice" id="wfNotice">Quy trình 5 bước: tài liệu rủi ro thấp (luồng nhanh) đi thẳng tới Người phê duyệt; rủi ro cao (cần xác minh) phải qua Người kiểm duyệt xác minh trước. Không ai được kiểm duyệt hay công bố tài liệu do chính mình nhập hoặc gửi.</div>
+            <div id="wfStats" class="stats-grid" hidden style="margin-bottom:10px"></div>
             <div class="tabs" id="wfStatusTabs">
-              <button type="button" class="tab-btn active" data-wf="cho_xac_minh">Chờ xác minh (Kiểm duyệt viên)</button>
-              <button type="button" class="tab-btn" data-wf="cho_phe_duyet">Chờ phê duyệt công bố (Người phê duyệt)</button>
+              <button type="button" class="tab-btn active" data-wf="cho_xac_minh">Chờ kiểm duyệt</button>
+              <button type="button" class="tab-btn" data-wf="cho_phe_duyet">Chờ phê duyệt</button>
+              <button type="button" class="tab-btn" data-wf="da_phe_duyet">Đã phê duyệt</button>
               <button type="button" class="tab-btn" data-wf="draft">Bản nháp</button>
+              <button type="button" class="tab-btn" data-wf="dang_xu_ly">Đang xử lý</button>
               <button type="button" class="tab-btn" data-wf="rejected">Cần chỉnh sửa</button>
               <button type="button" class="tab-btn" data-wf="published">Đã công bố</button>
+              <button type="button" class="tab-btn" data-wf="withdrawn">Đã gỡ công bố</button>
               <button type="button" class="tab-btn" data-wf="de_xuat_go" id="wfTabWithdrawProposals" hidden>Đề xuất gỡ công bố</button>
+              <button type="button" class="tab-btn" data-wf="lich_su" id="wfTabHistory" hidden>Lịch sử xử lý</button>
             </div>
             <div class="tabs" id="wfTrackFilter" style="margin-bottom:8px">
               <button type="button" class="tab-btn active" data-track="">Tất cả luồng</button>
               <button type="button" class="tab-btn" data-track="nhanh">Luồng nhanh</button>
-              <button type="button" class="tab-btn" data-track="xac_minh">Cần xác minh</button>
+              <button type="button" class="tab-btn" data-track="xac_minh">Đã qua kiểm duyệt</button>
             </div>
+            <form id="wfHistoryFilter" class="filter-bar" hidden style="margin-bottom:8px">
+              <label>Tìm kiếm<input type="search" name="q" placeholder="Mã hoặc tên tài liệu..."></label>
+              <label>Kết quả xử lý
+                <select name="action">
+                  <option value="">Tất cả kết quả</option>
+                  <option value="approve">Đã phê duyệt / kiểm duyệt</option>
+                  <option value="publish">Đã công bố</option>
+                  <option value="reject">Đã trả lại chỉnh sửa</option>
+                  <option value="classify">Chuyển luồng / yêu cầu xác minh bổ sung</option>
+                  <option value="withdraw">Đã gỡ công bố</option>
+                  <option value="revise">Đã hoàn tác / hủy thao tác</option>
+                </select>
+              </label>
+              <label>Từ ngày<input type="date" name="from"></label>
+              <label>Đến ngày<input type="date" name="to"></label>
+              <button type="submit" class="primary">Lọc</button>
+            </form>
             <div class="tablewrap">
-              <table><thead><tr><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã / Tiêu đề</th><th>Luồng &amp; Lý do rủi ro</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
+              <table><thead><tr><th>Phiên bản</th><th>Loại tài liệu</th><th>Mã / Tên tài liệu</th><th class="col-track">Luồng &amp; Mức độ rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
             </div>
           </section>
 
           <!-- 5. HIỆU LỰC & HẬU KIỂM -->
           <section id="sec-validity" class="admin-sec" hidden>
-            <div class="section-head"><h2>Hiệu lực văn bản &amp; hậu kiểm</h2><button id="refreshValidity" type="button">Tải lại rà soát</button></div>
+            <div class="section-head"><h2>Hậu kiểm &amp; Quản lý vòng đời tài liệu</h2><button id="refreshValidity" type="button">Tải lại rà soát</button></div>
             <div id="validityStats" class="stats-grid"></div>
             <div class="two-col">
               <div class="panel">
@@ -368,7 +396,7 @@
             <div class="notice">Chỉ Admin được cấp/thu hồi vai trò, khóa/mở khóa hoặc thu hồi phiên đăng nhập. Hệ thống tự chặn thao tác tự hạ quyền hoặc khóa Admin cuối cùng.</div>
             <form id="userFilters" class="filters">
               <label>Tìm email / họ tên<input name="q" maxlength="100" placeholder="VD: gocdansinh@gmail.com"></label>
-              <label>Vai trò<select name="role"><option value="">Tất cả</option><option value="admin">admin</option><option value="author">author</option><option value="editor">editor</option><option value="reviewer">reviewer</option><option value="publisher">publisher</option><option value="user">user</option></select></label>
+              <label>Vai trò<select name="role"><option value="">Tất cả</option><option value="admin">admin</option><option value="editor">editor</option><option value="reviewer">reviewer</option><option value="publisher">publisher</option><option value="user">user</option></select></label>
               <label>Trạng thái<select name="status"><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="locked">Đã khóa</option></select></label>
               <button type="submit" class="primary">Lọc</button>
             </form>
@@ -415,14 +443,18 @@
                 <div id="detailMetaBadges" class="inline-badges"></div>
               </div>
               <div class="inline-actions">
-                <span id="detailDirtyBadge" class="badge badge-warn" hidden>Chưa lưu thay đổi</span>
                 <button type="button" id="btnStartEdit" class="primary">Chỉnh sửa tài liệu</button>
                 <button type="button" id="closeDetail">Đóng chi tiết</button>
               </div>
             </div>
-            <div id="workflowActions" class="workflow" aria-live="polite"></div>
+            <div class="detail-action-zone">
+              <div id="workflowActions" class="workflow" aria-live="polite"></div>
+              <div id="detailUndoAnchor" class="detail-undo-anchor">
+                <div id="detailUndoSlot" class="detail-undo-toast" hidden aria-live="polite" role="status"></div>
+              </div>
+            </div>
             <div class="tabs" id="detailTabs" role="tablist">
-              <button type="button" class="tab-btn active" data-dtab="overview">1. Tổng quan</button>
+              <button type="button" class="tab-btn active" data-dtab="overview">1. Xem nội dung</button>
               <button type="button" class="tab-btn" data-dtab="content">2. Nội dung &amp; Chỉnh sửa</button>
               <button type="button" class="tab-btn" data-dtab="validity">3. Hiệu lực &amp; Văn bản liên quan</button>
               <button type="button" class="tab-btn" data-dtab="links">4. Đường dẫn &amp; Minh chứng</button>

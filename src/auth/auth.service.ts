@@ -30,8 +30,8 @@ function validEmail(value: unknown): string {
   return email;
 }
 function validPassword(value: unknown): string {
-  if (typeof value !== 'string' || value.length < 12 || value.length > 128)
-    throw new BadRequestException('Mật khẩu cần từ 12 đến 128 ký tự');
+  if (typeof value !== 'string' || value.length < 6 || value.length > 128)
+    throw new BadRequestException('Mật khẩu cần từ 6 đến 128 ký tự');
   return value;
 }
 async function kdf(password: string, salt: Buffer): Promise<Buffer> {

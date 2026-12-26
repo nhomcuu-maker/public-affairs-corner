@@ -14,6 +14,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from '../auth/auth.service';
 import { AdminGuard } from '../admin/admin.guard';
 import { MediaService } from './media.service';
+import { FormTemplateService } from './form-template.service';
 
 function getToken(req: Request): string {
   const key = 'gds_session=';
@@ -42,6 +43,7 @@ function checkSameOrigin(req: Request): void {
 export class MediaController {
   constructor(
     private readonly media: MediaService,
+    private readonly formTemplates: FormTemplateService,
     private readonly auth: AuthService,
   ) {}
 
@@ -90,5 +92,38 @@ export class MediaController {
     checkSameOrigin(req);
     res.setHeader('Cache-Control', 'no-store');
     return this.media.saveVersionMedia(versionId, await this.auth.profile(getToken(req)), body ?? {});
+  }
+
+  @Post('admin/content/:versionId/form-templates')
+  @UseGuards(AdminGuard)
+  async uploadFormTemplate(
+    @Param('versionId') versionId: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    checkSameOrigin(req);
+    res.setHeader('Cache-Control', 'no-store');
+    return this.formTemplates.upload(versionId, await this.auth.profile(getToken(req)), body ?? {});
+  }
+
+  @Get('form-templates/:fileId')
+  async downloadFormTemplate(
+    @Param('fileId') fileId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    let actor = null;
+    const tok = getToken(req);
+    if (tok) {
+      actor = await this.auth.profile(tok).catch(() => null);
+    }
+    const file = await this.formTemplates.serve(fileId, actor);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const encodedName = encodeURIComponent(file.fileName);
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodedName}`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.buffer);
   }
 }

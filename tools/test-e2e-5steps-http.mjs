@@ -66,12 +66,10 @@ async function run() {
   await pg.exec('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;');
   const pgDir = path.join(ROOT, 'db', 'postgres');
   for (const f of [
-    '01_schema.sql',
-    '02_seed_core.sql',
-    '03_functions.sql',
-    '04_triggers_and_security.sql',
-    '05_quy_trinh_5_buoc_va_hieu_luc.sql',
-    '06_auth_email_otp.sql',
+    '01_schema_tables.sql',
+    '02_core_seed_and_rbac.sql',
+    '03_functions_and_procedures.sql',
+    '04_triggers_constraints_security.sql',
   ]) {
     await pg.exec(fs.readFileSync(path.join(pgDir, f), 'utf8'));
   }
@@ -167,7 +165,7 @@ async function run() {
   await pg.query(`SELECT usp_run_auto_check($1, $2);`, [oldVerId, uEditor]);
   await pg.query(`UPDATE knowledge_version SET editorial_status='review' WHERE id=$1;`, [oldVerId]);
   await pg.query(`SELECT usp_classify_knowledge_version($1, $2, 'thap', 'Phan loai luong nhanh E2E');`, [oldVerId, uReviewer]);
-  await pg.query(`SELECT usp_approve_knowledge_version($1, $2, 'Duyet E2E');`, [oldVerId, uReviewer]);
+  await pg.query(`SELECT usp_approve_knowledge_version($1, $2, 'Duyet E2E');`, [oldVerId, uPublisher]);
   await pg.query(`SELECT usp_publish_knowledge_version($1, $2);`, [oldVerId, uPublisher]);
 
   const searchSvc = new SearchService(db);

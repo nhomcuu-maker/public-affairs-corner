@@ -146,13 +146,13 @@ console.log('PASS layout: Homepage card structure strictly follows Title -> Imag
 
 // Verify DOM safety & backend security guards
 assert.doesNotMatch(mediaCode, /innerHTML|localStorage|sessionStorage/);
-const sql15 = fs.readFileSync(path.join(ROOT, 'sql/15_Quan_Ly_Hinh_Anh_Minh_Hoa.sql'), 'utf8');
+const sql15 = fs.readFileSync(path.join(ROOT, 'sql/14_Auth_Email_OTP_Va_Media.sql'), 'utf8');
 assert.match(sql15, /ALTER TABLE dbo\.file_asset/);
 assert.match(sql15, /media_thumbnail/);
 assert.match(sql15, /knowledge_version_media/);
 assert.doesNotMatch(sql15, /INSERT INTO dbo\.knowledge_version_source|INSERT INTO dbo\.source_snapshot/i);
 
-const pg14 = fs.readFileSync(path.join(ROOT, 'db/postgres/14_media_assets.sql'), 'utf8');
+const pg14 = fs.readFileSync(path.join(ROOT, 'db/postgres/01_schema_tables.sql'), 'utf8');
 assert.match(pg14, /ALTER TABLE file_asset/);
 assert.match(pg14, /knowledge_version_media/);
 

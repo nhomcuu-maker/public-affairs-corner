@@ -1,0 +1,180 @@
+-- ============================================================================
+-- 14_Auth_Email_OTP_Va_Media.sql - GocDanSinh (SQL Server)
+-- Bảng OTP email, ảnh minh họa (file_asset & knowledge_version_media),
+-- cấu trúc 6 nhóm thủ tục hành chính, tệp mẫu đơn và tiến độ kiểm duyệt chi tiết.
+-- Idempotent: an toàn khi chạy lại nhiều lần.
+-- ============================================================================
+SET NOCOUNT ON;
+GO
+
+-- --- 1. Bảng mã OTP xác minh email (từ 14) ---
+IF DB_NAME() = N'master'
+BEGIN
+    THROW 50000, N'Khong chay script nay tren master.', 1;
+END
+GO
+
+IF OBJECT_ID(N'dbo.auth_email_otp', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.auth_email_otp (
+        id           BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_auth_email_otp PRIMARY KEY,
+        email        NVARCHAR(254) NOT NULL,
+        purpose      NVARCHAR(20) NOT NULL,
+        code_hash    VARBINARY(32) NOT NULL,
+        expires_at   DATETIME2(3) NOT NULL,
+        attempts     INT NOT NULL CONSTRAINT DF_auth_email_otp_attempts DEFAULT (0),
+        consumed_at  DATETIME2(3) NULL,
+        created_at   DATETIME2(3) NOT NULL CONSTRAINT DF_auth_email_otp_created DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT CK_auth_email_otp_purpose CHECK (purpose IN (N'register', N'reset_password')),
+        CONSTRAINT CK_auth_email_otp_attempts CHECK (attempts >= 0)
+    );
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_auth_email_otp_lookup' AND object_id = OBJECT_ID(N'dbo.auth_email_otp')
+GO
+
+-- --- 2. Quản lý hình ảnh minh họa (từ 15) ---
+GO
+
+IF OBJECT_ID(N'dbo.file_asset', N'U') IS NULL OR OBJECT_ID(N'dbo.knowledge_version', N'U') IS NULL
+    THROW 56700, N'Chua du schema co ban (file_asset, knowledge_version). Dung lai.', 1;
+GO
+
+-- 1. Mo rong dbo.file_asset de phan biet minh chung PDF (evidence) voi anh minh hoa
+IF COL_LENGTH(N'dbo.file_asset', N'asset_kind') IS NULL
+    ALTER TABLE dbo.file_asset ADD
+        asset_kind NVARCHAR(24) NOT NULL CONSTRAINT DF_file_asset_kind DEFAULT N'evidence';
+GO
+
+IF OBJECT_ID(N'dbo.CK_file_asset_kind', N'C') IS NULL
+    ALTER TABLE dbo.file_asset WITH CHECK ADD CONSTRAINT CK_file_asset_kind
+        CHECK (asset_kind IN (N'evidence', N'media_thumbnail', N'media_inline'));
+GO
+
+IF COL_LENGTH(N'dbo.file_asset', N'alt_text') IS NULL
+    ALTER TABLE dbo.file_asset ADD
+        alt_text NVARCHAR(300) NULL,
+        caption NVARCHAR(500) NULL,
+        source_credit NVARCHAR(300) NULL,
+        license_info NVARCHAR(300) NULL,
+        category_tag NVARCHAR(80) NULL,
+        created_by BIGINT NULL;
+GO
+
+IF OBJECT_ID(N'dbo.FK_file_asset_created_by', N'F') IS NULL
+    ALTER TABLE dbo.file_asset ADD
+        CONSTRAINT FK_file_asset_created_by FOREIGN KEY (created_by) REFERENCES dbo.app_user(id);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_file_asset_kind' AND object_id = OBJECT_ID(N'dbo.file_asset'))
+    CREATE INDEX IX_file_asset_kind ON dbo.file_asset(asset_kind, uploaded_at DESC);
+GO
+
+-- 2. Bang lien ket rieng giua knowledge_version va anh minh hoa
+-- KHONG dung source_snapshot / knowledge_version_source de tranh nham voi minh chung RAG.
+IF OBJECT_ID(N'dbo.knowledge_version_media', N'U') IS NULL
+CREATE TABLE dbo.knowledge_version_media (
+    id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_knowledge_version_media PRIMARY KEY,
+    version_id BIGINT NOT NULL,
+    file_asset_id BIGINT NULL,
+    external_url NVARCHAR(500) NULL,
+    media_role NVARCHAR(20) NOT NULL CONSTRAINT CK_kvm_role CHECK (media_role IN (N'thumbnail', N'inline')),
+    sort_order INT NOT NULL CONSTRAINT DF_kvm_sort DEFAULT 0,
+    alt_text NVARCHAR(300) NOT NULL,
+    caption NVARCHAR(500) NULL,
+    source_credit NVARCHAR(300) NULL,
+    license_info NVARCHAR(300) NULL,
+    is_cover_document BIT NOT NULL CONSTRAINT DF_kvm_cover DEFAULT 0,
+    created_by BIGINT NULL,
+    created_at DATETIME2(3) NOT NULL CONSTRAINT DF_kvm_created DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_kvm_version FOREIGN KEY (version_id) REFERENCES dbo.knowledge_version(id),
+    CONSTRAINT FK_kvm_asset FOREIGN KEY (file_asset_id) REFERENCES dbo.file_asset(id),
+    CONSTRAINT FK_kvm_created_by FOREIGN KEY (created_by) REFERENCES dbo.app_user(id),
+    CONSTRAINT CK_kvm_target CHECK (file_asset_id IS NOT NULL OR external_url IS NOT NULL)
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_kvm_version_role' AND object_id = OBJECT_ID(N'dbo.knowledge_version_media'))
+    CREATE INDEX IX_kvm_version_role ON dbo.knowledge_version_media(version_id, media_role, sort_order);
+GO
+
+IF OBJECT_ID(N'dbo.schema_migration', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = N'M15_MEDIA_ASSETS')
+    INSERT INTO dbo.schema_migration(migration_code, description)
+    VALUES (N'M15_MEDIA_ASSETS', N'Tai su dung file_asset cho anh minh hoa va tao bang knowledge_version_media tach biet minh chung PDF');
+GO
+GO
+
+-- --- 3. Cấu trúc 6 nhóm thủ tục hành chính, danh mục BHXH & cơ quan các cấp (từ 22) ---
+BEGIN
+    ALTER TABLE dbo.procedure_detail ADD structured_meta NVARCHAR(MAX) NULL;
+END
+GO
+
+INSERT INTO dbo.category (domain_id, code, name, is_active)
+SELECT d.id, N'BHXH_AN_SINH', N'Bảo hiểm xã hội và an sinh xã hội', 1
+FROM dbo.domain d
+WHERE d.code = N'ADMIN'
+  AND NOT EXISTS (
+    SELECT 1 FROM dbo.category c WHERE c.domain_id = d.id AND c.code = N'BHXH_AN_SINH'
+  );
+GO
+
+INSERT INTO dbo.organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  (N'GDS_ORG_BHXH_VN',   N'Bảo hiểm xã hội Việt Nam',                       N'government_agency'),
+  (N'GDS_ORG_BHXH_TINH', N'Bảo hiểm xã hội tỉnh/thành phố',                 N'government_agency'),
+  (N'GDS_ORG_BHXH_HUYEN',N'Bảo hiểm xã hội cơ sở / cấp huyện',              N'government_agency'),
+  (N'GDS_ORG_UBND_TINH', N'Ủy ban nhân dân cấp tỉnh/thành phố',             N'local_government'),
+  (N'GDS_ORG_UBND_XA',   N'Ủy ban nhân dân cấp xã/phường/thị trấn',         N'local_government'),
+  (N'GDS_ORG_TTPVHCC',   N'Trung tâm Phục vụ hành chính công cấp tỉnh',     N'local_government'),
+  (N'GDS_ORG_MOT_CUA_XA',N'Bộ phận Một cửa cấp xã/phường/thị trấn',         N'local_government'),
+  (N'GDS_ORG_CA_XA',     N'Công an cấp xã/phường/thị trấn',                 N'government_agency'),
+  (N'GDS_ORG_VP_DKDD',   N'Văn phòng đăng ký đất đai',                      N'government_agency')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code OR o.name = v.name
+);
+GO
+GO
+
+-- --- 4. Tệp mẫu đơn, tờ khai đính kèm (từ 23) ---
+BEGIN
+    CREATE TABLE dbo.form_template_file (
+        id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        version_id BIGINT NOT NULL REFERENCES dbo.knowledge_version(id),
+        original_name NVARCHAR(300) NOT NULL,
+        ext NVARCHAR(10) NOT NULL CHECK (ext IN (N'pdf', N'doc', N'docx', N'xls', N'xlsx')),
+        mime_type NVARCHAR(120) NOT NULL,
+        size_bytes INT NOT NULL CHECK (size_bytes > 0),
+        sha256 VARBINARY(32) NOT NULL,
+        storage_backend NVARCHAR(20) NOT NULL DEFAULT N'db' CHECK (storage_backend IN (N'supabase', N'db')),
+        storage_path NVARCHAR(500) NULL,
+        file_bytes VARBINARY(MAX) NULL,
+        uploaded_by BIGINT NULL REFERENCES dbo.app_user(id),
+        uploaded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+    );
+    CREATE INDEX ix_form_template_file_version ON dbo.form_template_file(version_id, uploaded_at DESC);
+END
+GO
+GO
+
+-- --- 5. Tiến độ kiểm duyệt chi tiết theo từng tiêu chí (từ 24) ---
+BEGIN
+    CREATE TABLE dbo.review_checklist_progress (
+        id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        version_id BIGINT NOT NULL REFERENCES dbo.knowledge_version(id),
+        reviewer_id BIGINT NOT NULL REFERENCES dbo.app_user(id),
+        criteria_json NVARCHAR(MAX) NOT NULL DEFAULT N'{}',
+        overall_note NVARCHAR(2000) NULL,
+        updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT ux_review_progress_version_reviewer UNIQUE (version_id, reviewer_id)
+    );
+    CREATE INDEX ix_review_progress_version ON dbo.review_checklist_progress(version_id, updated_at DESC);
+END
+GO
+GO

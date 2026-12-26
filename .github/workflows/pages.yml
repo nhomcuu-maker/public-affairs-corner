@@ -40,6 +40,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Cho dong bo artifact GitHub Pages
+        run: sleep 5
       - id: deployment
         uses: actions/deploy-pages@v4
       - name: Kiem tra ban da trien khai

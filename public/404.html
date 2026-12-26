@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Không tìm thấy trang (404) | Góc Dân Sinh</title>
+  <link rel="stylesheet" href="./css/gds-fonts.css">
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 560px;
+      width: 100%;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    .code {
+      font-size: 64px;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    h1 { font-size: 22px; margin-bottom: 10px; color: var(--text); }
+    p { font-size: 15px; color: var(--muted); margin-bottom: 22px; }
+    .btn-home {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 10px;
+      text-decoration: none;
+      margin-bottom: 18px;
+    }
+    .btn-home:hover { background: var(--primary-light); }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+    .links a {
+      font-size: 13.5px;
+      color: var(--primary-light);
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #eff6ff;
+      font-weight: 600;
+    }
+    .links a:hover { background: #dbeafe; }
+    .note {
+      margin-top: 18px;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="code">404</div>
+    <h1>Không tìm thấy trang bạn yêu cầu</h1>
+    <p>Đường dẫn có thể đã thay đổi, chưa được công bố hoặc bạn nhập chưa chính xác. Bạn có thể quay về trang chủ hoặc chọn chuyên mục bên dưới.</p>
+    <a class="btn-home" href="./index.html">← Quay về Trang chủ</a>
+    <nav class="links" aria-label="Chuyên mục chính">
+      <a href="./phap-luat-quyen-loi.html">Pháp luật và quyền lợi</a>
+      <a href="./thu-tuc-hanh-chinh.html">Thủ tục hành chính</a>
+      <a href="./canh-bao-lua-dao.html">Cảnh báo lừa đảo</a>
+      <a href="./tro-ly-ai.html">Trợ lý Dân Sinh</a>
+    </nav>
+    <p class="note">Góc Dân Sinh là nền tảng hỗ trợ tra cứu thông tin cộng đồng, không phải cổng dịch vụ công chính thức của cơ quan nhà nước.</p>
+  </main>
+</body>
+</html>

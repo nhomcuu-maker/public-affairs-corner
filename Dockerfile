@@ -23,6 +23,7 @@ RUN npm ci --omit=dev --omit=optional && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY public ./public
 COPY data ./data
+COPY db/postgres ./db/postgres
 
 EXPOSE 3001
 CMD ["node", "dist/main.js"]

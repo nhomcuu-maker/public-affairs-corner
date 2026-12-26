@@ -4,35 +4,22 @@ Thư mục này là **bản đồng bộ** của CSDL SQL Server trong thư mụ
 
 ## Thứ tự chạy trên Supabase (SQL Editor)
 
-| Bước | File | Nội dung | Bản tương ứng bên SQL Server |
-|---|---|---|---|
-| 1 | `01_schema.sql` | 52 bảng gốc và 8 bảng bổ sung (`auth_*`, `knowledge_item_link`, `knowledge_source_candidate`, `official_feed_*`, `assistant_feedback`, `site_feedback`), cùng khoá, CHECK, chỉ mục | `sql/01` (mục 01–02), `03`, `10`, `11`, `12` |
-| 2 | `02_seed_core.sql` | 3 module, 9 danh mục, 5 vai trò | `sql/01` (mục dữ liệu gốc) |
-| 3 | `03_functions.sql` | Duyệt, công bố, thu hồi, chốt câu trả lời AI, tra cứu theo ngày hiệu lực, góp ý người dân | `sql/01` (mục 03–04), `sql/11` |
-| 4 | `04_triggers_and_security.sql` | 28 trigger bảo vệ dữ liệu; bật RLS; thu quyền `anon`/`authenticated`; vai trò `gocdansinh_reader` / `gocdansinh_workflow` | `sql/01` (mục 02, 04, 05) |
-| 5 | `05_quy_trinh_5_buoc_va_hieu_luc.sql` | Quy trình 5 bước, hiệu lực văn bản, hậu kiểm, đồng ý và xoá hội thoại, ràng buộc liệt kê, vai trò `viewer`, bảng `schema_migration` | `sql/13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql` |
-| 6 | `06_auth_email_otp.sql` | Bảng & thủ tục xác thực OTP qua email | — |
-| 7 | `07_seed_official_scam_published.sql` | Dữ liệu cảnh báo lừa đảo chính thống đã công bố | — |
-| 8 | `08_seed_official_legal_and_admin_published.sql` | Dữ liệu pháp luật & thủ tục hành chính chính thống | — |
-| 9 | `09_seed_more_official_docs.sql` | Bổ sung văn bản & thủ tục chính thống | — |
-| 10 | `10_seed_full_official_library.sql` | Nạp đầy đủ thư viện nguồn chính thống | — |
-| 11 | `11_public_feedback.sql` | Bảng & thủ tục tiếp nhận góp ý công khai | — |
-| 12 | `12_update_tam_tru_ket_hon_accuracy.sql` | Chuẩn hóa thủ tục Tạm trú & Kết hôn trong nước | — |
-| 13 | `13_grant_admin_role.sql` | Cấp full quyền `admin` cho `gocdansinh@gmail.com` | — |
-| 14 | `14_media_assets.sql` | Mở rộng `file_asset` và bảng `knowledge_version_media` cho ảnh minh họa | `sql/15_Quan_Ly_Hinh_Anh_Minh_Hoa.sql` |
-| 15 | `15_fix_dvc_links_and_add_procedures.sql` | Sửa link DVC Quốc gia 404 & bổ sung 9 thủ tục Hưu trí / Kết hôn | — |
-| 16 | `16_seed_provinces_admin_unit.sql` | Nạp danh mục 34 tỉnh/thành phố vào `admin_unit` | — |
+Toàn bộ `db/postgres/` đã được gom gọn từ 29 file thành **6 file theo từng nhóm chức năng** để dễ bảo trì và cập nhật (khi sửa phần nào chỉ cần chỉnh đúng file chức năng đó, không sinh thêm file mới):
 
-Toàn bộ các file `01` → `16` đều đã được kiểm chứng chạy lại được nhiều lần (idempotent) mà không báo lỗi.
+| Bước | File | Nội dung |
+|---|---|---|
+| 1 | `01_schema_tables.sql` | Toàn bộ bảng, cột bổ sung, khóa chính/ngoại, chỉ mục và view (`v_post_review_due`) |
+| 2 | `02_core_seed_and_rbac.sql` | Dữ liệu nền (lĩnh vực, danh mục, cơ quan, 34 tỉnh/thành phố) và phân quyền 5 vai trò (`user`, `editor`, `reviewer`, `publisher`, `admin`) |
+| 3 | `03_functions_and_procedures.sql` | Toàn bộ hàm trợ giúp (`gds_*`) và thủ tục nghiệp vụ (`usp_*`, `fn_*`) |
+| 4 | `04_triggers_constraints_security.sql` | Ràng buộc `CHECK`/`FK`, trigger bảo vệ dữ liệu, bật RLS trên toàn bộ bảng & thu quyền `anon`/`authenticated` |
+| 5 | `05_seed_scam_library.sql` | Nạp 12 bài Cảnh báo Lừa đảo (`SCAM`) chính thống & link nguồn chuẩn |
+| 6 | `06_seed_legal_and_admin_library.sql` | Nạp kho tri thức Pháp luật (`LEGAL`) & Thủ tục hành chính (`ADMIN`), chuẩn hóa nội dung & link nguồn |
 
-## Lịch sử chỉnh sửa SQL (Ghi nhớ đồng bộ Supabase)
+Toàn bộ 6 file đều **idempotent** (an toàn khi chạy lại nhiều lần trên CSDL trống hoặc CSDL đã có dữ liệu).
 
-- **Lần chỉnh sửa 2 (23/12/2026)**:
-  - Thêm file `16_seed_provinces_admin_unit.sql` nạp 34 tỉnh/thành phố theo Quyết định 19/2025/QĐ-TTg vào `admin_unit` (chạy lại nhiều lần không lỗi).
-- **Lần chỉnh sửa 1 (20/12/2026)**:
-  - Kiểm thử chạy tuần tự **2 lượt liên tiếp** toàn bộ 15 file (`01_schema.sql` → `15_fix_dvc_links_and_add_procedures.sql`): **15/15 file đạt ở cả lượt 1 và lượt 2, 0 lỗi**.
-  - Đánh dấu `[LẦN CHỈNH SỬA 1 - 2026-12-20]` ở đầu các file `12`, `13`, `14`, `15`.
-  - **Trạng thái Supabase**: Nếu bạn đã chạy xong từ `01` → `15` ở Lần chỉnh sửa 1 này thì từ lần sau chỉ cần chạy các file mới phát sinh (từ `16_...` trở đi) hoặc các file có ghi chú lần chỉnh sửa mới.
+## Cập nhật từ bản cũ (đã chạy đến file 20 trước đó)
+
+Nếu bạn đã chạy các file `01` → `20` trước đây trên Supabase, bạn chỉ cần chạy lần lượt **4 file cấu trúc & nghiệp vụ** (`01_schema_tables.sql` → `02_core_seed_and_rbac.sql` → `03_functions_and_procedures.sql` → `04_triggers_constraints_security.sql`) để cập nhật đầy đủ toàn bộ thay đổi của nhóm `21`–`29` mà không cần chạy lại 2 file seed `05`–`06` (hoặc chạy đủ cả 6 file cũng hoàn toàn an toàn).
 
 ## Kiểm thử khi máy không cài PostgreSQL
 

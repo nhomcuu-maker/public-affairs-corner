@@ -1,0 +1,208 @@
+-- ============================================================================
+-- 02_core_seed_and_rbac.sql - GocDanSinh (PostgreSQL / Supabase)
+-- Dữ liệu nền: lĩnh vực, danh mục, cơ quan, 34 tỉnh/thành phố và phân quyền 5 vai trò.
+-- Idempotent: an toàn khi chạy lại nhiều lần.
+-- ============================================================================
+
+-- ============================================================================
+-- GocDanSinh - Core Seed Data for PostgreSQL / Supabase
+-- Idempotent: safe to re-run
+-- ============================================================================
+
+INSERT INTO domain (code, name, is_active) VALUES
+  ('LEGAL', 'Pháp luật & Quyền lợi', TRUE),
+  ('ADMIN', 'Thủ tục Hành chính', TRUE),
+  ('SCAM',  'Cảnh báo Lừa đảo', TRUE)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO role (role_code, role_name) VALUES
+  ('author',    'Soạn thảo nội dung'),
+  ('reviewer',  'Kiểm duyệt nội dung'),
+  ('publisher', 'Phê duyệt công bố'),
+  ('admin',     'Quản trị hệ thống'),
+  ('editor',    'Biên tập viên nội dung (demo)')
+ON CONFLICT (role_code) DO NOTHING;
+
+INSERT INTO category (domain_id, parent_id, code, name, is_active)
+SELECT d.id, NULL, v.code, v.name, TRUE
+FROM (VALUES
+  ('LEGAL', 'LAO_DONG',               'Lao động và việc làm'),
+  ('LEGAL', 'BAO_HIEM_XA_HOI',        'Bảo hiểm xã hội'),
+  ('LEGAL', 'BAO_HIEM_THAT_NGHIEP',   'Bảo hiểm thất nghiệp'),
+  ('LEGAL', 'BAO_HIEM_Y_TE',          'Bảo hiểm y tế'),
+  ('LEGAL', 'HON_NHAN_GIA_DINH',      'Hôn nhân và gia đình'),
+  ('LEGAL', 'DAN_SU',                 'Dân sự và quyền lợi'),
+  ('LEGAL', 'DAT_DAI',                'Đất đai'),
+  ('LEGAL', 'CU_TRU_HO_TICH',         'Cư trú, hộ tịch và giấy tờ cá nhân'),
+  ('LEGAL', 'THUE_PHI_LE_PHI',        'Thuế, phí và lệ phí'),
+  ('LEGAL', 'GIAO_DUC_DAO_TAO',       'Giáo dục và đào tạo'),
+  ('LEGAL', 'GIAO_THONG_PHUONG_TIEN', 'Giao thông và phương tiện'),
+  ('LEGAL', 'LINH_VUC_KHAC',          'Lĩnh vực khác'),
+  ('ADMIN', 'HO_CHIEU_HO_TICH', 'Hộ chiếu và hộ tịch'),
+  ('ADMIN', 'CU_TRU_GIAY_TO',   'Cư trú và giấy tờ tùy thân'),
+  ('ADMIN', 'DICH_VU_CONG',     'Dịch vụ công trực tuyến'),
+  ('SCAM',  'GIA_DANH',         'Giả danh cơ quan, tổ chức'),
+  ('SCAM',  'LINK_GIA',         'Liên kết và trang web giả mạo'),
+  ('SCAM',  'TUYEN_DUNG',       'Lừa đảo tuyển dụng, đầu tư'),
+  ('SCAM',  'DAU_TU',           'Đầu tư, vay tiền, tài chính'),
+  ('SCAM',  'MANG_XA_HOI',      'Mạo danh trên mạng xã hội'),
+  ('SCAM',  'DICH_VU_CONG',     'Giả mạo dịch vụ công, hồ sơ'),
+  ('SCAM',  'MUA_BAN',          'Mua bán, đơn hàng giả'),
+  ('SCAM',  'NGAN_HANG',        'Ngân hàng, OTP, thẻ'),
+  ('SCAM',  'GIAO_HANG',        'Giả giao hàng, bưu kiện'),
+  ('SCAM',  'TINH_CAM',         'Lừa đảo tình cảm, kết bạn'),
+  ('SCAM',  'TRUNG_THUONG',     'Trúng thưởng, quà tặng giả'),
+  ('SCAM',  'UNG_DUNG_DOC_HAI', 'Ứng dụng độc hại, chiếm quyền')
+) AS v(domain_code, code, name)
+JOIN domain d ON d.code = v.domain_code
+ON CONFLICT (domain_id, code) DO NOTHING;
+
+INSERT INTO organization (organization_code, name, organization_type, official_url) VALUES
+  ('BCA',       'Bộ Công an',               'ministry',             'https://bocongan.gov.vn'),
+  ('BHXH',      'Bảo hiểm xã hội Việt Nam', 'government_agency',    'https://baohiemxahoi.gov.vn'),
+  ('BTC',       'Bộ Tài chính',             'ministry',             'https://mof.gov.vn'),
+  ('QUOC_HOI',  'Quốc hội',                 'national_legislature', 'https://quochoi.vn'),
+  ('CHINH_PHU', 'Chính phủ',                'central_government',   'https://chinhphu.vn')
+ON CONFLICT (organization_code) DO NOTHING;
+
+-- --- Bổ sung danh mục BHXH và cơ quan hành chính các cấp (từ 24) ---
+-- 2. Bo sung danh muc "Bao hiem xa hoi va an sinh xa hoi" cho linh vuc ADMIN
+INSERT INTO category (domain_id, code, name, is_active)
+SELECT d.id, 'BHXH_AN_SINH', 'Bảo hiểm xã hội và an sinh xã hội', TRUE
+FROM domain d
+WHERE d.code = 'ADMIN'
+  AND NOT EXISTS (
+    SELECT 1 FROM category c WHERE c.domain_id = d.id AND c.code = 'BHXH_AN_SINH'
+  );
+
+-- 3. Bo sung co quan hanh chinh va don vi thuc hien cac cap (neu chua co)
+INSERT INTO organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  ('GDS_ORG_BHXH_VN',   'Bảo hiểm xã hội Việt Nam',                       'government_agency'),
+  ('GDS_ORG_BHXH_TINH', 'Bảo hiểm xã hội tỉnh/thành phố',                 'government_agency'),
+  ('GDS_ORG_BHXH_HUYEN','Bảo hiểm xã hội cơ sở / cấp huyện',              'government_agency'),
+  ('GDS_ORG_UBND_TINH', 'Ủy ban nhân dân cấp tỉnh/thành phố',             'local_government'),
+  ('GDS_ORG_UBND_XA',   'Ủy ban nhân dân cấp xã/phường/thị trấn',         'local_government'),
+  ('GDS_ORG_TTPVHCC',   'Trung tâm Phục vụ hành chính công cấp tỉnh',     'local_government'),
+  ('GDS_ORG_MOT_CUA_XA','Bộ phận Một cửa cấp xã/phường/thị trấn',         'local_government'),
+  ('GDS_ORG_CA_XA',     'Công an cấp xã/phường/thị trấn',                 'government_agency'),
+  ('GDS_ORG_VP_DKDD',   'Văn phòng đăng ký đất đai',                      'government_agency')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization o WHERE o.organization_code = v.code OR o.name = v.name
+);
+
+-- --- Danh mục 34 tỉnh/thành phố theo QĐ 19/2025/QĐ-TTg (từ 20) ---
+-- [LẦN CHỈNH SỬA 2 - 2026-12-23] Nạp danh mục 34 tỉnh/thành phố (Quyết định 19/2025/QĐ-TTg) vào admin_unit
+-- An toàn chạy lại nhiều lần trên Supabase SQL Editor (ON CONFLICT DO NOTHING)
+
+INSERT INTO admin_unit (official_code, name, level, parent_id, valid_from, valid_to)
+VALUES
+  ('01', 'Thành phố Hà Nội', 'tinh', NULL, '2025-07-01', NULL),
+  ('04', 'Tỉnh Cao Bằng', 'tinh', NULL, '2025-07-01', NULL),
+  ('08', 'Tỉnh Tuyên Quang', 'tinh', NULL, '2025-07-01', NULL),
+  ('11', 'Tỉnh Điện Biên', 'tinh', NULL, '2025-07-01', NULL),
+  ('12', 'Tỉnh Lai Châu', 'tinh', NULL, '2025-07-01', NULL),
+  ('14', 'Tỉnh Sơn La', 'tinh', NULL, '2025-07-01', NULL),
+  ('15', 'Tỉnh Lào Cai', 'tinh', NULL, '2025-07-01', NULL),
+  ('19', 'Tỉnh Thái Nguyên', 'tinh', NULL, '2025-07-01', NULL),
+  ('20', 'Tỉnh Lạng Sơn', 'tinh', NULL, '2025-07-01', NULL),
+  ('22', 'Tỉnh Quảng Ninh', 'tinh', NULL, '2025-07-01', NULL),
+  ('24', 'Tỉnh Bắc Ninh', 'tinh', NULL, '2025-07-01', NULL),
+  ('25', 'Tỉnh Phú Thọ', 'tinh', NULL, '2025-07-01', NULL),
+  ('31', 'Thành phố Hải Phòng', 'tinh', NULL, '2025-07-01', NULL),
+  ('33', 'Tỉnh Hưng Yên', 'tinh', NULL, '2025-07-01', NULL),
+  ('37', 'Tỉnh Ninh Bình', 'tinh', NULL, '2025-07-01', NULL),
+  ('38', 'Tỉnh Thanh Hóa', 'tinh', NULL, '2025-07-01', NULL),
+  ('40', 'Tỉnh Nghệ An', 'tinh', NULL, '2025-07-01', NULL),
+  ('42', 'Tỉnh Hà Tĩnh', 'tinh', NULL, '2025-07-01', NULL),
+  ('44', 'Tỉnh Quảng Trị', 'tinh', NULL, '2025-07-01', NULL),
+  ('46', 'Thành phố Huế', 'tinh', NULL, '2025-07-01', NULL),
+  ('48', 'Thành phố Đà Nẵng', 'tinh', NULL, '2025-07-01', NULL),
+  ('51', 'Tỉnh Quảng Ngãi', 'tinh', NULL, '2025-07-01', NULL),
+  ('52', 'Tỉnh Gia Lai', 'tinh', NULL, '2025-07-01', NULL),
+  ('56', 'Tỉnh Khánh Hòa', 'tinh', NULL, '2025-07-01', NULL),
+  ('66', 'Tỉnh Đắk Lắk', 'tinh', NULL, '2025-07-01', NULL),
+  ('68', 'Tỉnh Lâm Đồng', 'tinh', NULL, '2025-07-01', NULL),
+  ('75', 'Tỉnh Đồng Nai', 'tinh', NULL, '2025-07-01', NULL),
+  ('79', 'Thành phố Hồ Chí Minh', 'tinh', NULL, '2025-07-01', NULL),
+  ('80', 'Tỉnh Tây Ninh', 'tinh', NULL, '2025-07-01', NULL),
+  ('82', 'Tỉnh Đồng Tháp', 'tinh', NULL, '2025-07-01', NULL),
+  ('86', 'Tỉnh Vĩnh Long', 'tinh', NULL, '2025-07-01', NULL),
+  ('91', 'Tỉnh An Giang', 'tinh', NULL, '2025-07-01', NULL),
+  ('92', 'Thành phố Cần Thơ', 'tinh', NULL, '2025-07-01', NULL),
+  ('96', 'Tỉnh Cà Mau', 'tinh', NULL, '2025-07-01', NULL)
+ON CONFLICT (official_code, valid_from) DO NOTHING;
+
+-- --- Chuẩn hóa 5 vai trò (user, editor, reviewer, publisher, admin) & chuyển author -> editor (từ 27) ---
+INSERT INTO role(role_code, role_name) VALUES
+  ('user',      'Người dân'),
+  ('editor',    'Biên tập viên'),
+  ('reviewer',  'Người kiểm duyệt'),
+  ('publisher', 'Người phê duyệt'),
+  ('admin',     'Quản trị viên')
+ON CONFLICT (role_code) DO UPDATE SET role_name = EXCLUDED.role_name;
+
+-- Danh dau vai tro cu 'author' la da gop (khong xoa cung de bao toan tham chieu lich su)
+UPDATE role
+SET role_name = 'Tác giả (đã gộp vào Biên tập viên)'
+WHERE role_code = 'author';
+
+-- 2. Chuyen toan bo user_role tu 'author' sang 'editor'
+DO $$
+DECLARE
+  v_author_id BIGINT;
+  v_editor_id BIGINT;
+  v_migrated  INT := 0;
+  v_removed   INT := 0;
+BEGIN
+  SELECT id INTO v_author_id FROM role WHERE role_code = 'author';
+  SELECT id INTO v_editor_id FROM role WHERE role_code = 'editor';
+
+  IF v_author_id IS NOT NULL AND v_editor_id IS NOT NULL THEN
+    -- Cap quyen 'editor' cho moi tai khoan dang co 'author' nhung chua co 'editor'
+    INSERT INTO user_role(user_id, role_id, granted_at)
+    SELECT ur.user_id, v_editor_id, COALESCE(ur.granted_at, NOW())
+    FROM user_role ur
+    WHERE ur.role_id = v_author_id
+      AND NOT EXISTS (
+        SELECT 1 FROM user_role ur2
+        WHERE ur2.user_id = ur.user_id AND ur2.role_id = v_editor_id
+      )
+    ON CONFLICT DO NOTHING;
+    GET DIAGNOSTICS v_migrated = ROW_COUNT;
+
+    -- Go bo lien ket 'author' khoi user_role (giu nguyen cac vai tro khac)
+    DELETE FROM user_role WHERE role_id = v_author_id;
+    GET DIAGNOSTICS v_removed = ROW_COUNT;
+
+    RAISE NOTICE 'M27_FIVE_ROLES: da chuyen % tai khoan author -> editor, go bo % lien ket author cu.', v_migrated, v_removed;
+  END IF;
+END $$;
+
+-- --- Cấp quyền Quản trị cao nhất cho gocdansinh@gmail.com (từ 13 & 17) ---
+-- [LẦN CHỈNH SỬA 1 - 2026-12-20] Đã kiểm chứng an toàn chạy lại nhiều lần trên Supabase
+-- Đảm bảo vai trò admin tồn tại và cấp quyền quản trị cho tài khoản gocdansinh@gmail.com (sau khi đã đăng ký qua register.html)
+INSERT INTO role (role_code, role_name)
+VALUES ('admin', 'Quản trị viên hệ thống')
+ON CONFLICT (role_code) DO NOTHING;
+
+INSERT INTO user_role (user_id, role_id, granted_at)
+SELECT u.id, r.id, NOW()
+FROM app_user u
+JOIN role r ON r.role_code IN ('admin', 'author', 'editor', 'reviewer', 'publisher')
+WHERE LOWER(u.email) = LOWER('gocdansinh@gmail.com')
+ON CONFLICT (user_id, role_id) DO NOTHING;
+
+-- Quản trị cao nhất chỉ giữ vai trò admin (gỡ author/editor/reviewer/publisher thừa).
+-- Quản trị cao nhất chỉ giữ vai trò admin. Chỉ gỡ khi tài khoản đó đã có admin (tránh mất quyền).
+DELETE FROM user_role ur
+USING app_user u, role r
+WHERE ur.user_id = u.id AND ur.role_id = r.id
+  AND LOWER(u.email) = LOWER('gocdansinh@gmail.com')
+  AND r.role_code IN ('author', 'editor', 'reviewer', 'publisher')
+  AND EXISTS (
+    SELECT 1 FROM user_role ur2 JOIN role r2 ON r2.id = ur2.role_id AND r2.role_code = 'admin'
+    WHERE ur2.user_id = u.id
+  );

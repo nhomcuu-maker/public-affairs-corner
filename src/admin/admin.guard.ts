@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { AuthService } from '../auth/auth.service';
 
 // Deliberately enforced on each protected API request, not by browser visibility.
-const STAFF_ROLES = new Set(['author', 'editor', 'reviewer', 'publisher', 'admin']);
+const STAFF_ROLES = new Set(['editor', 'reviewer', 'publisher', 'admin']);
 
 @Injectable()
 export class AdminGuard implements CanActivate {

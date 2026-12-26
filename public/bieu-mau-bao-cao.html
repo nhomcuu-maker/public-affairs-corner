@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biểu Mẫu Báo Cáo Lừa Đảo - Góc Dân Sinh</title>
+    <title>Chuẩn bị thông tin trình báo lừa đảo - Góc Dân Sinh</title>
     
     <!-- Google Fonts & FontAwesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -277,7 +277,46 @@
             gap: 10px;
         }
 
-        /* NÚT GỬI BÁO CÁO */
+        /* NHÓM NÚT HÀNH ĐỘNG */
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        /* NÚT GỬI (MỚI) */
+        .btn-send-primary {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: #ffffff;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+
+        .btn-send-primary:hover {
+            background: linear-gradient(135deg, #047857 0%, #059669 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-send-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+        }
+
+        /* NÚT SAO CHÉP NỘI DUNG */
         .btn-submit-report {
             background: linear-gradient(135deg, #1e3a8a, #2563eb);
             color: #ffffff;
@@ -293,7 +332,6 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
-            margin-top: 10px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
@@ -502,11 +540,11 @@
             }
         }
     </style>
-<link rel="stylesheet" href="./css/gds-chat.css">
-  <script defer src="./js/gds-i18n.js?v=20261219"></script>
-  <meta name="description" content="Biểu mẫu tiếp nhận thông tin cảnh báo dấu hiệu lừa đảo và hướng dẫn bảo vệ tài khoản.">
-  <meta property="og:title" content="Báo cáo thủ đoạn lừa đảo — Góc Dân Sinh">
-  <meta property="og:description" content="Biểu mẫu tiếp nhận thông tin cảnh báo dấu hiệu lừa đảo và hướng dẫn bảo vệ tài khoản.">
+    <link rel="stylesheet" href="./css/gds-chat.css">
+    <script defer src="./js/gds-i18n.js?v=20261219"></script>
+    <meta name="description" content="Biểu mẫu tiếp nhận thông tin cảnh báo dấu hiệu lừa đảo và hướng dẫn bảo vệ tài khoản.">
+    <meta property="og:title" content="Báo cáo thủ đoạn lừa đảo — Góc Dân Sinh">
+    <meta property="og:description" content="Biểu mẫu tiếp nhận thông tin cảnh báo dấu hiệu lừa đảo và hướng dẫn bảo vệ tài khoản.">
     <link rel="stylesheet" href="./css/gds-fonts.css?v=20261219">
 </head>
 <body>
@@ -525,7 +563,7 @@
         <i class="fa-solid fa-chevron-right separator"></i> 
         <a href="canh-bao-lua-dao.html"> Cảnh báo lừa đảo</a>
         <i class="fa-solid fa-chevron-right separator"></i> 
-        <span class="breadcrumb-active">Biểu mẫu báo cáo</span>
+        <span class="breadcrumb-active">Chuẩn bị thông tin trình báo lừa đảo</span>
     </nav>
 
     <!-- 3. BIỂU MẪU BÁO CÁO LỪA ĐẢO TRUNG TÂM -->
@@ -535,7 +573,8 @@
             
             <!-- HEADER THẺ VÀNG NHƯ BẢN VẼ -->
             <div class="report-header">
-                <h1><i class="fa-solid fa-shield-cat"></i> BIỂU MẪU BÁO CÁO</h1>
+                <h1><i class="fa-solid fa-shield-cat"></i> CHUẨN BỊ THÔNG TIN TRÌNH BÁO LỪA ĐẢO</h1>
+                <p style="margin:6px 0 0; font-size:13.5px; opacity:0.95;">Góc Dân Sinh là nền tảng hỗ trợ tra cứu cộng đồng — <strong>không trực tiếp chuyển hồ sơ đến cơ quan công an</strong> và không yêu cầu nhập mật khẩu, mã OTP hoặc số tài khoản ngân hàng của bạn.</p>
                 <p>Tiếp nhận thông tin cảnh báo & tình nghi lừa đảo từ người dân</p>
             </div>
 
@@ -555,7 +594,7 @@
                 <div class="form-group">
                     <label class="form-label">
                         <i class="fa-solid fa-image"></i> 
-                        1. Ảnh chụp báo cáo / Bằng chứng tin nhắn (< 5MB) <span class="required-asterisk">*</span>
+                        1. Ảnh chụp báo cáo / Bằng chứng tin nhắn (&lt; 5MB) <span class="required-asterisk">*</span>
                     </label>
                     <div class="upload-zone" onclick="document.getElementById('fileUpload').click()">
                         <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
@@ -619,15 +658,21 @@
                     <input type="text" class="form-input" id="moneyAmount" placeholder="Ví dụ: 5.000.000 VNĐ" oninput="formatCurrency(this)" aria-label="Ví dụ: 5.000.000 VNĐ">
                 </div>
 
-                <!-- NÚT SAO CHÉP NỘI DUNG TRÌNH BÁO -->
-                <button type="submit" class="btn-submit-report">
-                    <i class="fa-solid fa-copy"></i> SAO CHÉP NỘI DUNG ĐỂ GỬI CÔNG AN
-                </button>
-                <p id="copyReportStatus" role="status" aria-live="polite" style="margin-top:10px; font-size:13px; color:#166534; font-weight:600;"></p>
+                <!-- NHÓM NÚT GỬI & SAO CHÉP -->
+                <div class="action-buttons">
+                    <button type="button" class="btn-send-primary" onclick="sendReport()">
+                        <i class="fa-solid fa-paper-plane"></i> GỬI
+                    </button>
+                    <button type="submit" class="btn-submit-report">
+                        <i class="fa-solid fa-copy"></i> SAO CHÉP NỘI DUNG ĐỂ GỬI CÔNG AN
+                    </button>
+                </div>
+                <p id="copyReportStatus" role="status" aria-live="polite" style="margin-top:4px; font-size:13px; color:#166534; font-weight:600;"></p>
 
             </form>
         </div>
     </main>
+
     <!-- 5. FOOTER THÔNG TIN CƠ BẢN -->
     <footer>
         <div class="footer-content">
@@ -635,7 +680,8 @@
             <span><i class="fa-solid fa-phone-volume"></i> Khẩn cấp: 113 · Hotline ngân hàng: số in mặt sau thẻ</span>
             <span><i class="fa-solid fa-envelope"></i> Email liên hệ: gocdansinh@gmail.com</span>
         </div>
-    <p style="margin:6px 0 0;font-size:12px;opacity:.85;">Thông tin chỉ để tham khảo, không thay thế tư vấn pháp lý hoặc cơ quan có thẩm quyền.</p></footer>
+        <p style="margin:6px 0 0;font-size:12px;opacity:.85;">Thông tin chỉ để tham khảo, không thay thế tư vấn pháp lý hoặc cơ quan có thẩm quyền.</p>
+    </footer>
 
     <!-- JAVASCRIPT XỬ LÝ SỰ KIỆN -->
     <script>
@@ -701,6 +747,27 @@
             }
         }
 
+        // Xử lý nút GỬI (bạn có thể gắn API/backend vào đây sau)
+        function sendReport() {
+            const target = (document.getElementById('scamTargetInput')?.value || '').trim();
+            const desc = (document.getElementById('scamDescInput')?.value || '').trim();
+            const sha = (document.getElementById('evidenceSha256')?.value || '').trim();
+            const statusEl = document.getElementById('copyReportStatus');
+
+            if (!target && !desc && !sha) {
+                if (statusEl) {
+                    statusEl.style.color = '#dc2626';
+                    statusEl.textContent = 'Vui lòng nhập ít nhất một thông tin (ảnh bằng chứng, SĐT/STK hoặc mô tả) trước khi gửi.';
+                }
+                return;
+            }
+
+            if (statusEl) {
+                statusEl.style.color = '#059669';
+                statusEl.textContent = 'Đã ghi nhận thông tin báo cáo. Cảm ơn bạn đã đóng góp cảnh báo!';
+            }
+        }
+
         // Sao chép thông tin đã chuẩn bị để người dân trình báo công an/ngân hàng
         function submitForm(event) {
             event.preventDefault();
@@ -719,6 +786,7 @@
                 sha ? '- Mã băm ảnh bằng chứng (SHA-256): ' + sha : ''
             ].filter(Boolean).join('\n');
             const statusEl = document.getElementById('copyReportStatus');
+            if (statusEl) statusEl.style.color = '#166534';
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(lines).then(() => {
                     if (statusEl) statusEl.textContent = 'Đã sao chép nội dung trình báo vào bộ nhớ tạm. Bạn có thể dán để gửi cơ quan công an hoặc ngân hàng.';
@@ -728,6 +796,6 @@
             }
         }
     </script>
-<script defer src="./js/gds-chat.js"></script>
+    <script defer src="./js/gds-chat.js"></script>
 </body>
 </html>

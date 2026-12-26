@@ -91,7 +91,8 @@ export function detailSql(publishedOnly: boolean, d: SqlDialect = getDialect('po
       pd.procedure_code AS "procedureCode",
       pd.eligibility_note AS "eligibilityNote",
       pd.processing_time_text AS "processingTime",
-      pd.result_description AS "resultDescription"
+      pd.result_description AS "resultDescription",
+      pd.structured_meta AS "structuredMeta"
     FROM ${d.tbl('knowledge_item')} AS ki
     INNER JOIN ${d.tbl('domain')} AS d ON d.id = ki.domain_id
     INNER JOIN ${d.tbl('knowledge_version')} AS kv ON kv.item_id = ki.id

@@ -12,9 +12,9 @@ import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
 import { isSuperAdmin } from '../auth/super-admin';
 
-const ALLOWED_ROLES = new Set(['user', 'author', 'editor', 'reviewer', 'publisher', 'admin']);
+const ALLOWED_ROLES = new Set(['user', 'editor', 'reviewer', 'publisher', 'admin']);
 const ALLOWED_USER_STATUS = new Set(['active', 'locked']);
-const WRITER_ROLES = ['author', 'editor'];
+const WRITER_ROLES = ['editor'];
 const APPROVER_ROLES = ['reviewer', 'publisher'];
 
 function optionalReason(value: unknown): string | null {
@@ -240,7 +240,7 @@ export class AdminManagementService {
         FROM ${d.tbl('user_role')} ur
         JOIN ${d.tbl('role')} r ON r.id = ur.role_id;
       `),
-      this.db.request().query(`SELECT id, role_code AS "roleCode", role_name AS "roleName" FROM ${d.tbl('role')} ORDER BY id;`),
+      this.db.request().query(`SELECT id, role_code AS "roleCode", role_name AS "roleName" FROM ${d.tbl('role')} WHERE role_code IN ('user','editor','reviewer','publisher','admin') ORDER BY id;`),
     ]);
 
     const rolesByUser = new Map<number, string[]>();
