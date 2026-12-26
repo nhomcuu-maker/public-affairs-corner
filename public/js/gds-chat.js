@@ -41,8 +41,8 @@
       style.textContent = `
         .gds-chat-launch.gds-ai-fab-wrapper {
           position: fixed !important;
-          right: 20px !important;
-          bottom: 20px !important;
+          right: 105px !important;
+          bottom: 100px !important;
           z-index: 9999 !important;
           display: inline-flex !important;
           flex-direction: row !important;
@@ -84,10 +84,10 @@
           opacity: 1 !important;
         }
         .gds-ai-logo-btn {
-          width: 58px !important;
-          height: 58px !important;
-          min-width: 58px !important;
-          min-height: 58px !important;
+          width: 74px !important;
+          height: 74px !important;
+          min-width: 74px !important;
+          min-height: 74px !important;
           padding: 0 !important;
           overflow: hidden !important;
           border-radius: 50% !important;
@@ -118,9 +118,9 @@
           82%, 100% { transform: translateX(110%); opacity: 0; }
         }
         @media (max-width: 480px) {
-          .gds-chat-launch.gds-ai-fab-wrapper { right: 12px !important; bottom: 12px !important; gap: 8px !important; }
+          .gds-chat-launch.gds-ai-fab-wrapper { right: 14px !important; bottom: 16px !important; gap: 8px !important; }
           .gds-ai-bubble { font-size: 12.5px !important; padding: 8px 12px !important; }
-          .gds-ai-logo-btn { width: 50px !important; height: 50px !important; min-width: 50px !important; min-height: 50px !important; }
+          .gds-ai-logo-btn { width: 58px !important; height: 58px !important; min-width: 58px !important; min-height: 58px !important; }
         }
       `;
       document.head.appendChild(style);
