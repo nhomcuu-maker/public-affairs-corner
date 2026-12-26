@@ -45,6 +45,7 @@
     "test:official-library": "node tools/test-official-public-library.cjs",
     "test:sql-feedback-status-live": "node tools/sql-test/q-db-02-harness.cjs",
     "test:db-postgres": "node tools/db/kiem-thu-postgres.mjs",
+    "db:dong-bo": "node tools/db/dong-bo-ve-sqlserver.mjs",
     "post-review": "node tools/db/run-post-review.cjs",
     "test:sql-harness-safety": "node tools/test-sql-harness-safety.cjs"
   },

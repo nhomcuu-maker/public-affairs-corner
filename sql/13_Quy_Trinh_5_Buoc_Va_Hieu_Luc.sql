@@ -68,11 +68,13 @@ IF OBJECT_ID(N'dbo.CK_gds_document_kind',N'C') IS NULL
     CHECK (document_kind IN (N'hien_phap',N'bo_luat',N'luat',N'nghi_quyet',N'phap_lenh',N'lenh',
                              N'nghi_dinh',N'quyet_dinh',N'thong_tu',N'thong_tu_lien_tich',N'chi_thi',
                              N'van_ban_hop_nhat',N'cong_van',N'huong_dan',N'khac'));
-IF OBJECT_ID(N'dbo.CK_gds_moderation_action',N'C') IS NULL
-    ALTER TABLE dbo.moderation_event WITH CHECK ADD CONSTRAINT CK_gds_moderation_action
+IF OBJECT_ID(N'dbo.CK_gds_moderation_action',N'C') IS NOT NULL
+    ALTER TABLE dbo.moderation_event DROP CONSTRAINT CK_gds_moderation_action;
+ALTER TABLE dbo.moderation_event WITH CHECK ADD CONSTRAINT CK_gds_moderation_action
     CHECK (action IN (N'create',N'edit',N'revise',N'submit',N'evidence_attach',N'evidence_check',
                       N'content_check',N'auto_check',N'classify',N'approve',N'reject',
-                      N'publish',N'publish_note',N'withdraw',N'post_review',N'archive'));
+                      N'publish',N'publish_note',N'withdraw',N'undo_withdraw',N'post_review',N'archive',
+                      N'update_link',N'dismiss_issue',N'propose_withdraw',N'decline_withdraw'));
 -- Quan he van ban: from = van ban MOI (tac dong), to = van ban CU (bi tac dong).
 IF OBJECT_ID(N'dbo.CK_gds_relation_kind',N'C') IS NULL
     ALTER TABLE dbo.legal_document_relation WITH CHECK ADD CONSTRAINT CK_gds_relation_kind
@@ -854,6 +856,8 @@ BEGIN
     BEGIN CATCH
         IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
         THROW;
+    END CATCH
+END
 GO
 
 IF OBJECT_ID(N'dbo.withdraw_proposal', N'U') IS NULL
@@ -918,6 +922,10 @@ IF COL_LENGTH('dbo.knowledge_version', 'publisher_approve_note') IS NULL
 
 IF OBJECT_ID('dbo.schema_migration', 'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = 'M27_PUBLISHER_APPROVAL_STEP')
+BEGIN
+  INSERT INTO dbo.schema_migration(migration_code, description)
+  VALUES ('M27_PUBLISHER_APPROVAL_STEP', N'Add publisher_approved_by/at/note columns to separate Cho phe duyet vs Da phe duyet before publishing');
+END;
 GO
 
 IF NOT EXISTS (
@@ -974,7 +982,7 @@ BEGIN
             OR ISNULL(CONVERT(NVARCHAR(10), i.effective_to, 23), N'') <> ISNULL(CONVERT(NVARCHAR(10), d.effective_to, 23), N'')
             OR (i.editorial_status NOT IN (N'rejected', N'review') AND (ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
                 OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')))
-            OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
+            OR (d.published_at IS NOT NULL AND ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> CONVERT(NVARCHAR(30), d.published_at, 127))
             OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
             OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)
           )
@@ -991,15 +999,12 @@ BEGIN
             OR i.item_id <> d.item_id OR i.version_no <> d.version_no
             OR ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
             OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')
-            OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
+            OR (d.published_at IS NOT NULL AND ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> CONVERT(NVARCHAR(30), d.published_at, 127))
             OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
             OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)
           )
     )
         THROW 53005, N'Approved or published knowledge content is immutable', 1;
-END;
-GO
-
 END;
 GO
 

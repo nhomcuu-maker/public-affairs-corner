@@ -93,7 +93,7 @@ BEGIN TRY EXEC usp_publish_knowledge_version @v3,@ad; PRINT 'FAIL verify-track s
 -- (sql/18) Nguoi phe duyet tra lai ban da xac minh: approved -> rejected duoc phep
 BEGIN TRY UPDATE knowledge_version SET editorial_status='rejected', approved_by=NULL, approved_at=NULL WHERE id=@v3; PRINT 'PASS approver-return' END TRY BEGIN CATCH PRINT CONCAT('FAIL approver-return ',ERROR_NUMBER(),' ',ERROR_MESSAGE()) END CATCH;
 -- HIEU LUC: van ban 3 (23/2023/QH15) bi thay the boi van ban 2 tu 2026-07-01; noi dung v dung van ban 3 lam can cu? (v la scam, them can cu de thu thong bao)
-BEGIN TRY INSERT knowledge_basis_document VALUES(@v,3,'legal_basis'); PRINT 'FAIL basis-on-published' END TRY BEGIN CATCH PRINT CONCAT('PASS basis-on-published guard ',ERROR_NUMBER()) END CATCH;
+BEGIN TRY INSERT knowledge_basis_document VALUES(@v2,3,'legal_basis'); PRINT 'FAIL basis-on-published' END TRY BEGIN CATCH PRINT CONCAT('PASS basis-on-published guard ',ERROR_NUMBER()) END CATCH;
 INSERT legal_document_relation(from_document_id,to_document_id,relation_kind,effective_on) VALUES(2,3,'thay_the','2026-07-01');
 INSERT legal_document_relation(from_document_id,to_document_id,relation_kind,effective_on) VALUES(8,5,'bai_bo_mot_phan','2026-01-01');
 SELECT 'validity', id, validity_status, effective_to FROM legal_document WHERE id IN (2,3,5);

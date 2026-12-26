@@ -92,3 +92,36 @@ BEGIN
 END;
 GO
 GO
+
+GO
+-- Noi cac cot chu cho du du lieu that (PostgreSQL dung TEXT, khong gioi han). Chay lai an toan.
+IF COL_LENGTH(N'dbo.knowledge_item', N'canonical_title') BETWEEN 1 AND 1999
+    ALTER TABLE dbo.knowledge_item ALTER COLUMN canonical_title NVARCHAR(1000) NOT NULL;
+IF COL_LENGTH(N'dbo.knowledge_version', N'title') BETWEEN 1 AND 1999
+    ALTER TABLE dbo.knowledge_version ALTER COLUMN title NVARCHAR(1000) NOT NULL;
+IF COL_LENGTH(N'dbo.source', N'title') BETWEEN 1 AND 1999
+    ALTER TABLE dbo.[source] ALTER COLUMN title NVARCHAR(1000) NOT NULL;
+IF COL_LENGTH(N'dbo.procedure_requirement', N'condition_note') BETWEEN 1 AND 7999
+    ALTER TABLE dbo.procedure_requirement ALTER COLUMN condition_note NVARCHAR(4000) NULL;
+GO
+
+-- Gop y cong khai cua nguoi dan (tuong duong public_feedback trong db/postgres/01). Chay lai an toan.
+IF OBJECT_ID(N'dbo.public_feedback', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.public_feedback (
+        id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_public_feedback PRIMARY KEY,
+        tracking_code NVARCHAR(32) NOT NULL CONSTRAINT UQ_public_feedback_code UNIQUE,
+        kind NVARCHAR(32) NOT NULL,
+        subject NVARCHAR(200) NOT NULL,
+        message NVARCHAR(MAX) NOT NULL,
+        email NVARCHAR(200) NULL,
+        related_code NVARCHAR(100) NULL,
+        status NVARCHAR(32) NOT NULL CONSTRAINT DF_public_feedback_status DEFAULT N'received',
+        admin_reply NVARCHAR(MAX) NULL,
+        reviewed_by BIGINT NULL,
+        created_at DATETIME2(3) NOT NULL CONSTRAINT DF_public_feedback_created DEFAULT SYSUTCDATETIME(),
+        updated_at DATETIME2(3) NOT NULL CONSTRAINT DF_public_feedback_updated DEFAULT SYSUTCDATETIME()
+    );
+    CREATE INDEX IX_public_feedback_status_created ON dbo.public_feedback(status, created_at DESC);
+END
+GO
