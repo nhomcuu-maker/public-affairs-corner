@@ -633,6 +633,8 @@
     const presentDocsState = Array.isArray(meta.presentDocuments)
       ? meta.presentDocuments.map((x) => ({
           name: x.name || '',
+          originals: x.originals !== undefined && x.originals !== null ? Number(x.originals) : 1,
+          copies: x.copies !== undefined && x.copies !== null ? Number(x.copies) : 0,
           isRequired: x.isRequired !== false,
           note: x.note || '',
         }))
@@ -641,7 +643,7 @@
     const presentTable = el('table', undefined, 'proc-dyn-table');
     const presentHead = el('thead');
     const phtr = el('tr');
-    phtr.append(el('th', 'Tên giấy tờ phải xuất trình'), el('th', 'Bắt buộc'), el('th', 'Trường hợp áp dụng / Ghi chú'), el('th', 'Thao tác'));
+    phtr.append(el('th', 'Tên giấy tờ phải xuất trình'), el('th', 'Bản chính'), el('th', 'Bản sao'), el('th', 'Bắt buộc'), el('th', 'Trường hợp áp dụng / Ghi chú'), el('th', 'Thao tác'));
     presentHead.append(phtr);
     const presentBody = el('tbody');
     presentTable.append(presentHead, presentBody);
@@ -652,7 +654,7 @@
       if (!presentDocsState.length) {
         const tr = el('tr');
         const td = el('td', 'Chưa có giấy tờ phải xuất trình (nếu có, bấm "+ Thêm giấy tờ phải xuất trình").', 'sub');
-        td.colSpan = 4;
+        td.colSpan = 6;
         tr.append(td);
         presentBody.append(tr);
         return;
@@ -661,6 +663,12 @@
         const tr = el('tr');
         const inpName = mkInput('text', doc.name, 'VD: Thẻ CCCD/CMND bản gốc để đối chiếu', 500);
         inpName.oninput = () => { doc.name = inpName.value; markDirty(); };
+        const inpOrig = mkInput('number', doc.originals ?? 1, '0');
+        inpOrig.min = '0'; inpOrig.style.width = '68px';
+        inpOrig.oninput = () => { doc.originals = Math.max(0, Number(inpOrig.value || 0)); markDirty(); };
+        const inpCopy = mkInput('number', doc.copies ?? 0, '0');
+        inpCopy.min = '0'; inpCopy.style.width = '68px';
+        inpCopy.oninput = () => { doc.copies = Math.max(0, Number(inpCopy.value || 0)); markDirty(); };
         const selReq = mkSelect([
           { value: '1', label: 'Bắt buộc' },
           { value: '0', label: 'Có điều kiện' },
@@ -672,10 +680,12 @@
         btnDel.type = 'button';
         btnDel.onclick = () => { presentDocsState.splice(idx, 1); renderPresentDocs(); markDirty(); };
         const tdN = el('td'); tdN.append(inpName);
+        const tdO = el('td'); tdO.append(inpOrig);
+        const tdC = el('td'); tdC.append(inpCopy);
         const tdR = el('td'); tdR.append(selReq);
         const tdG = el('td'); tdG.append(inpNote);
         const tdA = el('td'); tdA.append(btnDel);
-        tr.append(tdN, tdR, tdG, tdA);
+        tr.append(tdN, tdO, tdC, tdR, tdG, tdA);
         presentBody.append(tr);
       });
     };
@@ -685,7 +695,7 @@
     btnAddPresentDoc.type = 'button';
     btnAddPresentDoc.style.marginTop = '8px';
     btnAddPresentDoc.onclick = () => {
-      presentDocsState.push({ name: '', isRequired: true, note: '' });
+      presentDocsState.push({ name: '', originals: 1, copies: 0, isRequired: true, note: '' });
       renderPresentDocs();
       markDirty();
     };

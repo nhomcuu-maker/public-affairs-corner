@@ -2483,7 +2483,9 @@
           const tVal = String(payload.title || '').trim();
           const sVal = String(payload.summary || '').trim();
           if (tVal.length < 3 || tVal.length > 2000 || sVal.length < 10) {
-            if (!silent) showProcToast('Không thể lưu thay đổi.', 'Tên thủ tục hành chính phải từ 3–2.000 ký tự và Tóm tắt tối thiểu 10 ký tự.', 'err', 6000);
+            const msg = 'Tên thủ tục hành chính phải từ 3–2.000 ký tự và Tóm tắt tối thiểu 10 ký tự.';
+            if (saveOpts) saveOpts.error = msg;
+            if (!silent) showProcToast('Không thể lưu thay đổi.', msg, 'err', 6000);
             return false;
           }
           try {
@@ -2517,6 +2519,7 @@
           } catch (err) {
             setDetailDirty(true);
             syncProcSubmitState();
+            if (saveOpts) saveOpts.error = err?.message || String(err);
             if (!silent) showProcToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
             return false;
           }
@@ -3004,9 +3007,11 @@
         const sVal = String(fSum.ta.value || '').trim();
         const bVal = String(fBody.ta.value || '').trim();
         if (tVal.length < 3 || tVal.length > 2000 || sVal.length < 10 || bVal.length < 10) {
+          const msg = 'Tiêu đề phải từ 3 đến 2.000 ký tự, Tóm tắt tối thiểu 10 ký tự và Nội dung tối thiểu 10 ký tự.';
+          if (saveOpts) saveOpts.error = msg;
           if (!silent) showLocalToast(
             'Không thể lưu thay đổi.',
-            'Tiêu đề phải từ 3 đến 2.000 ký tự, Tóm tắt tối thiểu 10 ký tự và Nội dung tối thiểu 10 ký tự.',
+            msg,
             'err',
             6000,
           );
@@ -3087,6 +3092,7 @@
         } catch (err) {
           setDetailDirty(true);
           syncSubmitBtnState();
+          if (saveOpts) saveOpts.error = err?.message || String(err);
           if (!silent) showLocalToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
           return false;
         }
@@ -3653,10 +3659,12 @@
       inFlight = true;
       pendingAgain = false;
       setStatus('saving', 'Đang tự động lưu...');
+      const saveOpts = { silent: true, error: '' };
       let ok = false;
       try {
-        ok = await saveFn({ silent: true });
-      } catch {
+        ok = await saveFn(saveOpts);
+      } catch (err) {
+        saveOpts.error = err?.message || String(err);
         ok = false;
       } finally {
         inFlight = false;
@@ -3675,7 +3683,7 @@
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setStatus('offline', 'Mất kết nối – Đã lưu tạm trên thiết bị.');
       } else {
-        setStatus('error', 'Không thể lưu thay đổi');
+        setStatus('error', 'Không thể lưu thay đổi', saveOpts.error || 'Vui lòng thử lại hoặc kiểm tra Console (F12).');
       }
       return false;
     };
