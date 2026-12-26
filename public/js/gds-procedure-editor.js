@@ -384,7 +384,9 @@
       { value: 'unknown', label: 'Chưa có thông tin' },
     ], meta.eligibilityStatus || (d.procedure?.eligibilityNote ? 'has_requirements' : 'unknown'));
     const fEligNote = mkArea(d.procedure?.eligibilityNote || '', 4, 'Nhập chi tiết yêu cầu, điều kiện thực hiện thủ tục (không giới hạn độ dài)...', 0);
-    const fGroup3Notes = mkArea(meta.group3Notes || '', 3, 'Nhập những điều cần lưu ý cho người dân khi chuẩn bị hồ sơ, đáp ứng điều kiện...', 0);
+    const fGroup3Notes = mkArea(meta.group3Notes || '', 4, 'Nhập những điều cần lưu ý cho người dân khi chuẩn bị hồ sơ, đáp ứng điều kiện...', 0);
+    const group3NotesField = makeField(el, 'Lưu ý cho người dân', fGroup3Notes, false, true);
+    group3NotesField.style.marginTop = '12px';
     const syncEligVis = () => { fEligNote.hidden = fEligStatus.value !== 'has_requirements'; };
     fEligStatus.onchange = () => { syncEligVis(); markDirty(); };
     syncEligVis();
@@ -393,7 +395,6 @@
     g3Top.append(
       makeField(el, 'Trạng thái yêu cầu, điều kiện', fEligStatus, false),
       makeField(el, 'Nội dung yêu cầu, điều kiện thực hiện', fEligNote, false, true),
-      makeField(el, 'Lưu ý cho người dân', fGroup3Notes, false, true),
     );
 
     const noDocsWrap = el('label', undefined, 'proc-chip');
@@ -717,6 +718,7 @@
       noDocsWrap,
       docTableWrap,
       btnAddDoc,
+      group3NotesField,
       el('div', 'Giấy tờ phải xuất trình (nếu có)', 'proc-section-subtitle'),
       presentTableWrap,
       btnAddPresentDoc,
@@ -853,7 +855,7 @@
     g4.body.append(
       el('div', 'Trình tự thực hiện *', 'proc-section-subtitle'),
       stepsWrap, btnAddStep,
-      el('div', 'Cách thức thực hiện * (để trống không tự hiểu là miễn phí)', 'proc-section-subtitle'),
+      el('div', 'Cách thức thực hiện *', 'proc-section-subtitle'),
       methodTableWrap, btnAddMethod,
     );
     root.append(g4.grp);
