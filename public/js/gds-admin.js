@@ -2499,6 +2499,7 @@
             if (state.section === 'knowledge') void loadKnowledge();
             else if (state.section === 'workflow') void loadWorkflowQueue();
             showProcToast('Đã lưu thay đổi thành công', '', 'ok', 4500);
+            if (typeof window.__gdsRefreshBatchResults === 'function') void window.__gdsRefreshBatchResults(d.versionId);
             return true;
           } catch (err) {
             setDetailDirty(true);
@@ -3056,6 +3057,7 @@
           } else {
             showLocalToast('Đã lưu thay đổi thành công', '', 'ok', 4000);
           }
+          if (typeof window.__gdsRefreshBatchResults === 'function') void window.__gdsRefreshBatchResults(d.versionId);
           return true;
         } catch (err) {
           setDetailDirty(true);
@@ -4819,6 +4821,86 @@
         refreshBatchBar();
       };
     }
+    const renderBatchResultsBox = (ids, flagged, issueTotal) => {
+      const resBox = byId('kmBatchResults');
+      if (!resBox) return;
+      resBox.replaceChildren();
+      const head = el('div', undefined, 'section-head');
+      head.style.marginBottom = '8px';
+      head.append(el('strong', `Kết quả kiểm tra (${ids.length} tài liệu · ${issueTotal} vấn đề)`));
+      const btnClose = el('button', 'Đóng danh sách', 'btn-compact');
+      btnClose.type = 'button';
+      btnClose.onclick = () => {
+        state.lastBatchCheckData = null;
+        resBox.hidden = true;
+        resBox.replaceChildren();
+      };
+      head.append(btnClose);
+      resBox.append(head);
+      if (!flagged.length) {
+        resBox.append(el('div', 'Tất cả tài liệu đã chọn đều không còn vấn đề cần rà soát.', 'notice ok'));
+      } else {
+        const tblWrap = el('div', undefined, 'tablewrap');
+        const tbl = el('table');
+        const thead = el('thead');
+        const htr = el('tr');
+        htr.append(el('th', 'Phiên bản'), el('th', 'Mã / Tiêu đề'), el('th', 'Số vấn đề'), el('th', 'Thao tác'));
+        thead.append(htr);
+        const tb = el('tbody');
+        for (const f of flagged) {
+          const tr = el('tr');
+          const tdDoc = el('td');
+          tdDoc.append(el('strong', f.codeText));
+          if (f.titleText) tdDoc.append(el('div', f.titleText, 'sub doc-title-clamp'));
+          if (f.items.length) tdDoc.append(el('div', f.items.join(' · '), 'sub'));
+          const tdCnt = el('td', undefined, 'cell-nowrap');
+          tdCnt.append(el('span', `${f.cnt} vấn đề`, 'badge badge-warn'));
+          const tdAct = el('td', undefined, 'cell-nowrap');
+          const btnOpen = el('button', 'Mở kiểm tra →', 'primary btn-compact');
+          btnOpen.type = 'button';
+          btnOpen.onclick = () => void openDetail(f.vid, 'issues');
+          tdAct.append(btnOpen);
+          tr.append(el('td', `#${f.vid}`, 'cell-nowrap'), tdDoc, tdCnt, tdAct);
+          tb.append(tr);
+        }
+        tbl.append(thead, tb);
+        tblWrap.append(tbl);
+        resBox.append(tblWrap);
+      }
+      resBox.hidden = false;
+    };
+
+    window.__gdsRefreshBatchResults = async (savedVersionId) => {
+      const data = state.lastBatchCheckData;
+      const resBox = byId('kmBatchResults');
+      if (!data || !resBox || resBox.hidden) return;
+      const vidStr = String(savedVersionId);
+      if (!data.ids.map(String).includes(vidStr)) return;
+      const res = await api(`/api/admin/content/${vidStr}/issues`).catch(() => null);
+      if (!res) return;
+      const newCnt = Number(res.activeCount ?? 0);
+      const newItems = Array.isArray(res.issues)
+        ? res.issues.filter((it) => it && it.status !== 'resolved').slice(0, 3).map((it) => it.title || it.message || it.code || '').filter(Boolean)
+        : [];
+      const idx = data.flagged.findIndex((f) => String(f.vid) === vidStr);
+      if (newCnt <= 0) {
+        if (idx >= 0) data.flagged.splice(idx, 1);
+      } else if (idx >= 0) {
+        data.flagged[idx].cnt = newCnt;
+        data.flagged[idx].items = newItems;
+      } else {
+        data.flagged.push({ vid: savedVersionId, cnt: newCnt, codeText: `#${savedVersionId}`, titleText: state.detailData?.title || '', items: newItems });
+      }
+      data.flagged.sort((a, b) => b.cnt - a.cnt);
+      const total = data.flagged.reduce((acc, f) => acc + f.cnt, 0);
+      renderBatchResultsBox(data.ids, data.flagged, total);
+      const issPill = byId('detailIssuesCount');
+      if (issPill && String(state.selectedVersionId) === vidStr) {
+        issPill.textContent = String(newCnt);
+        issPill.hidden = newCnt <= 0;
+      }
+    };
+
     const kmBatchCheck = byId('kmBatchCheck');
     if (kmBatchCheck) {
       kmBatchCheck.onclick = async () => {
@@ -4850,49 +4932,9 @@
             }
           }
           flagged.sort((a, b) => b.cnt - a.cnt);
+          state.lastBatchCheckData = { ids, flagged };
           showAlert(`Đã kiểm tra ${ids.length} tài liệu: tổng cộng ${issueTotal} vấn đề cần rà soát (${flagged.length} tài liệu có vấn đề).`, 'info');
-          if (resBox) {
-            resBox.replaceChildren();
-            const head = el('div', undefined, 'section-head');
-            head.style.marginBottom = '8px';
-            head.append(el('strong', `Kết quả kiểm tra (${ids.length} tài liệu · ${issueTotal} vấn đề)`));
-            const btnClose = el('button', 'Đóng danh sách', 'btn-compact');
-            btnClose.type = 'button';
-            btnClose.onclick = () => { resBox.hidden = true; resBox.replaceChildren(); };
-            head.append(btnClose);
-            resBox.append(head);
-            if (!flagged.length) {
-              resBox.append(el('div', 'Không phát hiện vấn đề nào trong các tài liệu đã chọn.', 'notice ok'));
-            } else {
-              const tblWrap = el('div', undefined, 'tablewrap');
-              const tbl = el('table');
-              const thead = el('thead');
-              const htr = el('tr');
-              htr.append(el('th', 'Phiên bản'), el('th', 'Mã / Tiêu đề'), el('th', 'Số vấn đề'), el('th', 'Thao tác'));
-              thead.append(htr);
-              const tb = el('tbody');
-              for (const f of flagged) {
-                const tr = el('tr');
-                const tdDoc = el('td');
-                tdDoc.append(el('strong', f.codeText));
-                if (f.titleText) tdDoc.append(el('div', f.titleText, 'sub doc-title-clamp'));
-                if (f.items.length) tdDoc.append(el('div', f.items.join(' · '), 'sub'));
-                const tdCnt = el('td', undefined, 'cell-nowrap');
-                tdCnt.append(el('span', `${f.cnt} vấn đề`, 'badge badge-warn'));
-                const tdAct = el('td', undefined, 'cell-nowrap');
-                const btnOpen = el('button', 'Mở kiểm tra →', 'primary btn-compact');
-                btnOpen.type = 'button';
-                btnOpen.onclick = () => void openDetail(f.vid, 'issues');
-                tdAct.append(btnOpen);
-                tr.append(el('td', `#${f.vid}`, 'cell-nowrap'), tdDoc, tdCnt, tdAct);
-                tb.append(tr);
-              }
-              tbl.append(thead, tb);
-              tblWrap.append(tbl);
-              resBox.append(tblWrap);
-            }
-            resBox.hidden = false;
-          }
+          renderBatchResultsBox(ids, flagged, issueTotal);
         } finally {
           kmBatchCheck.disabled = false;
         }
