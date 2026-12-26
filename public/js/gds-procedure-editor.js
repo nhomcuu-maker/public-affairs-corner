@@ -893,11 +893,34 @@
     basisTbl.append(bh, basisBody);
     basisWrap.append(basisTbl);
 
+    const catalogDocs = Array.isArray(opts?.documents) ? opts.documents : [];
+    const numListId = `gdsBasisNums_${d.versionId || 'new'}`;
+    const titleListId = `gdsBasisTitles_${d.versionId || 'new'}`;
+    const dlNums = document.createElement('datalist');
+    dlNums.id = numListId;
+    const dlTitles = document.createElement('datalist');
+    dlTitles.id = titleListId;
+    for (const cd of catalogDocs) {
+      if (cd.documentNumber) {
+        const o1 = document.createElement('option');
+        o1.value = cd.documentNumber;
+        if (cd.title) o1.label = cd.title;
+        dlNums.append(o1);
+      }
+      if (cd.title) {
+        const o2 = document.createElement('option');
+        o2.value = cd.title;
+        if (cd.documentNumber) o2.label = cd.documentNumber;
+        dlTitles.append(o2);
+      }
+    }
+    const normKey = (s) => String(s || '').trim().toLowerCase();
+
     const renderBases = () => {
       basisBody.replaceChildren();
       if (!basisState.length) {
         const tr = el('tr');
-        const td = el('td', 'Chưa liên kết văn bản pháp lý làm căn cứ.', 'muted');
+        const td = el('td', 'Chưa liên kết văn bản pháp lý làm căn cứ. Bấm "+ Thêm văn bản căn cứ" để thêm dòng.', 'muted');
         td.colSpan = 5;
         tr.append(td);
         basisBody.append(tr);
@@ -905,25 +928,94 @@
       }
       basisState.forEach((b, idx) => {
         const tr = el('tr');
-        const nameDiv = el('div', b.title || '', 'proc-clamp-cell');
-        if (b.title) nameDiv.setAttribute('title', b.title);
+
+        const iNum = mkInput('text', b.documentNumber || '', 'Tìm/nhập số hiệu...');
+        iNum.setAttribute('list', numListId);
+        iNum.setAttribute('autocomplete', 'off');
+        if (b.documentNumber) iNum.title = b.documentNumber;
+
+        const iTitle = mkInput('text', b.title || '', 'Tìm/nhập tên văn bản...');
+        iTitle.setAttribute('list', titleListId);
+        iTitle.setAttribute('autocomplete', 'off');
+        if (b.title) iTitle.title = b.title;
+
+        const matchByNumber = (val) => {
+          const k = normKey(val);
+          if (!k) return null;
+          return catalogDocs.find((cd) => normKey(cd.documentNumber) === k) || null;
+        };
+        const matchByTitle = (val) => {
+          const k = normKey(val);
+          if (!k) return null;
+          return catalogDocs.find((cd) => normKey(cd.title) === k) || null;
+        };
+
+        const applyMatchedDoc = (matched) => {
+          const dup = basisState.some((other, j) => j !== idx && other.legalDocumentId && String(other.legalDocumentId) === String(matched.id));
+          if (dup) {
+            iNum.setCustomValidity('Văn bản căn cứ này đã được thêm.');
+            iNum.reportValidity();
+            return;
+          }
+          iNum.setCustomValidity('');
+          b.legalDocumentId = String(matched.id);
+          b.documentNumber = matched.documentNumber || b.documentNumber;
+          b.title = matched.title || b.title;
+          b.sourceUrl = matched.sourceUrl || '';
+          b.isManual = false;
+          iNum.value = b.documentNumber;
+          iNum.title = b.documentNumber;
+          iTitle.value = b.title;
+          iTitle.title = b.title;
+        };
+
+        iNum.oninput = () => {
+          iNum.setCustomValidity('');
+          b.documentNumber = iNum.value;
+          iNum.title = iNum.value;
+          const matched = matchByNumber(iNum.value);
+          if (matched) {
+            applyMatchedDoc(matched);
+          } else {
+            b.legalDocumentId = '';
+            b.isManual = true;
+          }
+          markDirty();
+        };
+
+        iTitle.oninput = () => {
+          iTitle.setCustomValidity('');
+          b.title = iTitle.value;
+          iTitle.title = iTitle.value;
+          const matched = matchByTitle(iTitle.value);
+          if (matched) {
+            applyMatchedDoc(matched);
+          } else {
+            b.legalDocumentId = '';
+            b.isManual = true;
+          }
+          markDirty();
+        };
+
         const roleSel = mkSelect([
           { value: 'primary', label: 'Căn cứ chính' },
           { value: 'supporting', label: 'Căn cứ liên quan' },
         ], b.basisRole || 'primary');
         roleSel.onchange = () => { b.basisRole = roleSel.value; markDirty(); };
+
         const iClause = mkInput('text', b.clause || '', 'Điều, khoản, điểm...');
         iClause.oninput = () => { b.clause = iClause.value; markDirty(); };
+
         const bDel = el('button', 'Xóa', 'btn-compact danger');
         bDel.type = 'button';
         bDel.onclick = () => { basisState.splice(idx, 1); renderBases(); markDirty(); };
-        tr.append(
-          el('td', b.documentNumber || '—'),
-          (() => { const td = el('td'); td.append(nameDiv); return td; })(),
-          (() => { const td = el('td'); td.append(roleSel); return td; })(),
-          (() => { const td = el('td'); td.append(iClause); return td; })(),
-          (() => { const td = el('td'); td.append(bDel); return td; })(),
-        );
+
+        const tdNum = el('td'); tdNum.append(iNum);
+        const tdTitle = el('td'); tdTitle.append(iTitle);
+        const tdRole = el('td'); tdRole.append(roleSel);
+        const tdClause = el('td'); tdClause.append(iClause);
+        const tdDel = el('td'); tdDel.append(bDel);
+        tr.append(tdNum, tdTitle, tdRole, tdClause, tdDel);
         basisBody.append(tr);
       });
     };
@@ -931,19 +1023,22 @@
     btnAddBasis.type = 'button';
     btnAddBasis.style.marginTop = '8px';
     btnAddBasis.onclick = () => {
-      const existingIds = new Set(basisState.map((x) => x.legalDocumentId).filter(Boolean));
-      openLegalBasisPickerModal({
-        el,
-        docs: opts?.documents || [],
-        existingIds,
-        onSelect: (item) => {
-          if (item.legalDocumentId && existingIds.has(item.legalDocumentId)) return;
-          basisState.push(item);
-          renderBases();
-          markDirty();
-        },
+      basisState.push({
+        legalDocumentId: '',
+        documentNumber: '',
+        title: '',
+        basisRole: basisState.length === 0 ? 'primary' : 'supporting',
+        clause: '',
+        sourceUrl: '',
+        isManual: true,
       });
+      renderBases();
+      markDirty();
+      const rows = basisBody.querySelectorAll('tr');
+      const lastInput = rows[rows.length - 1]?.querySelector('input');
+      if (lastInput) lastInput.focus();
     };
+    basisWrap.append(dlNums, dlTitles);
     renderBases();
 
     // Thủ tục hành chính liên quan
