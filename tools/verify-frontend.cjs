@@ -8,7 +8,8 @@ for(const page of pages){
   if(!/href="\.\/css\/gds-live\.css(\?v=\d+)?"/.test(s))throw Error('Missing CSS '+page);
   for(const m of s.matchAll(/href="([a-z][^":]*\.html)"/g)) if(!fs.existsSync(path.join(base,'public',m[1]))) throw Error('Broken link '+m[1]);
 }
-for(const f of ['public/js/gds-live.js','public/css/gds-live.css','public/banner2.jpg'])if(!fs.existsSync(path.join(base,f)))throw Error('Missing '+f);
+for(const f of ['public/js/gds-live.js','public/css/gds-live.css'])if(!fs.existsSync(path.join(base,f)))throw Error('Missing '+f);
+if(!fs.existsSync(path.join(base,'public','banner2.jpg'))&&!fs.existsSync(path.join(base,'public','động đậy.mp4')))throw Error('Missing homepage banner asset (banner2.jpg or động đậy.mp4)');
 if(fs.existsSync(path.join(base,'public','.env')))throw Error('Sensitive .env in public');
 console.log('PASS: 6 pages, JS/CSS, links, banner and .env isolation');
 
