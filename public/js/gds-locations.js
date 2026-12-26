@@ -154,6 +154,14 @@
         create('p', 'Chưa có thông tin');
       }
 
+      if (Array.isArray(meta.presentDocuments) && meta.presentDocuments.length) {
+        create('h4', 'Giấy tờ phải xuất trình');
+        for (const pd of meta.presentDocuments) {
+          const reqLabel = pd.isRequired === false ? ' (Có điều kiện)' : ' (Bắt buộc)';
+          create('p', '• ' + pd.name + reqLabel + (pd.note ? ' — ' + pd.note : ''));
+        }
+      }
+
       if (meta.group3Notes && String(meta.group3Notes).trim()) {
         create('h4', 'Lưu ý');
         create('p', String(meta.group3Notes).trim());

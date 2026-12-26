@@ -629,7 +629,77 @@
     renderDocRows();
     syncNoDocs();
 
-    g3.body.append(g3Top, el('div', 'Thành phần hồ sơ *', 'proc-section-subtitle'), noDocsWrap, docTableWrap, btnAddDoc);
+    // Giấy tờ phải xuất trình (lưu trong structuredMeta.presentDocuments, không thay đổi schema DB)
+    const presentDocsState = Array.isArray(meta.presentDocuments)
+      ? meta.presentDocuments.map((x) => ({
+          name: x.name || '',
+          isRequired: x.isRequired !== false,
+          note: x.note || '',
+        }))
+      : [];
+    const presentTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
+    const presentTable = el('table', undefined, 'proc-dyn-table');
+    const presentHead = el('thead');
+    const phtr = el('tr');
+    phtr.append(el('th', 'Tên giấy tờ phải xuất trình'), el('th', 'Bắt buộc'), el('th', 'Trường hợp áp dụng / Ghi chú'), el('th', 'Thao tác'));
+    presentHead.append(phtr);
+    const presentBody = el('tbody');
+    presentTable.append(presentHead, presentBody);
+    presentTableWrap.append(presentTable);
+
+    const renderPresentDocs = () => {
+      presentBody.replaceChildren();
+      if (!presentDocsState.length) {
+        const tr = el('tr');
+        const td = el('td', 'Chưa có giấy tờ phải xuất trình (nếu có, bấm "+ Thêm giấy tờ phải xuất trình").', 'sub');
+        td.colSpan = 4;
+        tr.append(td);
+        presentBody.append(tr);
+        return;
+      }
+      presentDocsState.forEach((doc, idx) => {
+        const tr = el('tr');
+        const inpName = mkInput('text', doc.name, 'VD: Thẻ CCCD/CMND bản gốc để đối chiếu', 500);
+        inpName.oninput = () => { doc.name = inpName.value; markDirty(); };
+        const selReq = mkSelect([
+          { value: '1', label: 'Bắt buộc' },
+          { value: '0', label: 'Có điều kiện' },
+        ], doc.isRequired === false ? '0' : '1');
+        selReq.onchange = () => { doc.isRequired = selReq.value === '1'; markDirty(); };
+        const inpNote = mkInput('text', doc.note, 'VD: Xuất trình khi nộp trực tiếp', 500);
+        inpNote.oninput = () => { doc.note = inpNote.value; markDirty(); };
+        const btnDel = el('button', 'Xóa', 'btn-compact danger');
+        btnDel.type = 'button';
+        btnDel.onclick = () => { presentDocsState.splice(idx, 1); renderPresentDocs(); markDirty(); };
+        const tdN = el('td'); tdN.append(inpName);
+        const tdR = el('td'); tdR.append(selReq);
+        const tdG = el('td'); tdG.append(inpNote);
+        const tdA = el('td'); tdA.append(btnDel);
+        tr.append(tdN, tdR, tdG, tdA);
+        presentBody.append(tr);
+      });
+    };
+    renderPresentDocs();
+
+    const btnAddPresentDoc = el('button', '+ Thêm giấy tờ phải xuất trình', 'btn-compact');
+    btnAddPresentDoc.type = 'button';
+    btnAddPresentDoc.style.marginTop = '8px';
+    btnAddPresentDoc.onclick = () => {
+      presentDocsState.push({ name: '', isRequired: true, note: '' });
+      renderPresentDocs();
+      markDirty();
+    };
+
+    g3.body.append(
+      g3Top,
+      el('div', 'Thành phần hồ sơ — Giấy tờ phải nộp *', 'proc-section-subtitle'),
+      noDocsWrap,
+      docTableWrap,
+      btnAddDoc,
+      el('div', 'Giấy tờ phải xuất trình (nếu có)', 'proc-section-subtitle'),
+      presentTableWrap,
+      btnAddPresentDoc,
+    );
     root.append(g3.grp);
 
     // =========================================================================
@@ -1007,6 +1077,7 @@
         group3Notes: fGroup3Notes.value.trim(),
         noDocumentsRequired: cbNoDocs.checked,
         documentsMeta: docsState.filter((x) => (x.name || '').trim()),
+        presentDocuments: presentDocsState.filter((x) => (x.name || '').trim()),
         submissionMethods: methodsState,
         results: resultsState.filter((x) => (x.name || '').trim()),
         basisArticles: nextBasisArticles,
