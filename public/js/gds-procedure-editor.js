@@ -775,7 +775,7 @@
     const methodTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
     const methodTable = el('table', undefined, 'proc-dyn-table');
     const mhRow = el('tr');
-    for (const h of ['Hình thức nộp', 'Thời hạn giải quyết', 'Phí', 'Lệ phí', 'Hướng dẫn / Đường dẫn trực tuyến', 'Thao tác']) {
+    for (const h of ['Hình thức nộp', 'Thời hạn giải quyết', 'Phí, lệ phí', 'Hướng dẫn / Đường dẫn trực tuyến', 'Thao tác']) {
       mhRow.append(el('th', h));
     }
     const mh = el('thead'); mh.append(mhRow);
@@ -795,13 +795,24 @@
         const feeAmt = mkInput('text', m.feeAmount || '', 'Số tiền / ghi chú');
         feeSel.onchange = () => { m.feeStatus = feeSel.value; markDirty(); };
         feeAmt.oninput = () => { m.feeAmount = feeAmt.value; markDirty(); };
-        const feeTd = el('td'); feeTd.append(feeSel, feeAmt);
 
         const levySel = mkSelect(FEE_STATES, m.levyStatus || 'unknown');
         const levyAmt = mkInput('text', m.levyAmount || '', 'Số tiền / ghi chú');
         levySel.onchange = () => { m.levyStatus = levySel.value; markDirty(); };
         levyAmt.oninput = () => { m.levyAmount = levyAmt.value; markDirty(); };
-        const levyTd = el('td'); levyTd.append(levySel, levyAmt);
+
+        const feeLevyTd = el('td');
+        feeLevyTd.style.minWidth = '190px';
+        const feeWrap = el('div');
+        feeWrap.style.marginBottom = '6px';
+        const feeLbl = el('div', 'Phí:', 'sub');
+        feeLbl.style.fontWeight = '600';
+        feeWrap.append(feeLbl, feeSel, feeAmt);
+        const levyWrap = el('div');
+        const levyLbl = el('div', 'Lệ phí:', 'sub');
+        levyLbl.style.fontWeight = '600';
+        levyWrap.append(levyLbl, levySel, levyAmt);
+        feeLevyTd.append(feeWrap, levyWrap);
 
         const instTd = el('td');
         const iInst = mkArea(m.instructions || '', 2, 'Hướng dẫn nộp và nhận kết quả...');
@@ -822,7 +833,7 @@
         tr.append(
           (() => { const td = el('td'); td.append(selCh); return td; })(),
           (() => { const td = el('td'); td.append(iTime); return td; })(),
-          feeTd, levyTd, instTd,
+          feeLevyTd, instTd,
           (() => { const td = el('td'); td.append(bDel); return td; })(),
         );
         methodBody.append(tr);
