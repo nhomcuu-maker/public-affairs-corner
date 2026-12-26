@@ -167,7 +167,7 @@
                   <select name="documentKind"><option value="luat">Luật</option><option value="nghi_dinh">Nghị định</option><option value="thong_tu">Thông tư</option><option value="quyet_dinh">Quyết định</option><option value="nghi_quyet">Nghị quyết</option><option value="cong_van">Công văn</option><option value="khac">Khác</option></select>
                 </label>
                 <label data-for="LEGAL ADMIN">Ngày ban hành *<input type="date" name="issuedOn"></label>
-                <label>Ngày hiệu lực / cập nhật *<input type="date" name="effectiveFrom" required></label>
+                <label data-for="LEGAL ADMIN">Ngày hiệu lực *<input type="date" name="effectiveFrom"></label>
                 <label data-for="LEGAL ADMIN">Ngày hết hiệu lực<input type="date" name="effectiveTo"></label>
 
                 <!-- Chuyên biệt LEGAL -->
@@ -186,7 +186,6 @@
                   <select name="severity"><option value="high">Cao (High)</option><option value="critical">Rất nghiêm trọng (Critical)</option><option value="medium">Trung bình (Medium)</option><option value="low">Thấp (Low)</option></select>
                 </label>
                 <label data-for="SCAM" class="span-full">Thủ đoạn lừa đảo<textarea name="mechanism" rows="2" maxlength="2000"></textarea></label>
-                <label data-for="SCAM" class="span-full">Dấu hiệu nhận biết<textarea name="warningSigns" rows="2" maxlength="2000"></textarea></label>
                 <label data-for="SCAM" class="span-full">Hướng dẫn xử lý ngay<textarea name="immediateActions" rows="2" maxlength="2000"></textarea></label>
                 <label data-for="SCAM" class="span-full">Hướng dẫn phòng tránh &amp; báo cáo<textarea name="reportingGuidance" rows="2" maxlength="2000"></textarea></label>
 
