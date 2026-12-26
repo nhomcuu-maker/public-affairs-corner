@@ -2186,12 +2186,14 @@
   }
 
   function renderDetailTab(tabName) {
-    state.detailTab = tabName;
-    for (const b of document.querySelectorAll('#detailTabs .tab-btn')) {
-      b.classList.toggle('active', b.dataset.dtab === tabName);
-    }
     const d = state.detailData;
     if (!d) return;
+    if (tabName === 'validity' && d.domainCode === 'SCAM') tabName = 'overview';
+    state.detailTab = tabName;
+    for (const b of document.querySelectorAll('#detailTabs .tab-btn')) {
+      b.hidden = (b.dataset.dtab === 'validity' && d.domainCode === 'SCAM');
+      b.classList.toggle('active', b.dataset.dtab === tabName);
+    }
     const body = byId('detailTabBody');
     const mediaPanel = byId('detailMediaPanel');
     const legacyDetails = byId('details');
@@ -2228,7 +2230,7 @@
         [t('Lĩnh vực / Danh mục', 'Domain / Category'), `${d.domainCode} · ${d.categoryName || t('Chưa phân loại', 'Uncategorized')}`],
         [t('Trạng thái công bố trên web', 'Publication Status'), docStatusLabel(d.editorialStatus, d.withdrawnAt)],
         [t('Luồng / Rủi ro', 'Track / Risk'), `${trackLabel(d.reviewTrack)} / ${riskLabel(d.riskLevel)}`],
-        [t('Thời gian hiệu lực pháp lý', 'Legal Validity Period'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`],
+        ...(d.domainCode === 'SCAM' ? [] : [[t('Thời gian hiệu lực pháp lý', 'Legal Validity Period'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`]]),
         [t('Người tạo / Kiểm duyệt / Phê duyệt', 'Author / Reviewer / Publisher'), `${d.createdByName || d.createdBy || '—'} / ${d.approvedByName || (d.approvedBy ? `ID ${d.approvedBy}` : '—')} / ${d.publisherApprovedByName || (d.publisherApprovedBy ? `ID ${d.publisherApprovedBy}` : '—')}`],
       ];
       for (const [k, v] of boxes) {
@@ -2465,6 +2467,9 @@
         const doProcSave = async () => {
           const payload = procEd.collect();
           payload.autoCreateDraft = !(d.editorialStatus === 'published' && d.withdrawnAt);
+        if (isScam && !payload.effectiveFrom) {
+          payload.effectiveFrom = d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : new Date().toISOString().slice(0, 10);
+        }
           if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
           const tVal = String(payload.title || '').trim();
           const sVal = String(payload.summary || '').trim();
@@ -2600,8 +2605,9 @@
       fTitle.inp = fTitle.ta;
       const fSum = mkArea('Tóm tắt *', 'summary', d.summary, 3);
       const fBody = mkArea('Nội dung chi tiết (Markdown) *', 'bodyMarkdown', d.bodyMarkdown, 8);
-      const fEffFrom = mkInput('Ngày hiệu lực *', 'effectiveFrom', d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : '', 'date');
-      const fEffTo = mkInput('Ngày hết hiệu lực', 'effectiveTo', d.effectiveTo ? String(d.effectiveTo).slice(0, 10) : '', 'date');
+      const isScam = d.domainCode === 'SCAM';
+      const fEffFrom = isScam ? null : mkInput('Ngày hiệu lực *', 'effectiveFrom', d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : '', 'date');
+      const fEffTo = isScam ? null : mkInput('Ngày hết hiệu lực', 'effectiveTo', d.effectiveTo ? String(d.effectiveTo).slice(0, 10) : '', 'date');
 
       const catLb = el('label', 'Danh mục chủ đề');
       const catSel = el('select');
@@ -2618,7 +2624,9 @@
       }
       catLb.append(catSel);
 
-      form.append(fTitle.lb, catLb, fSum.lb, fBody.lb, fEffFrom.lb, fEffTo.lb);
+      form.append(fTitle.lb, catLb, fSum.lb, fBody.lb);
+      if (fEffFrom) form.append(fEffFrom.lb);
+      if (fEffTo) form.append(fEffTo.lb);
 
       if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
         const basisBox = el('fieldset', undefined, 'detail-box');
@@ -2719,8 +2727,9 @@
         const sevSel = el('select');
         sevSel.name = 'severity';
         sevSel.setAttribute('data-field', 'severity');
+        const sevNames = { low: 'Thấp', medium: 'Trung bình', high: 'Cao', critical: 'Rất nghiêm trọng' };
         for (const s of ['low', 'medium', 'high', 'critical']) {
-          const opt = el('option', s);
+          const opt = el('option', sevNames[s] || s);
           opt.value = s;
           if (s === (scam.severity || 'high')) opt.selected = true;
           sevSel.append(opt);
@@ -2729,7 +2738,6 @@
         form.append(
           sevLb,
           mkArea('Thủ đoạn lừa đảo', 'mechanism', scam.mechanism || '', 2).lb,
-          mkArea('Dấu hiệu nhận biết', 'warningSigns', scam.warningSigns || '', 3).lb,
           mkArea('Hướng dẫn xử lý khẩn cấp', 'immediateActions', scam.immediateActions || '', 3).lb,
           mkArea('Hướng dẫn phòng tránh & báo cáo', 'reportingGuidance', scam.reportingGuidance || '', 2).lb,
         );
@@ -2746,7 +2754,7 @@
         requirements: (d.requirements || []).map(requirementLine).join('\n'),
         fees: (d.fees || []).map((x) => (x.amount !== null && x.amount !== undefined && x.amount !== '' ? `${x.pricingRule || x.feeKind} | ${Number(x.amount)}` : (x.pricingRule || x.feeKind))).join('\n'),
         conditions: (d.conditions || []).map((x) => x.conditionText).join('\n'),
-        indicators: (d.indicators || []).map((x) => x.description).join('\n'),
+        indicators: (d.indicators || []).map((x) => x.description).join('\n') || (d.scam?.warningSigns || ''),
       });
 
       const origSnapshot = {
@@ -2766,21 +2774,21 @@
         if (fTitle.inp.value !== origSnapshot.title) changed.push('Tiêu đề');
         if (fSum.ta.value !== origSnapshot.summary) changed.push('Tóm tắt');
         if (fBody.ta.value !== origSnapshot.bodyMarkdown) changed.push('Nội dung');
-        if (fEffFrom.inp.value !== origSnapshot.effectiveFrom) changed.push('Ngày hiệu lực');
-        if (fEffTo.inp.value !== origSnapshot.effectiveTo) changed.push('Ngày hết hiệu lực');
+        if (fEffFrom && fEffFrom.inp.value !== origSnapshot.effectiveFrom) changed.push('Ngày hiệu lực');
+        if (fEffTo && fEffTo.inp.value !== origSnapshot.effectiveTo) changed.push('Ngày hết hiệu lực');
         diffBox.textContent = changed.length ? `Đã thay đổi: ${changed.join(', ')}` : 'Chưa có trường chính nào thay đổi.';
       };
       const markMissingFields = () => {
         for (const h of form.querySelectorAll('.field-missing-hint')) h.remove();
         for (const inp of form.querySelectorAll('.field-missing')) inp.classList.remove('field-missing');
 
-        const reqFields = ['title', 'summary', 'bodyMarkdown', 'effectiveFrom'];
+        const reqFields = isScam ? ['title', 'summary', 'bodyMarkdown'] : ['title', 'summary', 'bodyMarkdown', 'effectiveFrom'];
         if (d.domainCode === 'ADMIN') {
           reqFields.push('procedureCode', 'processingTime', 'resultDescription', 'steps', 'officeOrganizationId');
         } else if (d.domainCode === 'LEGAL') {
           reqFields.push('beneficiaryGroup', 'entitlementText', 'conditions');
         } else if (d.domainCode === 'SCAM') {
-          reqFields.push('mechanism', 'warningSigns', 'immediateActions', 'reportingGuidance', 'indicators');
+          reqFields.push('mechanism', 'immediateActions', 'reportingGuidance', 'indicators');
         }
         if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
           const hasAnyBasis = Array.from(form.querySelectorAll('.basis-row-item')).some((row) => {
@@ -2962,6 +2970,9 @@
         const fd = new FormData(form);
         const payload = Object.fromEntries(fd.entries());
         payload.autoCreateDraft = !(d.editorialStatus === 'published' && d.withdrawnAt);
+        if (isScam && !payload.effectiveFrom) {
+          payload.effectiveFrom = d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : new Date().toISOString().slice(0, 10);
+        }
         if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
         if (d.domainCode === 'LEGAL' || d.domainCode === 'ADMIN') {
           payload.basisItems = Array.from(form.querySelectorAll('.basis-row-item')).map((row) => ({
@@ -2999,13 +3010,13 @@
           origSnapshot.title = fTitle.inp.value;
           origSnapshot.summary = fSum.ta.value;
           origSnapshot.bodyMarkdown = fBody.ta.value;
-          origSnapshot.effectiveFrom = fEffFrom.inp.value;
-          origSnapshot.effectiveTo = fEffTo.inp.value;
+          origSnapshot.effectiveFrom = fEffFrom ? fEffFrom.inp.value : origSnapshot.effectiveFrom;
+          origSnapshot.effectiveTo = fEffTo ? fEffTo.inp.value : origSnapshot.effectiveTo;
           d.title = fTitle.inp.value;
           d.summary = fSum.ta.value;
           d.bodyMarkdown = fBody.ta.value;
-          if (fEffFrom.inp.value) d.effectiveFrom = fEffFrom.inp.value;
-          if (fEffTo.inp.value) d.effectiveTo = fEffTo.inp.value;
+          if (fEffFrom && fEffFrom.inp.value) d.effectiveFrom = fEffFrom.inp.value;
+          if (fEffTo && fEffTo.inp.value) d.effectiveTo = fEffTo.inp.value;
           if (res.contentSha256) {
             d.contentSha256 = res.contentSha256;
             if (state.detailData) state.detailData.contentSha256 = res.contentSha256;
@@ -3177,7 +3188,7 @@
           const linkData = await api(`/api/admin/content/${d.versionId}/links`);
           body.replaceChildren();
           const topBar = el('div', undefined, 'section-head');
-          topBar.append(el('h3', `Đường dẫn công khai: ${linkData.internalPath}`));
+          topBar.append(el('h3', 'Đường dẫn nguồn & minh chứng'));
           const btnCheckAll = el('button', 'Kiểm tra tất cả link', 'primary');
           btnCheckAll.type = 'button';
           btnCheckAll.onclick = async () => {
@@ -3193,6 +3204,9 @@
           };
           topBar.append(btnCheckAll);
           body.append(topBar);
+          const checkNote = el('p', 'Lưu ý: "Kiểm tra HTTP" chỉ kiểm tra URL có truy cập được hay không (mã 200/302/403/404), KHÔNG tự kiểm tra nội dung bên trong trang — hãy bấm mở link để đối chiếu nội dung.', 'sub');
+          checkNote.style.margin = '0 0 10px';
+          body.append(checkNote);
 
           const wrap = el('div', undefined, 'tablewrap');
           const tbl = el('table');
@@ -3219,7 +3233,7 @@
             const tdVer = el('td', l.verificationDecision || 'needs_review', 'cell-nowrap');
             const tdAct = el('td', undefined, 'cell-nowrap');
             const acts = el('div', undefined, 'inline-actions');
-            const btnChk = el('button', 'Kiểm tra', 'btn-compact');
+            const btnChk = el('button', 'Kiểm tra HTTP', 'btn-compact');
             btnChk.type = 'button';
             btnChk.onclick = async () => {
               try {

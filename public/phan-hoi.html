@@ -7,71 +7,145 @@
     <link rel="icon" type="image/jpeg" href="./assets/logo-fox.jpg">
     <link rel="apple-touch-icon" href="./assets/logo-fox.jpg">
 <meta name="description" content="Gửi góp ý, báo nội dung sai và tra cứu kết quả phản hồi trên Góc Dân Sinh.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/ho-tro.css">
+<link rel="stylesheet" href="./css/gds-fonts.css?v=20261219">
+<link rel="stylesheet" href="./css/gds-feedback.css?v=20261226">
   <script defer src="./js/gds-i18n.js?v=20261219"></script>
   <meta property="og:title" content="Phản hồi & Góp ý — Góc Dân Sinh">
   <meta property="og:description" content="Gửi phản ánh nội dung sai, báo thủ đoạn lừa đảo mới hoặc đề xuất chủ đề qua mã theo dõi ẩn danh.">
-    <link rel="stylesheet" href="./css/gds-fonts.css?v=20261219">
 </head>
-<body>
+<body class="fb-page">
 <a class="skip" href="#noi-dung">Bỏ qua, tới nội dung chính</a>
 <header class="topbar"><div class="topbar-in">
-  <a class="brand" href="index.html">Góc Dân Sinh</a>
+  <a class="brand" href="index.html">
+    <span class="fb-brand-logo"><img src="./assets/logo-fox.jpg" alt="Logo Góc Dân Sinh"></span>
+    <span>Góc Dân Sinh</span>
+  </a>
   <nav class="nav" aria-label="Trang hỗ trợ"><a href="gioi-thieu.html">Giới thiệu</a><a href="ho-tro.html">Hỗ trợ</a><a href="phan-hoi.html" aria-current="page">Phản hồi và góp ý</a><a href="dieu-khoan-su-dung.html">Điều khoản</a><a href="chinh-sach-bao-mat.html">Bảo mật</a></nav>
 </div></header>
-<div class="wrap">
 
-<main id="noi-dung"><article>
+<main id="noi-dung" class="fb-main">
+  <section class="fb-hero">
+    <div class="fb-eyebrow">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Hỗ trợ cộng đồng
+    </div>
+    <h1>Phản hồi và góp ý</h1>
+    <p class="lead">Dùng biểu mẫu dưới đây để báo nội dung sai, hết hiệu lực hoặc đề xuất chủ đề mới. Không cần đăng ký tài khoản — sau khi gửi, bạn sẽ nhận một mã theo dõi để tra cứu kết quả xử lý.</p>
+  </section>
 
-<h1>Phản hồi và góp ý</h1>
-<p class="lead">Dùng biểu mẫu dưới đây để báo nội dung sai, hết hiệu lực hoặc đề xuất chủ đề mới. Không cần đăng ký tài khoản. Sau khi gửi, bạn nhận được một mã theo dõi để tra cứu kết quả xử lý.</p>
+  <div class="fb-grid">
+    <section class="fb-card" aria-labelledby="gui">
+      <div class="fb-card-head">
+        <span class="fb-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+        </span>
+        <div>
+          <h2 id="gui">Gửi góp ý</h2>
+          <p class="fb-card-desc">Mô tả rõ nội dung cần chỉnh sửa hoặc chủ đề bạn muốn đề xuất.</p>
+        </div>
+      </div>
 
-<h2 id="gui">Gửi góp ý</h2>
-<form id="form-gui" novalidate>
-  <label for="kind">Loại góp ý</label>
-  <select id="kind" name="kind" required>
-    <option value="content_error">Nội dung sai hoặc hết hiệu lực</option>
-    <option value="suggestion">Góp ý, đề xuất chủ đề mới</option>
-    <option value="question">Câu hỏi về website</option>
-    <option value="scam_tip">Thủ đoạn lừa đảo mới</option>
-    <option value="other">Khác</option>
-  </select>
+      <form id="form-gui" novalidate>
+        <div class="fb-form-row">
+          <div class="fb-field">
+            <label for="kind">Loại góp ý</label>
+            <select id="kind" name="kind" required>
+              <option value="content_error">Nội dung sai hoặc hết hiệu lực</option>
+              <option value="suggestion">Góp ý, đề xuất chủ đề mới</option>
+              <option value="question">Câu hỏi về website</option>
+              <option value="scam_tip">Thủ đoạn lừa đảo mới</option>
+              <option value="other">Khác</option>
+            </select>
+          </div>
 
-  <label for="subject">Tiêu đề <small>(3–150 ký tự)</small></label>
-  <input type="text" id="subject" name="subject" maxlength="150" required autocomplete="off" aria-label="subject">
+          <div class="fb-field">
+            <label for="email">Email nhận phản hồi <small>(không bắt buộc)</small></label>
+            <input type="email" id="email" name="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="ten@example.com" aria-label="email">
+          </div>
+        </div>
 
-  <label for="message">Nội dung <small>(10–2000 ký tự)</small></label>
-  <textarea id="message" name="message" maxlength="2000" required aria-describedby="dem"></textarea>
-  <span class="count" id="dem">0 / 2000</span>
+        <div class="fb-field">
+          <label for="subject">Tiêu đề <small>(3–150 ký tự)</small></label>
+          <input type="text" id="subject" name="subject" maxlength="150" required autocomplete="off" placeholder="Ví dụ: Cập nhật thời hạn nộp hồ sơ bảo hiểm thất nghiệp" aria-label="subject">
+        </div>
 
-  <label for="email">Email nhận phản hồi <small>(không bắt buộc)</small></label>
-  <input type="email" id="email" name="email" maxlength="254" autocomplete="email" inputmode="email" aria-label="email">
+        <div class="fb-field">
+          <label for="message">Nội dung <small>(10–2000 ký tự)</small></label>
+          <textarea id="message" name="message" maxlength="2000" required placeholder="Ghi rõ trang, mục bị sai, nguồn đối chiếu hoặc ý kiến đóng góp của bạn..." aria-describedby="dem"></textarea>
+          <div class="fb-meta-row">
+            <span class="fb-helper">Không nhập mật khẩu, OTP hoặc giấy tờ cá nhân.</span>
+            <span class="count" id="dem">0 / 2000</span>
+          </div>
+        </div>
 
-  <p id="bai-lien-quan" hidden></p>
-  <div class="hp" aria-hidden="true"><label for="website">Để trống</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-label="website"></div>
+        <p id="bai-lien-quan" class="fb-related" hidden></p>
+        <div class="hp" aria-hidden="true"><label for="website">Để trống</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-label="website"></div>
 
-  <button type="submit" id="nut-gui">Gửi góp ý</button>
-  <div class="msg" id="kq-gui" role="status" aria-live="polite" tabindex="-1"></div>
-</form>
+        <div class="fb-actions">
+          <p class="fb-privacy-note">Mã theo dõi sẽ hiển thị ngay sau khi gửi.</p>
+          <button type="submit" id="nut-gui" class="fb-btn-primary">Gửi góp ý</button>
+        </div>
+        <div class="msg" id="kq-gui" role="status" aria-live="polite" tabindex="-1"></div>
+      </form>
+    </section>
 
-<h2 id="tra-cuu">Tra cứu kết quả góp ý</h2>
-<form id="form-tra" novalidate>
-  <label for="ma">Mã theo dõi <small>(ví dụ PH-ABCD-EFGH-JKMN)</small></label>
-  <input type="text" id="ma" name="ma" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-label="ma">
-  <button type="submit" id="nut-tra">Tra cứu</button>
-  <div class="msg" id="kq-tra" role="status" aria-live="polite" tabindex="-1"></div>
-</form>
-<p>Hướng dẫn khác xem tại trang <a href="ho-tro.html">Hỗ trợ</a>. Việc xử lý dữ liệu góp ý được quy định tại <a href="chinh-sach-bao-mat.html">Chính sách bảo mật</a>.</p>
+    <aside class="fb-side">
+      <section class="fb-card" aria-labelledby="tra-cuu">
+        <div class="fb-card-head">
+          <span class="fb-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </span>
+          <div>
+            <h2 id="tra-cuu">Tra cứu kết quả góp ý</h2>
+            <p class="fb-card-desc">Nhập mã theo dõi bạn đã lưu để xem trạng thái xử lý.</p>
+          </div>
+        </div>
 
-</article></main>
-</div>
+        <form id="form-tra" novalidate>
+          <div class="fb-field">
+            <label for="ma">Mã theo dõi</label>
+            <input type="text" id="ma" name="ma" class="fb-code-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="PH-ABCD-EFGH-JKMN" aria-label="ma">
+          </div>
+          <button type="submit" id="nut-tra" class="fb-btn-primary fb-btn-full">Tra cứu</button>
+          <div class="msg" id="kq-tra" role="status" aria-live="polite" tabindex="-1"></div>
+        </form>
+      </section>
+
+      <section class="fb-card" aria-label="Quy trình xử lý góp ý">
+        <div class="fb-card-head">
+          <span class="fb-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          </span>
+          <div>
+            <h2>Quy trình tiếp nhận</h2>
+            <p class="fb-card-desc">Minh bạch, không yêu cầu tạo tài khoản.</p>
+          </div>
+        </div>
+        <ol class="fb-steps">
+          <li>
+            <span class="fb-step-num">1</span>
+            <div><strong>Gửi thông tin</strong><span>Chọn đúng loại góp ý và đính kèm nguồn tham khảo (nếu có).</span></div>
+          </li>
+          <li>
+            <span class="fb-step-num">2</span>
+            <div><strong>Lưu mã theo dõi</strong><span>Mã dạng <code>PH-XXXX-XXXX-XXXX</code> chỉ hiển thị một lần sau khi gửi.</span></div>
+          </li>
+          <li>
+            <span class="fb-step-num">3</span>
+            <div><strong>Theo dõi phản hồi</strong><span>Quay lại mục Tra cứu bên trên bất kỳ lúc nào để xem kết quả.</span></div>
+          </li>
+        </ol>
+        <p class="fb-links-note">Hướng dẫn khác xem tại trang <a href="ho-tro.html">Hỗ trợ</a>. Việc xử lý dữ liệu góp ý tuân thủ <a href="chinh-sach-bao-mat.html">Chính sách bảo mật</a>.</p>
+      </section>
+    </aside>
+  </div>
+</main>
+
 <footer><div class="foot-in">
   <span>© Góc Dân Sinh. Cập nhật lần cuối: 18/12/2026.</span>
   <nav aria-label="Liên kết chân trang"><a href="gioi-thieu.html">Giới thiệu</a><a href="ho-tro.html">Hỗ trợ</a><a href="phan-hoi.html">Phản hồi và góp ý</a><a href="dieu-khoan-su-dung.html">Điều khoản</a><a href="chinh-sach-bao-mat.html">Bảo mật</a></nav>
-</div><p style="margin:6px 0 0;font-size:12px;opacity:.85;">Thông tin chỉ để tham khảo, không thay thế tư vấn pháp lý hoặc cơ quan có thẩm quyền.</p></footer>
+</div><p class="fb-foot-note">Thông tin chỉ để tham khảo, không thay thế tư vấn pháp lý hoặc cơ quan có thẩm quyền.</p></footer>
 <script>
 /* ĐỔI 2 ĐƯỜNG DẪN NÀY cho khớp backend của bạn (xem README, mục "Hợp đồng API"). */
 var API = { gui: "/api/feedback", tra: "/api/feedback/track" };
