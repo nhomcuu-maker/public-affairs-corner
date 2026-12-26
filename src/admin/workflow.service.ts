@@ -687,7 +687,9 @@ export class WorkflowService implements OnModuleInit {
         const severity = ['low', 'medium', 'high', 'critical'].includes(String(body.severity ?? ''))
           ? String(body.severity) : 'high';
         const mechanism = typeof body.mechanism === 'string' ? body.mechanism.trim().slice(0, 2000) : summary;
-        const warningSigns = typeof body.warningSigns === 'string' ? body.warningSigns.trim().slice(0, 2000) : '';
+        const warningSigns = typeof body.warningSigns === 'string' && body.warningSigns.trim()
+          ? body.warningSigns.trim().slice(0, 2000)
+          : (typeof body.indicators === 'string' ? body.indicators.trim().slice(0, 2000) : '');
         const immediateActions = typeof body.immediateActions === 'string' ? body.immediateActions.trim().slice(0, 2000) : '';
         const reportingGuidance = typeof body.reportingGuidance === 'string' ? body.reportingGuidance.trim().slice(0, 2000) : '';
         await req()
@@ -956,10 +958,12 @@ export class WorkflowService implements OnModuleInit {
                 : `INSERT INTO dbo.procedure_detail(version_id,procedure_code,eligibility_note,processing_time_text,result_description,structured_meta) VALUES (@ver,@pcode,@elig,@ptime,@res,@meta);`,
             );
         }
-      } else if (domainCode === 'SCAM' && (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined)) {
+      } else if (domainCode === 'SCAM' && (body.severity !== undefined || body.mechanism !== undefined || body.warningSigns !== undefined || body.indicators !== undefined || body.immediateActions !== undefined || body.reportingGuidance !== undefined)) {
         const sev = typeof body.severity === 'string' && ['low', 'medium', 'high', 'critical'].includes(body.severity) ? body.severity : '';
         const mech = typeof body.mechanism === 'string' ? body.mechanism.trim().slice(0, 2000) : '';
-        const warn = typeof body.warningSigns === 'string' ? body.warningSigns.trim().slice(0, 2000) : '';
+        const warn = typeof body.warningSigns === 'string' && body.warningSigns.trim()
+          ? body.warningSigns.trim().slice(0, 2000)
+          : (typeof body.indicators === 'string' ? body.indicators.trim().slice(0, 2000) : '');
         const act = typeof body.immediateActions === 'string' ? body.immediateActions.trim().slice(0, 2000) : '';
         const rep = typeof body.reportingGuidance === 'string' ? body.reportingGuidance.trim().slice(0, 2000) : '';
         const existingScam = await req().input('ver', sql.BigInt, id).query(`SELECT version_id FROM ${d.tbl('scam_detail')} WHERE version_id=@ver;`);

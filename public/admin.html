@@ -8,15 +8,15 @@
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
     <link rel="icon" type="image/jpeg" href="./assets/logo-fox.jpg">
     <link rel="apple-touch-icon" href="./assets/logo-fox.jpg">
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261224g">
-  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261224g">
-  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261224g">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261226a">
+  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261226a">
+  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261226a">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-procedure-editor.js?v=20261224g"></script>
-  <script defer src="./js/gds-reviewer-panel.js?v=20261224g"></script>
-  <script defer src="./js/gds-publisher-panel.js?v=20261224g"></script>
-  <script defer src="./js/gds-admin.js?v=20261224g"></script>
+  <script defer src="./js/gds-procedure-editor.js?v=20261226a"></script>
+  <script defer src="./js/gds-reviewer-panel.js?v=20261226a"></script>
+  <script defer src="./js/gds-publisher-panel.js?v=20261226a"></script>
+  <script defer src="./js/gds-admin.js?v=20261226a"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -127,6 +127,7 @@
               <button id="kmBatchCheck" type="button">Kiểm tra lại hàng loạt</button>
               <button id="kmBatchClear" type="button">Bỏ chọn</button>
             </div>
+            <div id="kmBatchResults" class="panel" hidden style="margin-bottom:10px"></div>
             <div class="tablewrap">
               <table>
                 <thead><tr><th><input type="checkbox" id="kmSelectAll" aria-label="Chọn tất cả"></th><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái &amp; Hiệu lực</th><th>Luồng / Rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Thao tác</th></tr></thead>
@@ -166,7 +167,7 @@
                   <select name="documentKind"><option value="luat">Luật</option><option value="nghi_dinh">Nghị định</option><option value="thong_tu">Thông tư</option><option value="quyet_dinh">Quyết định</option><option value="nghi_quyet">Nghị quyết</option><option value="cong_van">Công văn</option><option value="khac">Khác</option></select>
                 </label>
                 <label data-for="LEGAL ADMIN">Ngày ban hành *<input type="date" name="issuedOn"></label>
-                <label>Ngày hiệu lực / cập nhật *<input type="date" name="effectiveFrom" required></label>
+                <label data-for="LEGAL ADMIN">Ngày hiệu lực *<input type="date" name="effectiveFrom"></label>
                 <label data-for="LEGAL ADMIN">Ngày hết hiệu lực<input type="date" name="effectiveTo"></label>
 
                 <!-- Chuyên biệt LEGAL -->
@@ -185,7 +186,6 @@
                   <select name="severity"><option value="high">Cao (High)</option><option value="critical">Rất nghiêm trọng (Critical)</option><option value="medium">Trung bình (Medium)</option><option value="low">Thấp (Low)</option></select>
                 </label>
                 <label data-for="SCAM" class="span-full">Thủ đoạn lừa đảo<textarea name="mechanism" rows="2" maxlength="2000"></textarea></label>
-                <label data-for="SCAM" class="span-full">Dấu hiệu nhận biết<textarea name="warningSigns" rows="2" maxlength="2000"></textarea></label>
                 <label data-for="SCAM" class="span-full">Hướng dẫn xử lý ngay<textarea name="immediateActions" rows="2" maxlength="2000"></textarea></label>
                 <label data-for="SCAM" class="span-full">Hướng dẫn phòng tránh &amp; báo cáo<textarea name="reportingGuidance" rows="2" maxlength="2000"></textarea></label>
 
