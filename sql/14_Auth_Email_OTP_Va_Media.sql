@@ -34,6 +34,11 @@ GO
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = N'IX_auth_email_otp_lookup' AND object_id = OBJECT_ID(N'dbo.auth_email_otp')
+)
+BEGIN
+    CREATE INDEX IX_auth_email_otp_lookup
+        ON dbo.auth_email_otp (email, purpose, created_at DESC);
+END
 GO
 
 -- --- 2. Quản lý hình ảnh minh họa (từ 15) ---
@@ -109,6 +114,7 @@ GO
 GO
 
 -- --- 3. Cấu trúc 6 nhóm thủ tục hành chính, danh mục BHXH & cơ quan các cấp (từ 22) ---
+IF COL_LENGTH(N'dbo.procedure_detail', N'structured_meta') IS NULL
 BEGIN
     ALTER TABLE dbo.procedure_detail ADD structured_meta NVARCHAR(MAX) NULL;
 END
@@ -143,6 +149,7 @@ GO
 GO
 
 -- --- 4. Tệp mẫu đơn, tờ khai đính kèm (từ 23) ---
+IF OBJECT_ID(N'dbo.form_template_file', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.form_template_file (
         id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
@@ -164,6 +171,7 @@ GO
 GO
 
 -- --- 5. Tiến độ kiểm duyệt chi tiết theo từng tiêu chí (từ 24) ---
+IF OBJECT_ID(N'dbo.review_checklist_progress', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.review_checklist_progress (
         id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,

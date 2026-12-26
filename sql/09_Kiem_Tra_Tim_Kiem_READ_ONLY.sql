@@ -7,7 +7,7 @@ SELECT d.code AS domain, v.editorial_status AS editorialStatus,
 FROM dbo.knowledge_item i
 JOIN dbo.[domain] d ON d.id=i.domain_id
 JOIN dbo.knowledge_version v ON v.item_id=i.id
-WHERE i.deleted_at IS NULL AND i.business_code LIKE N'GDS-MVP-%'
+WHERE i.deleted_at IS NULL
 GROUP BY d.code,v.editorial_status ORDER BY d.code;
 SELECT l.relation_type AS relationType,fi.business_code AS fromCode,
        ti.business_code AS toCode, l.relation_note AS note

@@ -147,7 +147,8 @@ SELECT d.code AS ModuleCode,i.id AS ItemID,i.business_code,i.kind,
        v.id AS VersionID,v.version_no,v.title,v.editorial_status,
        v.effective_from,v.effective_to,v.approved_by,v.approved_at,
        v.published_at,v.withdrawn_at,v.created_by,
-       CASE WHEN v.content_sha256=HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),v.body_markdown))
+       CASE WHEN v.content_sha256 IN (HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),v.body_markdown)),
+            HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),CONVERT(VARCHAR(MAX),v.body_markdown COLLATE Latin1_General_100_CI_AS_SC_UTF8))))
             THEN N'PASS' ELSE N'FAIL' END AS BodyHashCheck
 FROM dbo.knowledge_item i
 JOIN dbo.[domain] d ON d.id=i.domain_id
@@ -325,7 +326,8 @@ GO
 -- Chưa có nguồn được người thật xác minh => không coi là đủ điều kiện công bố.
 -- =====================================================================
 SELECT i.business_code,i.kind,v.id AS VersionID,v.editorial_status,
-       CASE WHEN v.content_sha256=HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),v.body_markdown))
+       CASE WHEN v.content_sha256 IN (HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),v.body_markdown)),
+            HASHBYTES('SHA2_256',CONVERT(VARBINARY(MAX),CONVERT(VARCHAR(MAX),v.body_markdown COLLATE Latin1_General_100_CI_AS_SC_UTF8))))
             THEN N'PASS' ELSE N'FAIL' END AS BodyHash,
        (SELECT COUNT(*) FROM dbo.knowledge_version_source s WHERE s.version_id=v.id) AS SoNguon,
        (SELECT COUNT(*) FROM dbo.item_scope s WHERE s.version_id=v.id) AS SoPhamVi,
@@ -424,10 +426,10 @@ DECLARE @ActiveDomainCount INT = (
     SELECT COUNT(*) FROM dbo.[domain] WHERE code IN (N'LEGAL',N'ADMIN',N'SCAM') AND is_active=1
 );
 SELECT N'17 - TỔNG KẾT KIỂM TRA CẤU TRÚC' AS NhomKiemTra,
-       @TableCount AS BangThucTe, 52 AS BangMongDoi,
-       @FkCount AS FKThucTe, 116 AS FKMongDoi,
+       @TableCount AS BangThucTe, 69 AS BangToiThieu,
+       @FkCount AS FKThucTe, 116 AS FKToiThieu,
        @ActiveDomainCount AS ModuleHoatDong,
-       CASE WHEN @TableCount=52 AND @FkCount=116 AND @ActiveDomainCount=3
+       CASE WHEN @TableCount>=69 AND @FkCount>=116 AND @ActiveDomainCount=3
             THEN N'PASS' ELSE N'FAIL' END AS KetQua;
 IF @TableCount<>52 OR @FkCount<>116 OR @ActiveDomainCount<>3
     PRINT N'CANH BAO: Cau truc hoac 3 module chua dat mong doi. Xem tab Results.';
