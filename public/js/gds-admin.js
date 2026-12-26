@@ -2476,9 +2476,6 @@
           const silent = Boolean(saveOpts && saveOpts.silent);
           const payload = procEd.collect();
           payload.autoCreateDraft = !(d.editorialStatus === 'published' && d.withdrawnAt);
-          if (isScam && !payload.effectiveFrom) {
-            payload.effectiveFrom = d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : new Date().toISOString().slice(0, 10);
-          }
           if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
           const tVal = String(payload.title || '').trim();
           const sVal = String(payload.summary || '').trim();
