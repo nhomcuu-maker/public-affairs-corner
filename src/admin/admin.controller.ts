@@ -91,6 +91,10 @@ export class AdminController {
   duplicatesReport(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.duplicatesReport();
   }
+  @Get('content/data-quality-report')
+  dataQualityReport(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.dataQualityReport();
+  }
   @Get('content/nav-counts')
   navCounts(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.navCounts();

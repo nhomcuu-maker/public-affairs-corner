@@ -595,6 +595,62 @@ export class AdminService {
     return { items: res.recordset };
   }
 
+  // Giai đoạn 2: Báo cáo chất lượng dữ liệu (chỉ đọc — không tự động gộp, xóa hay suy diễn dữ liệu).
+  async dataQualityReport() {
+    const d = this.db.dialect;
+    const [unroutedRes, unverifiedValRes, dupTitlesRes, incompleteProcRes, noCategoryRes] = await Promise.all([
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        WHERE kv.editorial_status='review'
+          AND (kv.review_track IS NULL OR kv.review_track='' OR kv.risk_level IS NULL OR kv.risk_level='');
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+      this.db.request().query(`
+        SELECT COUNT(*) AS n
+        FROM ${d.tbl('legal_document')}
+        WHERE validity_status='chua_xac_dinh' OR validity_status IS NULL;
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+      this.db.request().query(`
+        SELECT LOWER(TRIM(ki.canonical_title)) AS "normTitle", COUNT(*) AS "itemCount"
+        FROM ${d.tbl('knowledge_item')} ki
+        WHERE ki.deleted_at IS NULL AND ki.canonical_title IS NOT NULL
+        GROUP BY LOWER(TRIM(ki.canonical_title))
+        HAVING COUNT(*) > 1
+        ORDER BY COUNT(*) DESC
+        ${d.limitTail(50)};
+      `).catch(() => ({ recordset: [] })),
+      this.db.request().query(`
+        SELECT kv.id AS "versionId", ki.business_code AS "businessCode", kv.title
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id AND ki.deleted_at IS NULL
+        JOIN ${d.tbl('domain')} dmn ON dmn.id=ki.domain_id AND dmn.code='ADMIN'
+        LEFT JOIN ${d.tbl('procedure_detail')} pd ON pd.version_id=kv.id
+        WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL
+          AND (pd.processing_time IS NULL OR TRIM(pd.processing_time)=''
+               OR pd.eligibility_note IS NULL OR TRIM(pd.eligibility_note)='')
+        ORDER BY kv.id DESC
+        ${d.limitTail(50)};
+      `).catch(() => ({ recordset: [] })),
+      this.db.request().query(`
+        SELECT COUNT(DISTINCT ki.id) AS n
+        FROM ${d.tbl('knowledge_item')} ki
+        LEFT JOIN ${d.tbl('item_category')} ic ON ic.item_id=ki.id
+        LEFT JOIN ${d.tbl('category')} c ON c.id=ic.category_id
+        WHERE ki.deleted_at IS NULL
+          AND (ic.category_id IS NULL OR c.code IN ('LINH_VUC_KHAC','KHAC'));
+      `).catch(() => ({ recordset: [{ n: 0 }] })),
+    ]);
+    return {
+      unroutedReviewCount: Number(unroutedRes.recordset[0]?.n ?? 0),
+      unverifiedValidityCount: Number(unverifiedValRes.recordset[0]?.n ?? 0),
+      needsCategoryReviewCount: Number(noCategoryRes.recordset[0]?.n ?? 0),
+      duplicateTitleGroups: dupTitlesRes.recordset,
+      incompletePublishedProcedures: incompleteProcRes.recordset,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   // Rà soát các tài liệu gốc khác nhau có trùng tiêu đề để Admin xác minh thủ công (KHÔNG tự động gộp hay xóa).
   async duplicatesReport() {
     const d = this.db.dialect;

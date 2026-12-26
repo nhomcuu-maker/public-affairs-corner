@@ -26,9 +26,18 @@ ON CONFLICT (role_code) DO NOTHING;
 INSERT INTO category (domain_id, parent_id, code, name, is_active)
 SELECT d.id, NULL, v.code, v.name, TRUE
 FROM (VALUES
-  ('LEGAL', 'LAO_DONG',         'Lao động và việc làm'),
-  ('LEGAL', 'DAN_SU',           'Dân sự và quyền lợi'),
-  ('LEGAL', 'DAT_DAI',          'Đất đai'),
+  ('LEGAL', 'LAO_DONG',               'Lao động và việc làm'),
+  ('LEGAL', 'BAO_HIEM_XA_HOI',        'Bảo hiểm xã hội'),
+  ('LEGAL', 'BAO_HIEM_THAT_NGHIEP',   'Bảo hiểm thất nghiệp'),
+  ('LEGAL', 'BAO_HIEM_Y_TE',          'Bảo hiểm y tế'),
+  ('LEGAL', 'HON_NHAN_GIA_DINH',      'Hôn nhân và gia đình'),
+  ('LEGAL', 'DAN_SU',                 'Dân sự và quyền lợi'),
+  ('LEGAL', 'DAT_DAI',                'Đất đai'),
+  ('LEGAL', 'CU_TRU_HO_TICH',         'Cư trú, hộ tịch và giấy tờ cá nhân'),
+  ('LEGAL', 'THUE_PHI_LE_PHI',        'Thuế, phí và lệ phí'),
+  ('LEGAL', 'GIAO_DUC_DAO_TAO',       'Giáo dục và đào tạo'),
+  ('LEGAL', 'GIAO_THONG_PHUONG_TIEN', 'Giao thông và phương tiện'),
+  ('LEGAL', 'LINH_VUC_KHAC',          'Lĩnh vực khác'),
   ('ADMIN', 'HO_CHIEU_HO_TICH', 'Hộ chiếu và hộ tịch'),
   ('ADMIN', 'CU_TRU_GIAY_TO',   'Cư trú và giấy tờ tùy thân'),
   ('ADMIN', 'DICH_VU_CONG',     'Dịch vụ công trực tuyến'),
