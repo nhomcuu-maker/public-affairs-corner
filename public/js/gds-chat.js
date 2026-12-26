@@ -41,8 +41,8 @@
       style.textContent = `
         .gds-chat-launch.gds-ai-fab-wrapper {
           position: fixed !important;
-          right: 105px !important;
-          bottom: 100px !important;
+          right: 67px !important;
+          bottom: 25px !important;
           z-index: 9999 !important;
           display: inline-flex !important;
           flex-direction: row !important;
