@@ -155,7 +155,6 @@ export class AdminDiagnosticsService {
     return {
       versionId,
       businessCode: ver.businessCode,
-      internalPath: `/chi-tiet.html?code=${encodeURIComponent(ver.businessCode)}`,
       editorialStatus: ver.editorialStatus,
       links,
       legalDocuments: legalRes.recordset,
