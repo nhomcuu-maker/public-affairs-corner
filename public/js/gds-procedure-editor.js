@@ -9,12 +9,14 @@
 
   const AUDIENCES = [
     'Công dân Việt Nam',
+    'Người Việt Nam định cư ở nước ngoài',
     'Người nước ngoài',
     'Doanh nghiệp',
     'Tổ chức (không bao gồm doanh nghiệp, HTX)',
     'Hợp tác xã',
     'Hộ gia đình / Hộ kinh doanh',
     'Cán bộ, công chức, viên chức',
+    'Khác',
   ];
 
   const LEVELS = [
@@ -294,15 +296,25 @@
 
     const selectedAudiences = new Set(Array.isArray(meta.targetAudiences) ? meta.targetAudiences : []);
     const audBox = el('div', undefined, 'proc-chips');
+    const fOtherAudience = mkInput('text', meta.otherTargetAudience || '', 'Nhập đối tượng thực hiện khác...', 500);
+    fOtherAudience.style.marginTop = '8px';
+    fOtherAudience.style.width = '100%';
+    const syncOtherAudience = () => { fOtherAudience.hidden = !selectedAudiences.has('Khác'); };
     for (const a of AUDIENCES) {
       const lb = el('label', undefined, 'proc-chip');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = selectedAudiences.has(a);
-      cb.onchange = () => { if (cb.checked) selectedAudiences.add(a); else selectedAudiences.delete(a); markDirty(); };
+      cb.onchange = () => {
+        if (cb.checked) selectedAudiences.add(a); else selectedAudiences.delete(a);
+        if (a === 'Khác') syncOtherAudience();
+        markDirty();
+      };
       lb.append(cb, document.createTextNode(a));
       audBox.append(lb);
     }
+    syncOtherAudience();
+    audBox.append(fOtherAudience);
 
     const selectedLevels = new Set(Array.isArray(meta.implementationLevels) ? meta.implementationLevels : []);
     const lvlBox = el('div', undefined, 'proc-chips');
@@ -360,7 +372,8 @@
       { value: 'none', label: 'Không có yêu cầu, điều kiện' },
       { value: 'unknown', label: 'Chưa có thông tin' },
     ], meta.eligibilityStatus || (d.procedure?.eligibilityNote ? 'has_requirements' : 'unknown'));
-    const fEligNote = mkArea(d.procedure?.eligibilityNote || '', 3, 'Nhập chi tiết yêu cầu, điều kiện thực hiện thủ tục...', 2000);
+    const fEligNote = mkArea(d.procedure?.eligibilityNote || '', 4, 'Nhập chi tiết yêu cầu, điều kiện thực hiện thủ tục (không giới hạn độ dài)...', 0);
+    const fGroup3Notes = mkArea(meta.group3Notes || '', 3, 'Nhập những điều cần lưu ý cho người dân khi chuẩn bị hồ sơ, đáp ứng điều kiện...', 0);
     const syncEligVis = () => { fEligNote.hidden = fEligStatus.value !== 'has_requirements'; };
     fEligStatus.onchange = () => { syncEligVis(); markDirty(); };
     syncEligVis();
@@ -369,6 +382,7 @@
     g3Top.append(
       makeField(el, 'Trạng thái yêu cầu, điều kiện', fEligStatus, false),
       makeField(el, 'Nội dung yêu cầu, điều kiện thực hiện', fEligNote, false, true),
+      makeField(el, 'Lưu ý cho người dân', fGroup3Notes, false, true),
     );
 
     const noDocsWrap = el('label', undefined, 'proc-chip');
@@ -982,6 +996,7 @@
         procedureType: fProcType.value,
         keywords: fKeywords.value.trim(),
         targetAudiences: Array.from(selectedAudiences),
+        otherTargetAudience: selectedAudiences.has('Khác') ? fOtherAudience.value.trim() : '',
         implementationLevels: Array.from(selectedLevels),
         executingOrgName: fExecutingOrg.value.trim(),
         competentOrgName: fCompetentOrg.value.trim(),
@@ -989,6 +1004,7 @@
         delegatedOrgName: fDelegatedOrg.value.trim(),
         coordinatingOrgName: fCoordinatingOrg.value.trim(),
         eligibilityStatus: fEligStatus.value,
+        group3Notes: fGroup3Notes.value.trim(),
         noDocumentsRequired: cbNoDocs.checked,
         documentsMeta: docsState.filter((x) => (x.name || '').trim()),
         submissionMethods: methodsState,

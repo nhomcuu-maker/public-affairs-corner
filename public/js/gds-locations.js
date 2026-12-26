@@ -154,6 +154,11 @@
         create('p', 'Chưa có thông tin');
       }
 
+      if (meta.group3Notes && String(meta.group3Notes).trim()) {
+        create('h4', 'Lưu ý');
+        create('p', String(meta.group3Notes).trim());
+      }
+
       // 7. Trình tự thực hiện theo từng bước
       create('h4', 'Trình tự thực hiện');
       if (Array.isArray(item.steps) && item.steps.length) {
