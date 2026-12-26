@@ -2521,7 +2521,7 @@
             return false;
           }
         };
-        pAutosave = createAutosaveUI(el, d.versionId, () => procEd.collect(), doProcSave);
+        pAutosave = createAutosaveUI(el, d.versionId, () => procEd.collect(), doProcSave, () => syncProcSubmitState());
         const origFormInput = form.oninput;
         form.addEventListener('input', () => { setDetailDirty(true); syncProcSubmitState(); pAutosave.schedule(); });
         form.addEventListener('change', () => { setDetailDirty(true); syncProcSubmitState(); pAutosave.schedule(); });
@@ -3095,7 +3095,7 @@
         }
       };
 
-      stdAutosave = createAutosaveUI(el, d.versionId, () => collectPayload(), doSave);
+      stdAutosave = createAutosaveUI(el, d.versionId, () => collectPayload(), doSave, () => syncSubmitBtnState());
       form.addEventListener('input', () => { setDetailDirty(true); syncSubmitBtnState(); stdAutosave.schedule(); });
       form.addEventListener('change', () => { setDetailDirty(true); syncSubmitBtnState(); stdAutosave.schedule(); });
       state.activeSaveFn = () => stdAutosave.flush();
@@ -3602,7 +3602,7 @@
 
   const autosaveMemoryCache = new Map();
 
-  function createAutosaveUI(el, versionId, getPayload, saveFn) {
+  function createAutosaveUI(el, versionId, getPayload, saveFn, onSettled) {
     const box = el('div', undefined, 'autosave-status idle');
     const main = el('span', 'Chưa có thay đổi mới.', 'as-main');
     const timeEl = el('span', '', 'as-time');
@@ -3674,6 +3674,7 @@
           pendingAgain = false;
           schedule();
         }
+        if (typeof onSettled === 'function') onSettled();
         return true;
       }
       writeLocalBackup();
@@ -3682,6 +3683,7 @@
       } else {
         setStatus('error', 'Không thể lưu thay đổi', saveOpts.error || 'Vui lòng thử lại hoặc kiểm tra Console (F12).');
       }
+      if (typeof onSettled === 'function') onSettled();
       return false;
     };
 
