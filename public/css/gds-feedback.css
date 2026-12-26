@@ -179,7 +179,29 @@ body.fb-page {
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.86fr);
   gap: 1.6rem;
-  align-items: start;
+  align-items: stretch;
+}
+
+.fb-grid > .fb-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.fb-grid > .fb-card #form-gui {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.fb-grid > .fb-card .fb-field:has(textarea) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.fb-grid > .fb-card textarea {
+  flex: 1;
+  min-height: 180px;
 }
 
 .fb-side {
