@@ -61,6 +61,8 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**23/12:** chuyển 2 ảnh không được gọi tới vào `public/assets/images/` (chưa commit). `tsc` đạt, PostgreSQL 32 kịch bản đạt, **offline lỗi 2 bộ**: `test-conversation-compliance.cjs`, `test-unified-chat.cjs`, do `public/js/gds-chat.js` ở commit `fea470e` (mất phần hiện giấy tờ, ô đồng ý lưu tự được tick). **Chưa sửa.**
+
 **22/12 khuya:** `tsc` không lỗi, offline **61/61 bộ** (chạy song song), PostgreSQL 32 kịch bản và 9/9 thủ tục. Số cũ: Ngày 20/12: `npx tsc --noEmit` không lỗi, `npm run test:offline` đạt **44/44 bộ** (21/12 tối: **45/45**, thêm `test-admin-permissions.cjs`; 21/12 khuya: **46/46**, thêm `test-admin-workflow-e2e.mjs`, nay 24 bước (22/12 thêm bước giấy tờ, lệ phí); PostgreSQL 32 kịch bản, SQL Server 17 kịch bản trên CSDL tạm). Web thật nối được CSDL, có 126 tài liệu công bố. Các kiểm thử cần máy chủ và CSDL thật không nằm trong con số này. Ngày 21/12 (sau khi nâng thư viện): cả 3 lệnh kiểm tra đạt, `npm run build` chạy được, `npm audit` báo 0 lỗ hổng. Chạy lại tối 21/12 trên commit `30b4ad5`: `tsc` không lỗi, offline 44/44, PostgreSQL 32 kịch bản đạt; web thật `/api/health` nối CSDL, 126 tài liệu công bố, AI Groq đã cấu hình.
 
 ### Đã có
