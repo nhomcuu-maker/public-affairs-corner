@@ -2442,42 +2442,50 @@
         };
 
         const pBar = el('div', undefined, 'sticky-action-bar');
-        const pBtnSave = el('button', 'Lưu thay đổi', 'primary');
-        pBtnSave.type = 'submit';
         const pCanSubmit = () => d.editorialStatus === 'draft' || (d.editorialStatus === 'published' && Boolean(d.withdrawnAt));
         const pBtnSubmit = el('button', 'Gửi kiểm duyệt', 'btn-submit-review');
         pBtnSubmit.type = 'button';
-        const pHint = el('span', 'Lưu thay đổi mới trước khi gửi kiểm duyệt.', 'save-dirty-hint');
+        let pAutosave = null;
+        const pHint = el('span', 'Đang chờ lưu tự động trước khi gửi kiểm duyệt.', 'save-dirty-hint');
         const syncProcSubmitState = () => {
           const ok = pCanSubmit();
+          const busy = pAutosave ? pAutosave.isBusy() : state.detailDirty;
           pBtnSubmit.hidden = !ok;
-          pBtnSubmit.disabled = !ok || state.detailDirty;
-          pHint.hidden = !ok || !state.detailDirty;
+          pBtnSubmit.disabled = !ok || state.detailDirty || busy;
+          pHint.hidden = !ok || (!state.detailDirty && !busy);
         };
         syncProcSubmitState();
 
         const pCanDel = (d.editorialStatus === 'draft' || d.editorialStatus === 'rejected') && !d.publishedAt;
         const pBtnDel = el('button', '🗑 Xóa bản nháp', 'btn-delete-draft');
         pBtnDel.type = 'button'; pBtnDel.hidden = !pCanDel;
-        pBtnDel.onclick = async () => { await handleDeleteDraft(d.versionId, d.businessCode, d.supersedesVersionId || null); };
-        const pBtnCancel = el('button', 'Hủy thay đổi');
+        pBtnDel.onclick = async () => {
+          if (pAutosave) pAutosave.cancel();
+          await handleDeleteDraft(d.versionId, d.businessCode, d.supersedesVersionId || null);
+        };
+        const pBtnCancel = el('button', 'Đóng chỉnh sửa');
         pBtnCancel.type = 'button';
-        pBtnCancel.onclick = () => { setDetailDirty(false); renderDetailTab('content'); };
+        pBtnCancel.onclick = async () => {
+          if (pAutosave && (state.detailDirty || pAutosave.getState() === 'saving')) {
+            await pAutosave.flush();
+          }
+          clearAndCloseDetailPanel();
+        };
 
-        const doProcSave = async () => {
+        const doProcSave = async (saveOpts = {}) => {
+          const silent = Boolean(saveOpts && saveOpts.silent);
           const payload = procEd.collect();
           payload.autoCreateDraft = !(d.editorialStatus === 'published' && d.withdrawnAt);
-        if (isScam && !payload.effectiveFrom) {
-          payload.effectiveFrom = d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : new Date().toISOString().slice(0, 10);
-        }
+          if (isScam && !payload.effectiveFrom) {
+            payload.effectiveFrom = d.effectiveFrom ? String(d.effectiveFrom).slice(0, 10) : new Date().toISOString().slice(0, 10);
+          }
           if (d.contentSha256) payload.expectedSha256 = d.contentSha256;
           const tVal = String(payload.title || '').trim();
           const sVal = String(payload.summary || '').trim();
           if (tVal.length < 3 || tVal.length > 2000 || sVal.length < 10) {
-            showProcToast('Không thể lưu thay đổi.', 'Tên thủ tục hành chính phải từ 3–2.000 ký tự và Tóm tắt tối thiểu 10 ký tự.', 'err', 6000);
+            if (!silent) showProcToast('Không thể lưu thay đổi.', 'Tên thủ tục hành chính phải từ 3–2.000 ký tự và Tóm tắt tối thiểu 10 ký tự.', 'err', 6000);
             return false;
           }
-          pBtnSave.disabled = true;
           try {
             const res = await api(`/api/admin/content/${d.versionId}/save-draft`, {
               method: 'POST',
@@ -2503,19 +2511,22 @@
             syncProcSubmitState();
             if (state.section === 'knowledge') void loadKnowledge();
             else if (state.section === 'workflow') void loadWorkflowQueue();
-            showProcToast('Đã lưu thay đổi thành công', '', 'ok', 4500);
+            if (!silent) showProcToast('Đã lưu thay đổi thành công', '', 'ok', 4500);
             if (typeof window.__gdsRefreshBatchResults === 'function') void window.__gdsRefreshBatchResults(d.versionId);
             return true;
           } catch (err) {
             setDetailDirty(true);
             syncProcSubmitState();
-            showProcToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
+            if (!silent) showProcToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
             return false;
-          } finally {
-            pBtnSave.disabled = false;
           }
         };
-        state.activeSaveFn = doProcSave;
+        pAutosave = createAutosaveUI(el, d.versionId, () => procEd.collect(), doProcSave);
+        const origFormInput = form.oninput;
+        form.addEventListener('input', () => { setDetailDirty(true); syncProcSubmitState(); pAutosave.schedule(); });
+        form.addEventListener('change', () => { setDetailDirty(true); syncProcSubmitState(); pAutosave.schedule(); });
+        void origFormInput;
+        state.activeSaveFn = () => pAutosave.flush();
 
         pBtnSubmit.onclick = async () => {
           if (state.detailDirty || !pCanSubmit()) return;
@@ -2562,8 +2573,8 @@
             showProcToast('Không thể gửi kiểm duyệt.', err.message, 'err', 6000);
           }
         };
-        form.onsubmit = async (e) => { e.preventDefault(); await doProcSave(); };
-        pBar.append(pToastAnchor, pBtnSave, pBtnSubmit, pBtnDel, pBtnCancel, pHint);
+        form.onsubmit = async (e) => { e.preventDefault(); await pAutosave.flush(); };
+        pBar.append(pToastAnchor, pAutosave.el, pBtnSubmit, pBtnDel, pBtnCancel, pHint);
         form.append(pBar);
         body.append(form);
         return;
@@ -2947,7 +2958,7 @@
         dirtyHint.hidden = !eligible || !state.detailDirty;
       };
 
-      const btnCancel = el('button', 'Hủy thay đổi');
+      const btnCancel = el('button', 'Đóng chỉnh sửa');
       btnCancel.type = 'button';
 
       btnCancel.onclick = () => {
@@ -2985,13 +2996,15 @@
         return payload;
       };
 
-      const doSave = async () => {
+      let stdAutosave = null;
+      const doSave = async (saveOpts = {}) => {
+        const silent = Boolean(saveOpts && saveOpts.silent);
         const missing = markMissingFields();
         const tVal = String(fTitle.inp.value || '').trim();
         const sVal = String(fSum.ta.value || '').trim();
         const bVal = String(fBody.ta.value || '').trim();
         if (tVal.length < 3 || tVal.length > 2000 || sVal.length < 10 || bVal.length < 10) {
-          showLocalToast(
+          if (!silent) showLocalToast(
             'Không thể lưu thay đổi.',
             'Tiêu đề phải từ 3 đến 2.000 ký tự, Tóm tắt tối thiểu 10 ký tự và Nội dung tối thiểu 10 ký tự.',
             'err',
@@ -2999,7 +3012,6 @@
           );
           return false;
         }
-        btnSave.disabled = true;
         try {
           const payload = collectPayload();
           const res = await api(`/api/admin/content/${d.versionId}/save-draft`, {
@@ -3061,26 +3073,29 @@
           syncSubmitBtnState();
           if (state.section === 'knowledge') void loadKnowledge();
           else if (state.section === 'workflow') void loadWorkflowQueue();
-          if (res.editedWhileWithdrawn) {
-            showLocalToast('Đã lưu thay đổi thành công', `Tài liệu #${res.versionId} (Đã gỡ công bố) đã được cập nhật vào cơ sở dữ liệu.`, 'ok', 4500);
-          } else if (missing > 0) {
-            showLocalToast('Đã lưu thay đổi thành công', `Còn ${missing} trường khuyến nghị cần bổ sung trước khi gửi kiểm duyệt.`, 'warn', 5000);
-          } else {
-            showLocalToast('Đã lưu thay đổi thành công', '', 'ok', 4000);
+          if (!silent) {
+            if (res.editedWhileWithdrawn) {
+              showLocalToast('Đã lưu thay đổi thành công', `Tài liệu #${res.versionId} (Đã gỡ công bố) đã được cập nhật vào cơ sở dữ liệu.`, 'ok', 4500);
+            } else if (missing > 0) {
+              showLocalToast('Đã lưu thay đổi thành công', `Còn ${missing} trường khuyến nghị cần bổ sung trước khi gửi kiểm duyệt.`, 'warn', 5000);
+            } else {
+              showLocalToast('Đã lưu thay đổi thành công', '', 'ok', 4000);
+            }
           }
           if (typeof window.__gdsRefreshBatchResults === 'function') void window.__gdsRefreshBatchResults(d.versionId);
           return true;
         } catch (err) {
           setDetailDirty(true);
           syncSubmitBtnState();
-          showLocalToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
+          if (!silent) showLocalToast('Không thể lưu thay đổi.', err.message, 'err', 7000);
           return false;
-        } finally {
-          btnSave.disabled = false;
         }
       };
 
-      state.activeSaveFn = doSave;
+      stdAutosave = createAutosaveUI(el, d.versionId, () => collectPayload(), doSave);
+      form.addEventListener('input', () => { setDetailDirty(true); syncSubmitBtnState(); stdAutosave.schedule(); });
+      form.addEventListener('change', () => { setDetailDirty(true); syncSubmitBtnState(); stdAutosave.schedule(); });
+      state.activeSaveFn = () => stdAutosave.flush();
 
       btnSubmitReview.onclick = async () => {
         if (state.detailDirty || !canSubmitStatus()) return;
@@ -3139,10 +3154,10 @@
 
       form.onsubmit = async (e) => {
         e.preventDefault();
-        await doSave();
+        await stdAutosave.flush();
       };
 
-      bar.append(toastAnchor, btnSave, btnSubmitReview, btnDeleteDraft, btnCancel, dirtyHint);
+      bar.append(toastAnchor, stdAutosave.el, btnSubmitReview, btnDeleteDraft, btnCancel, dirtyHint);
       form.append(bar);
       split.append(form, preview);
       body.append(split);
@@ -3571,6 +3586,135 @@
     };
     tick();
     host._interval = setInterval(tick, 500);
+  }
+
+  function fmtVnClock(val) {
+    const dt = val ? new Date(val) : new Date();
+    if (Number.isNaN(dt.getTime())) return '';
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    }).format(dt);
+  }
+
+  const autosaveMemoryCache = new Map();
+
+  function createAutosaveUI(el, versionId, getPayload, saveFn) {
+    const box = el('div', undefined, 'autosave-status idle');
+    const main = el('span', 'Chưa có thay đổi mới.', 'as-main');
+    const timeEl = el('span', '', 'as-time');
+    timeEl.hidden = true;
+    const retryBtn = el('button', 'Thử lại', 'autosave-retry');
+    retryBtn.type = 'button';
+    retryBtn.hidden = true;
+    box.append(main, timeEl);
+    const storageKey = () => `gds_autosave_u${Number(state.user?.id || 0)}_v${versionId}`;
+    let timer = null;
+    let inFlight = false;
+    let pendingAgain = false;
+    let cancelled = false;
+    let currentState = 'idle';
+
+    const setStatus = (kind, text, sub = '') => {
+      currentState = kind;
+      box.className = `autosave-status ${kind}`;
+      main.textContent = text;
+      retryBtn.hidden = kind !== 'error';
+      if (kind === 'error' && !main.contains(retryBtn)) {
+        main.append(document.createTextNode(' – '), retryBtn);
+      }
+      if (sub) {
+        timeEl.textContent = sub;
+        timeEl.hidden = false;
+      } else {
+        timeEl.hidden = true;
+      }
+    };
+
+    const writeLocalBackup = () => {
+      try {
+        const p = typeof getPayload === 'function' ? getPayload() : null;
+        if (p) autosaveMemoryCache.set(storageKey(), { savedAt: Date.now(), payload: p });
+      } catch { /* ignore */ }
+    };
+    const clearLocalBackup = () => {
+      autosaveMemoryCache.delete(storageKey());
+    };
+
+    const flush = async () => {
+      if (cancelled) return true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (inFlight) { pendingAgain = true; return false; }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        writeLocalBackup();
+        setStatus('offline', 'Mất kết nối – Đã lưu tạm trên thiết bị.');
+        return false;
+      }
+      inFlight = true;
+      pendingAgain = false;
+      setStatus('saving', 'Đang tự động lưu...');
+      let ok = false;
+      try {
+        ok = await saveFn({ silent: true });
+      } catch {
+        ok = false;
+      } finally {
+        inFlight = false;
+      }
+      if (cancelled) return false;
+      if (ok) {
+        clearLocalBackup();
+        setStatus('saved', '✓ Đã lưu thay đổi', fmtVnClock(Date.now()));
+        if (pendingAgain) {
+          pendingAgain = false;
+          schedule();
+        }
+        return true;
+      }
+      writeLocalBackup();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus('offline', 'Mất kết nối – Đã lưu tạm trên thiết bị.');
+      } else {
+        setStatus('error', 'Không thể lưu thay đổi');
+      }
+      return false;
+    };
+
+    const schedule = () => {
+      if (cancelled) return;
+      writeLocalBackup();
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void flush(); }, 2000);
+    };
+
+    const cancel = () => {
+      cancelled = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      pendingAgain = false;
+      clearLocalBackup();
+    };
+
+    retryBtn.onclick = () => { void flush(); };
+    const onOnline = () => {
+      if (!cancelled && (currentState === 'offline' || currentState === 'error')) {
+        void flush();
+      }
+    };
+    window.addEventListener('online', onOnline);
+
+    return {
+      el: box,
+      schedule,
+      flush,
+      cancel,
+      setStatus,
+      isBusy: () => inFlight || Boolean(timer) || currentState === 'saving' || currentState === 'offline' || currentState === 'error',
+      getState: () => currentState,
+      cleanup: () => {
+        cancel();
+        window.removeEventListener('online', onOnline);
+      },
+    };
   }
 
   function showViewportToast(titleText, subText = '', autoHideMs = 5000) {
