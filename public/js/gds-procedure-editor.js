@@ -25,6 +25,7 @@
     'Cấp huyện / quận / thị xã',
     'Cấp xã / phường / thị trấn',
     'Cơ quan Bảo hiểm xã hội',
+    'Khác',
   ];
 
   const CHANNELS = [
@@ -318,15 +319,25 @@
 
     const selectedLevels = new Set(Array.isArray(meta.implementationLevels) ? meta.implementationLevels : []);
     const lvlBox = el('div', undefined, 'proc-chips');
+    const fOtherLevel = mkInput('text', meta.otherImplementationLevel || '', 'Nhập cấp thực hiện khác...', 500);
+    fOtherLevel.style.marginTop = '8px';
+    fOtherLevel.style.width = '100%';
+    const syncOtherLevel = () => { fOtherLevel.hidden = !selectedLevels.has('Khác'); };
     for (const lv of LEVELS) {
       const lb = el('label', undefined, 'proc-chip');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = selectedLevels.has(lv);
-      cb.onchange = () => { if (cb.checked) selectedLevels.add(lv); else selectedLevels.delete(lv); markDirty(); };
+      cb.onchange = () => {
+        if (cb.checked) selectedLevels.add(lv); else selectedLevels.delete(lv);
+        if (lv === 'Khác') syncOtherLevel();
+        markDirty();
+      };
       lb.append(cb, document.createTextNode(lv));
       lvlBox.append(lb);
     }
+    syncOtherLevel();
+    lvlBox.append(fOtherLevel);
 
     const fScope = mkSelect([
       { value: 'nationwide', label: 'Toàn quốc' },
@@ -791,28 +802,14 @@
         const iTime = mkInput('text', m.processingTime || '', 'VD: 07 ngày làm việc');
         iTime.oninput = () => { m.processingTime = iTime.value; markDirty(); };
 
-        const feeSel = mkSelect(FEE_STATES, m.feeStatus || 'unknown');
-        const feeAmt = mkInput('text', m.feeAmount || '', 'Số tiền / ghi chú');
-        feeSel.onchange = () => { m.feeStatus = feeSel.value; markDirty(); };
-        feeAmt.oninput = () => { m.feeAmount = feeAmt.value; markDirty(); };
-
-        const levySel = mkSelect(FEE_STATES, m.levyStatus || 'unknown');
-        const levyAmt = mkInput('text', m.levyAmount || '', 'Số tiền / ghi chú');
-        levySel.onchange = () => { m.levyStatus = levySel.value; markDirty(); };
-        levyAmt.oninput = () => { m.levyAmount = levyAmt.value; markDirty(); };
+        const feeSel = mkSelect(FEE_STATES, m.feeStatus && m.feeStatus !== 'unknown' ? m.feeStatus : (m.levyStatus || 'unknown'));
+        const feeAmt = mkInput('text', m.feeAmount || m.levyAmount || '', 'Số tiền / ghi chú');
+        feeSel.onchange = () => { m.feeStatus = feeSel.value; m.levyStatus = feeSel.value; markDirty(); };
+        feeAmt.oninput = () => { m.feeAmount = feeAmt.value; m.levyAmount = feeAmt.value; markDirty(); };
 
         const feeLevyTd = el('td');
         feeLevyTd.style.minWidth = '190px';
-        const feeWrap = el('div');
-        feeWrap.style.marginBottom = '6px';
-        const feeLbl = el('div', 'Phí:', 'sub');
-        feeLbl.style.fontWeight = '600';
-        feeWrap.append(feeLbl, feeSel, feeAmt);
-        const levyWrap = el('div');
-        const levyLbl = el('div', 'Lệ phí:', 'sub');
-        levyLbl.style.fontWeight = '600';
-        levyWrap.append(levyLbl, levySel, levyAmt);
-        feeLevyTd.append(feeWrap, levyWrap);
+        feeLevyTd.append(feeSel, feeAmt);
 
         const instTd = el('td');
         const iInst = mkArea(m.instructions || '', 2, 'Hướng dẫn nộp và nhận kết quả...');
@@ -852,7 +849,7 @@
     g4.body.append(
       el('div', 'Trình tự thực hiện *', 'proc-section-subtitle'),
       stepsWrap, btnAddStep,
-      el('div', 'Cách thức thực hiện * (tách riêng Phí và Lệ phí; để trống không tự hiểu là miễn phí)', 'proc-section-subtitle'),
+      el('div', 'Cách thức thực hiện * (để trống không tự hiểu là miễn phí)', 'proc-section-subtitle'),
       methodTableWrap, btnAddMethod,
     );
     root.append(g4.grp);
@@ -1184,6 +1181,7 @@
         targetAudiences: Array.from(selectedAudiences),
         otherTargetAudience: selectedAudiences.has('Khác') ? fOtherAudience.value.trim() : '',
         implementationLevels: Array.from(selectedLevels),
+        otherImplementationLevel: selectedLevels.has('Khác') ? fOtherLevel.value.trim() : '',
         executingOrgName: fExecutingOrg.value.trim(),
         competentOrgName: fCompetentOrg.value.trim(),
         receivingAddress: fReceivingAddr.value.trim(),

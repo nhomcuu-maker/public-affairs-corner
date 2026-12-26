@@ -300,3 +300,16 @@
   background: var(--navy, #1e3a8a);
   transition: width 0.15s ease;
 }
+.proc-chip {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px;
+  cursor: pointer;
+}
+.proc-chip input[type="checkbox"] {
+  width: auto !important;
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 0 !important;
+}
