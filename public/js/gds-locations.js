@@ -154,6 +154,12 @@
         create('p', 'Chưa có thông tin');
       }
 
+      if (meta.group3Notes && String(meta.group3Notes).trim()) {
+        create('h4', 'Lưu ý');
+        const np = create('p', String(meta.group3Notes).trim());
+        np.style.whiteSpace = 'pre-wrap';
+      }
+
       if (Array.isArray(meta.presentDocuments) && meta.presentDocuments.length) {
         create('h4', 'Giấy tờ phải xuất trình');
         for (const pd of meta.presentDocuments) {
@@ -163,11 +169,6 @@
             : '';
           create('p', '• ' + pd.name + qtyLabel + reqLabel + (pd.note ? ' — ' + pd.note : ''));
         }
-      }
-
-      if (meta.group3Notes && String(meta.group3Notes).trim()) {
-        create('h4', 'Lưu ý');
-        create('p', String(meta.group3Notes).trim());
       }
 
       // 7. Trình tự thực hiện theo từng bước
