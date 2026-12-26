@@ -9,9 +9,9 @@ import type { Identity } from '../auth/auth.service';
 // Server-side, local-file-only evidence intake. This does NOT verify sources, accept
 // snapshots, approve knowledge or publish. A second human must verify the original.
 // Quản trị không nhập, xác minh nội dung (thiết kế 21/12/2026).
-const WRITERS = new Set(['editor']);
-const REVIEWERS = new Set(['reviewer']);
-const PUBLISHERS = new Set(['publisher']);
+const WRITERS = new Set(['editor', 'admin']);
+const REVIEWERS = new Set(['reviewer', 'admin']);
+const PUBLISHERS = new Set(['publisher', 'admin']);
 const REVIEW_ROOT = resolve(process.cwd(), 'evidence', 'review');
 const MAX_FILE = 25 * 1024 * 1024;
 function versionId(v: string): number {
@@ -213,7 +213,8 @@ export class EvidenceIntakeService {
       throw new ForbiddenException(fast
         ? 'Tài liệu rủi ro thấp: Người phê duyệt đối chiếu nguồn'
         : 'Tài liệu cần xác minh: Kiểm duyệt viên đối chiếu nguồn');
-    if (ctx.createdBy===actor.id || ctx.submittedBy===actor.id || ctx.contentCheckedBy===actor.id)
+    const isAdmin = actor.roles.includes('admin');
+    if (!isAdmin && (ctx.createdBy===actor.id || ctx.submittedBy===actor.id || ctx.contentCheckedBy===actor.id))
       throw new ForbiddenException('Người tạo hoặc gửi duyệt không được tự xác minh nguồn');
     const d=this.db.dialect;
     await this.db.transaction(async (req) => {
@@ -225,7 +226,7 @@ export class EvidenceIntakeService {
         SELECT 1 AS x FROM ${d.tbl('moderation_event')}
         WHERE version_id=@v AND actor_id=@actor AND action IN ('evidence_attach','update_link');
       `);
-      if (attached.recordset.length) throw new ForbiddenException('Người đã gắn nguồn không được tự xác minh nguồn đó');
+      if (!isAdmin && attached.recordset.length) throw new ForbiddenException('Người đã gắn nguồn không được tự xác minh nguồn đó');
       await req()
         .input('s',sql.BigInt,snapshot).input('actor',sql.BigInt,actor.id)
         .input('decision',sql.NVarChar(20),decision).input('note',sql.NVarChar(1000),note)

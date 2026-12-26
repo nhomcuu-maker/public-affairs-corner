@@ -77,7 +77,7 @@ BEGIN
   IF v_item_id IS NULL THEN PERFORM gds_throw(52020, 'Version does not exist'); END IF;
   PERFORM gds_lock('gocdansinh:item:' || v_item_id);
   IF v_status <> 'review' THEN PERFORM gds_throw(52022, 'Only submitted version can be approved'); END IF;
-  IF v_created_by = p_reviewer_user_id THEN PERFORM gds_throw(52023, 'Reviewer must differ from author'); END IF;
+  IF v_created_by = p_reviewer_user_id AND NOT gds_has_role(p_reviewer_user_id, ARRAY['admin']) THEN PERFORM gds_throw(52023, 'Reviewer must differ from author'); END IF;
   IF coalesce(v_track, 'xac_minh') = 'nhanh' THEN
     -- Buoc 3 -> 4: rui ro thap di thang toi Nguoi phe duyet.
     IF NOT gds_has_role(p_reviewer_user_id, ARRAY['publisher','admin']) THEN
@@ -180,7 +180,7 @@ BEGIN
     PERFORM gds_throw(52003, 'Version not approved');
   END IF;
   IF v_from IS NULL THEN PERFORM gds_throw(52004, 'Effective-from required'); END IF;
-  IF v_approved_by = v_created_by THEN PERFORM gds_throw(52005, 'Self-approval forbidden'); END IF;
+  IF v_approved_by = v_created_by AND NOT gds_has_role(p_publisher_user_id, ARRAY['admin']) THEN PERFORM gds_throw(52005, 'Self-approval forbidden'); END IF;
   IF v_approved_at > v_now THEN PERFORM gds_throw(52006, 'Approval timestamp is in future'); END IF;
   IF NOT gds_has_role(p_publisher_user_id, ARRAY['publisher','admin']) THEN
     PERFORM gds_throw(52007, 'Publisher role missing');
@@ -635,7 +635,8 @@ BEGIN
   IF NOT gds_has_role(p_actor_user_id, ARRAY['reviewer','publisher','admin']) THEN
     PERFORM gds_throw(56135, 'Reviewer or publisher role required');
   END IF;
-  IF p_actor_user_id = v_created_by OR p_actor_user_id = v_checked_by THEN
+  IF (p_actor_user_id = v_created_by OR p_actor_user_id = v_checked_by)
+     AND NOT gds_has_role(p_actor_user_id, ARRAY['admin']) THEN
     PERFORM gds_throw(56136, 'Author/content checker cannot classify own content');
   END IF;
   v_track := CASE WHEN p_risk_level = 'thap' THEN 'nhanh' ELSE 'xac_minh' END;

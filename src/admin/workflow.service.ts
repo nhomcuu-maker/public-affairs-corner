@@ -9,13 +9,12 @@ import { DatabaseService, type DbRequest } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
 import { documentTypeCode, parseFees, parseRequirements } from './procedure-docs';
 
-// Thiết kế 21/12/2026: Quản trị (admin) không nhập, kiểm duyệt hay công bố nội dung;
-// muốn làm phải được cấp thêm vai trò như mọi người. Ngoại lệ: gỡ công bố khẩn cấp (EMERGENCY_WITHDRAW).
-const WRITERS = new Set(['editor']);
-const REVIEWERS = new Set(['reviewer']);
-const PUBLISHERS = new Set(['publisher']);
+// Quản trị (admin) có toàn quyền (nhập, sửa, kiểm duyệt, công bố, gỡ công bố); các vai trò khác vẫn tách quyền nghiêm ngặt.
+const WRITERS = new Set(['editor', 'admin']);
+const REVIEWERS = new Set(['reviewer', 'admin']);
+const PUBLISHERS = new Set(['publisher', 'admin']);
 const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);
-const EDITOR_OVERRIDE = new Set(['editor']);
+const EDITOR_OVERRIDE = new Set(['editor', 'admin']);
 // Admin/Người phê duyệt hoàn tác gỡ công bố trong vòng 30 giây; quá hạn phải duyệt lại từ đầu.
 const UNDO_WITHDRAW_SECONDS = 30;
 const ADMIN_ROLE = new Set(['admin']);
@@ -27,8 +26,8 @@ type WithdrawSnapshot = {
   effectiveTo: string | null;
   contentSha256: string | null;
 };
-// Bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ công bố; Người phê duyệt quyết định.
-const WITHDRAW_PROPOSERS = new Set(['editor', 'reviewer']);
+// Bước 5: Biên tập viên, Kiểm duyệt viên (hoặc Admin) đề xuất gỡ công bố; Người phê duyệt quyết định.
+const WITHDRAW_PROPOSERS = new Set(['editor', 'reviewer', 'admin']);
 const WITHDRAW_REASON_KINDS = new Set(['sai_noi_dung', 'het_hieu_luc', 'nguon_hong', 'trung_lap', 'khac']);
 const DOMAIN_TO_KIND: Record<string, string> = {
   LEGAL: 'benefit',
@@ -102,6 +101,7 @@ function samePeople(
   submittedBy: number | null,
   contentCheckedBy: number | null = null,
 ) {
+  if (actor.roles.includes('admin')) return;
   const reasons: string[] = [];
   if (sameId(actor.id, createdBy)) reasons.push(`người tạo (ID ${createdBy})`);
   if (sameId(actor.id, submittedBy)) reasons.push(`người gửi duyệt (ID ${submittedBy})`);
@@ -1745,7 +1745,7 @@ export class WorkflowService implements OnModuleInit {
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!row || row.editorial_status !== 'review') throw new ConflictException('Phải ở trạng thái review');
-      if (sameId(row.created_by, actor.id) || sameId(submitter, actor.id)) {
+      if (!actor.roles.includes('admin') && (sameId(row.created_by, actor.id) || sameId(submitter, actor.id))) {
         throw new ForbiddenException(
           `Không được tự kiểm duyệt (tài khoản ID ${actor.id} trùng với ${sameId(row.created_by, actor.id) ? `người tạo ID ${row.created_by}` : `người gửi duyệt ID ${submitter}`}).`,
         );
@@ -1813,7 +1813,7 @@ export class WorkflowService implements OnModuleInit {
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
       if (!submitter) throw new ConflictException('Không có lịch sử gửi duyệt');
-      if (sameId(submitter, actor.id)) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
+      if (!actor.roles.includes('admin') && sameId(submitter, actor.id)) throw new ForbiddenException('Người gửi duyệt không được tự phê duyệt');
       await req()
         .input('id', sql.BigInt, id)
         .input('actor', sql.BigInt, actor.id)
@@ -2473,7 +2473,7 @@ export class WorkflowService implements OnModuleInit {
       if (cur.status === 'approved' && cur.pubAt) {
         throw new ConflictException('Tài liệu đã được phê duyệt trước đó.');
       }
-      if (cur.status === 'approved' && sameId(cur.approvedBy, actor.id)) {
+      if (!actor.roles.includes('admin') && cur.status === 'approved' && sameId(cur.approvedBy, actor.id)) {
         throw new ForbiddenException('Người kiểm duyệt không được tự phê duyệt tài liệu mình đã kiểm duyệt.');
       }
       if (cur.status === 'review' && cur.reviewTrack === 'nhanh') {

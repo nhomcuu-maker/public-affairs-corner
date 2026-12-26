@@ -271,11 +271,13 @@ BEGIN
                      WHERE m.version_id=e.version_id AND m.action=N'submit' AND m.id<e.id
                      ORDER BY m.occurred_at DESC, m.id DESC) sub
         WHERE e.action IN (N'approve',N'publish')
-          AND (e.actor_id=v.created_by OR e.actor_id=sub.actor_id OR e.actor_id=v.content_checked_by))
+          AND (e.actor_id=v.created_by OR e.actor_id=sub.actor_id OR e.actor_id=v.content_checked_by)
+          AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=e.actor_id AND r.role_code=N'admin'))
         THROW 56104,N'Self-approval forbidden: reviewer/publisher must differ from author, submitter and content checker',1;
     -- Buoc 3-4: luong xac minh (rui ro cao hoac chua phan loai) can nguoi cong bo KHAC nguoi kiem duyet.
     IF EXISTS (SELECT 1 FROM inserted e JOIN dbo.knowledge_version v ON v.id=e.version_id
-               WHERE e.action=N'publish' AND ISNULL(v.review_track,N'xac_minh')=N'xac_minh' AND e.actor_id=v.approved_by)
+               WHERE e.action=N'publish' AND ISNULL(v.review_track,N'xac_minh')=N'xac_minh' AND e.actor_id=v.approved_by
+               AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=e.actor_id AND r.role_code=N'admin'))
         THROW 56105,N'Verification track requires a publisher different from the reviewer',1;
     -- Buoc 5: dat lich hau kiem mac dinh khi cong bo.
     UPDATE v SET next_review_at=DATEADD(DAY, CASE WHEN i.kind=N'scam' THEN 90 ELSE 180 END, CAST(e.occurred_at AS DATE))
@@ -402,7 +404,9 @@ BEGIN
       IF NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.[role] r ON r.id=ur.role_id JOIN dbo.app_user u ON u.id=ur.user_id
                      WHERE ur.user_id=@actor_user_id AND u.account_status=N'active' AND r.role_code IN (N'reviewer',N'publisher',N'admin'))
           THROW 56135,N'Reviewer or publisher role required',1;
-      IF @actor_user_id=@created_by OR @actor_user_id=@checked_by THROW 56136,N'Author/content checker cannot classify own content',1;
+      IF (@actor_user_id=@created_by OR @actor_user_id=@checked_by)
+         AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=@actor_user_id AND r.role_code=N'admin')
+          THROW 56136,N'Author/content checker cannot classify own content',1;
       SET @track = CASE WHEN @risk_level=N'thap' THEN N'nhanh' ELSE N'xac_minh' END;
       UPDATE dbo.knowledge_version SET risk_level=@risk_level, review_track=@track, classified_by=@actor_user_id, classified_at=@now
       WHERE id=@version_id;
@@ -780,7 +784,9 @@ BEGIN
              @LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=15000;
         IF @lock_result<0 THROW 52021,'Could not acquire item lock',1;
         IF @status<>N'review' THROW 52022,'Only submitted version can be approved',1;
-        IF @created_by=@reviewer_user_id THROW 52023,'Reviewer must differ from author',1;
+        IF @created_by=@reviewer_user_id
+           AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=@reviewer_user_id AND r.role_code=N'admin')
+            THROW 52023,'Reviewer must differ from author',1;
         IF ISNULL(@track,N'xac_minh')=N'nhanh'
         BEGIN
             IF NOT EXISTS (

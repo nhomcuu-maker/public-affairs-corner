@@ -449,12 +449,14 @@ BEGIN
   SELECT m.actor_id INTO v_submitter FROM moderation_event m
    WHERE m.version_id = NEW.version_id AND m.action = 'submit' AND m.id < NEW.id
    ORDER BY m.occurred_at DESC, m.id DESC LIMIT 1;
-  IF NEW.actor_id = v.created_by OR NEW.actor_id = v_submitter OR NEW.actor_id = v.content_checked_by THEN
+  IF NOT gds_has_role(NEW.actor_id, ARRAY['admin'])
+     AND (NEW.actor_id = v.created_by OR NEW.actor_id = v_submitter OR NEW.actor_id = v.content_checked_by) THEN
     PERFORM gds_throw(56104, 'Self-approval forbidden: reviewer/publisher must differ from author, submitter and content checker');
   END IF;
   IF NEW.action = 'publish' THEN
     -- Buoc 3-4: luong xac minh (rui ro cao hoac chua phan loai) can nguoi cong bo KHAC nguoi kiem duyet.
-    IF coalesce(v.review_track, 'xac_minh') = 'xac_minh' AND NEW.actor_id = v.approved_by THEN
+    IF NOT gds_has_role(NEW.actor_id, ARRAY['admin'])
+       AND coalesce(v.review_track, 'xac_minh') = 'xac_minh' AND NEW.actor_id = v.approved_by THEN
       PERFORM gds_throw(56105, 'Verification track requires a publisher different from the reviewer');
     END IF;
     -- Buoc 5: dat lich hau kiem mac dinh khi cong bo.
