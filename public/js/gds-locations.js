@@ -171,6 +171,12 @@
         }
       }
 
+      if (meta.presentNotes && String(meta.presentNotes).trim()) {
+        create('h4', 'Lưu ý về giấy tờ phải xuất trình');
+        const pnp = create('p', String(meta.presentNotes).trim());
+        pnp.style.whiteSpace = 'pre-wrap';
+      }
+
       // 7. Trình tự thực hiện theo từng bước
       create('h4', 'Trình tự thực hiện');
       if (Array.isArray(meta.stepsMeta) && meta.stepsMeta.length) {
