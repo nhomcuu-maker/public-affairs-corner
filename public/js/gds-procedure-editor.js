@@ -728,10 +728,17 @@
     // =========================================================================
     const g4 = makeGroup(4, 'Trình tự và cách thức thực hiện', true);
 
-    let stepsState = (d.steps || []).map((s) => ({
-      title: s.title || '',
-      instruction: s.instruction || '',
-    }));
+    let stepsState = Array.isArray(meta.stepsMeta) && meta.stepsMeta.length
+      ? meta.stepsMeta.map((s) => ({
+          content: typeof s.content === 'string'
+            ? s.content
+            : (s.title && s.instruction && s.title !== s.instruction ? `${s.title}\n${s.instruction}` : (s.instruction || s.title || '')),
+        }))
+      : (d.steps || []).map((s) => ({
+          content: s.title && s.instruction && s.title !== s.instruction
+            ? `${s.title}\n${s.instruction}`
+            : (s.instruction || s.title || ''),
+        }));
     const stepsWrap = el('div');
     const renderSteps = () => {
       stepsWrap.replaceChildren();
@@ -754,18 +761,15 @@
         bDel.onclick = () => { stepsState.splice(idx, 1); renderSteps(); markDirty(); };
         acts.append(bUp, bDn, bDel);
         head.append(el('span', `Bước ${idx + 1}`, 'proc-step-num'), acts);
-        const iTitle = mkInput('text', st.title || '', 'Tên bước thực hiện');
-        iTitle.style.marginBottom = '6px';
-        iTitle.oninput = () => { st.title = iTitle.value; markDirty(); };
-        const iInst = mkArea(st.instruction || '', 2, 'Nội dung hướng dẫn thực hiện...');
-        iInst.oninput = () => { st.instruction = iInst.value; markDirty(); };
-        card.append(head, iTitle, iInst);
+        const iContent = mkArea(st.content || '', 3, 'Nhập toàn bộ nội dung của bước này (giữ nguyên khi xuống dòng)...', 0);
+        iContent.oninput = () => { st.content = iContent.value; markDirty(); };
+        card.append(head, iContent);
         stepsWrap.append(card);
       });
     };
     const btnAddStep = el('button', '+ Thêm bước thực hiện', 'btn-compact');
     btnAddStep.type = 'button';
-    btnAddStep.onclick = () => { stepsState.push({ title: '', instruction: '' }); renderSteps(); markDirty(); };
+    btnAddStep.onclick = () => { stepsState.push({ content: '' }); renderSteps(); markDirty(); };
     renderSteps();
 
     // Cách thức thực hiện (chọn nhiều: Trực tiếp / Trực tuyến / Bưu chính — KHÔNG có "Nhiều cách")
@@ -1159,10 +1163,12 @@
           return `${nm} | ${Number(x.originals || 0)} | ${Number(x.copies || 0)}${x.conditionNote ? ' | ' + x.conditionNote.trim() : ''}`;
         }).join('\n');
 
-      const stepsText = stepsState
-        .filter((s) => (s.title || '').trim() || (s.instruction || '').trim())
-        .map((s) => (s.title && s.instruction && s.title !== s.instruction ? `${s.title.trim()}: ${s.instruction.trim()}` : (s.instruction || s.title).trim()))
-        .join('\n');
+    const cleanStepsMeta = stepsState
+      .map((s) => ({ content: String(s.content || '').trim() }))
+      .filter((s) => s.content);
+    const stepsText = cleanStepsMeta
+      .map((s) => s.content.replace(/\s*\r?\n\s*/g, ' ; ').slice(0, 990))
+      .join('\n');
 
       const feesLines = [];
       for (const m of methodsState) {
@@ -1192,6 +1198,7 @@
         noDocumentsRequired: cbNoDocs.checked,
         documentsMeta: docsState.filter((x) => (x.name || '').trim()),
         presentDocuments: presentDocsState.filter((x) => (x.name || '').trim()),
+        stepsMeta: cleanStepsMeta,
         submissionMethods: methodsState,
         results: resultsState.filter((x) => (x.name || '').trim()),
         basisArticles: nextBasisArticles,

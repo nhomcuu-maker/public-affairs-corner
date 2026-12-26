@@ -172,7 +172,12 @@
 
       // 7. Trình tự thực hiện theo từng bước
       create('h4', 'Trình tự thực hiện');
-      if (Array.isArray(item.steps) && item.steps.length) {
+      if (Array.isArray(meta.stepsMeta) && meta.stepsMeta.length) {
+        meta.stepsMeta.forEach((step, idx) => {
+          const p = create('p', 'Bước ' + String(idx + 1) + ': ' + String(step.content || step.instruction || step.title || ''));
+          p.style.whiteSpace = 'pre-wrap';
+        });
+      } else if (Array.isArray(item.steps) && item.steps.length) {
         for (const step of item.steps) create('p', String(step.stepNo) + '. ' + step.title + (step.instruction && step.instruction !== step.title ? ': ' + step.instruction : ''));
       } else {
         create('p', 'Chưa có thông tin');
