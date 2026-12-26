@@ -21,7 +21,14 @@
   const mainCol = el('div', 'gds-chat-main', undefined, wrap);
   const header = el('header', 'gds-chat-header', undefined, mainCol);
   const title = el('div', 'gds-chat-title', undefined, header);
-  el('span', 'gds-chat-symbol', '✦', title); el('span', '', 'Trợ lý Dân Sinh', title);
+  const symbol = el('span', 'gds-chat-symbol', undefined, title);
+  const symbolImg = document.createElement('img');
+  symbolImg.src = './assets/logo-fox.jpg';
+  symbolImg.alt = '';
+  symbolImg.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;transform:scale(1.06);';
+  symbol.style.cssText = 'padding:0;overflow:hidden;border-radius:50%;background:transparent;border:1.5px solid rgba(255,255,255,0.85);';
+  symbol.appendChild(symbolImg);
+  el('span', '', 'Trợ lý Dân Sinh', title);
   const actions = el('div', 'gds-chat-actions', undefined, header);
   const historyBtn = el('button', 'gds-chat-clear', full ? '☰ Lịch sử' : 'Lịch sử', actions); historyBtn.type = 'button'; historyBtn.hidden = !full; historyBtn.title = 'Mở thanh lịch sử hội thoại';
   const clear = el('button', 'gds-chat-clear', full ? 'Cuộc trò chuyện mới' : 'Đoạn mới', actions); clear.type = 'button'; clear.title = 'Bắt đầu một đoạn hội thoại mới'; clear.setAttribute('aria-label', 'Cuộc trò chuyện mới');
@@ -77,26 +84,32 @@
           opacity: 1 !important;
         }
         .gds-ai-logo-btn {
-          width: 54px !important;
-          height: 54px !important;
-          min-width: 54px !important;
-          min-height: 54px !important;
+          width: 58px !important;
+          height: 58px !important;
+          min-width: 58px !important;
+          min-height: 58px !important;
+          padding: 0 !important;
+          overflow: hidden !important;
           border-radius: 50% !important;
-          background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
-          color: #ffffff !important;
-          font-size: 15px !important;
-          font-weight: 800 !important;
-          letter-spacing: 0.8px !important;
+          background: transparent !important;
           border: 2px solid #ffffff !important;
-          box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35) !important;
+          box-shadow: 0 10px 25px rgba(37, 99, 235, 0.32) !important;
           display: flex !important;
           align-items: center !important;
           justify-content: center !important;
           flex-shrink: 0 !important;
           transition: transform 0.2s ease, box-shadow 0.2s ease !important;
         }
-        .gds-ai-fab-wrapper:hover .gds-ai-logo-btn {
+        .gds-ai-mascot-img {
+          width: 100% !important;
+          height: 100% !important;
+          object-fit: cover !important;
+          border-radius: 50% !important;
+          display: block !important;
           transform: scale(1.06) !important;
+        }
+        .gds-ai-fab-wrapper:hover .gds-ai-logo-btn {
+          transform: scale(1.08) !important;
           box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45) !important;
         }
         @keyframes gdsSlideInOut {
@@ -107,7 +120,7 @@
         @media (max-width: 480px) {
           .gds-chat-launch.gds-ai-fab-wrapper { right: 12px !important; bottom: 12px !important; gap: 8px !important; }
           .gds-ai-bubble { font-size: 12.5px !important; padding: 8px 12px !important; }
-          .gds-ai-logo-btn { width: 48px !important; height: 48px !important; min-width: 48px !important; min-height: 48px !important; font-size: 14px !important; }
+          .gds-ai-logo-btn { width: 50px !important; height: 50px !important; min-width: 50px !important; min-height: 50px !important; }
         }
       `;
       document.head.appendChild(style);
@@ -126,7 +139,9 @@
       <span class="gds-ai-bubble-clip">
         <span class="gds-ai-bubble">Bạn cần tra cứu thông tin gì?</span>
       </span>
-      <span class="gds-ai-logo-btn" aria-hidden="true">GDS</span>
+      <span class="gds-ai-logo-btn" aria-hidden="true">
+        <img class="gds-ai-mascot-img" src="./assets/logo-fox.jpg" alt="">
+      </span>
     `;
     toggle.addEventListener('click', () => setOpen(wrap.hidden));
   }
