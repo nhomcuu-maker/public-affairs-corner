@@ -853,7 +853,7 @@
     g4.body.append(
       el('div', 'Trình tự thực hiện *', 'proc-section-subtitle'),
       stepsWrap, btnAddStep,
-      el('div', 'Cách thức thực hiện * (để trống không tự hiểu là miễn phí)', 'proc-section-subtitle'),
+      el('div', 'Cách thức thực hiện *', 'proc-section-subtitle'),
       methodTableWrap, btnAddMethod,
     );
     root.append(g4.grp);
