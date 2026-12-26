@@ -712,6 +712,10 @@
       markDirty();
     };
 
+    const fPresentNotes = mkArea(meta.presentNotes || '', 4, 'Nhập những điều cần lưu ý khi xuất trình giấy tờ...', 0);
+    const presentNotesField = makeField(el, 'Lưu ý về giấy tờ phải xuất trình', fPresentNotes, false, true);
+    presentNotesField.style.marginTop = '12px';
+
     g3.body.append(
       g3Top,
       el('div', 'Thành phần hồ sơ — Giấy tờ phải nộp *', 'proc-section-subtitle'),
@@ -722,6 +726,7 @@
       el('div', 'Giấy tờ phải xuất trình (nếu có)', 'proc-section-subtitle'),
       presentTableWrap,
       btnAddPresentDoc,
+      presentNotesField,
     );
     root.append(g3.grp);
 
@@ -1219,6 +1224,7 @@
         coordinatingOrgName: fCoordinatingOrg.value.trim(),
         eligibilityStatus: fEligStatus.value,
         group3Notes: fGroup3Notes.value.trim(),
+        presentNotes: fPresentNotes.value.trim(),
         noDocumentsRequired: cbNoDocs.checked,
         documentsMeta: docsState.filter((x) => (x.name || '').trim()),
         presentDocuments: presentDocsState.filter((x) => (x.name || '').trim()),
