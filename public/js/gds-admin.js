@@ -4814,6 +4814,8 @@
         selectedKmIds.clear();
         for (const cb of document.querySelectorAll('#items input[type="checkbox"]')) cb.checked = false;
         if (kmSelAll) kmSelAll.checked = false;
+        const resBox = byId('kmBatchResults');
+        if (resBox) { resBox.hidden = true; resBox.replaceChildren(); }
         refreshBatchBar();
       };
     }
@@ -4822,12 +4824,78 @@
       kmBatchCheck.onclick = async () => {
         const ids = Array.from(selectedKmIds);
         if (!ids.length) return;
-        let issueTotal = 0;
-        for (const vid of ids) {
-          const res = await api(`/api/admin/content/${vid}/issues`).catch(() => null);
-          issueTotal += res?.activeCount ?? 0;
+        kmBatchCheck.disabled = true;
+        const resBox = byId('kmBatchResults');
+        if (resBox) {
+          resBox.hidden = false;
+          resBox.replaceChildren(el('p', `Đang kiểm tra ${ids.length} tài liệu...`));
         }
-        showAlert(`Đã kiểm tra ${ids.length} tài liệu: tổng cộng ${issueTotal} vấn đề cần rà soát.`, 'info');
+        try {
+          let issueTotal = 0;
+          const flagged = [];
+          for (const vid of ids) {
+            const res = await api(`/api/admin/content/${vid}/issues`).catch(() => null);
+            const cnt = Number(res?.activeCount ?? 0);
+            issueTotal += cnt;
+            if (cnt > 0) {
+              const rowCb = document.querySelector(`#items input[type="checkbox"][data-vid="${vid}"]`);
+              const rowEl = rowCb?.closest('tr');
+              const labelCell = rowEl?.children?.[3];
+              const codeText = labelCell?.querySelector('strong')?.textContent?.trim() || `#${vid}`;
+              const titleText = labelCell?.querySelector('.doc-title-clamp, .sub')?.textContent?.trim() || '';
+              const items = Array.isArray(res?.issues)
+                ? res.issues.filter((it) => it && it.status !== 'resolved').slice(0, 3).map((it) => it.title || it.message || it.code || '')
+                : [];
+              flagged.push({ vid, cnt, codeText, titleText, items: items.filter(Boolean) });
+            }
+          }
+          flagged.sort((a, b) => b.cnt - a.cnt);
+          showAlert(`Đã kiểm tra ${ids.length} tài liệu: tổng cộng ${issueTotal} vấn đề cần rà soát (${flagged.length} tài liệu có vấn đề).`, 'info');
+          if (resBox) {
+            resBox.replaceChildren();
+            const head = el('div', undefined, 'section-head');
+            head.style.marginBottom = '8px';
+            head.append(el('strong', `Kết quả kiểm tra (${ids.length} tài liệu · ${issueTotal} vấn đề)`));
+            const btnClose = el('button', 'Đóng danh sách', 'btn-compact');
+            btnClose.type = 'button';
+            btnClose.onclick = () => { resBox.hidden = true; resBox.replaceChildren(); };
+            head.append(btnClose);
+            resBox.append(head);
+            if (!flagged.length) {
+              resBox.append(el('div', 'Không phát hiện vấn đề nào trong các tài liệu đã chọn.', 'notice ok'));
+            } else {
+              const tblWrap = el('div', undefined, 'tablewrap');
+              const tbl = el('table');
+              const thead = el('thead');
+              const htr = el('tr');
+              htr.append(el('th', 'Phiên bản'), el('th', 'Mã / Tiêu đề'), el('th', 'Số vấn đề'), el('th', 'Thao tác'));
+              thead.append(htr);
+              const tb = el('tbody');
+              for (const f of flagged) {
+                const tr = el('tr');
+                const tdDoc = el('td');
+                tdDoc.append(el('strong', f.codeText));
+                if (f.titleText) tdDoc.append(el('div', f.titleText, 'sub doc-title-clamp'));
+                if (f.items.length) tdDoc.append(el('div', f.items.join(' · '), 'sub'));
+                const tdCnt = el('td', undefined, 'cell-nowrap');
+                tdCnt.append(el('span', `${f.cnt} vấn đề`, 'badge badge-warn'));
+                const tdAct = el('td', undefined, 'cell-nowrap');
+                const btnOpen = el('button', 'Mở kiểm tra →', 'primary btn-compact');
+                btnOpen.type = 'button';
+                btnOpen.onclick = () => void openDetail(f.vid, 'issues');
+                tdAct.append(btnOpen);
+                tr.append(el('td', `#${f.vid}`, 'cell-nowrap'), tdDoc, tdCnt, tdAct);
+                tb.append(tr);
+              }
+              tbl.append(thead, tb);
+              tblWrap.append(tbl);
+              resBox.append(tblWrap);
+            }
+            resBox.hidden = false;
+          }
+        } finally {
+          kmBatchCheck.disabled = false;
+        }
       };
     }
 
