@@ -147,7 +147,7 @@ export class AdminService {
   async intakeOptions() {
     const d = this.db.dialect;
     const [orgs, cats, docs, units, procs] = await Promise.all([
-      this.db.request().query(`SELECT id, name FROM ${d.tbl('organization')} ORDER BY id;`),
+      this.db.request().query(`SELECT id, name, organization_code AS code FROM ${d.tbl('organization')} ORDER BY id;`),
       this.db.request().query(`
         SELECT c.id, d.code AS "domainCode", c.code, c.name
         FROM ${d.tbl('category')} c

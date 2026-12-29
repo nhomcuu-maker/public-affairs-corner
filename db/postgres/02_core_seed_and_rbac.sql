@@ -81,17 +81,42 @@ SELECT v.code, v.name, v.org_type
 FROM (VALUES
   ('GDS_ORG_BHXH_VN',   'Bảo hiểm xã hội Việt Nam',                       'government_agency'),
   ('GDS_ORG_BHXH_TINH', 'Bảo hiểm xã hội tỉnh/thành phố',                 'government_agency'),
-  ('GDS_ORG_BHXH_HUYEN','Bảo hiểm xã hội cơ sở / cấp huyện',              'government_agency'),
+  ('GDS_ORG_BHXH_HUYEN','Bảo hiểm xã hội cơ sở',                          'government_agency'),
   ('GDS_ORG_UBND_TINH', 'Ủy ban nhân dân cấp tỉnh/thành phố',             'local_government'),
-  ('GDS_ORG_UBND_XA',   'Ủy ban nhân dân cấp xã/phường/thị trấn',         'local_government'),
+  ('GDS_ORG_UBND_XA',   'Ủy ban nhân dân cấp xã (xã, phường, đặc khu)',   'local_government'),
   ('GDS_ORG_TTPVHCC',   'Trung tâm Phục vụ hành chính công cấp tỉnh',     'local_government'),
-  ('GDS_ORG_MOT_CUA_XA','Bộ phận Một cửa cấp xã/phường/thị trấn',         'local_government'),
-  ('GDS_ORG_CA_XA',     'Công an cấp xã/phường/thị trấn',                 'government_agency'),
+  ('GDS_ORG_MOT_CUA_XA','Trung tâm Phục vụ hành chính công cấp xã',       'local_government'),
+  ('GDS_ORG_CA_XA',     'Công an cấp xã',                                 'government_agency'),
   ('GDS_ORG_VP_DKDD',   'Văn phòng đăng ký đất đai',                      'government_agency')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM organization o WHERE o.organization_code = v.code OR o.name = v.name
 );
+
+-- ===== BẮT ĐẦU: nơi tiếp nhận hồ sơ (29/12/2026), chạy riêng khối này cũng được =====
+-- Đổi tên theo chính quyền hai cấp và thêm nơi nộp còn thiếu. Chạy lại nhiều lần không sinh thêm dữ liệu.
+-- Mã phải khớp danh sách NOI_TIEP_NHAN trong public/js/gds-procedure-editor.js.
+UPDATE organization SET name = 'Bảo hiểm xã hội cơ sở' WHERE organization_code = 'GDS_ORG_BHXH_HUYEN';
+UPDATE organization SET name = 'Ủy ban nhân dân cấp xã (xã, phường, đặc khu)' WHERE organization_code = 'GDS_ORG_UBND_XA';
+UPDATE organization SET name = 'Trung tâm Phục vụ hành chính công cấp xã' WHERE organization_code = 'GDS_ORG_MOT_CUA_XA';
+UPDATE organization SET name = 'Công an cấp xã' WHERE organization_code = 'GDS_ORG_CA_XA';
+
+INSERT INTO organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  ('GDS_ORG_CSGT', 'Phòng Cảnh sát giao thông, Công an tỉnh/thành phố', 'government_agency'),
+  ('GDS_ORG_XNC', 'Phòng Quản lý xuất nhập cảnh, Công an tỉnh/thành phố', 'government_agency'),
+  ('GDS_ORG_QLHC', 'Phòng Cảnh sát quản lý hành chính về trật tự xã hội, Công an tỉnh/thành phố', 'government_agency'),
+  ('GDS_ORG_DVVL', 'Trung tâm Dịch vụ việc làm', 'government_agency'),
+  ('GDS_ORG_CONG_CHUNG', 'Tổ chức hành nghề công chứng', 'service_provider'),
+  ('GDS_ORG_CQ_DAI_DIEN', 'Cơ quan đại diện Việt Nam ở nước ngoài', 'government_agency'),
+  ('GDS_ORG_SO_GDDT', 'Sở Giáo dục và Đào tạo', 'local_government'),
+  ('GDS_ORG_CSGD', 'Cơ sở giáo dục đã cấp văn bằng', 'service_provider')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization o WHERE o.organization_code = v.code
+);
+-- ===== KẾT THÚC: nơi tiếp nhận hồ sơ =====
 
 -- --- Danh mục 34 tỉnh/thành phố theo QĐ 19/2025/QĐ-TTg (từ 20) ---
 -- [LẦN CHỈNH SỬA 2 - 2026-12-23] Nạp danh mục 34 tỉnh/thành phố (Quyết định 19/2025/QĐ-TTg) vào admin_unit

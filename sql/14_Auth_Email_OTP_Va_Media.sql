@@ -134,18 +134,44 @@ SELECT v.code, v.name, v.org_type
 FROM (VALUES
   (N'GDS_ORG_BHXH_VN',   N'Bảo hiểm xã hội Việt Nam',                       N'government_agency'),
   (N'GDS_ORG_BHXH_TINH', N'Bảo hiểm xã hội tỉnh/thành phố',                 N'government_agency'),
-  (N'GDS_ORG_BHXH_HUYEN',N'Bảo hiểm xã hội cơ sở / cấp huyện',              N'government_agency'),
+  (N'GDS_ORG_BHXH_HUYEN',N'Bảo hiểm xã hội cơ sở',                          N'government_agency'),
   (N'GDS_ORG_UBND_TINH', N'Ủy ban nhân dân cấp tỉnh/thành phố',             N'local_government'),
-  (N'GDS_ORG_UBND_XA',   N'Ủy ban nhân dân cấp xã/phường/thị trấn',         N'local_government'),
+  (N'GDS_ORG_UBND_XA',   N'Ủy ban nhân dân cấp xã (xã, phường, đặc khu)',   N'local_government'),
   (N'GDS_ORG_TTPVHCC',   N'Trung tâm Phục vụ hành chính công cấp tỉnh',     N'local_government'),
-  (N'GDS_ORG_MOT_CUA_XA',N'Bộ phận Một cửa cấp xã/phường/thị trấn',         N'local_government'),
-  (N'GDS_ORG_CA_XA',     N'Công an cấp xã/phường/thị trấn',                 N'government_agency'),
+  (N'GDS_ORG_MOT_CUA_XA',N'Trung tâm Phục vụ hành chính công cấp xã',       N'local_government'),
+  (N'GDS_ORG_CA_XA',     N'Công an cấp xã',                                 N'government_agency'),
   (N'GDS_ORG_VP_DKDD',   N'Văn phòng đăng ký đất đai',                      N'government_agency')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code OR o.name = v.name
 );
 GO
+
+-- ===== BẮT ĐẦU: nơi tiếp nhận hồ sơ (29/12/2026), chạy riêng khối này cũng được =====
+-- Đổi tên theo chính quyền hai cấp và thêm nơi nộp còn thiếu. Chạy lại nhiều lần không sinh thêm dữ liệu.
+-- Mã phải khớp danh sách NOI_TIEP_NHAN trong public/js/gds-procedure-editor.js.
+UPDATE dbo.organization SET name = N'Bảo hiểm xã hội cơ sở' WHERE organization_code = N'GDS_ORG_BHXH_HUYEN';
+UPDATE dbo.organization SET name = N'Ủy ban nhân dân cấp xã (xã, phường, đặc khu)' WHERE organization_code = N'GDS_ORG_UBND_XA';
+UPDATE dbo.organization SET name = N'Trung tâm Phục vụ hành chính công cấp xã' WHERE organization_code = N'GDS_ORG_MOT_CUA_XA';
+UPDATE dbo.organization SET name = N'Công an cấp xã' WHERE organization_code = N'GDS_ORG_CA_XA';
+
+INSERT INTO dbo.organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  (N'GDS_ORG_CSGT', N'Phòng Cảnh sát giao thông, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_XNC', N'Phòng Quản lý xuất nhập cảnh, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_QLHC', N'Phòng Cảnh sát quản lý hành chính về trật tự xã hội, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_DVVL', N'Trung tâm Dịch vụ việc làm', N'government_agency'),
+  (N'GDS_ORG_CONG_CHUNG', N'Tổ chức hành nghề công chứng', N'service_provider'),
+  (N'GDS_ORG_CQ_DAI_DIEN', N'Cơ quan đại diện Việt Nam ở nước ngoài', N'government_agency'),
+  (N'GDS_ORG_SO_GDDT', N'Sở Giáo dục và Đào tạo', N'local_government'),
+  (N'GDS_ORG_CSGD', N'Cơ sở giáo dục đã cấp văn bằng', N'service_provider')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code
+);
+GO
+-- ===== KẾT THÚC: nơi tiếp nhận hồ sơ =====
 GO
 
 -- --- 4. Tệp mẫu đơn, tờ khai đính kèm (từ 23) ---

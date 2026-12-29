@@ -19,6 +19,22 @@
     'Khác',
   ];
 
+  // Nơi người dân nộp hồ sơ, theo thứ tự hiện trong ô chọn. Mã khớp db/postgres/02 và sql/14.
+  // Cơ quan ban hành văn bản (Quốc hội, Chính phủ, bộ...) không nằm trong danh sách này.
+  const NOI_TIEP_NHAN = [
+    'UBND_XA', 'MOT_CUA_XA', 'TTPVHCC', 'UBND_TINH', 'CA_XA', 'CSGT', 'XNC', 'QLHC',
+    'BHXH_TINH', 'BHXH_HUYEN', 'DVVL', 'VP_DKDD', 'CONG_CHUNG', 'CQ_DAI_DIEN', 'SO_GDDT', 'CSGD',
+  ].map((m) => 'GDS_ORG_' + m);
+
+  // Giữ lại cơ quan bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
+  window.gdsReceivingOrgs = (list, selectedId) => {
+    const rank = (o) => NOI_TIEP_NHAN.indexOf(o.code);
+    const known = list.filter((o) => rank(o) >= 0).sort((a, b) => rank(a) - rank(b));
+    if (!known.length) return list;
+    const old = list.find((o) => String(o.id) === String(selectedId) && rank(o) < 0);
+    return old ? [...known, old] : known;
+  };
+
   const LEVELS = [
     'Trung ương / Bộ, ngành',
     'Cấp tỉnh / thành phố',
@@ -348,7 +364,7 @@
     fScope.onchange = () => { syncUnitVis(); markDirty(); };
     syncUnitVis();
 
-    const orgList = opts?.organizations || [];
+    const orgList = window.gdsReceivingOrgs(opts?.organizations || [], d.offices?.[0]?.organizationId);
     const orgOpts = [{ value: '', label: '-- Chọn cơ quan --' }, ...orgList.map((o) => ({ value: o.id, label: o.name }))];
     const fReceivingOrg = mkSelect(orgOpts, d.offices?.[0]?.organizationId || '');
     const fExecutingOrg = mkInput('text', meta.executingOrgName || '', 'VD: Cơ quan BHXH nơi đang chi trả', 300);

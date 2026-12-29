@@ -907,7 +907,8 @@
       box.append(mkText('Các bước thực hiện * (mỗi dòng một bước; có thể viết "Tên bước: hướng dẫn")', 'steps', values.steps, 4,
         'Chuẩn bị hồ sơ: ...\nNộp hồ sơ: ...\nNhận kết quả: ...'));
       const orgs = [{ value: '', label: '-- Chọn cơ quan tiếp nhận --' }].concat(
-        (opts.organizations || []).map((o) => ({ value: o.id, label: o.name })),
+        window.gdsReceivingOrgs(opts.organizations || [], values.officeOrganizationId)
+          .map((o) => ({ value: o.id, label: o.name })),
       );
       box.append(
         mkSel('Cơ quan tiếp nhận hồ sơ *', 'officeOrganizationId', orgs, values.officeOrganizationId).lb,
