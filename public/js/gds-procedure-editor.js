@@ -19,20 +19,34 @@
     'Khác',
   ];
 
-  // Nơi người dân nộp hồ sơ, theo thứ tự hiện trong ô chọn. Mã khớp db/postgres/02 và sql/14.
-  // Cơ quan ban hành văn bản (Quốc hội, Chính phủ, bộ...) không nằm trong danh sách này.
+  // Nơi người dân nộp hồ sơ, xếp theo cấp. Mã khớp db/postgres/02 và sql/14.
+  // Ghi theo loại cơ quan, không ghi từng đơn vị. Quốc hội, Chính phủ, bộ không nằm trong danh sách này.
   const NOI_TIEP_NHAN = [
-    'UBND_XA', 'MOT_CUA_XA', 'TTPVHCC', 'UBND_TINH', 'CA_XA', 'CSGT', 'XNC', 'QLHC',
-    'BHXH_TINH', 'BHXH_HUYEN', 'DVVL', 'VP_DKDD', 'CONG_CHUNG', 'CQ_DAI_DIEN', 'SO_GDDT', 'CSGD',
-  ].map((m) => 'GDS_ORG_' + m);
+    ['Cấp xã', 'UBND_XA MOT_CUA_XA CA_XA'],
+    ['Cấp tỉnh', 'UBND_TINH TTPVHCC SO_NV SO_TP SO_TC SO_XD SO_NNMT SO_CT SO_KHCN SO_VHTTDL SO_GDDT SO_YT CSGT XNC QLHC BHXH_TINH THUE_TINH'],
+    ['Cơ sở, khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV THADS VP_DKDD'],
+    ['Đơn vị dịch vụ', 'DVVL CONG_CHUNG KCB DANG_KIEM DIEN_LUC CSGD'],
+    ['Ở nước ngoài', 'CQ_DAI_DIEN'],
+  ].flatMap(([group, codes]) => codes.split(' ').map((m) => ({ group, code: 'GDS_ORG_' + m })));
 
   // Giữ lại cơ quan bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
   window.gdsReceivingOrgs = (list, selectedId) => {
-    const rank = (o) => NOI_TIEP_NHAN.indexOf(o.code);
-    const known = list.filter((o) => rank(o) >= 0).sort((a, b) => rank(a) - rank(b));
+    const known = NOI_TIEP_NHAN.flatMap(({ group, code }) => list.filter((o) => o.code === code).map((o) => ({ ...o, group })));
     if (!known.length) return list;
-    const old = list.find((o) => String(o.id) === String(selectedId) && rank(o) < 0);
-    return old ? [...known, old] : known;
+    const old = list.find((o) => String(o.id) === String(selectedId) && !known.some((k) => k.id === o.id));
+    return old ? [...known, { ...old, group: 'Đang chọn' }] : known;
+  };
+
+  // Thêm một lựa chọn vào <select>, gom theo cấp nếu có.
+  window.gdsAppendOption = (sel, opt, group) => {
+    if (!group) { sel.append(opt); return; }
+    let box = sel.lastElementChild;
+    if (!box || box.tagName !== 'OPTGROUP' || box.label !== group) {
+      box = document.createElement('optgroup');
+      box.label = group;
+      sel.append(box);
+    }
+    box.append(opt);
   };
 
   const LEVELS = [
@@ -102,7 +116,7 @@
       opt.value = String(o.value);
       opt.textContent = o.label;
       if (String(o.value) === String(selectedValue)) opt.selected = true;
-      sel.append(opt);
+      window.gdsAppendOption(sel, opt, o.group);
     }
     return sel;
   }
@@ -365,13 +379,25 @@
     syncUnitVis();
 
     const orgList = window.gdsReceivingOrgs(opts?.organizations || [], d.offices?.[0]?.organizationId);
-    const orgOpts = [{ value: '', label: '-- Chọn cơ quan --' }, ...orgList.map((o) => ({ value: o.id, label: o.name }))];
+    const orgOpts = [{ value: '', label: '-- Chọn cơ quan --' }, ...orgList.map((o) => ({ value: o.id, label: o.name, group: o.group }))];
     const fReceivingOrg = mkSelect(orgOpts, d.offices?.[0]?.organizationId || '');
     const fExecutingOrg = mkInput('text', meta.executingOrgName || '', 'VD: Cơ quan BHXH nơi đang chi trả', 300);
     const fCompetentOrg = mkInput('text', meta.competentOrgName || '', 'VD: Bảo hiểm xã hội Việt Nam / UBND cấp xã', 300);
     const fReceivingAddr = mkInput('text', meta.receivingAddress || '', 'Địa chỉ tiếp nhận hồ sơ (không bắt buộc)', 500);
     const fDelegatedOrg = mkInput('text', meta.delegatedOrgName || '', 'Cơ quan được ủy quyền (nếu có)', 300);
     const fCoordinatingOrg = mkInput('text', meta.coordinatingOrgName || '', 'Cơ quan phối hợp (nếu có)', 300);
+
+    // 4 ô cơ quan: chọn từ gợi ý hoặc gõ tên khác.
+    const orgSuggest = el('datalist');
+    orgSuggest.id = 'gdsOrgSuggest';
+    for (const o of orgList) {
+      const opt = document.createElement('option');
+      opt.value = o.name;
+      if (o.group) opt.label = o.group;
+      orgSuggest.append(opt);
+    }
+    for (const inp of [fExecutingOrg, fCompetentOrg, fDelegatedOrg, fCoordinatingOrg]) inp.setAttribute('list', orgSuggest.id);
+    g2Grid.append(orgSuggest);
 
     g2Grid.append(
       makeField(el, 'Đối tượng thực hiện (chọn nhiều)', audBox, true, true),

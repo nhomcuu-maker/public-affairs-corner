@@ -111,7 +111,23 @@ FROM (VALUES
   ('GDS_ORG_CONG_CHUNG', 'Tổ chức hành nghề công chứng', 'service_provider'),
   ('GDS_ORG_CQ_DAI_DIEN', 'Cơ quan đại diện Việt Nam ở nước ngoài', 'government_agency'),
   ('GDS_ORG_SO_GDDT', 'Sở Giáo dục và Đào tạo', 'local_government'),
-  ('GDS_ORG_CSGD', 'Cơ sở giáo dục đã cấp văn bằng', 'service_provider')
+  ('GDS_ORG_CSGD', 'Cơ sở giáo dục đã cấp văn bằng', 'service_provider'),
+  ('GDS_ORG_SO_NV', 'Sở Nội vụ', 'local_government'),
+  ('GDS_ORG_SO_TP', 'Sở Tư pháp', 'local_government'),
+  ('GDS_ORG_SO_TC', 'Sở Tài chính', 'local_government'),
+  ('GDS_ORG_SO_XD', 'Sở Xây dựng', 'local_government'),
+  ('GDS_ORG_SO_NNMT', 'Sở Nông nghiệp và Môi trường', 'local_government'),
+  ('GDS_ORG_SO_CT', 'Sở Công Thương', 'local_government'),
+  ('GDS_ORG_SO_KHCN', 'Sở Khoa học và Công nghệ', 'local_government'),
+  ('GDS_ORG_SO_VHTTDL', 'Sở Văn hóa, Thể thao và Du lịch', 'local_government'),
+  ('GDS_ORG_SO_YT', 'Sở Y tế', 'local_government'),
+  ('GDS_ORG_THUE_TINH', 'Thuế tỉnh/thành phố', 'government_agency'),
+  ('GDS_ORG_THUE_CO_SO', 'Thuế cơ sở', 'government_agency'),
+  ('GDS_ORG_TOA_KV', 'Tòa án nhân dân khu vực', 'government_agency'),
+  ('GDS_ORG_THADS', 'Cơ quan thi hành án dân sự', 'government_agency'),
+  ('GDS_ORG_KCB', 'Cơ sở khám bệnh, chữa bệnh', 'service_provider'),
+  ('GDS_ORG_DANG_KIEM', 'Trung tâm đăng kiểm xe cơ giới', 'service_provider'),
+  ('GDS_ORG_DIEN_LUC', 'Công ty Điện lực', 'service_provider')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM organization o WHERE o.organization_code = v.code

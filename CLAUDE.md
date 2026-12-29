@@ -61,7 +61,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-**29/12, ô "Cơ quan tiếp nhận hồ sơ" (chưa commit, chưa lên web thật):** chỉ còn 16 nơi người dân nộp hồ sơ (bỏ Quốc hội, Chính phủ, bộ, BHXH Việt Nam khỏi ô này; không xóa khỏi CSDL). Danh sách ở `NOI_TIEP_NHAN` trong `public/js/gds-procedure-editor.js`, khớp khối "nơi tiếp nhận hồ sơ" trong `db/postgres/02` và `sql/14` (đổi tên 4 cơ quan, thêm 8). **PO còn phải chạy khối đó trong Supabase SQL Editor** (sao lưu trước). `tsc`, PostgreSQL 32 kịch bản, offline 61/61 đạt. Nơi nộp chưa tra theo văn bản gốc, nhóm đối chiếu khi điền từng thủ tục (nhất là Sở Giáo dục và Đào tạo cho trợ cấp nhà giáo).
+**29/12, ô "Cơ quan tiếp nhận hồ sơ" (bản đầu 16 nơi đã commit `2809026` và push; bản 32 nơi chưa commit):** chỉ còn 32 loại cơ quan nơi người dân nộp hồ sơ, xếp theo cấp; 4 ô cơ quan bên dưới có gợi ý chọn, vẫn gõ được (bỏ Quốc hội, Chính phủ, bộ, BHXH Việt Nam khỏi ô này; không xóa khỏi CSDL). Danh sách ở `NOI_TIEP_NHAN` trong `public/js/gds-procedure-editor.js`, khớp khối "nơi tiếp nhận hồ sơ" trong `db/postgres/02` và `sql/14` (đổi tên 4 cơ quan, thêm 24). **PO còn phải chạy khối đó trong Supabase SQL Editor** (sao lưu trước). `tsc`, PostgreSQL 32 kịch bản, offline 61/61 đạt. Nơi nộp chưa tra theo văn bản gốc, nhóm đối chiếu khi điền từng thủ tục (nhất là Sở Giáo dục và Đào tạo cho trợ cấp nhà giáo).
 
 **26/12, form thủ tục (commit `63`, `64`, đã gộp và push):** ô "Lưu ý cho người dân" chuyển xuống sau bảng giấy tờ, trang xem thủ tục hiện "Lưu ý" trước "Giấy tờ phải xuất trình" (`public/admin.html`, `gds-procedure-editor.js`, `gds-locations.js`). Kiểm thử offline 61/61; chưa xác nhận trên web thật.
 

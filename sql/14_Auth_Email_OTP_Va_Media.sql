@@ -165,7 +165,23 @@ FROM (VALUES
   (N'GDS_ORG_CONG_CHUNG', N'Tổ chức hành nghề công chứng', N'service_provider'),
   (N'GDS_ORG_CQ_DAI_DIEN', N'Cơ quan đại diện Việt Nam ở nước ngoài', N'government_agency'),
   (N'GDS_ORG_SO_GDDT', N'Sở Giáo dục và Đào tạo', N'local_government'),
-  (N'GDS_ORG_CSGD', N'Cơ sở giáo dục đã cấp văn bằng', N'service_provider')
+  (N'GDS_ORG_CSGD', N'Cơ sở giáo dục đã cấp văn bằng', N'service_provider'),
+  (N'GDS_ORG_SO_NV', N'Sở Nội vụ', N'local_government'),
+  (N'GDS_ORG_SO_TP', N'Sở Tư pháp', N'local_government'),
+  (N'GDS_ORG_SO_TC', N'Sở Tài chính', N'local_government'),
+  (N'GDS_ORG_SO_XD', N'Sở Xây dựng', N'local_government'),
+  (N'GDS_ORG_SO_NNMT', N'Sở Nông nghiệp và Môi trường', N'local_government'),
+  (N'GDS_ORG_SO_CT', N'Sở Công Thương', N'local_government'),
+  (N'GDS_ORG_SO_KHCN', N'Sở Khoa học và Công nghệ', N'local_government'),
+  (N'GDS_ORG_SO_VHTTDL', N'Sở Văn hóa, Thể thao và Du lịch', N'local_government'),
+  (N'GDS_ORG_SO_YT', N'Sở Y tế', N'local_government'),
+  (N'GDS_ORG_THUE_TINH', N'Thuế tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_THUE_CO_SO', N'Thuế cơ sở', N'government_agency'),
+  (N'GDS_ORG_TOA_KV', N'Tòa án nhân dân khu vực', N'government_agency'),
+  (N'GDS_ORG_THADS', N'Cơ quan thi hành án dân sự', N'government_agency'),
+  (N'GDS_ORG_KCB', N'Cơ sở khám bệnh, chữa bệnh', N'service_provider'),
+  (N'GDS_ORG_DANG_KIEM', N'Trung tâm đăng kiểm xe cơ giới', N'service_provider'),
+  (N'GDS_ORG_DIEN_LUC', N'Công ty Điện lực', N'service_provider')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code

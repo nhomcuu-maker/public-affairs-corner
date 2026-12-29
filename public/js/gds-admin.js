@@ -874,7 +874,8 @@
         const o = el('option', it.label);
         o.value = String(it.value);
         if (String(it.value) === String(selected ?? '')) o.selected = true;
-        sel.append(o);
+        if (window.gdsAppendOption) window.gdsAppendOption(sel, o, it.group);
+        else sel.append(o);
       }
       lb.append(sel);
       return { lb, sel };
@@ -908,7 +909,7 @@
         'Chuẩn bị hồ sơ: ...\nNộp hồ sơ: ...\nNhận kết quả: ...'));
       const orgs = [{ value: '', label: '-- Chọn cơ quan tiếp nhận --' }].concat(
         window.gdsReceivingOrgs(opts.organizations || [], values.officeOrganizationId)
-          .map((o) => ({ value: o.id, label: o.name })),
+          .map((o) => ({ value: o.id, label: o.name, group: o.group })),
       );
       box.append(
         mkSel('Cơ quan tiếp nhận hồ sơ *', 'officeOrganizationId', orgs, values.officeOrganizationId).lb,
