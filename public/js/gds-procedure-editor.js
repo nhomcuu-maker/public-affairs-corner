@@ -167,10 +167,8 @@
     const mUrl = mkInput('url', '', 'https://congbao.chinhphu.vn/...', 1000);
     manualBox.append(
       makeField(el, 'Số hiệu văn bản', mNum, false),
-      makeField(el, 'Phân loại căn cứ', roleSel, false),
       makeField(el, 'Tên văn bản', mTitle, false, true),
-      makeField(el, 'Điều, khoản, điểm liên quan', clauseInp, false),
-      makeField(el, 'Đường dẫn nguồn chính thức', mUrl, false),
+      makeField(el, 'Đường dẫn nguồn chính thức', mUrl, false, true),
     );
 
     const actions = el('div', undefined, 'modal-actions');
@@ -938,7 +936,7 @@
     const basisWrap = el('div', undefined, 'proc-dyn-table-wrap');
     const basisTbl = el('table', undefined, 'proc-dyn-table');
     const bhRow = el('tr');
-    for (const h of ['Số hiệu văn bản', 'Tên văn bản', 'Phân loại căn cứ', 'Điều khoản liên quan', 'Thao tác']) bhRow.append(el('th', h));
+    for (const h of ['Số hiệu văn bản', 'Tên văn bản', 'Thao tác']) bhRow.append(el('th', h));
     const bh = el('thead'); bh.append(bhRow);
     const basisBody = el('tbody');
     basisTbl.append(bh, basisBody);
@@ -972,7 +970,7 @@
       if (!basisState.length) {
         const tr = el('tr');
         const td = el('td', 'Chưa liên kết văn bản pháp lý làm căn cứ. Bấm "+ Thêm văn bản căn cứ" để thêm dòng.', 'muted');
-        td.colSpan = 5;
+        td.colSpan = 3;
         tr.append(td);
         basisBody.append(tr);
         return;
@@ -1048,25 +1046,14 @@
           markDirty();
         };
 
-        const roleSel = mkSelect([
-          { value: 'primary', label: 'Căn cứ chính' },
-          { value: 'supporting', label: 'Căn cứ liên quan' },
-        ], b.basisRole || 'primary');
-        roleSel.onchange = () => { b.basisRole = roleSel.value; markDirty(); };
-
-        const iClause = mkInput('text', b.clause || '', 'Điều, khoản, điểm...');
-        iClause.oninput = () => { b.clause = iClause.value; markDirty(); };
-
         const bDel = el('button', 'Xóa', 'btn-compact danger');
         bDel.type = 'button';
         bDel.onclick = () => { basisState.splice(idx, 1); renderBases(); markDirty(); };
 
         const tdNum = el('td'); tdNum.append(iNum);
         const tdTitle = el('td'); tdTitle.append(iTitle);
-        const tdRole = el('td'); tdRole.append(roleSel);
-        const tdClause = el('td'); tdClause.append(iClause);
         const tdDel = el('td'); tdDel.append(bDel);
-        tr.append(tdNum, tdTitle, tdRole, tdClause, tdDel);
+        tr.append(tdNum, tdTitle, tdDel);
         basisBody.append(tr);
       });
     };

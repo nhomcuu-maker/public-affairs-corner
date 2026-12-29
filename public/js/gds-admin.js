@@ -2500,17 +2500,23 @@
                 if (cell) cell.textContent = fmtVnDateTime(res.lastEditedAt);
               }
             }
+            const prevStatusProc = d.editorialStatus;
             if (!res.editedWhileWithdrawn) {
               d.editorialStatus = 'draft';
               if (state.detailData) state.detailData.editorialStatus = 'draft';
             }
-            const mb = byId('detailMetaBadges');
-            if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
-            renderWorkflow(d);
+            const statusChangedProc = prevStatusProc !== d.editorialStatus;
+            if (!silent || statusChangedProc) {
+              const mb = byId('detailMetaBadges');
+              if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+              renderWorkflow(d);
+            }
             syncProcSubmitState();
-            if (state.section === 'knowledge') void loadKnowledge();
-            else if (state.section === 'workflow') void loadWorkflowQueue();
-            if (!silent) showProcToast('Đã lưu thay đổi thành công', '', 'ok', 4500);
+            if (!silent) {
+              if (state.section === 'knowledge') void loadKnowledge();
+              else if (state.section === 'workflow') void loadWorkflowQueue();
+              showProcToast('Đã lưu thay đổi thành công', '', 'ok', 4500);
+            }
             if (typeof window.__gdsRefreshBatchResults === 'function') void window.__gdsRefreshBatchResults(d.versionId);
             return true;
           } catch (err) {
@@ -3049,10 +3055,12 @@
             if (state.detailData) state.detailData.versionId = Number(res.versionId);
             byId('detailId').textContent = `#${res.versionId}`;
           }
+          const prevStatusStd = d.editorialStatus;
           if (!res.editedWhileWithdrawn) {
             d.editorialStatus = 'draft';
             if (state.detailData) state.detailData.editorialStatus = 'draft';
           }
+          const statusChangedStd = prevStatusStd !== d.editorialStatus;
           if (state.detailData) {
             state.detailData.title = d.title;
             state.detailData.summary = d.summary;
@@ -3060,21 +3068,25 @@
             state.detailData.effectiveFrom = d.effectiveFrom;
             state.detailData.effectiveTo = d.effectiveTo;
           }
-          const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
-      const btnStartEditHeader = byId('btnStartEdit');
-      if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
-      const metaBadges = byId('detailMetaBadges');
-          if (metaBadges) {
-            metaBadges.replaceChildren(
-              el('span', d.domainCode, 'badge ' + d.domainCode),
-              el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
-              el('span', `v${d.versionNo}`, 'badge badge-info'),
-            );
+          if (!silent || statusChangedStd) {
+            const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
+            const btnStartEditHeader = byId('btnStartEdit');
+            if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
+            const metaBadges = byId('detailMetaBadges');
+            if (metaBadges) {
+              metaBadges.replaceChildren(
+                el('span', d.domainCode, 'badge ' + d.domainCode),
+                el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+                el('span', `v${d.versionNo}`, 'badge badge-info'),
+              );
+            }
+            renderWorkflow(d);
           }
-          renderWorkflow(d);
           syncSubmitBtnState();
-          if (state.section === 'knowledge') void loadKnowledge();
-          else if (state.section === 'workflow') void loadWorkflowQueue();
+          if (!silent) {
+            if (state.section === 'knowledge') void loadKnowledge();
+            else if (state.section === 'workflow') void loadWorkflowQueue();
+          }
           if (!silent) {
             if (res.editedWhileWithdrawn) {
               showLocalToast('Đã lưu thay đổi thành công', `Tài liệu #${res.versionId} (Đã gỡ công bố) đã được cập nhật vào cơ sở dữ liệu.`, 'ok', 4500);
@@ -3714,7 +3726,7 @@
       if (cancelled) return;
       writeLocalBackup();
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { void flush(); }, 2000);
+      timer = setTimeout(() => { void flush(); }, 3000);
     };
 
     const cancel = () => {
