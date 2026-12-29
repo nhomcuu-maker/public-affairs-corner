@@ -3,7 +3,7 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { SearchService } from '../search/search.service';
 import { catalogEvidence } from './assistant.catalog';
 import {
-  AssistantEvidence, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
+  AssistantEvidence, answerResponseFormat, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
   modelFoundNoSupport, parseModelAnswer, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
 } from './assistant.logic';
 import { fakeAppScamGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
@@ -115,7 +115,7 @@ export class AssistantService {
     const trainedIntent = classifyIntent(contextualQuestion);
     const result = await this.search.search({ q: contextualQuestion, domain, limit: '5' }, staff);
     const all = [...result.results, ...result.related];
-    const excerpts = await this.search.excerptsForAssistant(all, staff);
+    const excerpts = await this.search.excerptsForAssistant(all, staff, contextualQuestion);
     const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
     const metaByCode = new Map<string, { reviewTrack?: string | null; seedApproved: boolean }>();
     for (const item of all as Array<{ businessCode?: string; reviewTrack?: string | null; seedApproved?: boolean; approvedByEmail?: string | null; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
@@ -343,7 +343,7 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
     const payload = { model, messages: [
       { role: 'system', content: createSystemPrompt(staff) },
       { role: 'user', content: JSON.stringify({ question, recentUserMessages: history.slice(-10), mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY', evidence: context }) },
-    ], temperature: 0.1, max_tokens: 1200, response_format: { type: 'json_object' } };
+    ], temperature: 0.1, max_tokens: 1200, response_format: answerResponseFormat(base, model) };
     const controller = new AbortController();
     // Local CPU inference can take longer than a remote model.
     const timeout = setTimeout(() => controller.abort(), process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 180000 : 30000);

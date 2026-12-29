@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { publicVisibility } from '../procedures/procedures.queries';
-import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode } from './search.logic';
+import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode, pickPassages } from './search.logic';
 
 // Giống requirementText/feeText trong src/admin/procedure-docs.ts (chép lại để mô-đun tìm kiếm không phụ thuộc mô-đun quản trị).
 function requirementText(r: { documentName: string; conditionNote?: string | null; isRequired?: boolean | number | null }): string {
@@ -224,7 +224,7 @@ const displayed = [...graph.primary, ...graph.related];
 
   // Internal evidence excerpts for grounded synthesis. IDs come ONLY from guarded search results.
   // Re-apply the same public visibility predicate (defense in depth).
-  async excerptsForAssistant(items: Array<{versionId:number}>, staff:boolean): Promise<Map<number,string>> {
+  async excerptsForAssistant(items: Array<{versionId:number}>, staff:boolean, question = ''): Promise<Map<number,string>> {
     const result=new Map<number,string>();
     if (!items.length) return result;
     const d = this.db.dialect;
@@ -235,7 +235,7 @@ const displayed = [...graph.primary, ...graph.related];
     });
     const visibility=staff ? "AND kv.editorial_status <> 'archived'" : publicVisibility(d);
     const query=await req.query(`
-      SELECT kv.id AS "versionId", kv.summary, LEFT(kv.body_markdown, 2400) AS excerpt,
+      SELECT kv.id AS "versionId", kv.summary, LEFT(kv.body_markdown, 100000) AS excerpt,
              pd.processing_time_text AS "processingTime", pd.result_description AS "resultDescription",
              bd.entitlement_text AS "entitlementText", bd.claim_guidance AS "claimGuidance",
              sd.warning_signs AS "warningSigns", sd.immediate_actions AS "immediateActions", sd.reporting_guidance AS "reportingGuidance"
@@ -332,7 +332,7 @@ const displayed = [...graph.primary, ...graph.related];
       if (row.reportingGuidance) parts.push(`[Nơi trình báo] ${String(row.reportingGuidance)}`);
       // Trợ lý cắt mỗi tài liệu còn khoảng 2.200 ký tự: rút ngắn phần nội dung dài để không mất bước, giấy tờ, lệ phí.
       const structured = parts.filter(Boolean).join('\n');
-      const body = stripInternalCode(row.excerpt).slice(0, Math.max(600, 2100 - structured.length));
+      const body = pickPassages(stripInternalCode(row.excerpt), question, Math.max(600, 2100 - structured.length));
       result.set(vid, [body, structured].filter(Boolean).join('\n'));
     }
     return result;

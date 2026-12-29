@@ -102,11 +102,20 @@ export function validateQuestion(x: unknown): string {
     throw new Error('Câu hỏi cần từ 5 đến 240 ký tự.');
   return x.trim();
 }
+// Mã OTP, mã PIN nói bằng lời ("mã OTP là 123456") và mật khẩu đi sau "là", ":" hoặc "=".
+const SPOKEN_CODE = /((?:otp|mã xác (?:minh|thực)|ma xac (?:minh|thuc)|mã pin)(?:\s*(?:của tôi|của mình|là|[:=]))*\s*)\d{4,8}\b/giu;
+// Mật khẩu chỉ che khi giá trị có chữ số hoặc ký hiệu, để không che nhầm câu như "đổi mật khẩu là được".
+const SPOKEN_PASSWORD = /((?:mật khẩu|mat khau|password)(?:\s*(?:của tôi|của mình|đăng nhập))*\s*(?:là\s|la\s|[:=])\s*)(?=\S*[\d@#$%^&*!])\S{4,}/giu;
+/** Số định danh, số thẻ, số tài khoản viết cách nhau: chỉ che khi đủ từ 12 chữ số. */
+const GROUPED_NUMBER = /\b\d{3,4}(?:[ -]\d{3,4}){2,4}\b/g;
+
 export function redactSecrets(x: string): string {
-  return x.replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi, '[EMAIL_DA_AN]')
+  return x.replace(SPOKEN_CODE, '$1[MA_BAO_MAT_DA_AN]')
+    .replace(SPOKEN_PASSWORD, '$1[MAT_KHAU_DA_AN]')
+    .replace(GROUPED_NUMBER, m => m.replace(/\D/g, '').length >= 12 ? '[CHUOI_SO_DA_AN]' : m)
+    .replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi, '[EMAIL_DA_AN]')
     .replace(/\b(?:\+?84|0)(?:[ .-]?\d){9,10}\b/g, '[SO_DIEN_THOAI_DA_AN]')
-    .replace(/\b\d{12,19}\b/g, '[CHUOI_SO_DA_AN]')
-    .replace(/\b(?:otp|ma xac minh|mã xác minh)\s*[:= ]+\d{4,8}\b/gi, '[MA_BAO_MAT_DA_AN]');
+    .replace(/\b\d{12,19}\b/g, '[CHUOI_SO_DA_AN]');
 }
 export function evidenceFromSearch(
   data: { results?: SearchCandidate[]; related?: SearchCandidate[] }, excerpts: Map<number, string>, staff: boolean,
@@ -283,6 +292,19 @@ export function parseModelAnswer(raw: string, evidence: AssistantEvidence[], sta
   if (staff) out.warnings.unshift('NỘI BỘ – CHƯA XÁC MINH: kết quả AI chỉ để đối chiếu; tuyệt đối không công bố/tư vấn chính thức.');
   return out;
 }
+const TEXT_LIST = { type: 'array', items: { type: 'string' } };
+/**
+ * Khuôn trả lời. Groq (qwen, gpt-oss) ép được mô hình viết đúng khuôn, đỡ phải gọi lại vì sai định dạng;
+ * nơi khác chỉ nhận yêu cầu "trả JSON". Đúng khuôn không có nghĩa là đúng nội dung: parseModelAnswer vẫn kiểm.
+ */
+export function answerResponseFormat(baseUrl: string, model: string): Record<string, unknown> {
+  if (!/\/\/api\.groq\.com\//i.test(baseUrl + '/') || !/^(qwen|openai\/gpt-oss)/i.test(model)) return { type: 'json_object' };
+  const properties = { summary: { type: 'string' }, documents: TEXT_LIST, nextSteps: TEXT_LIST,
+    conditions: TEXT_LIST, warnings: TEXT_LIST, citationIds: TEXT_LIST };
+  return { type: 'json_schema', json_schema: { name: 'tra_loi_dan_sinh', strict: true,
+    schema: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } };
+}
+
 export function createSystemPrompt(staff: boolean): string {
   return `Bạn là Trợ lý Dân Sinh, trợ lý AI dành cho người dân Việt Nam. PHẠM VI DUY NHẤT: quy định pháp luật, quyền lợi và an sinh xã hội, thủ tục hành chính, nhận diện và xử lý lừa đảo, bảo vệ quyền và thông tin của người dân.
   TUYỆT ĐỐI KHÔNG trả lời về nấu ăn, giải trí, thời trang, lập trình hoặc chủ đề ngoài phạm vi. Nếu câu hỏi rõ ràng ngoài phạm vi, trả lời rằng bạn chỉ hỗ trợ pháp luật, thủ tục hành chính, quyền lợi và lừa đảo.
