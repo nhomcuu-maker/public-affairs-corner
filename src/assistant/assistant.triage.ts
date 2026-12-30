@@ -283,11 +283,13 @@ export function financialEmergencyFirstAid(question: string, priorQuestions: str
     citationIds: [],
   };
   const financial = /(?:vi dien tu|ngan hang|tai khoan|chuyen khoan|giao dich|so du|mat tien|rut tien)/.test(context);
-  const incident = /(?:tru het tien|tru sach tien|bi tru tien|tru tien|rut het tien|rut sach|mat het tien|mat sach tien|het tien trong|mat tien|bi chuyen het tien|giao dich la|giao dich khong phai|tien trong vi.*bien mat|so du.*ve 0)/.test(q);
+  const incident = /(?:mat trang tien|mat (?:het|sach) so tien|bay (?:het|sach) tien|tru het tien|tru sach tien|bi tru tien|tru tien|rut het tien|rut sach|mat het tien|mat sach tien|het tien trong|mat tien|bi chuyen het tien|giao dich la|giao dich khong phai|tien trong vi.*bien mat|so du.*ve 0)/.test(q);
   const locked = /(?:khong con truy cap|khong truy cap duoc|khong dang nhap duoc|khong the dang nhap|bi khoa|mat quyen truy cap)/.test(q);
   const wallet = /(?:vi dien tu|vi cua toi|vi cua minh|momo|zalopay|vnpay|shopeepay)/.test(context);
   const otpShared = history.some(x=>/(?:otp|ma xac minh|ma bao mat)/.test(x)) && history.some(x=>/(?:cung cap roi|lo cung cap|da cung cap|lo gui|da gui|doc roi)/.test(x));
-  if (!financial || (!incident && !(locked && wallet))) return null;
+  // "Bấm link lạ xong mất hết tiền" không nhắc ngân hàng hay tài khoản, nhưng nguyên nhân qua điện thoại là đủ để coi là khẩn cấp.
+  const viaDevice = /(?:\blink\b|duong dan|lien ket|ma qr|ung dung|\bapp\b|\botp\b|cai dat|bi hack)/.test(context);
+  if (!(financial || (incident && viaDevice)) || (!incident && !(locked && wallet))) return null;
   const service = wallet ? 'ví điện tử' : 'ngân hàng';
   return {
     summary: incident
@@ -298,6 +300,7 @@ export function financialEmergencyFirstAid(question: string, priorQuestions: str
       'Chỉ sử dụng số điện thoại, website hoặc ứng dụng chính thức của đơn vị cung cấp dịch vụ.',
     ],
     nextSteps: [
+      ...(viaDevice ? ['Nếu vừa bấm link lạ, quét mã QR hoặc cài ứng dụng: tắt wifi và dữ liệu di động trên điện thoại đó, rồi dùng máy khác để gọi ngân hàng.'] : []),
       `GỌI NGAY tổng đài chính thức của ${service} từ thiết bị khác nếu cần; báo tài khoản có dấu hiệu bị chiếm quyền${incident ? ', có giao dịch trừ tiền bất thường' : ''}. Yêu cầu khóa tài khoản/phiên đăng nhập và kiểm tra khả năng tạm dừng giao dịch còn xử lý.`,
       'Yêu cầu mở phiếu tra soát/khiếu nại giao dịch không được bạn chấp thuận; xin mã tiếp nhận và lưu thời điểm liên hệ.',
       'Nếu các tài khoản khác dùng chung mật khẩu, đổi mật khẩu từ thiết bị tin cậy; thông báo đơn vị dịch vụ nếu số điện thoại hoặc thiết bị xác thực đã bị thay đổi.',

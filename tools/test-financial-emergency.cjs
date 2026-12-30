@@ -41,6 +41,13 @@ let searchCalls=0;const svc=new service.AssistantService({search:async()=>{searc
   assert.match(r.answer.nextSteps[1],/biên lai/,q);assert.match(r.answer.nextSteps[2],/công an/i,q);
   assert.match(r.answer.summary,/không chắc/i,q);
  }
+ // Bấm link lạ rồi mất tiền, không nhắc ngân hàng: vẫn phải hướng dẫn ngay, ngắt mạng trước.
+ for(const q of ['tôi nhấp vào link lạ xong mất hết tiền','cài app theo người ta chỉ rồi bay sạch tiền','quét mã qr xong mất trắng tiền']){
+  const r=await svc.ask({question:q},false);
+  assert.equal(r.status,'SAFETY_GUIDANCE',q);assert.match(r.answer.nextSteps[0],/tắt wifi/,q);
+  assert.match(r.answer.nextSteps[1],/^GỌI NGAY tổng đài/,q);
+ }
+ assert.equal(triage.financialEmergencyFirstAid('tôi đánh bạc mất hết tiền'),null);
  // Chưa chuyển tiền: khuyên đừng chuyển và tự gọi xác minh, không nói như đã mất tiền.
  for(const q of ['Có người gọi bảo con tôi cấp cứu cần chuyển tiền gấp','số lạ nhắn tin nói ba tôi bị tai nạn kêu chuyển khoản viện phí','Có người gọi bảo con tôi cấp cứu cần chuyển tiền, tôi chưa chuyển']){
   const r=await svc.ask({question:q},false);
