@@ -62,6 +62,7 @@ const mods = {
   '../database/db-types': dbTypes,
   '../database/database.service': dbServiceMock,
   '../auth/super-admin': loadTs('src/auth/super-admin.ts'),
+  '../auth/auth.service': { hashPassword: async () => ({ salt: Buffer.alloc(32, 1), hash: Buffer.alloc(64, 2) }) },
 };
 const procedureDocs = loadTs('src/admin/procedure-docs.ts', mods);
 mods['./procedure-docs'] = procedureDocs;

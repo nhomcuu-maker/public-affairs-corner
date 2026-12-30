@@ -8,7 +8,7 @@
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
     <link rel="icon" type="image/jpeg" href="./assets/logo-fox.jpg">
     <link rel="apple-touch-icon" href="./assets/logo-fox.jpg">
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261226s">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261231a">
   <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261226s">
   <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261226s">
   <link rel="stylesheet" href="./css/gds-media.css">
@@ -16,7 +16,7 @@
   <script defer src="./js/gds-procedure-editor.js?v=20261229b"></script>
   <script defer src="./js/gds-reviewer-panel.js?v=20261226s"></script>
   <script defer src="./js/gds-publisher-panel.js?v=20261226s"></script>
-  <script defer src="./js/gds-admin.js?v=20261229b"></script>
+  <script defer src="./js/gds-admin.js?v=20261231a"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -394,7 +394,13 @@
 
           <!-- 8. TÀI KHOẢN & PHÂN QUYỀN -->
           <section id="sec-users" class="admin-sec" hidden>
-            <div class="section-head"><h2>Tài khoản &amp; phân quyền</h2><button id="refreshUsers" type="button">Tải lại danh sách</button></div>
+            <div class="section-head">
+              <h2>Tài khoản &amp; phân quyền</h2>
+              <div class="inline-actions">
+                <button id="btnOpenCreateUser" type="button" class="primary">+ Thêm tài khoản mới</button>
+                <button id="refreshUsers" type="button">Tải lại danh sách</button>
+              </div>
+            </div>
             <div class="notice">Chỉ Admin được cấp/thu hồi vai trò, khóa/mở khóa hoặc thu hồi phiên đăng nhập. Hệ thống tự chặn thao tác tự hạ quyền hoặc khóa Admin cuối cùng.</div>
             <form id="userFilters" class="filters">
               <label>Tìm email / họ tên<input name="q" maxlength="100" placeholder="VD: gocdansinh@gmail.com"></label>
@@ -491,6 +497,47 @@
         <button type="button" class="tab-btn" data-mp-filter="SCAM">Cảnh báo lừa đảo</button>
       </div>
       <div id="mediaPickerGrid" class="gds-media-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI TẠO TÀI KHOẢN MỚI -->
+  <div id="createUserModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="createUserTitle">
+    <div class="modal-card">
+      <div class="section-head">
+        <h3 id="createUserTitle">Thêm tài khoản mới</h3>
+        <button type="button" id="createUserClose">Đóng ✕</button>
+      </div>
+      <p class="muted">Tạo đồng bộ tài khoản, mật khẩu (băm scrypt) và phân quyền trong một giao dịch. Tài khoản có thể đăng nhập ngay mà không cần xác minh OTP.</p>
+      <form id="createUserForm" class="cu-form">
+        <div class="cu-grid">
+          <label>Họ và tên *<input id="cuName" name="displayName" required minlength="2" maxlength="180" placeholder="VD: Nguyễn Văn A"></label>
+          <label>Email đăng nhập *<input id="cuEmail" name="email" type="email" required maxlength="254" placeholder="VD: nhanvien@gocdansinh.vn"></label>
+          <label>Mật khẩu ban đầu * (từ 6 ký tự)
+            <div class="cu-pw-row">
+              <input id="cuPassword" name="password" type="password" required minlength="6" maxlength="128" placeholder="Nhập mật khẩu hoặc bấm nút điền nhanh" autocomplete="new-password">
+              <button id="cuPwToggle" type="button" class="btn-compact">Hiện</button>
+              <button id="cuPwDefault" type="button" class="btn-compact">123456</button>
+            </div>
+          </label>
+          <label>Trạng thái ban đầu
+            <select id="cuStatus" name="accountStatus">
+              <option value="active">Đang hoạt động (đăng nhập ngay)</option>
+              <option value="locked">Khóa tạm thời</option>
+            </select>
+          </label>
+        </div>
+        <div class="cu-roles-label">Vai trò phân công *</div>
+        <div id="cuRoleCheckboxes" class="role-checklist"></div>
+        <div id="cuConflictBox" class="alert alert-warn" hidden style="margin-top:8px"></div>
+        <label class="role-reason" style="margin-top:10px">Ghi chú / Lý do tạo (không bắt buộc)
+          <textarea id="cuReason" name="reason" rows="2" maxlength="500" placeholder="VD: Tạo tài khoản cho nhân sự nhập liệu / kiểm duyệt"></textarea>
+        </label>
+        <div id="cuErrorBox" class="notice error" hidden style="margin-top:10px"></div>
+        <div class="modal-actions">
+          <button id="createUserCancel" type="button">Hủy</button>
+          <button id="createUserSubmit" type="submit" class="primary">Tạo tài khoản</button>
+        </div>
+      </form>
     </div>
   </div>
 

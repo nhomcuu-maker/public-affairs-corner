@@ -12,8 +12,13 @@
   const sidebar = el('aside', 'gds-chat-sidebar', undefined, wrap);
   sidebar.setAttribute('aria-label', 'Lịch sử hội thoại');
   sidebar.hidden = !full || (typeof window !== 'undefined' && window.innerWidth <= 760);
-  const newChatSideBtn = el('button', 'gds-chat-new-btn', '+ Cuộc trò chuyện mới', sidebar);
+  const sidebarTop = el('div', 'gds-chat-sidebar-top', undefined, sidebar);
+  const newChatSideBtn = el('button', 'gds-chat-new-btn', '+ Cuộc trò chuyện mới', sidebarTop);
   newChatSideBtn.type = 'button';
+  const closeSideBtn = el('button', 'gds-chat-sidebar-back', '←', sidebarTop);
+  closeSideBtn.type = 'button';
+  closeSideBtn.title = 'Ẩn lịch sử trò chuyện';
+  closeSideBtn.setAttribute('aria-label', 'Ẩn lịch sử trò chuyện');
   const sidebarHead = el('div', 'gds-chat-sidebar-head', undefined, sidebar);
   el('span', '', 'Gần đây', sidebarHead);
   const delAllSideBtn = el('button', '', 'Xóa tất cả', sidebarHead); delAllSideBtn.type = 'button'; delAllSideBtn.hidden = true;
@@ -30,7 +35,7 @@
   symbol.appendChild(symbolImg);
   el('span', '', 'Trợ lý Dân Sinh', title);
   const actions = el('div', 'gds-chat-actions', undefined, header);
-  const historyBtn = el('button', 'gds-chat-clear', full ? '☰ Lịch sử' : 'Lịch sử', actions); historyBtn.type = 'button'; historyBtn.hidden = !full; historyBtn.title = 'Mở thanh lịch sử hội thoại';
+  const historyBtn = el('button', 'gds-chat-clear', full ? '☰ Lịch sử' : 'Lịch sử', actions); historyBtn.type = 'button'; historyBtn.hidden = !full; historyBtn.title = sidebar.hidden ? 'Mở thanh lịch sử hội thoại' : 'Ẩn thanh lịch sử hội thoại'; historyBtn.setAttribute('aria-expanded', String(!sidebar.hidden));
   const clear = el('button', 'gds-chat-clear', full ? 'Cuộc trò chuyện mới' : 'Đoạn mới', actions); clear.type = 'button'; clear.title = 'Bắt đầu một đoạn hội thoại mới'; clear.setAttribute('aria-label', 'Cuộc trò chuyện mới');
   let toggle; let expandLink = null;
   if (!full) {
@@ -197,7 +202,7 @@
       const row = el('div', 'gds-chat-history-item' + (c.id === savedConversationId ? ' is-active' : ''), undefined, historyDrawer);
       const pick = el('button', 'gds-chat-history-pick', c.title || 'Cuộc trò chuyện', row); pick.type = 'button';
       pick.title = c.title || 'Cuộc trò chuyện';
-      pick.addEventListener('click', () => { if (!full || (typeof window !== 'undefined' && window.innerWidth <= 760)) sidebar.hidden = true; void loadUserHistory(c.id); });
+      pick.addEventListener('click', () => { if (!full || (typeof window !== 'undefined' && window.innerWidth <= 760)) setSidebarOpen(false); void loadUserHistory(c.id); });
       const delOne = el('button', 'gds-chat-history-del', '×', row); delOne.type = 'button'; delOne.title = 'Xóa đoạn hội thoại này';
       delOne.addEventListener('click', async () => {
         const r = await fetch('/api/assistant/conversation/delete', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ conversationId: c.id }) });
@@ -234,8 +239,20 @@
       }
     } catch { }
   }
-  historyBtn.addEventListener('click', () => { sidebar.hidden = !sidebar.hidden; if (!sidebar.hidden) renderHistoryList(); });
-  newChatSideBtn.addEventListener('click', () => { clearChat(); if (!full || (typeof window !== 'undefined' && window.innerWidth <= 760)) sidebar.hidden = true; });
+  function setSidebarOpen(open) {
+    sidebar.hidden = !open;
+    historyBtn.setAttribute('aria-expanded', String(open));
+    historyBtn.title = open ? 'Ẩn thanh lịch sử hội thoại' : 'Mở thanh lịch sử hội thoại';
+    if (open) renderHistoryList();
+  }
+  historyBtn.addEventListener('click', () => setSidebarOpen(sidebar.hidden));
+  closeSideBtn.addEventListener('click', () => { setSidebarOpen(false); if (!historyBtn.hidden) historyBtn.focus(); });
+  newChatSideBtn.addEventListener('click', () => { clearChat(); if (!full || (typeof window !== 'undefined' && window.innerWidth <= 760)) setSidebarOpen(false); });
+  mainCol.addEventListener('click', e => {
+    if (!sidebar.hidden && (!full || (typeof window !== 'undefined' && window.innerWidth <= 760))) {
+      if (!historyBtn.contains(e.target)) setSidebarOpen(false);
+    }
+  });
   function makeClientToken() { const b = new Uint8Array(16); (window.crypto || globalThis.crypto).getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); }
   let clientToken = makeClientToken();
   function scroll() { feed.scrollTop = feed.scrollHeight; }
@@ -270,7 +287,7 @@
     void loadUserHistory(initialCid || null);
   }
   function setOpen(state) { wrap.hidden = !state; toggle?.setAttribute('aria-expanded', String(state)); if (state) { input.focus(); scroll(); } else toggle?.focus(); }
-  if (!full) document.addEventListener('keydown', e => { if (e.key === 'Escape' && !wrap.hidden) setOpen(false); });
+  if (!full) document.addEventListener('keydown', e => { if (e.key === 'Escape' && !wrap.hidden) { if (!sidebar.hidden) setSidebarOpen(false); else setOpen(false); } });
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
   function userBubble(text) { const b = el('div', 'gds-chat-bubble gds-chat-user', undefined, feed); el('p', '', text, b); scroll(); }
   function safeLink(url) { try { const x = new URL(url); return x.protocol === 'https:' && !x.username && !x.password ? x.href : null; } catch { return null; } }

@@ -28,7 +28,7 @@ function loadTs(relPath, deps = {}) {
   return mod.exports;
 }
 
-const dbTypes = { BigInt: 'bigint', Date: 'date', NVarChar: () => 'nvarchar', Int: 'int' };
+const dbTypes = { BigInt: 'bigint', Date: 'date', NVarChar: () => 'nvarchar', Int: 'int', VarBinary: () => 'varbinary' };
 const { AdminManagementService } = loadTs('src/admin/admin-management.service.ts', {
   '@nestjs/common': {
     BadRequestException: class extends Error {},
@@ -39,6 +39,7 @@ const { AdminManagementService } = loadTs('src/admin/admin-management.service.ts
   },
   '../database/db-types': dbTypes,
   '../database/database.service': { DatabaseService: class {} },
+  '../auth/auth.service': { hashPassword: async () => ({ salt: Buffer.alloc(32, 1), hash: Buffer.alloc(64, 2) }) },
   '../auth/super-admin': loadTs('src/auth/super-admin.ts'),
 });
 

@@ -42,6 +42,12 @@ async function kdf(password: string, salt: Buffer): Promise<Buffer> {
     });
   });
 }
+export async function hashPassword(password: string): Promise<{ salt: Buffer; hash: Buffer }> {
+  const valid = validPassword(password);
+  const salt = randomBytes(32);
+  const hash = await kdf(valid, salt);
+  return { salt, hash };
+}
 function sha(token: string): Buffer { return createHash('sha256').update(token, 'utf8').digest(); }
 function validOtp(value: unknown): string {
   const code = txt(value);

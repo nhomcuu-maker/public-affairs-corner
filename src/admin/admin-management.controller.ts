@@ -60,6 +60,12 @@ export class AdminManagementController {
     return this.mgmt.listUsers(await this.auth.profile(getToken(req)), query);
   }
 
+  @Post('users')
+  async createUser(@Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.mgmt.createUser(await this.auth.profile(getToken(req)), body ?? {});
+  }
+
   @Post('users/:id/roles')
   async updateUserRoles(@Param('id') id: string, @Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     checkSameOrigin(req); noCache(res);

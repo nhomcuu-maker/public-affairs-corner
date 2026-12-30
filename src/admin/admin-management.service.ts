@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
+import { hashPassword } from '../auth/auth.service';
 import { isSuperAdmin } from '../auth/super-admin';
 
 const ALLOWED_ROLES = new Set(['user', 'editor', 'reviewer', 'publisher', 'admin']);
@@ -264,6 +265,134 @@ export class AdminManagementService {
     }
 
     return { items, availableRoles: allRolesRes.recordset };
+  }
+
+  async createUser(actor: Identity, body: Record<string, unknown>) {
+    this.requireAdmin(actor);
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    if (displayName.length < 2 || displayName.length > 180) {
+      throw new BadRequestException('Họ tên cần từ 2 đến 180 ký tự');
+    }
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (email.length < 6 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException('Email không hợp lệ');
+    }
+    if (email.endsWith('@example.invalid')) {
+      throw new BadRequestException('Không thể tạo email mẫu (@example.invalid)');
+    }
+    const rawPassword = typeof body.password === 'string' ? body.password : '';
+    if (rawPassword.length < 6 || rawPassword.length > 128) {
+      throw new BadRequestException('Mật khẩu cần từ 6 đến 128 ký tự');
+    }
+    const accountStatus = body.accountStatus !== undefined && String(body.accountStatus).trim() !== ''
+      ? String(body.accountStatus).trim().toLowerCase()
+      : 'active';
+    if (!ALLOWED_USER_STATUS.has(accountStatus)) {
+      throw new BadRequestException('Trạng thái tài khoản phải là active hoặc locked');
+    }
+    const rolesRaw = Array.isArray(body.roles)
+      ? body.roles.map((r) => String(r).trim().toLowerCase()).filter(Boolean)
+      : ['user'];
+    const uniqueRoles = Array.from(new Set(rolesRaw.length ? rolesRaw : ['user']));
+    for (const r of uniqueRoles) {
+      if (!ALLOWED_ROLES.has(r)) throw new BadRequestException(`Vai trò "${r}" không hợp lệ`);
+      if (r === 'admin') {
+        throw new ForbiddenException('Không được cấp vai trò Admin khi tạo tài khoản mới: hệ thống chỉ có một Quản trị viên cao nhất');
+      }
+    }
+    const reason = optionalReason(body.reason);
+    const conflict = uniqueRoles.some((r) => WRITER_ROLES.includes(r)) && uniqueRoles.some((r) => APPROVER_ROLES.includes(r));
+
+    const { salt, hash } = await hashPassword(rawPassword);
+    const d = this.db.dialect;
+
+    let createdId: number;
+    try {
+      createdId = await this.db.transaction(async (req) => {
+        const dup = await req()
+          .input('email', sql.NVarChar(254), email)
+          .query(`SELECT ${d.top1Head} id FROM ${d.tbl('app_user')} WHERE LOWER(email)=LOWER(@email) ${d.limit1Tail};`);
+        if (dup.recordset.length) {
+          throw new ConflictException('Email này đã tồn tại trong hệ thống');
+        }
+
+        let newId: number;
+        if (d.isPg) {
+          const uRes = await req()
+            .input('name', sql.NVarChar(180), displayName)
+            .input('email', sql.NVarChar(254), email)
+            .input('st', sql.NVarChar(20), accountStatus)
+            .query(`
+              INSERT INTO app_user (display_name, email, account_status, created_at)
+              VALUES (@name, @email, @st, NOW())
+              RETURNING id;
+            `);
+          newId = Number(uRes.recordset[0].id);
+        } else {
+          const uRes = await req()
+            .input('name', sql.NVarChar(180), displayName)
+            .input('email', sql.NVarChar(254), email)
+            .input('st', sql.NVarChar(20), accountStatus)
+            .query(`
+              INSERT INTO ${d.tbl('app_user')} (display_name, email, account_status, created_at)
+              VALUES (@name, @email, @st, SYSUTCDATETIME());
+              SELECT CONVERT(BIGINT, SCOPE_IDENTITY()) AS id;
+            `);
+          newId = Number(uRes.recordset[0].id);
+        }
+
+        await req()
+          .input('uid', sql.BigInt, newId)
+          .input('salt', sql.VarBinary(32), salt)
+          .input('hash', sql.VarBinary(64), hash)
+          .query(`
+            INSERT INTO ${d.tbl('auth_credential')} (user_id, password_salt, password_hash)
+            VALUES (@uid, @salt, @hash);
+          `);
+
+        for (const rc of uniqueRoles) {
+          await req()
+            .input('uid', sql.BigInt, newId)
+            .input('rc', sql.NVarChar(40), rc)
+            .query(`
+              INSERT INTO ${d.tbl('user_role')} (user_id, role_id, granted_at)
+              SELECT @uid, id, ${d.now} FROM ${d.tbl('role')} WHERE role_code=@rc;
+            `);
+        }
+        return newId;
+      });
+    } catch (err) {
+      if (err instanceof ConflictException || err instanceof BadRequestException || err instanceof ForbiddenException) {
+        throw err;
+      }
+      const e = err as { message?: string; code?: string };
+      if (e.code === '23505' || /2601|2627|23505|duplicate|unique/i.test(String(e.message ?? ''))) {
+        throw new ConflictException('Email này đã tồn tại trong hệ thống');
+      }
+      throw err;
+    }
+
+    const logged = await this.logAccountAction(
+      actor,
+      'roles',
+      createdId,
+      '(tạo mới)',
+      uniqueRoles.join(','),
+      reason || 'Admin tạo tài khoản trực tiếp',
+    );
+    return {
+      ok: true,
+      id: createdId,
+      email,
+      displayName,
+      accountStatus,
+      roles: uniqueRoles,
+      logged,
+      warning: conflict
+        ? 'Tài khoản này vừa có vai trò nhập bài vừa có vai trò duyệt. Hệ thống vẫn chặn tự duyệt bài do chính họ nhập, nhưng nên giữ mỗi người một vai trò chính.'
+        : undefined,
+      message: `Đã tạo tài khoản ${email} thành công. Người dùng có thể đăng nhập ngay.`,
+    };
   }
 
   async updateUserRoles(rawUserId: string, actor: Identity, body: Record<string, unknown>) {

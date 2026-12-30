@@ -4782,9 +4782,116 @@
     };
   }
 
+  function openCreateUserModal() {
+    if (!canManageUsers()) {
+      showAlert('Chỉ Quản trị viên cao nhất mới được thêm tài khoản mới.', 'error');
+      return;
+    }
+    const modal = byId('createUserModal');
+    const form = byId('createUserForm');
+    const roleBox = byId('cuRoleCheckboxes');
+    const conflictBox = byId('cuConflictBox');
+    const errBox = byId('cuErrorBox');
+    if (!modal || !form || !roleBox) return;
+
+    form.reset();
+    errBox.hidden = true;
+    errBox.textContent = '';
+    conflictBox.hidden = true;
+    conflictBox.textContent = '';
+    byId('cuPassword').type = 'password';
+    byId('cuPwToggle').textContent = 'Hiện';
+
+    roleBox.replaceChildren();
+    const ROLE_TITLES = {
+      user: 'Người dân (user)',
+      editor: 'Biên tập viên (editor)',
+      reviewer: 'Người kiểm duyệt (reviewer)',
+      publisher: 'Người phê duyệt (publisher)',
+    };
+    const checks = [];
+    for (const rc of ['user', 'editor', 'reviewer', 'publisher']) {
+      const lb = el('label', undefined, 'role-option');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = rc;
+      cb.checked = rc === 'editor';
+      checks.push(cb);
+      const txtWrap = el('div');
+      txtWrap.append(el('strong', ROLE_TITLES[rc] || rc), el('div', ROLE_DESCRIPTIONS[rc] || '', 'sub'));
+      lb.append(cb, txtWrap);
+      roleBox.append(lb);
+    }
+
+    const updateConflict = () => {
+      const chosen = checks.filter((c) => c.checked).map((c) => c.value);
+      const warns = getRoleConflictWarnings(chosen);
+      conflictBox.hidden = !warns.length;
+      conflictBox.textContent = warns.length ? 'Cảnh báo xung đột phân quyền: ' + warns.join(' | ') : '';
+    };
+    checks.forEach((cb) => cb.addEventListener('change', updateConflict));
+    updateConflict();
+
+    const close = () => { modal.hidden = true; };
+    byId('createUserClose').onclick = close;
+    byId('createUserCancel').onclick = close;
+    byId('cuPwToggle').onclick = () => {
+      const pw = byId('cuPassword');
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      byId('cuPwToggle').textContent = show ? 'Ẩn' : 'Hiện';
+    };
+    byId('cuPwDefault').onclick = () => {
+      const pw = byId('cuPassword');
+      pw.value = '123456';
+      pw.type = 'text';
+      byId('cuPwToggle').textContent = 'Ẩn';
+    };
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      errBox.hidden = true;
+      const chosen = checks.filter((c) => c.checked).map((c) => c.value);
+      if (!chosen.length) {
+        errBox.textContent = 'Vui lòng chọn ít nhất một vai trò.';
+        errBox.hidden = false;
+        return;
+      }
+      const submitBtn = byId('createUserSubmit');
+      submitBtn.disabled = true;
+      try {
+        const displayName = byId('cuName').value.trim();
+        const email = byId('cuEmail').value.trim().toLowerCase();
+        const password = byId('cuPassword').value;
+        const accountStatus = byId('cuStatus').value;
+        const reason = byId('cuReason').value.trim();
+        const res = await api('/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({ displayName, email, password, accountStatus, roles: chosen, reason }),
+        });
+        close();
+        const notes = [`Đã tạo tài khoản ${res.email} (vai trò: ${(res.roles || chosen).join(', ')}, mật khẩu ban đầu: ${password}). Người dùng có thể đăng nhập ngay.`];
+        if (res.warning) notes.push(res.warning);
+        if (res.logged === false) notes.push('Chưa ghi được nhật ký tạo tài khoản (account_admin_log).');
+        showAlert(notes.join(' '), res.warning || res.logged === false ? 'warn' : 'ok');
+        await loadUsers();
+      } catch (err) {
+        errBox.textContent = err.message || 'Không thể tạo tài khoản mới.';
+        errBox.hidden = false;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
+    modal.hidden = false;
+    byId('cuName').focus();
+  }
+
   async function loadUsers() {
     const tbody = byId('usersBody');
     tbody.replaceChildren();
+    const createBtn = byId('btnOpenCreateUser');
+    if (createBtn) createBtn.hidden = !canManageUsers();
     const fd = new FormData(byId('userFilters'));
     const qs = new URLSearchParams({
       q: String(fd.get('q') || ''),
@@ -5384,6 +5491,8 @@
     byId('pubFilterKind').onchange = () => void loadPublicFeedback();
 
     // Users
+    const btnCreateUser = byId('btnOpenCreateUser');
+    if (btnCreateUser) btnCreateUser.onclick = () => openCreateUserModal();
     byId('refreshUsers').onclick = () => void loadUsers();
     byId('userFilters').onsubmit = (e) => { e.preventDefault(); void loadUsers(); };
 
