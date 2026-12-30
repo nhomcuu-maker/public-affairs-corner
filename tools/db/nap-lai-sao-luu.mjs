@@ -15,9 +15,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const goc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const THU_MUC_SAO_LUU = path.join(goc, '.agent-workspace', 'sao-luu');
-export const TEP_CAU_TRUC = ['01_schema.sql', '02_seed_core.sql', '03_functions.sql', '04_triggers_and_security.sql',
-  '05_quy_trinh_5_buoc_va_hieu_luc.sql', '06_auth_email_otp.sql', '11_public_feedback.sql', '14_media_assets.sql',
-  '17_nhat_ky_tai_khoan_va_quan_tri.sql', '18_sua_quy_trinh_duyet_21122026.sql', '19_luong_duyet_nhanh_va_tra_lai_21122026.sql'];
+export const TEP_CAU_TRUC = ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql',
+  '04_triggers_constraints_security.sql'];
 
 const q = ten => '"' + ten.replace(/"/g, '""') + '"';
 

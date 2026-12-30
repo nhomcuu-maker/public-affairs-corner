@@ -458,6 +458,33 @@ export function fakeAppScamGuidance(question: string): AssistantAnswer | null {
   };
 }
 
+/**
+ * Người gọi/nhắn tin tự xưng công an, viện kiểm sát, tòa án rồi đòi tiền hoặc dọa bắt. Trả lời ngay, không gọi AI,
+ * để người dân vẫn có hướng dẫn khi dịch vụ AI không phản hồi. Người đã chuyển tiền do financialEmergencyFirstAid xử lý.
+ */
+export function policeImpersonationGuidance(question: string): AssistantAnswer | null {
+  const q = fold(question);
+  const police = '(?:cong an|canh sat|vien kiem sat|toa an|can bo dieu tra|dieu tra vien)';
+  const posing = new RegExp(`\\b(?:tu xung|xung|gia danh|mao danh|gia lam|gia)\\s+(?:la\\s+)?(?:(?:can bo|nhan vien)\\s+)?${police}`
+    + `|${police}(?:\\s+\\w+){0,3}?\\s+(?:goi|nhan tin)\\b|(?:co nguoi|nguoi la|so la)\\s+(?:goi|nhan tin)\\b.*${police}`);
+  const pressure = /(?:chuyen tien|chuyen khoan|nop tien|dong tien|dieu tra|xac minh|rua tien|vu an|lenh bat|bi bat|bat giam|khoi to|tai khoan|\botp\b)/;
+  // Câu hỏi tìm hiểu thủ đoạn thì để trợ lý trả lời theo tài liệu, không coi là đang bị gọi.
+  const learning = /^(?:canh bao|thu doan|dau hieu|cach (?:nhan biet|phong tranh)|lam sao (?:de )?(?:nhan biet|phong tranh)|tim hieu)/;
+  if (learning.test(q) || !posing.test(q) || !pressure.test(q)) return null;
+  return {
+    summary: 'Đây là dấu hiệu lừa đảo giả danh cơ quan chức năng. Công an, viện kiểm sát, tòa án không yêu cầu chuyển tiền hay cung cấp mã OTP qua điện thoại, tin nhắn để "điều tra" hoặc "xác minh". Bạn đừng chuyển tiền.',
+    nextSteps: [
+      'Cúp máy, ngừng nhắn tin. Không chuyển tiền, không đọc mã OTP, mật khẩu hay số thẻ, không cài ứng dụng họ gửi.',
+      'Nói ngay với người thân, kể cả khi họ dặn phải giữ bí mật.',
+      'Muốn kiểm tra thì tự đến công an xã/phường nơi cư trú, không gọi lại số do họ đưa.',
+      'Lưu số điện thoại, tin nhắn, số tài khoản họ đưa và trình báo công an.',
+    ],
+    conditions: ['Bạn đã chuyển tiền hoặc đưa mã OTP, mật khẩu cho họ chưa? Nếu rồi, hãy nói ngay. (Không gửi các mã này vào đây.)'],
+    warnings: ['Lời đe dọa bắt giữ, khởi tố để ép chuyển tiền ngay là thủ đoạn gây hoảng sợ; hãy bình tĩnh và xác minh trực tiếp.'],
+    citationIds: [],
+  };
+}
+
 export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   const q = fold(question);
   const answer = (summary: string, nextSteps: string[], conditions: string[] = []): AssistantAnswer => ({

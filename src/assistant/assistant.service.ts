@@ -6,7 +6,7 @@ import {
   AssistantEvidence, answerResponseFormat, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
   modelFoundNoSupport, parseModelAnswer, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
 } from './assistant.logic';
-import { fakeAppScamGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { fakeAppScamGuidance, policeImpersonationGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 import { ConversationStoreService } from './conversation-store.service';
 import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
 
@@ -90,6 +90,13 @@ export class AssistantService {
       mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
       modelActive: false, intent: 'SAFETY', urgentSafety: true,
       missingInformation: fakeApp.conditions, evidence: [], links: [], answer: fakeApp,
+      disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
+    };
+    const police = policeImpersonationGuidance(safeQuestion);
+    if (police) return {
+      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+      modelActive: false, intent: 'SAFETY', urgentSafety: true,
+      missingInformation: police.conditions, evidence: [], links: [], answer: police,
       disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
     };
     if (scope !== 'IN_SCOPE') return {
@@ -319,7 +326,9 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
       return { ...base, status: 'AI_GENERATED', answer: parsed, modelActive: true,
         evidence: usedEvidence.map(({ excerpt, ...rest }) => rest), links: usedEvidence.length ? base.links : [],
         notice: usedEvidence.length
-          ? 'AI tổng hợp từ tài liệu liên quan. Liên kết tham khảo bên ngoài chưa qua quy trình xác minh/công bố SQL; cần kiểm tra hiệu lực và nội dung tại nguồn.'
+          ? (usedEvidence.some(e => e.sourceStatus === 'reference_not_verified_in_sql')
+            ? 'AI tổng hợp từ tài liệu liên quan. Liên kết tham khảo bên ngoài chưa qua quy trình xác minh/công bố SQL; cần kiểm tra hiệu lực và nội dung tại nguồn.'
+            : 'AI tổng hợp từ tài liệu đã công bố trong kho; nội dung có thể chưa đầy đủ, cần đối chiếu tại nguồn.')
           : 'AI trả lời hướng dẫn chung; kho dữ liệu hiện chưa có nguồn đã kiểm chứng cho câu hỏi này.' };
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.name : 'UnknownError';
@@ -343,7 +352,7 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
     const payload = { model, messages: [
       { role: 'system', content: createSystemPrompt(staff) },
       { role: 'user', content: JSON.stringify({ question, recentUserMessages: history.slice(-10), mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY', evidence: context }) },
-    ], temperature: 0.1, max_tokens: 1200, response_format: answerResponseFormat(base, model) };
+    ], temperature: 0.1, max_tokens: 900, response_format: answerResponseFormat(base, model) };
     const controller = new AbortController();
     // Local CPU inference can take longer than a remote model.
     const timeout = setTimeout(() => controller.abort(), process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 180000 : 30000);

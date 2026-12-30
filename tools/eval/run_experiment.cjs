@@ -113,7 +113,7 @@ const DEV_TUNED_PARAMS = {
   rrf_k: 60,
   top_k: 5,
   temperature: 0.1,
-  max_tokens: 1200,
+  max_tokens: 900,
   tuned_on: 'data/eval100/dev_10.csv',
 };
 
