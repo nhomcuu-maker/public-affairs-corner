@@ -4,6 +4,7 @@
  */
 import { fold } from '../search/search.logic';
 import type { AssistantEvidence } from './assistant.logic';
+import { detectFocus, focusSections } from './question-focus';
 
 export type AnswerType = 'LEGAL' | 'PROCEDURE' | 'SCAM' | 'POLICY';
 export type GuideSection = { key: string; title: string; items: string[]; ordered?: boolean; tone?: 'warning' };
@@ -140,5 +141,5 @@ export function buildGuide(question: string, evidence: AssistantEvidence | undef
   const legalBasis = legalBasisOf(evidence.excerpt);
   const present = new Set(sections.map(s => s.key));
   if (legalBasis.length) present.add('basis');
-  return { type, title: evidence.title, sections, legalBasis, followUps: suggestFollowUps(type, evidence.title, present) };
+  return { type, title: evidence.title, sections: focusSections(sections, detectFocus(question)), legalBasis, followUps: suggestFollowUps(type, evidence.title, present) };
 }

@@ -56,4 +56,33 @@ test('điều kiện trong tài liệu không bị xếp thành câu cần hỏi
   assert.deepEqual(ra.eligibility, ['Đóng đủ 12 tháng.']);
   assert.deepEqual(ra.documents, ['Đơn đề nghị']);
 });
+const focus = compile('src/assistant/question-focus.ts', { '../search/search.logic': search });
+const doan = ['[Điều kiện thực hiện] Có chỗ ở hợp pháp.', '[Bước 1] Chuẩn bị hồ sơ.', '[Giấy tờ] Tờ khai CT01', '[Lệ phí] 20.000 đồng',
+  '[Thời hạn] 07 ngày', '[Thủ tục liên quan] Tạm trú', '[Văn bản căn cứ] 68/2020/QH14 | Luật Cư trú | Quốc hội | con_hieu_luc | 2021-07-01',
+  '[Nội dung]', 'x'.repeat(700), 'Không áp dụng cho chỗ ở đang tranh chấp.'].join('\n');
+const ra = q => [...focus.detectFocus(q)].sort().join();
+test('nhận ra người dân hỏi phần nào', () => {
+  assert.equal(ra('Làm căn cước công dân cần giấy tờ gì?'), 'DOCUMENTS');
+  assert.equal(ra('Thủ tục đăng ký thường trú cần giấy tờ gì?'), 'DOCUMENTS');
+  assert.equal(ra('Thủ tục đăng ký thường trú thế nào?'), 'STEPS');
+  assert.equal(ra('Lệ phí và thời hạn là bao lâu?'), 'FEE,TIME');
+  assert.equal(ra('Phân tích chi tiết điều kiện hưởng thai sản'), '');
+});
+test('chỉ gửi phần được hỏi, giữ căn cứ và ngoại lệ', () => {
+  const t = focus.focusExcerpt(doan, focus.detectFocus('Lệ phí bao nhiêu?'));
+  assert.ok(t.includes('[Lệ phí]') && t.includes('[Văn bản căn cứ]') && t.includes('Không áp dụng'), t);
+  for (const bo of ['[Bước 1]', '[Giấy tờ]', '[Thủ tục liên quan]', 'xxxx']) assert.ok(!t.includes(bo), bo);
+  const g = focus.focusExcerpt(doan, focus.detectFocus('Cần giấy tờ gì?'));
+  assert.ok(g.includes('[Giấy tờ]') && g.includes('[Điều kiện thực hiện]'), g);
+});
+test('tài liệu không chia mục được hỏi thì giữ nguyên', () => {
+  const chi = '[Bước 1] Nộp hồ sơ, đóng 10.000 đồng.';
+  assert.equal(focus.focusExcerpt(chi, focus.detectFocus('Lệ phí bao nhiêu?')), chi);
+});
+test('câu trả lời bỏ phần không hỏi, giữ cảnh báo', () => {
+  const a = { summary: 'Miễn phí.', conditions: [], nextSteps: ['b'], documents: ['d'], explanation: ['e'], warnings: ['w'], citationIds: ['S1'] };
+  const t = focus.trimAnswer(a, focus.detectFocus('Lệ phí bao nhiêu?'));
+  assert.deepEqual([t.nextSteps, t.documents, t.explanation, t.warnings], [[], undefined, undefined, ['w']]);
+  assert.ok(/chưa ghi lệ phí/.test(focus.shapeLookup(a, focus.detectFocus('Lệ phí bao nhiêu?'), '[Bước 1] Nộp.', 'Thủ tục X').summary));
+});
 console.log('CHAT NANG CAP: ' + n + '/' + n + ' PASS');

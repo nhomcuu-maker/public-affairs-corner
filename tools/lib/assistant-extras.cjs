@@ -13,11 +13,12 @@ const searchLogic = load('src/search/search.logic.ts');
 const textNormalize = load('src/search/text-normalize.ts');
 const ranking = load('src/search/ranking.ts', { './search.logic': searchLogic });
 const chunking = load('src/search/chunking.ts', { './text-normalize': textNormalize, './ranking': ranking });
-const answerStructure = load('src/assistant/answer-structure.ts', { '../search/search.logic': searchLogic });
+const questionFocus = load('src/assistant/question-focus.ts', { '../search/search.logic': searchLogic });
+const answerStructure = load('src/assistant/answer-structure.ts', { '../search/search.logic': searchLogic, './question-focus': questionFocus });
 const scamPlaybook = load('src/assistant/scam-playbook.ts', { '../search/search.logic': searchLogic });
 
 module.exports = {
   searchModules: { './chunking': chunking, './ranking': ranking },
-  assistantModules: { './answer-structure': answerStructure, './scam-playbook': scamPlaybook },
-  searchLogic, textNormalize, ranking, chunking, answerStructure, scamPlaybook,
+  assistantModules: { './question-focus': questionFocus, './answer-structure': answerStructure, './scam-playbook': scamPlaybook },
+  searchLogic, textNormalize, ranking, chunking, questionFocus, answerStructure, scamPlaybook,
 };
