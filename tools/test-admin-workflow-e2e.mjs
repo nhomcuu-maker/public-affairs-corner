@@ -521,6 +521,31 @@ async function run() {
     await rejects(() => workflow.undoWithdraw(id, tvC, { undoToken: w2.undoToken }), /quá 30 giây/, 'hoàn tác sau 40 giây');
   });
 
+  await step('Luồng nhanh: gỡ công bố -> gửi duyệt lại -> Phê duyệt (không lỗi ck_gds_publication_chronology) -> Công bố lại', async () => {
+    const fv = await makeFastSubmitted();
+    await evidence.verifyLink(String(fv), tvC, {
+      snapshotId: await snapOf(fv), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc',
+    });
+    const app1 = await workflow.publisherApprove(String(fv), tvC, { confirmed: true, reason: 'Dong y phe duyet tai lieu luong nhanh' });
+    assert.equal(app1.status, 'approved');
+    await workflow.undoPublisherApprove(String(fv), tvC, { undoToken: app1.undoToken });
+    const app2 = await workflow.publisherApprove(String(fv), tvC, { confirmed: true, reason: 'Phe duyet lai sau khi hoan tac' });
+    assert.equal(app2.status, 'approved');
+    const pub1 = await workflow.publish(String(fv), tvC, pubBody);
+    assert.equal(pub1.status, 'published');
+    // Gỡ công bố, gửi duyệt lại rồi Phê duyệt & Công bố lại (trước đây lỗi 23514 ck_gds_publication_chronology -> HTTP 500)
+    await workflow.withdraw(String(fv), tvC, { reason: 'Go de chinh sua lai noi dung va duyet lai' });
+    await pg.query(`UPDATE knowledge_version SET editorial_status='review' WHERE id=$1`, [fv]);
+    await pg.query(`INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at) VALUES ($1, $2, 'submit', 'published', 'review', 'Gui duyet lai ban da go', NOW())`, [fv, tvA.id]);
+    const reApp = await workflow.publisherApprove(String(fv), tvC, { confirmed: true, reason: 'Phe duyet lai tai lieu sau khi go cong bo' });
+    assert.equal(reApp.status, 'approved');
+    const rePub = await workflow.publish(String(fv), tvC, pubBody);
+    assert.equal(rePub.status, 'published');
+    const finalRow = (await pg.query(`SELECT editorial_status AS s, withdrawn_at AS w FROM knowledge_version WHERE id=$1`, [fv])).rows[0];
+    assert.equal(finalRow.s, 'published');
+    assert.equal(finalRow.w, null);
+  });
+
   await pg.close();
   console.log(`ADMIN WORKFLOW E2E: ${passed}/${passed} PASS (PGlite, mã máy chủ thật, không đụng CSDL thật)`);
 }

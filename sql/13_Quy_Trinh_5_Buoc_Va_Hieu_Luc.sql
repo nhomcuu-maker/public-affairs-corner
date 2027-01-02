@@ -852,7 +852,7 @@ BEGIN
             THROW 52033,N'Unverified snapshot in evidence set',1;
 
         UPDATE dbo.knowledge_version
-          SET editorial_status=N'approved',approved_at=@now,approved_by=@reviewer_user_id
+          SET editorial_status=N'approved',approved_at=@now,approved_by=@reviewer_user_id,published_at=NULL,withdrawn_at=NULL
           WHERE id=@version_id AND editorial_status=N'review';
         IF @@ROWCOUNT<>1 THROW 52025,'Approval state conflict',1;
         INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
