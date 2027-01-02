@@ -25,7 +25,7 @@ function loadTs(relPath, mocks = {}) {
     fileName: fullPath,
   }).outputText;
   const mod = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)((id) => (id in mocks ? mocks[id] : require(id)), mod, mod.exports);
+  new Function('require', 'module', 'exports', compiled)((id) => (id in mocks ? mocks[id] : id === './link-content' ? loadTs('src/admin/link-content.ts') : require(id)), mod, mod.exports);
   return mod.exports;
 }
 

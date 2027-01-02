@@ -3626,6 +3626,22 @@
     }
 
     if (tabName === 'links') {
+      const red = '#b91c1c';
+      const amber = '#b45309';
+      const LINK_CHECK_LABELS = {
+        OK: ['✔ Đúng bài', '#15803d'],
+        PARTIAL: ['Cần đọc đối chiếu', amber],
+        MISMATCH: ['✖ Không thấy khớp bài', red],
+        UNREADABLE: ['Chưa đọc được, xem tay', amber],
+        HOMEPAGE: ['✖ Chỉ là trang chủ', red],
+        WRONG_PAGE: ['✖ Bị đẩy về trang chủ', red],
+        SOFT_404: ['✖ Link hỏng', red],
+        BROKEN_404: ['✖ Link hỏng', red],
+        DNS_ERROR: ['✖ Sai tên miền', red],
+        INVALID_URL: ['✖ Địa chỉ sai', red],
+        NON_HTTPS: ['Đúng bài, chưa có HTTPS', amber],
+        RESTRICTED_403: ['Bị chặn, xem tay', amber],
+      };
       body.append(el('div', 'Đang tải danh sách đường dẫn & minh chứng...', 'notice'));
       void (async () => {
         try {
@@ -3646,7 +3662,7 @@
           btnCheckAll.type = 'button';
           btnCheckAll.onclick = async () => {
             btnCheckAll.disabled = true;
-            btnCheckAll.textContent = 'Đang kiểm tra HTTP...';
+            btnCheckAll.textContent = 'Đang kiểm tra link...';
             linkLocalMsg.hidden = true;
             try {
               const r = await api(`/api/admin/content/${d.versionId}/links/check`, { method: 'POST', body: '{}' });
@@ -3660,7 +3676,7 @@
           };
           topBar.append(btnCheckAll);
           body.append(topBar, linkLocalMsg);
-          const checkNote = el('p', 'Lưu ý: "Kiểm tra HTTP" thử HEAD rồi tự chuyển sang GET (chờ tối đa 10s). Một số trang .gov.vn chặn IP máy chủ hoặc thiếu chuỗi SSL trung gian nên vẫn mở bình thường trên trình duyệt — hãy bấm mở link để đối chiếu nội dung.', 'sub');
+          const checkNote = el('p', 'Kiểm tra link mở trang và so tiêu đề, số hiệu với tài liệu này. Kết quả chỉ để gợi ý: vẫn phải bấm mở link để đối chiếu nội dung trước khi xác minh.', 'sub');
           checkNote.style.margin = '0 0 10px';
           body.append(checkNote);
 
@@ -3668,7 +3684,7 @@
           const tbl = el('table');
           const thead = el('thead');
           const htr = el('tr');
-          for (const h of ['Nguồn & Vai trò', 'URL hiện tại', 'Kiểm tra HTTP', 'Xác minh', 'Thao tác']) {
+          for (const h of ['Nguồn & Vai trò', 'URL hiện tại', 'Kiểm tra link', 'Xác minh', 'Thao tác']) {
             htr.append(el('th', h));
           }
           thead.append(htr);
@@ -3685,7 +3701,13 @@
             a.textContent = l.url;
             tdUrl.append(a);
             const lc = l.lastCheck;
-            const tdChk = el('td', lc ? `${lc.status}: ${lc.message}` : 'Chưa kiểm tra');
+            const tdChk = el('td', lc ? '' : 'Chưa kiểm tra');
+            if (lc) {
+              const [label, color] = LINK_CHECK_LABELS[lc.status] || ['Chưa rõ, xem tay', '#b45309'];
+              const head = el('strong', label);
+              head.style.color = color;
+              tdChk.append(head, el('div', lc.message, 'sub'));
+            }
             tdChk.style.maxWidth = '320px';
             tdChk.style.whiteSpace = 'normal';
             const tdVer = el('td', l.verificationDecision || 'needs_review', 'cell-nowrap');
@@ -3697,7 +3719,7 @@
             rowErr.style.whiteSpace = 'normal';
             rowErr.style.maxWidth = '240px';
             rowErr.hidden = true;
-            const btnChk = el('button', 'Kiểm tra HTTP', 'btn-compact');
+            const btnChk = el('button', 'Kiểm tra link', 'btn-compact');
             btnChk.type = 'button';
             btnChk.onclick = async () => {
               btnChk.disabled = true;
@@ -3710,9 +3732,9 @@
                 renderDetailTab('links');
               } catch (err) {
                 btnChk.disabled = false;
-                rowErr.textContent = err.message || 'Tài khoản không có quyền kiểm tra HTTP.';
+                rowErr.textContent = err.message || 'Tài khoản không có quyền kiểm tra link.';
                 rowErr.hidden = false;
-                showLinkMsg(err.message || 'Tài khoản không có quyền kiểm tra HTTP.', 'err');
+                showLinkMsg(err.message || 'Tài khoản không có quyền kiểm tra link.', 'err');
               }
             };
             const btnRep = el('button', 'Thay thế URL', 'btn-compact primary');

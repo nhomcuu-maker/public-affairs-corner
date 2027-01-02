@@ -45,6 +45,8 @@ function loadTs(relPath, extraMocks = {}) {
   const customRequire = (name) => {
     if (Object.prototype.hasOwnProperty.call(mocks, name)) return mocks[name];
     if (name === './procedure-docs') return loadTs('src/admin/procedure-docs.ts');
+    if (name === './link-content') return loadTs('src/admin/link-content.ts');
+    if (name === 'node:dns/promises' || name === 'node:net') return require(name);
     throw new Error(`Unexpected import in test-admin-upgrade: ${name}`);
   };
   vm.runInNewContext(out, {
@@ -253,28 +255,47 @@ async function run() {
   });
 
   // 4. Real local HTTP server test for AdminDiagnosticsService.checkUrlStatus
-  await t('Link checker classifies 200, 302 REDIRECT, 403 RESTRICTED, 404 BROKEN, and INVALID_URL', async () => {
+  await t('Link checker reads the page: right article, wrong article, soft 404, home redirect, blocked', async () => {
+    const title = 'Cảnh báo giả danh nhân viên giao hàng thu tiền';
+    const filler = '<p>Nội dung giới thiệu chung của cổng thông tin. </p>'.repeat(20);
+    const pages = {
+      '/dung': `<title>${title}</title><h1>${title}</h1>${filler}`,
+      '/khac': `<title>Lịch tiếp công dân quý một</title>${filler}`,
+      '/nhac': `<title>25 kịch bản thường gặp</title>${filler}<p>${title}</p>`,
+      '/mem404': '<title>404 không tìm thấy trang</title><h1>404</h1>',
+      '/rong': '<title>Cổng Dịch vụ công</title><div id="app"></div>',
+      '/': `<title>Trang chủ</title>${filler}`,
+      '/luat': `<title>Luật số 74/2025/QH15</title>${filler}`,
+    };
     const srv = http.createServer((req, res) => {
-      if (req.url === '/ok') { res.writeHead(200); res.end('ok'); return; }
-      if (req.url === '/redir') { res.writeHead(302, { Location: '/ok' }); res.end(); return; }
+      const go = { '/redir': '/dung', '/ve-trang-chu': '/' }[req.url];
+      if (go) { res.writeHead(302, { Location: go }); res.end(); return; }
       if (req.url === '/forbidden') { res.writeHead(403); res.end(); return; }
-      res.writeHead(404); res.end();
+      if (!pages[req.url]) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(pages[req.url]);
     });
     await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
     const port = srv.address().port;
     try {
       const diag = new AdminDiagnosticsService({ dialect: pgDialect }, {}, {});
-      const rOk = await diag.checkUrlStatus(`http://127.0.0.1:${port}/ok`);
-      assert.equal(rOk.status, 'NON_HTTPS'); // reachable 200 but http://
-      const rRedir = await diag.checkUrlStatus(`http://127.0.0.1:${port}/redir`);
-      assert.equal(rRedir.status, 'REDIRECT');
-      assert.equal(rRedir.finalUrl, '/ok');
-      const r403 = await diag.checkUrlStatus(`http://127.0.0.1:${port}/forbidden`);
-      assert.equal(r403.status, 'RESTRICTED_403');
-      const r404 = await diag.checkUrlStatus(`http://127.0.0.1:${port}/missing`);
-      assert.equal(r404.status, 'BROKEN_404');
-      const rBad = await diag.checkUrlStatus('not-a-valid-url');
-      assert.equal(rBad.status, 'INVALID_URL');
+      const local = `http://127.0.0.1:${port}`;
+      // Mặc định không cho máy chủ gọi vào địa chỉ nội bộ.
+      assert.equal((await diag.checkUrlStatus(`${local}/dung`, [title])).status, 'INVALID_URL');
+      diag.isBlockedHost = async () => false;
+      const status = async (path, expected = title) => (await diag.checkUrlStatus(`${local}${path}`, [expected])).status;
+      assert.equal(await status('/dung'), 'NON_HTTPS'); // đúng bài nhưng http://
+      assert.equal(await status('/redir'), 'NON_HTTPS');
+      assert.equal(await status('/luat', 'Luật Việc làm 74/2025/QH15'), 'NON_HTTPS');
+      assert.equal(await status('/khac'), 'MISMATCH');
+      assert.equal(await status('/nhac'), 'PARTIAL');
+      assert.equal(await status('/mem404'), 'SOFT_404');
+      assert.equal(await status('/rong'), 'UNREADABLE');
+      assert.equal(await status('/ve-trang-chu'), 'WRONG_PAGE');
+      assert.equal(await status('/'), 'HOMEPAGE');
+      assert.equal(await status('/forbidden'), 'RESTRICTED_403');
+      assert.equal(await status('/missing'), 'BROKEN_404');
+      assert.equal((await diag.checkUrlStatus('not-a-valid-url')).status, 'INVALID_URL');
     } finally {
       srv.close();
     }

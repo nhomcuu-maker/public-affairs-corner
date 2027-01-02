@@ -61,6 +61,8 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, "Kiểm tra link" đọc cả nội dung trang (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**):** nút kiểm tra ở tab "Đường dẫn & Minh chứng" không còn chỉ xem mã HTTP: đi theo chuyển hướng, nhận ra trang "không tìm thấy" trả mã 200, bị đẩy về trang chủ, link chỉ là trang chủ, và so tiêu đề, số hiệu với tài liệu (`src/admin/link-content.ts`). Bị chặn, quá giờ, không đọc được chữ (ví dụ dichvucong.gov.vn) thì báo "xem tay", không kết luận đúng sai. Chỉ kiểm được link thuộc tài liệu; chặn địa chỉ mạng nội bộ. Đã thử trên máy với vài trang nhà nước thật; chưa thử từ máy chủ Render (có thể bị chặn nhiều hơn). Không đổi CSDL.
+
 **02/01/2027, "Loại thủ tục" đủ lĩnh vực (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**):** thêm Y tế và các lĩnh vực khác theo danh mục chủ đề, chia nhóm "Theo tính chất thủ tục" / "Theo lĩnh vực" (31 loại); nhãn cho trợ lý ở `search.service.ts`. Không đổi CSDL. `tsc`, offline 63/63, PostgreSQL 32 đạt. Kiểm tra web thật cùng ngày: 22 danh mục chủ đề ADMIN đã có (gồm Y tế). Commit `d5aa540` "9", `6f9fe55` "10" (đã có trong `main`): sửa phần kiểm tra liên kết ở trang quản trị, thêm danh mục "Sát hạch, cấp giấy phép lái xe".
 
 **02/01/2027, nút "Xóa bài", Thùng rác, tự xóa vĩnh viễn sau 7 ngày (PO yêu cầu; đã có mã và kiểm thử, phần 7 ngày đã commit, push và lên web thật 02/01; nút bị khuất đã sửa và commit; mục "Thùng rác" ở menu trái **chưa commit**):**

@@ -4,15 +4,56 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
 import { isSuperAdmin } from '../auth/super-admin';
 import { AdminService } from './admin.service';
 import { WorkflowService } from './workflow.service';
+import { isHomePath, looksLikeBotWall, looksLikeErrorPage, matchContent, readPage } from './link-content';
+
+/** Kết luận chắc chắn là link hỏng hoặc trỏ sai chỗ. */
+const BROKEN_STATUSES = new Set<LinkCheckStatus>(['BROKEN_404', 'SOFT_404', 'WRONG_PAGE', 'DNS_ERROR', 'INVALID_URL']);
+const MAX_REDIRECTS = 5;
+const MAX_PAGE_BYTES = 2_000_000;
+
+/** Địa chỉ nội bộ: không cho máy chủ tự gọi vào mạng của chính nó. */
+function isPrivateAddress(ip: string): boolean {
+  const v4 = ip.replace(/^::ffff:/i, '');
+  if (isIP(v4) === 4) {
+    const [a, b] = v4.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168);
+  }
+  return ip === '::' || ip === '::1' || /^f[cd]|^fe[89ab]/i.test(ip);
+}
+
+async function readLimited(res: Response): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  while (size < MAX_PAGE_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    size += value.length;
+  }
+  await reader.cancel().catch(() => {});
+  return Buffer.concat(parts).toString('utf8');
+}
 
 export type LinkCheckStatus =
   | 'OK'
+  | 'PARTIAL'
+  | 'MISMATCH'
+  | 'UNREADABLE'
+  | 'HOMEPAGE'
+  | 'WRONG_PAGE'
+  | 'SOFT_404'
+  | 'DNS_ERROR'
   | 'REDIRECT'
   | 'RESTRICTED_403'
   | 'BROKEN_404'
@@ -154,6 +195,7 @@ export class AdminDiagnosticsService {
 
     return {
       versionId,
+      title: ver.title,
       businessCode: ver.businessCode,
       editorialStatus: ver.editorialStatus,
       links,
@@ -161,7 +203,15 @@ export class AdminDiagnosticsService {
     };
   }
 
-  async checkUrlStatus(url: string): Promise<LinkCheckResult> {
+  /** Chặn link trỏ vào mạng nội bộ. Bộ kiểm thử ghi đè để dùng được máy chủ giả trên 127.0.0.1. */
+  protected async isBlockedHost(hostname: string): Promise<boolean> {
+    const host = hostname.replace(/^\[|\]$/g, '');
+    if (isIP(host)) return isPrivateAddress(host);
+    const addresses = await lookup(host, { all: true });
+    return addresses.some((item) => isPrivateAddress(item.address));
+  }
+
+  async checkUrlStatus(url: string, expectedTitles: string[] = []): Promise<LinkCheckResult> {
     const checkedAt = new Date().toISOString();
     let parsed: URL;
     try {
@@ -176,150 +226,104 @@ export class AdminDiagnosticsService {
         httpStatus: null,
         finalUrl: null,
         isHttps: false,
-        message: 'URL sai định dạng hoặc thiếu giao thức http(s)',
+        message: 'Địa chỉ viết sai hoặc thiếu http:// / https://',
         checkedAt,
       };
     }
 
     const isHttps = parsed.protocol === 'https:';
-    const requestHeaders = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 GocDanSinh-LinkChecker/1.0',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
-    };
-    const fetchWithTimeout = async (method: 'HEAD' | 'GET') => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
-      try {
-        return await fetch(parsed.toString(), {
-          method,
-          redirect: 'manual',
-          signal: controller.signal,
-          headers: requestHeaders,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-    };
-    const retryGetStatuses = new Set([400, 403, 405, 406, 501]);
+    let current = parsed;
+    let httpStatus: number | null = null;
+    const done = (status: LinkCheckStatus, message: string): LinkCheckResult => ({
+      url,
+      status,
+      httpStatus,
+      finalUrl: current.toString(),
+      isHttps: current.protocol === 'https:',
+      message: current.toString() === parsed.toString() ? message : `${message} (đã chuyển tới ${current.toString()})`,
+      checkedAt,
+    });
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     try {
       let res: Response;
-      try {
-        res = await fetchWithTimeout('HEAD');
-      } catch (headErr) {
-        const isHeadTimeout = headErr instanceof Error && headErr.name === 'AbortError';
-        if (isHeadTimeout) throw headErr;
-        res = await fetchWithTimeout('GET');
-      }
-      if (retryGetStatuses.has(res.status)) {
-        try {
-          await res.body?.cancel();
-        } catch {
-          // Bỏ qua lỗi đóng stream cũ trước khi thử lại bằng GET.
+      for (let hop = 0; ; hop++) {
+        if (await this.isBlockedHost(current.hostname)) {
+          return done('INVALID_URL', 'Địa chỉ trỏ vào mạng nội bộ, không phải trang công khai');
         }
-        res = await fetchWithTimeout('GET');
-      }
-      try {
-        await res.body?.cancel();
-      } catch {
-        // Không cần đọc toàn bộ nội dung HTML khi chỉ kiểm tra mã HTTP.
+        res = await fetch(current.toString(), {
+          redirect: 'manual',
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 GocDanSinh-LinkChecker/1.0',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
+          },
+        });
+        httpStatus = res.status;
+        const location = res.headers.get('location');
+        if (res.status < 300 || res.status >= 400 || !location) break;
+        await res.body?.cancel().catch(() => {});
+        if (hop >= MAX_REDIRECTS) return done('REDIRECT', 'Chuyển hướng quá nhiều lần, hãy mở link kiểm tra');
+        const next = new URL(location, current);
+        if (!['http:', 'https:'].includes(next.protocol)) return done('REDIRECT', 'Chuyển hướng tới địa chỉ lạ, hãy mở link kiểm tra');
+        current = next;
       }
 
-      if (res.status >= 300 && res.status < 400) {
-        const location = res.headers.get('location') ?? '';
-        return {
-          url,
-          status: 'REDIRECT',
-          httpStatus: res.status,
-          finalUrl: location || null,
-          isHttps,
-          message: `Chuyển hướng HTTP ${res.status}${location ? ` -> ${location}` : ''}`,
-          checkedAt,
-        };
-      }
-      if (res.status === 401 || res.status === 403) {
-        return {
-          url,
-          status: 'RESTRICTED_403',
-          httpStatus: res.status,
-          finalUrl: null,
-          isHttps,
-          message: `Bị giới hạn truy cập tự động (HTTP ${res.status}); cần mở kiểm tra thủ công, không tự động kết luận nguồn không đáng tin cậy`,
-          checkedAt,
-        };
-      }
+      const drop = async () => { await res.body?.cancel().catch(() => {}); };
       if (res.status === 404 || res.status === 410) {
-        return {
-          url,
-          status: 'BROKEN_404',
-          httpStatus: res.status,
-          finalUrl: null,
-          isHttps,
-          message: `Đường dẫn không tồn tại (HTTP ${res.status})`,
-          checkedAt,
-        };
+        await drop();
+        return done('BROKEN_404', `Trang không còn tồn tại (HTTP ${res.status})`);
       }
-      if (res.status >= 500) {
-        return {
-          url,
-          status: 'SERVER_ERROR',
-          httpStatus: res.status,
-          finalUrl: null,
-          isHttps,
-          message: `Máy chủ nguồn phản hồi lỗi HTTP ${res.status} (có thể tạm thời)`,
-          checkedAt,
-        };
+      if ([401, 403, 429].includes(res.status)) {
+        await drop();
+        return done('RESTRICTED_403', `Trang chặn kiểm tra tự động (HTTP ${res.status}). Chưa biết đúng hay sai, hãy mở link xem tay`);
       }
-      if (!isHttps) {
-        return {
-          url,
-          status: 'NON_HTTPS',
-          httpStatus: res.status,
-          finalUrl: parsed.toString(),
-          isHttps: false,
-          message: 'Truy cập được nhưng chưa dùng HTTPS theo chính sách nguồn an toàn',
-          checkedAt,
-        };
+      if (res.status >= 400) {
+        await drop();
+        return done('SERVER_ERROR', `Trang nguồn báo lỗi HTTP ${res.status} (có thể tạm thời)`);
       }
-      return {
-        url,
-        status: 'OK',
-        httpStatus: res.status,
-        finalUrl: parsed.toString(),
-        isHttps: true,
-        message: `Hoạt động bình thường (HTTP ${res.status})`,
-        checkedAt,
-      };
+      if (!isHomePath(parsed) && isHomePath(current)) {
+        await drop();
+        return done('WRONG_PAGE', 'Bài không còn ở địa chỉ này: trang đẩy về trang chủ');
+      }
+
+      const type = res.headers.get('content-type') ?? '';
+      if (type && !/text\/|html|xml/i.test(type)) {
+        await drop();
+        return done('UNREADABLE', `Mở được nhưng là tệp (${type.split(';')[0]}), chưa đọc nội dung; hãy mở xem tay`);
+      }
+
+      const page = readPage(await readLimited(res));
+      if (looksLikeBotWall(page)) {
+        return done('RESTRICTED_403', 'Trang bắt xác nhận không phải máy. Chưa biết đúng hay sai, hãy mở link xem tay');
+      }
+      if (looksLikeErrorPage(page)) return done('SOFT_404', 'Trang mở ra nhưng báo không tìm thấy bài');
+      if (isHomePath(current)) return done('HOMEPAGE', 'Link chỉ là trang chủ, cần thay bằng link đúng bài');
+
+      const headline = page.headlines[0] ? ` Tiêu đề trang: "${page.headlines[0].slice(0, 160)}"` : '';
+      const match = matchContent(page, expectedTitles);
+      if (match === 'unreadable') {
+        return done('UNREADABLE', `Mở được nhưng không đọc được nội dung tự động, chưa biết đúng bài hay không.${headline}`);
+      }
+      if (match === 'mismatch') return done('MISMATCH', `Mở được nhưng nội dung không thấy khớp tài liệu.${headline}`);
+      if (match === 'partial') return done('PARTIAL', `Trang có nhắc nội dung này nhưng tiêu đề khác, hãy đọc đối chiếu.${headline}`);
+      if (current.protocol !== 'https:') return done('NON_HTTPS', `Đúng bài nhưng chưa dùng HTTPS.${headline}`);
+      return done('OK', `Mở được, tiêu đề hoặc số hiệu khớp tài liệu.${headline}`);
     } catch (err) {
-      const isTimeout = err instanceof Error && err.name === 'AbortError';
-      const cause = err && typeof err === 'object' && 'cause' in err ? (err as { cause?: unknown }).cause : null;
-      const causeCode = cause && typeof cause === 'object' && 'code' in cause ? String((cause as { code?: unknown }).code || '') : '';
-      const causeMsg = cause && typeof cause === 'object' && 'message' in cause ? String((cause as { message?: unknown }).message || '') : '';
-      const detail = causeCode || causeMsg || (err instanceof Error ? err.message : 'Không xác định');
-
-      let networkMessage = `Lỗi kết nối mạng (${detail})`;
-      if (/UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|CERT_|ERR_TLS_/i.test(detail)) {
-        networkMessage = `Chứng chỉ SSL chưa đầy đủ (${causeCode || 'TLS'}) — trình duyệt thường vẫn mở được bình thường, hãy bấm mở link để kiểm tra thủ công`;
-      } else if (/ECONNRESET|ECONNREFUSED|UND_ERR_SOCKET/i.test(detail)) {
-        networkMessage = `Máy chủ nguồn từ chối hoặc ngắt kết nối tự động (${causeCode || 'RESET'}) — thường gặp ở trang .gov.vn khi kiểm tra từ máy chủ nước ngoài, hãy bấm mở link để kiểm tra thủ công`;
-      } else if (/ENOTFOUND|EAI_AGAIN/i.test(detail)) {
-        networkMessage = `Không phân giải được tên miền (${causeCode || 'DNS'}) — kiểm tra lại địa chỉ URL`;
-      } else if (/ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT/i.test(detail)) {
-        networkMessage = `Hết thời gian kết nối tới máy chủ nguồn (${causeCode || 'TIMEOUT'}) — có thể do chặn IP hoặc mạng chậm`;
+      if (err instanceof Error && err.name === 'AbortError') {
+        return done('TIMEOUT', 'Trang không trả lời sau 15 giây. Chưa biết đúng hay sai, hãy mở link xem tay');
       }
-
-      return {
-        url,
-        status: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
-        httpStatus: null,
-        finalUrl: null,
-        isHttps,
-        message: isTimeout
-          ? 'Hết thời gian chờ kết nối (10s) — có thể do lỗi mạng tạm thời hoặc chặn IP máy chủ'
-          : networkMessage,
-        checkedAt,
-      };
+      const cause = (err as { cause?: { code?: unknown } } | null)?.cause;
+      const code = String(cause?.code ?? (err as { code?: unknown } | null)?.code ?? '');
+      if (code === 'ENOTFOUND') return done('DNS_ERROR', 'Tên miền không tồn tại, kiểm tra lại địa chỉ');
+      if (/CERT|UNABLE_TO_VERIFY|ERR_TLS/i.test(code)) {
+        return done('NETWORK_ERROR', `Chứng chỉ bảo mật của trang chưa đầy đủ (${code}). Trình duyệt có thể vẫn mở được, hãy xem tay`);
+      }
+      return done('NETWORK_ERROR', `Máy chủ không kết nối được tới trang (${code || 'lỗi mạng'}). Chưa biết đúng hay sai, hãy xem tay`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -328,14 +332,21 @@ export class AdminDiagnosticsService {
     const versionId = ensureId(rawVersionId);
     const data = await this.getLinks(String(versionId));
     const targetUrl = typeof body.url === 'string' ? body.url.trim() : '';
-    const urlsToCheck = targetUrl
-      ? [targetUrl]
-      : Array.from(new Set(data.links.map((l) => l.url).filter(Boolean)));
+    const targets = data.links.filter((l) => l.url && (!targetUrl || l.url === targetUrl));
+    if (targetUrl && !targets.length) {
+      throw new BadRequestException('Đường dẫn này không thuộc tài liệu');
+    }
 
     const results: LinkCheckResult[] = [];
-    for (const u of urlsToCheck) {
-      const res = await this.checkUrlStatus(u);
-      this.linkCheckCache.set(`${versionId}:${u}`, res);
+    const seen = new Set<string>();
+    for (const link of targets) {
+      if (seen.has(link.url)) continue;
+      seen.add(link.url);
+      // Tên nguồn ngắn thường là tên cơ quan ("Công an tỉnh ..."), so vào sẽ khớp nhầm mọi trang của cơ quan đó.
+      const sourceTitle = String(link.sourceTitle ?? '');
+      const expected = [data.title, sourceTitle.split(/\s+/).length >= 8 ? sourceTitle : ''].filter(Boolean);
+      const res = await this.checkUrlStatus(link.url, expected);
+      this.linkCheckCache.set(`${versionId}:${link.url}`, res);
       results.push(res);
     }
     return {
@@ -575,7 +586,7 @@ export class AdminDiagnosticsService {
             reference: 'Chính sách nguồn an toàn',
           });
         }
-        if (cached && (cached.status === 'BROKEN_404' || cached.status === 'INVALID_URL')) {
+        if (cached && BROKEN_STATUSES.has(cached.status)) {
           addIssue({
             code: 'LINK_BROKEN',
             title: `Đường dẫn nguồn bị lỗi (${cached.status})`,
@@ -584,8 +595,8 @@ export class AdminDiagnosticsService {
             fieldKey: 'links',
             tab: 'links',
             currentValue: `${u} (${cached.message})`,
-            cause: 'Kiểm tra HTTP trả về lỗi không tìm thấy hoặc URL sai định dạng.',
-            impact: 'Người dân bấm vào trích dẫn của AI sẽ gặp lỗi 404.',
+            cause: 'Kiểm tra link thấy trang không còn, trỏ sai chỗ hoặc địa chỉ sai.',
+            impact: 'Người dân bấm vào trích dẫn của AI sẽ không tới được bài nguồn.',
             suggestion: 'Thay thế bằng URL chính thức còn hoạt động tại tab Đường dẫn & Nguồn.',
             suggestedPatch: null,
             reference: 'Kiểm tra liên kết tự động',
