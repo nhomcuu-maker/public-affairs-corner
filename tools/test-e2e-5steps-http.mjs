@@ -8,6 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const require = createRequire(import.meta.url);
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const ts = require('typescript');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,7 +84,7 @@ async function run() {
     '../database/db-types': { BigInt: 'bigint' },
     '../database/database.service': { DatabaseService: class {} },
     '../procedures/procedures.queries': queries,
-    './search.logic': searchLogic,
+    './search.logic': searchLogic, ...EXTRAS.searchModules,
   });
   const assistantLogic = loadTs('src/assistant/assistant.logic.ts', {
     '../search/search.logic': searchLogic,
@@ -97,7 +98,7 @@ async function run() {
     '../search/search.service': { SearchService: class {} },
     './assistant.catalog': { catalogEvidence: () => [] },
     './assistant.logic': assistantLogic,
-    './assistant.triage': triage,
+    './assistant.triage': triage, ...EXTRAS.assistantModules,
     './conversation-store.service': { ConversationStoreService: class {} },
     './intent-classifier': loadTs('src/assistant/intent-classifier.ts', { fs, path }),
   });

@@ -2,7 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { publicVisibility } from '../procedures/procedures.queries';
-import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode, pickPassages } from './search.logic';
+import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode } from './search.logic';
+import { assembleContext } from './chunking';
+import { expandQuery, rerank } from './ranking';
 
 // Giống requirementText/feeText trong src/admin/procedure-docs.ts (chép lại để mô-đun tìm kiếm không phụ thuộc mô-đun quản trị).
 function requirementText(r: { documentName: string; conditionNote?: string | null; isRequired?: boolean | number | null }): string {
@@ -34,10 +36,36 @@ function str(v: unknown): string {
 
 function excerptBudgetForQuestion(question: string): number {
   const q = String(question || '').toLowerCase();
+  const limit = Number(process.env.AI_CONTEXT_CHARS_PER_DOC);
+  if (Number.isInteger(limit) && limit >= 800 && limit <= 12000) return limit;
   if (/(giấy tờ|giay to|hồ sơ|ho so|xuất trình|xuat trinh|bước|buoc|trình tự|trinh tu|quy trình|quy trinh|lệ phí|le phi|phí|phi|trực tuyến|truc tuyen|online|ở đâu|o dau|cơ quan|co quan|nơi nộp|noi nop|căn cứ|can cu|điều kiện|dieu kien|mẫu đơn|mau don)/.test(q)) {
-    return 2200;
+    return 3000;
   }
-  return 1800;
+  return 2200;
+}
+
+/**
+ * Giữ văn bản căn cứ khi có dấu hiệu gắn đúng: bài nhắc số hiệu hoặc tên văn bản, tên bài trùng chủ đề,
+ * hoặc căn cứ được gắn tới tận điều khoản. Dữ liệu mẫu từng gắn chung một văn bản cho nhiều bài.
+ */
+function plausibleBasis(title: string, text: string, lines: string[]): string[] {
+  const norm = (v: string) => v.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+  const haystack = norm(text);
+  const heading = norm(title);
+  const keep = new Set<string>();
+  for (const line of lines) {
+    if (!line.startsWith('[Văn bản căn cứ]')) continue;
+    const [num = '', name = ''] = line.slice('[Văn bản căn cứ]'.length).split('|').map(x => x.trim());
+    const full = norm(name).replace(/\s*\(?\s*số\s+\S*\d.*$/, '').replace(/\s+(năm\s+)?\d{4}\)?$/, '').trim();
+    const topic = full.replace(/^(bộ luật|luật|nghị định|thông tư|nghị quyết|pháp lệnh|quyết định)\s+/, '');
+    const hasProvision = lines.some(l => l.startsWith('[Điều khoản]') && l.endsWith(`của ${num}`));
+    if (hasProvision || haystack.includes(norm(num))
+      || (full !== topic && haystack.includes(full))
+      || (topic.split(' ').length >= 2 && heading.includes(topic))) keep.add(num);
+  }
+  return lines.filter(l => l.startsWith('[Điều khoản]')
+    ? [...keep].some(num => l.endsWith(`của ${num}`))
+    : [...keep].some(num => l.startsWith(`[Văn bản căn cứ] ${num} |`)));
 }
 
 function formatStructuredMeta(meta: Record<string, unknown>, hasDbSteps: boolean, hasDbReqs: boolean, hasDbFees: boolean): string[] {
@@ -373,6 +401,24 @@ try {
 }
 
 const graph = searchGraph(rows, links, params);
+    // Mở rộng câu hỏi bằng từ đồng nghĩa rồi xếp hạng lại (BM25 + độ khớp tên tài liệu).
+    const variants = expandQuery(params.question);
+    const pool = searchGraph(rows, links, { ...params, limit: 20 }).primary;
+    const seenIds = new Set(pool.map(r => Number(r.versionId)));
+    let expandedCount = 0;
+    for (const variant of variants) {
+      for (const item of searchGraph(rows, links, { ...params, question: variant, limit: 20 }).primary) {
+        if (seenIds.has(Number(item.versionId))) continue;
+        seenIds.add(Number(item.versionId));
+        pool.push({ ...item, score: Math.round(item.score * 0.8) });
+        expandedCount++;
+      }
+    }
+    const primary = rerank([params.question, ...variants], pool, rows.map(r => ({ ...r, score: 0 }))).slice(0, params.limit);
+    const primaryIds = new Set(primary.map(r => Number(r.itemId)));
+    graph.primary = primary;
+    graph.related = graph.related.filter(r => !primaryIds.has(Number(r.itemId)));
+    graph.matchedCount += expandedCount;
 const displayed = [...graph.primary, ...graph.related];
 
     const refs = await this.sources(displayed, staff);
@@ -390,6 +436,7 @@ const displayed = [...graph.primary, ...graph.related];
     return {
       mode: staff ? 'STAFF_PREVIEW' : 'PUBLISHED_ONLY',
       retrieval: 'RULE_BASED_LEXICAL',
+      ranking: 'QUERY_EXPANSION_BM25_RERANK',
       intent: graph.analysis.intent,
       missingInformation: graph.analysis.missingInformation,
       urgentSafety: graph.analysis.urgentSafety,
@@ -418,7 +465,7 @@ const displayed = [...graph.primary, ...graph.related];
     });
     const visibility=staff ? "AND kv.editorial_status <> 'archived'" : publicVisibility(d);
     const query=await req.query(`
-      SELECT kv.id AS "versionId", kv.summary, LEFT(kv.body_markdown, 100000) AS excerpt,
+      SELECT kv.id AS "versionId", kv.title AS "title", kv.summary, LEFT(kv.body_markdown, 100000) AS excerpt,
              kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
              pd.procedure_code AS "procedureCode",
              pd.eligibility_note AS "eligibilityNote",
@@ -501,6 +548,7 @@ const displayed = [...graph.primary, ...graph.related];
         condMap.set(vid, list);
       }
     } catch { /* ignore if table absent in minimal unit tests */ }
+    const basisMap = await this.legalBasis(items);
     const totalBudget = excerptBudgetForQuestion(question);
     for(const row of query.recordset as Array<Record<string, unknown>>) {
       const vid = Number(row.versionId);
@@ -529,13 +577,62 @@ const displayed = [...graph.primary, ...graph.related];
       if (row.warningSigns) parts.push(`[Dấu hiệu] ${String(row.warningSigns)}`);
       if (row.immediateActions) parts.push(`[Xử lý ngay] ${String(row.immediateActions)}`);
       if (row.reportingGuidance) parts.push(`[Nơi trình báo] ${String(row.reportingGuidance)}`);
+      // Chỉ nêu văn bản căn cứ khi bài có nhắc tới, tránh hiện nhầm căn cứ do dữ liệu gắn sai.
+      const itemText = [row.title, row.summary, row.excerpt, ...parts].join(' ');
+      parts.push(...plausibleBasis(String(row.title ?? ''), itemText, basisMap.get(vid) ?? []));
       // Ưu tiên thông tin có cấu trúc (giấy tờ, bước, lệ phí, cơ quan, căn cứ) trước khi cắt ngắn body_markdown.
       const structured = parts.filter(Boolean).join('\n');
       const bodyBudget = Math.max(450, totalBudget - structured.length);
-      const body = pickPassages(stripInternalCode(row.excerpt), question, bodyBudget);
-      result.set(vid, [structured, body].filter(Boolean).join('\n').slice(0, totalBudget));
+      const body = assembleContext(stripInternalCode(row.excerpt), question, bodyBudget);
+      // Dòng "[Nội dung]" đánh dấu hết phần có cấu trúc, bắt đầu phần thân tài liệu.
+      result.set(vid, [structured, structured && body ? '[Nội dung]' : '', body].filter(Boolean).join('\n').slice(0, totalBudget));
     }
     return result;
+  }
+
+  /** Số hiệu, tên, cơ quan ban hành, tình trạng hiệu lực và điều khoản được ghi là căn cứ của tài liệu. */
+  private async legalBasis(items: Array<{versionId:number}>): Promise<Map<number, string[]>> {
+    const map = new Map<number, string[]>();
+    const d = this.db.dialect;
+    const add = (vid: number, line: string) => {
+      const list = map.get(vid) ?? [];
+      if (list.length < 8 && !list.includes(line)) list.push(line);
+      map.set(vid, list);
+    };
+    const clean = (v: unknown) => String(v ?? '').replace(/[|\r\n]+/g, ' ').trim();
+    const inList = (req: ReturnType<DatabaseService['request']>, prefix: string) =>
+      items.slice(0,12).map((item,i)=>{ req.input(prefix+i,sql.BigInt,item.versionId); return '@'+prefix+i; }).join(',');
+    try {
+      const req = this.db.request();
+      const res = await req.query(`
+        SELECT kbd.knowledge_version_id AS "versionId", ld.document_number AS "documentNumber", ld.title AS "documentTitle",
+               o.name AS "issuer", ld.effective_from AS "effectiveFrom", ld.validity_status AS "validityStatus"
+        FROM ${d.tbl('knowledge_basis_document')} kbd
+        JOIN ${d.tbl('legal_document')} ld ON ld.id = kbd.legal_document_id
+        LEFT JOIN ${d.tbl('organization')} o ON o.id = ld.issuing_organization_id
+        WHERE kbd.knowledge_version_id IN (${inList(req, 'bid')})
+        ORDER BY kbd.knowledge_version_id, ld.id;
+      `);
+      for (const r of res.recordset as Array<Record<string, unknown>>) {
+        if (!clean(r.documentNumber)) continue;
+        const from = r.effectiveFrom instanceof Date ? r.effectiveFrom.toISOString().slice(0, 10) : clean(r.effectiveFrom).slice(0, 10);
+        add(Number(r.versionId), `[Văn bản căn cứ] ${[r.documentNumber, r.documentTitle, r.issuer, r.validityStatus, from].map(clean).join(' | ')}`);
+      }
+      const pReq = this.db.request();
+      const pRes = await pReq.query(`
+        SELECT kbp.knowledge_version_id AS "versionId", ld.document_number AS "documentNumber", lp.provision_label AS "label"
+        FROM ${d.tbl('knowledge_basis_provision')} kbp
+        JOIN ${d.tbl('legal_provision_version')} pv ON pv.id = kbp.provision_version_id
+        JOIN ${d.tbl('legal_provision')} lp ON lp.id = pv.provision_id
+        JOIN ${d.tbl('legal_document')} ld ON ld.id = lp.legal_document_id
+        WHERE kbp.knowledge_version_id IN (${inList(pReq, 'pid')})
+        ORDER BY kbp.knowledge_version_id, lp.sequence_no;
+      `);
+      for (const r of pRes.recordset as Array<Record<string, unknown>>) {
+        if (clean(r.label)) add(Number(r.versionId), `[Điều khoản] ${clean(r.label)} của ${clean(r.documentNumber)}`);
+      }
+    } catch { /* lược đồ cũ hoặc kiểm thử giả lập không có bảng căn cứ */ }
+    return map;
   }
 
   private async sources(items: Array<{itemId: number; versionId: number}>, staff: boolean) {

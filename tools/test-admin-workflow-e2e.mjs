@@ -12,6 +12,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const require = createRequire(import.meta.url);
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const ts = require('typescript');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.env.NODE_ENV = 'test';
@@ -70,7 +71,7 @@ mods['./procedure-docs'] = procedureDocs;
 const { WorkflowService } = loadTs('src/admin/workflow.service.ts', mods);
 const searchLogic = loadTs('src/search/search.logic.ts', { '../database/sql-dialect': dialectMod });
 const { SearchService } = loadTs('src/search/search.service.ts', {
-  ...mods, './search.logic': searchLogic,
+  ...mods, './search.logic': searchLogic, ...EXTRAS.searchModules,
   '../procedures/procedures.queries': loadTs('src/procedures/procedures.queries.ts', { '../database/sql-dialect': dialectMod }),
 });
 const { retrievalFallback } = loadTs('src/assistant/assistant.logic.ts', { ...mods, '../search/search.logic': searchLogic });

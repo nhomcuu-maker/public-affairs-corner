@@ -1,6 +1,7 @@
  'use strict';
 // Legacy model-mode regression only. Public server defaults to grounded-only mode.
 process.env.AI_ALLOW_UNVERIFIED_GENERAL='1';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -26,7 +27,7 @@ const svcMod=load('src/assistant/assistant.service.ts',{
   },
   '../search/search.service':{},
   './assistant.logic':logic,
-  './assistant.triage':triage,
+  './assistant.triage':triage, ...EXTRAS.assistantModules,
   './assistant.catalog':catalog,
   './assistant.catalog':{catalogEvidence:()=>[]},
   './intent-classifier':load('src/assistant/intent-classifier.ts',{fs,path})

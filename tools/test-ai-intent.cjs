@@ -1,5 +1,6 @@
 
 'use strict';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,7 +27,7 @@ const svcClass=load('src/assistant/assistant.service.ts',{
   },
   '../search/search.service':{SearchService:class{}},
   './assistant.logic':logic,
-  './assistant.triage':triage,
+  './assistant.triage':triage, ...EXTRAS.assistantModules,
   './assistant.catalog':{catalogEvidence:()=>[]},
   './intent-classifier':intentClassifier
 }).AssistantService;

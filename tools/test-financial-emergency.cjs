@@ -1,4 +1,5 @@
 'use strict';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -8,7 +9,7 @@ const catalog=load('src/assistant/assistant.catalog.ts');
 const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
 const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
 const intentClassifier=load('src/assistant/intent-classifier.ts',{fs,path});
-const service=load('src/assistant/assistant.service.ts',{'@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){}},ServiceUnavailableException:class extends Error{}},'../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage,'./assistant.catalog':catalog,'./intent-classifier':intentClassifier});
+const service=load('src/assistant/assistant.service.ts',{'@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){}},ServiceUnavailableException:class extends Error{}},'../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage, ...EXTRAS.assistantModules,'./assistant.catalog':catalog,'./intent-classifier':intentClassifier});
 let searchCalls=0;const svc=new service.AssistantService({search:async()=>{searchCalls++;throw Error('SQL offline')}});
 (async()=>{
  const h=['nhân viên ngân hàng yêu cầu tôi cung cấp otp','tôi lỡ cung cấp rồi'];
