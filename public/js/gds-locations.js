@@ -115,154 +115,394 @@
       text(info, 'Không tải được dữ liệu đã công bố (' + err.message + '). Vui lòng thử lại; không sử dụng thông tin chưa kiểm chứng.');
     }
   }
+  // Tách các ý nhỏ a), b), c), d), đ), e) xuống dòng rõ ràng mà KHÔNG tạo bước mới.
+  function renderStepContent(parent, rawText) {
+    const src = String(rawText || '').trim();
+    if (!src) return;
+    // Chỉ tách khi ký hiệu a) .. đ) đứng sau khoảng trắng/dấu câu và không nằm giữa từ.
+    const parts = src.split(/(?=(?:^|\s)(?:[a-e]|đ)\)\s)/giu);
+    if (parts.length <= 1) {
+      parent.appendChild(element('div', 'gds-pd-step-text', src));
+      return;
+    }
+    const wrap = element('div', 'gds-pd-step-text');
+    parts.forEach((part, idx) => {
+      const cleaned = part.trim();
+      if (!cleaned) return;
+      if (idx > 0 && /^(?:[a-e]|đ)\)\s/iu.test(cleaned)) {
+        wrap.appendChild(element('span', 'gds-pd-subline', cleaned));
+      } else {
+        if (wrap.childNodes.length) wrap.appendChild(document.createTextNode('\n'));
+        wrap.appendChild(document.createTextNode(cleaned));
+      }
+    });
+    parent.appendChild(wrap);
+  }
+
+  function safeHttpUrl(url) {
+    if (typeof url !== 'string') return null;
+    try {
+      const parsed = new URL(url.trim());
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function makeSection(id, iconName, titleText) {
+    const sec = element('section', 'gds-pd-section');
+    sec.id = id;
+    const h = element('h4', 'gds-pd-section-title');
+    h.append(icon(iconName), document.createTextNode(titleText));
+    sec.appendChild(h);
+    return sec;
+  }
+
+  function makeBackBtn(labelText) {
+    const btn = element('button', 'gds-pd-back');
+    btn.type = 'button';
+    btn.append(icon('fa-arrow-left'), document.createTextNode(labelText || 'Quay lại danh sách'));
+    btn.addEventListener('click', () => search());
+    return btn;
+  }
+
+  function makeDownloadLink(href, labelText) {
+    const a = element('a', 'gds-pd-dl-btn');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.append(icon('fa-download'), document.createTextNode(labelText));
+    return a;
+  }
+
   async function showDetail(code) {
     const current = ++requestId;
     results.hidden = false;
     results.replaceChildren();
-    const heading = document.createElement('h3');
-    text(heading, 'Đang mở thủ tục đã được công bố…');
-    results.appendChild(heading);
+    const loading = element('p', 'gds-empty', 'Đang mở thủ tục đã được công bố…');
+    results.appendChild(loading);
     try {
       const q = new URLSearchParams();
       if (province.value) q.set('provinceCode', province.value);
       const url = '/api/procedures/' + encodeURIComponent(code) + (q.toString() ? '?' + q : '');
       const item = await api(url);
       if (current !== requestId) return;
+      results.replaceChildren();
+
       const meta = (item.structuredMeta && typeof item.structuredMeta === 'object') ? item.structuredMeta : {};
       const chName = { truc_tiep: 'Trực tiếp', truc_tuyen: 'Trực tuyến', buu_chinh: 'Dịch vụ bưu chính' };
       const feeText = (st, amt) => {
         if (st === 'free') return 'Miễn phí / Miễn lệ phí';
-        if (amt && st !== 'unknown') return amt;
+        if (amt && st !== 'unknown') return String(amt);
         return 'Chưa có thông tin';
       };
+      const methods = Array.isArray(meta.submissionMethods) ? meta.submissionMethods : [];
+      const firstMethod = methods[0] || null;
+      const formatMethodFee = (m) => {
+        if (!m) return 'Chưa có thông tin';
+        const parts = [];
+        const fTxt = feeText(m.feeStatus, m.feeAmount);
+        const lTxt = feeText(m.levyStatus, m.levyAmount);
+        if (m.feeStatus === 'free' && m.levyStatus === 'free') return 'Miễn phí / Miễn lệ phí';
+        if (fTxt !== 'Chưa có thông tin') parts.push('Phí: ' + fTxt);
+        if (lTxt !== 'Chưa có thông tin') parts.push('Lệ phí: ' + lTxt);
+        return parts.length ? parts.join(' · ') : 'Chưa có thông tin';
+      };
 
-      // 1. Tên thủ tục hành chính
-      text(heading, item.title || 'Chi tiết thủ tục');
-      const create = (tag, value) => { const node = document.createElement(tag); text(node, value); results.appendChild(node); return node; };
+      const root = element('article', 'gds-pd');
 
-      // 2. Mã thủ tục, lĩnh vực và số quyết định công bố
-      const line2 = ['Mã thủ tục: ' + (item.procedureCode || 'Chưa có thông tin'), 'Lĩnh vực: Thủ tục hành chính'];
-      if (meta.decisionNumber) line2.push('Số quyết định: ' + meta.decisionNumber);
-      create('p', line2.join(' · '));
+      // 1. Thanh điều hướng đầu trang + Tiêu đề nổi bật (không lặp lại tên thủ tục)
+      const topBar = element('div', 'gds-pd-topbar');
+      topBar.appendChild(makeBackBtn('Quay lại danh sách'));
+      root.appendChild(topBar);
 
-      // 3. Tóm tắt thủ tục
-      if (item.summary) create('p', item.summary);
+      const hero = element('header', 'gds-pd-hero');
+      const titleText = String(item.title || 'Chi tiết thủ tục').trim();
+      hero.appendChild(element('h3', 'gds-pd-title', titleText));
+      const metaRow = element('div', 'gds-pd-meta');
+      const codeBadge = element('span', 'gds-pd-badge is-primary');
+      codeBadge.append(icon('fa-hashtag'), document.createTextNode('Mã thủ tục: ' + (item.procedureCode || 'Chưa có thông tin')));
+      metaRow.appendChild(codeBadge);
+      const domainBadge = element('span', 'gds-pd-badge');
+      domainBadge.append(icon('fa-landmark'), document.createTextNode('Thủ tục hành chính'));
+      metaRow.appendChild(domainBadge);
+      if (meta.decisionNumber) {
+        const decBadge = element('span', 'gds-pd-badge');
+        decBadge.append(icon('fa-file-signature'), document.createTextNode('Số QĐ: ' + meta.decisionNumber));
+        metaRow.appendChild(decBadge);
+      }
+      hero.appendChild(metaRow);
+      if (item.summary && !sameText(item.summary, titleText)) {
+        hero.appendChild(element('p', 'gds-pd-summary', String(item.summary).trim()));
+      }
+      root.appendChild(hero);
 
-      // 4. Thông tin tổng quan
-      create('h4', 'Thông tin tổng quan');
-      const auds = Array.isArray(meta.targetAudiences) && meta.targetAudiences.length ? meta.targetAudiences.join(', ') : 'Chưa có thông tin';
-      create('p', 'Đối tượng thực hiện: ' + auds);
-      create('p', 'Thời hạn giải quyết: ' + (item.processingTime || 'Chưa có thông tin'));
-      if (meta.executingOrgName) create('p', 'Cơ quan thực hiện: ' + meta.executingOrgName);
-      if (meta.competentOrgName) create('p', 'Cơ quan có thẩm quyền: ' + meta.competentOrgName);
-      const firstMethod = Array.isArray(meta.submissionMethods) && meta.submissionMethods[0] ? meta.submissionMethods[0] : null;
-      if (firstMethod) {
-        create('p', 'Phí: ' + feeText(firstMethod.feeStatus, firstMethod.feeAmount) + ' · Lệ phí: ' + feeText(firstMethod.levyStatus, firstMethod.levyAmount));
-      } else {
-        create('p', 'Phí, lệ phí: Chưa có thông tin');
+      // 2. Thẻ thông tin tổng quan có icon
+      const overview = element('div', 'gds-pd-overview');
+      const addStat = (iconName, labelText, valueText) => {
+        const card = element('div', 'gds-pd-stat');
+        const ic = element('span', 'gds-pd-stat-icon');
+        ic.appendChild(icon(iconName));
+        const body = element('div', 'gds-pd-stat-body');
+        body.append(element('div', 'gds-pd-stat-label', labelText), element('div', 'gds-pd-stat-value', valueText));
+        card.append(ic, body);
+        overview.appendChild(card);
+      };
+      const audList = Array.isArray(meta.targetAudiences) ? meta.targetAudiences.slice() : [];
+      if (meta.otherTargetAudience) audList.push(String(meta.otherTargetAudience).trim());
+      addStat('fa-users', 'Đối tượng thực hiện', audList.filter(Boolean).join(', ') || 'Chưa có thông tin');
+      addStat('fa-clock', 'Thời hạn giải quyết', item.processingTime || firstMethod?.processingTime || 'Chưa có thông tin');
+      const orgVal = [meta.executingOrgName, meta.competentOrgName && meta.competentOrgName !== meta.executingOrgName ? 'Thẩm quyền: ' + meta.competentOrgName : ''].filter(Boolean).join(' · ');
+      addStat('fa-building-columns', 'Cơ quan thực hiện', orgVal || 'Chưa có thông tin');
+      addStat('fa-coins', 'Phí, lệ phí', formatMethodFee(firstMethod));
+      const methodLabels = [...new Set(methods.map(m => chName[m.channel] || m.channel).filter(Boolean))];
+      addStat('fa-laptop-file', 'Hình thức thực hiện', methodLabels.length ? methodLabels.join(', ') : 'Chưa có thông tin');
+      root.appendChild(overview);
+
+      // Chuẩn bị danh sách các mục nội dung để tự tạo mục lục nhanh nếu đủ dài
+      const sections = [];
+      const registerSection = (sec, tocLabel, tocIcon) => {
+        sections.push({ id: sec.id, label: tocLabel, icon: tocIcon, node: sec });
+      };
+
+      // 3. Yêu cầu, điều kiện thực hiện
+      if (meta.eligibilityStatus === 'none' || item.eligibilityNote || meta.eligibilityStatus === 'has_requirements') {
+        const sec = makeSection('gds-pd-sec-elig', 'fa-circle-check', 'Yêu cầu, điều kiện thực hiện');
+        const val = meta.eligibilityStatus === 'none' ? 'Không có yêu cầu, điều kiện.' : (item.eligibilityNote || 'Chưa có thông tin');
+        sec.appendChild(element('p', 'gds-pd-text', val));
+        registerSection(sec, 'Yêu cầu, điều kiện', 'fa-circle-check');
       }
 
-      // 5. Yêu cầu, điều kiện thực hiện
-      if (meta.eligibilityStatus === 'none') {
-        create('h4', 'Yêu cầu, điều kiện thực hiện');
-        create('p', 'Không có yêu cầu, điều kiện');
-      } else if (item.eligibilityNote || meta.eligibilityStatus === 'has_requirements') {
-        create('h4', 'Yêu cầu, điều kiện thực hiện');
-        create('p', item.eligibilityNote || 'Chưa có thông tin');
-      }
-
-      // 6. Thành phần hồ sơ và mẫu đơn tải xuống
-      create('h4', 'Thành phần hồ sơ');
+      // 4. Thành phần hồ sơ (bảng nhóm theo trường hợp áp dụng + phân biệt phải nộp / xuất trình)
+      const docSec = makeSection('gds-pd-sec-docs', 'fa-folder-open', 'Thành phần hồ sơ');
       const docList = Array.isArray(meta.documentsMeta) && meta.documentsMeta.length ? meta.documentsMeta : null;
+      const presentDocs = Array.isArray(meta.presentDocuments) && meta.presentDocuments.length ? meta.presentDocuments : [];
+
       if (meta.noDocumentsRequired) {
-        create('p', 'Không có yêu cầu thành phần hồ sơ');
+        docSec.appendChild(element('p', 'gds-pd-text', 'Không có yêu cầu thành phần hồ sơ.'));
       } else if (docList) {
+        const subTitle = element('h5', 'gds-pd-subheading');
+        subTitle.append(icon('fa-file-arrow-up'), document.createTextNode('Giấy tờ phải nộp'));
+        docSec.appendChild(subTitle);
+
+        // Nhóm giấy tờ theo từng Trường hợp áp dụng (giữ nguyên số lượng và thứ tự)
+        const groups = [];
+        const groupMap = new Map();
         for (const doc of docList) {
-          const p = create('p', '• ' + doc.name + ' (Bản chính: ' + (doc.originals ?? 0) + ', bản sao: ' + (doc.copies ?? 0) + ')' + (doc.conditionNote ? ' — ' + doc.conditionNote : ''));
-          if (Array.isArray(doc.files)) {
-            for (const f of doc.files) {
-              const a = document.createElement('a');
-              a.href = f.url || ('/api/form-templates/' + encodeURIComponent(f.id));
-              a.target = '_blank'; a.rel = 'noopener noreferrer';
-              text(a, ' [Tải xuống: ' + (f.name || 'mẫu đơn') + ']');
-              p.appendChild(a);
-            }
+          const key = String(doc.conditionNote || '').trim();
+          let grp = groupMap.get(key);
+          if (!grp) {
+            grp = { key, docs: [] };
+            groupMap.set(key, grp);
+            groups.push(grp);
           }
-          if (doc.templateUrl && /^https?:\/\//i.test(doc.templateUrl)) {
-            const a = document.createElement('a');
-            a.href = doc.templateUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-            text(a, ' [Tải mẫu đơn]');
-            p.appendChild(a);
-          }
+          grp.docs.push(doc);
         }
+        groups.forEach((grp, gIdx) => {
+          const gWrap = element('div', 'gds-pd-doc-group');
+          if (groups.length > 1 || grp.key) {
+            const gHead = element('div', 'gds-pd-doc-group-head');
+            gHead.append(
+              element('span', 'gds-pd-case-pill', 'Trường hợp ' + String(gIdx + 1)),
+              document.createTextNode(grp.key || 'Áp dụng chung'),
+            );
+            gWrap.appendChild(gHead);
+          }
+          const tWrap = element('div', 'gds-pd-table-wrap');
+          const tbl = element('table', 'gds-pd-table');
+          const thead = document.createElement('thead');
+          const hr = document.createElement('tr');
+          for (const col of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng / Ghi chú', 'Biểu mẫu']) {
+            hr.appendChild(element('th', '', col));
+          }
+          thead.appendChild(hr);
+          const tbody = document.createElement('tbody');
+          for (const doc of grp.docs) {
+            const tr = document.createElement('tr');
+            const tdName = element('td');
+            tdName.appendChild(document.createTextNode(doc.name || '—'));
+            if (doc.isRequired === false) tdName.appendChild(element('span', 'gds-pd-req-tag opt', 'Nếu có'));
+            else tdName.appendChild(element('span', 'gds-pd-req-tag req', 'Bắt buộc'));
+            const tdOrig = element('td', 'num', String(doc.originals ?? 0));
+            const tdCopy = element('td', 'num', String(doc.copies ?? 0));
+            const tdNote = element('td', '', String(doc.conditionNote || doc.note || '—'));
+            const tdForm = element('td');
+            const dlList = element('div', 'gds-pd-dl-list');
+            if (Array.isArray(doc.files)) {
+              for (const f of doc.files) {
+                const href = safeHttpUrl(f.url) || ('/api/form-templates/' + encodeURIComponent(f.id));
+                dlList.appendChild(makeDownloadLink(href, f.name || 'Tải mẫu đơn'));
+              }
+            }
+            const extFormUrl = safeHttpUrl(doc.templateUrl);
+            if (extFormUrl) dlList.appendChild(makeDownloadLink(extFormUrl, 'Tải mẫu đơn'));
+            if (dlList.childNodes.length) tdForm.appendChild(dlList);
+            else tdForm.appendChild(element('span', 'gds-pd-basis-clause', '—'));
+            tr.append(tdName, tdOrig, tdCopy, tdNote, tdForm);
+            tbody.appendChild(tr);
+          }
+          tbl.append(thead, tbody);
+          tWrap.appendChild(tbl);
+          gWrap.appendChild(tWrap);
+          docSec.appendChild(gWrap);
+        });
       } else if (Array.isArray(item.requirements) && item.requirements.length) {
-        for (const req of item.requirements) create('p', '• ' + req.documentName + (req.conditionNote ? ': ' + req.conditionNote : ''));
+        const tWrap = element('div', 'gds-pd-table-wrap');
+        const tbl = element('table', 'gds-pd-table');
+        const thead = document.createElement('thead');
+        const hr = document.createElement('tr');
+        for (const col of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng / Ghi chú', 'Biểu mẫu']) hr.appendChild(element('th', '', col));
+        thead.appendChild(hr);
+        const tbody = document.createElement('tbody');
+        for (const req of item.requirements) {
+          const tr = document.createElement('tr');
+          tr.append(
+            element('td', '', req.documentName || '—'),
+            element('td', 'num', String(req.quantity ?? 1)),
+            element('td', 'num', '0'),
+            element('td', '', req.conditionNote || '—'),
+            element('td', '', '—'),
+          );
+          tbody.appendChild(tr);
+        }
+        tbl.append(thead, tbody);
+        tWrap.appendChild(tbl);
+        docSec.appendChild(tWrap);
       } else {
-        create('p', 'Chưa có thông tin');
+        docSec.appendChild(element('p', 'gds-pd-text', 'Chưa có thông tin.'));
       }
 
       if (meta.group3Notes && String(meta.group3Notes).trim()) {
-        create('h4', 'Lưu ý');
-        const np = create('p', String(meta.group3Notes).trim());
-        np.style.whiteSpace = 'pre-wrap';
+        const nb = element('div', 'gds-pd-note-box');
+        const nt = element('strong');
+        nt.append(icon('fa-circle-info'), document.createTextNode('Lưu ý về giấy tờ phải nộp'));
+        nb.append(nt, document.createTextNode(String(meta.group3Notes).trim()));
+        docSec.appendChild(nb);
       }
 
-      if (Array.isArray(meta.presentDocuments) && meta.presentDocuments.length) {
-        create('h4', 'Giấy tờ phải xuất trình');
-        for (const pd of meta.presentDocuments) {
-          const reqLabel = pd.isRequired === false ? ' (Có điều kiện)' : ' (Bắt buộc)';
-          const qtyLabel = (pd.originals !== undefined || pd.copies !== undefined)
-            ? ' (Bản chính: ' + (pd.originals ?? 0) + ', bản sao: ' + (pd.copies ?? 0) + ')'
-            : '';
-          create('p', '• ' + pd.name + qtyLabel + reqLabel + (pd.note ? ' — ' + pd.note : ''));
+      if (presentDocs.length) {
+        const subPresent = element('h5', 'gds-pd-subheading');
+        subPresent.append(icon('fa-id-card'), document.createTextNode('Giấy tờ phải xuất trình'));
+        docSec.appendChild(subPresent);
+        const tWrap = element('div', 'gds-pd-table-wrap');
+        const tbl = element('table', 'gds-pd-table');
+        const thead = document.createElement('thead');
+        const hr = document.createElement('tr');
+        for (const col of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng / Ghi chú', 'Biểu mẫu']) hr.appendChild(element('th', '', col));
+        thead.appendChild(hr);
+        const tbody = document.createElement('tbody');
+        for (const pd of presentDocs) {
+          const tr = document.createElement('tr');
+          const tdName = element('td');
+          tdName.appendChild(document.createTextNode(pd.name || '—'));
+          tdName.appendChild(element('span', pd.isRequired === false ? 'gds-pd-req-tag opt' : 'gds-pd-req-tag req', pd.isRequired === false ? 'Có điều kiện' : 'Bắt buộc'));
+          tr.append(
+            tdName,
+            element('td', 'num', String(pd.originals ?? 0)),
+            element('td', 'num', String(pd.copies ?? 0)),
+            element('td', '', String(pd.note || '—')),
+            element('td', '', '—'),
+          );
+          tbody.appendChild(tr);
         }
+        tbl.append(thead, tbody);
+        tWrap.appendChild(tbl);
+        docSec.appendChild(tWrap);
       }
 
       if (meta.presentNotes && String(meta.presentNotes).trim()) {
-        create('h4', 'Lưu ý về giấy tờ phải xuất trình');
-        const pnp = create('p', String(meta.presentNotes).trim());
-        pnp.style.whiteSpace = 'pre-wrap';
+        const pnb = element('div', 'gds-pd-note-box');
+        const pnt = element('strong');
+        pnt.append(icon('fa-circle-info'), document.createTextNode('Lưu ý về giấy tờ phải xuất trình'));
+        pnb.append(pnt, document.createTextNode(String(meta.presentNotes).trim()));
+        docSec.appendChild(pnb);
       }
+      registerSection(docSec, 'Thành phần hồ sơ', 'fa-folder-open');
 
-      // 7. Trình tự thực hiện theo từng bước
-      create('h4', 'Trình tự thực hiện');
-      if (Array.isArray(meta.stepsMeta) && meta.stepsMeta.length) {
-        meta.stepsMeta.forEach((step, idx) => {
-          const p = create('p', 'Bước ' + String(idx + 1) + ': ' + String(step.content || step.instruction || step.title || ''));
-          p.style.whiteSpace = 'pre-wrap';
-        });
-      } else if (Array.isArray(item.steps) && item.steps.length) {
-        for (const step of item.steps) create('p', String(step.stepNo) + '. ' + step.title + (step.instruction && step.instruction !== step.title ? ': ' + step.instruction : ''));
-      } else {
-        create('p', 'Chưa có thông tin');
-      }
-
-      // 8. Hình thức và địa điểm nộp hồ sơ
-      create('h4', 'Hình thức và địa điểm nộp hồ sơ');
-      if (Array.isArray(meta.submissionMethods) && meta.submissionMethods.length) {
-        for (const m of meta.submissionMethods) {
-          const p = create('p', '• ' + (chName[m.channel] || m.channel) + (m.processingTime ? ' — ' + m.processingTime : '') + (m.instructions ? ': ' + m.instructions : ''));
-          if (m.channel === 'truc_tuyen' && m.onlineUrl && /^https?:\/\//i.test(m.onlineUrl)) {
-            const a = document.createElement('a');
-            a.href = m.onlineUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-            text(a, ' [Mở Cổng dịch vụ công]');
-            p.appendChild(a);
-          }
+      // 5. Trình tự thực hiện dạng timeline/thẻ bước
+      const stepSec = makeSection('gds-pd-sec-steps', 'fa-list-ol', 'Trình tự thực hiện');
+      const stepsMeta = Array.isArray(meta.stepsMeta) && meta.stepsMeta.length ? meta.stepsMeta : null;
+      const stepsDb = Array.isArray(item.steps) && item.steps.length ? item.steps : null;
+      if (stepsMeta || stepsDb) {
+        const listEl = element('div', 'gds-pd-steps');
+        const sourceSteps = stepsMeta
+          ? stepsMeta.map((s, idx) => ({ no: idx + 1, text: String(s.content || s.instruction || s.title || '') }))
+          : stepsDb.map(s => ({ no: s.stepNo, text: [s.title, s.instruction && s.instruction !== s.title ? s.instruction : ''].filter(Boolean).join(': ') }));
+        for (const st of sourceSteps) {
+          const card = element('div', 'gds-pd-step');
+          card.appendChild(element('span', 'gds-pd-step-num', String(st.no)));
+          const body = element('div', 'gds-pd-step-body');
+          body.appendChild(element('div', 'gds-pd-step-label', 'Bước ' + String(st.no)));
+          renderStepContent(body, st.text);
+          card.appendChild(body);
+          listEl.appendChild(card);
         }
+        stepSec.appendChild(listEl);
       } else {
-        create('p', 'Chưa có thông tin');
+        stepSec.appendChild(element('p', 'gds-pd-text', 'Chưa có thông tin.'));
       }
-      if (meta.receivingAddress) create('p', 'Địa chỉ tiếp nhận: ' + meta.receivingAddress);
+      registerSection(stepSec, 'Trình tự thực hiện', 'fa-list-ol');
 
-      // 9. Kết quả giải quyết
-      create('h4', 'Kết quả giải quyết');
-      if (Array.isArray(meta.results) && meta.results.length) {
-        for (const r of meta.results) create('p', '• ' + r.name + (r.code ? ' (Mã: ' + r.code + ')' : ''));
+      // 6. Hình thức và địa điểm nộp hồ sơ (dạng bảng)
+      const methodSec = makeSection('gds-pd-sec-methods', 'fa-paper-plane', 'Hình thức và địa điểm nộp hồ sơ');
+      if (methods.length) {
+        const tWrap = element('div', 'gds-pd-table-wrap');
+        const tbl = element('table', 'gds-pd-table');
+        const thead = document.createElement('thead');
+        const hr = document.createElement('tr');
+        for (const col of ['Hình thức nộp', 'Thời hạn giải quyết', 'Phí, lệ phí', 'Địa điểm / Ghi chú']) hr.appendChild(element('th', '', col));
+        thead.appendChild(hr);
+        const tbody = document.createElement('tbody');
+        for (const m of methods) {
+          const tr = document.createElement('tr');
+          const tdCh = element('td', '', chName[m.channel] || m.channel || '—');
+          tdCh.style.fontWeight = '700';
+          const tdTime = element('td', '', m.processingTime || 'Chưa có thông tin');
+          const tdFee = element('td', '', formatMethodFee(m));
+          const tdNote = element('td');
+          if (m.instructions) tdNote.appendChild(element('div', 'gds-pd-text', String(m.instructions)));
+          const onlineHref = m.channel === 'truc_tuyen' ? safeHttpUrl(m.onlineUrl) : null;
+          if (onlineHref) {
+            const btn = makeDownloadLink(onlineHref, 'Mở Cổng dịch vụ công ↗');
+            btn.style.marginTop = m.instructions ? '6px' : '0';
+            tdNote.appendChild(btn);
+          }
+          if (!tdNote.childNodes.length) tdNote.textContent = '—';
+          tr.append(tdCh, tdTime, tdFee, tdNote);
+          tbody.appendChild(tr);
+        }
+        tbl.append(thead, tbody);
+        tWrap.appendChild(tbl);
+        methodSec.appendChild(tWrap);
       } else {
-        create('p', item.resultDescription || 'Chưa có thông tin');
+        methodSec.appendChild(element('p', 'gds-pd-text', 'Chưa có thông tin.'));
+      }
+      if (meta.receivingAddress && String(meta.receivingAddress).trim()) {
+        const addr = element('div', 'gds-pd-note-box');
+        const at = element('strong');
+        at.append(icon('fa-location-dot'), document.createTextNode('Địa chỉ tiếp nhận hồ sơ'));
+        addr.append(at, document.createTextNode(String(meta.receivingAddress).trim()));
+        methodSec.appendChild(addr);
+      }
+      registerSection(methodSec, 'Hình thức & địa điểm', 'fa-paper-plane');
+
+      // 7. Kết quả giải quyết
+      const hasResults = (Array.isArray(meta.results) && meta.results.length) || (item.resultDescription && String(item.resultDescription).trim());
+      if (hasResults) {
+        const resSec = makeSection('gds-pd-sec-result', 'fa-award', 'Kết quả giải quyết');
+        if (Array.isArray(meta.results) && meta.results.length) {
+          const ul = element('ul', 'gds-pd-list');
+          for (const r of meta.results) {
+            ul.appendChild(element('li', '', (r.name || '') + (r.code ? ' (Mã: ' + r.code + ')' : '')));
+          }
+          resSec.appendChild(ul);
+        } else {
+          resSec.appendChild(element('p', 'gds-pd-text', String(item.resultDescription).trim()));
+        }
+        registerSection(resSec, 'Kết quả giải quyết', 'fa-award');
       }
 
-      // 10. Căn cứ pháp lý
+      // 8. Căn cứ pháp lý (dạng thẻ riêng từng văn bản)
       const basisDisplayList = (Array.isArray(meta.basisItemsMeta) && meta.basisItemsMeta.length
         ? meta.basisItemsMeta.slice()
         : (Array.isArray(item.legalBases) ? item.legalBases.slice() : [])
@@ -275,45 +515,96 @@
         return na.localeCompare(nb, 'vi', { numeric: true, sensitivity: 'base' });
       });
       if (basisDisplayList.length) {
-        create('h4', 'Căn cứ pháp lý');
-        for (const b of basisDisplayList) create('p', '• ' + (b.documentNumber ? b.documentNumber + ' — ' : '') + (b.title || ''));
-      }
-
-      // 11. Thủ tục hành chính liên quan
-      if (Array.isArray(meta.relatedProcedures) && meta.relatedProcedures.length) {
-        create('h4', 'Thủ tục hành chính liên quan');
-        for (const rp of meta.relatedProcedures) {
-          const p = create('p', '• ');
-          const btn = document.createElement('a');
-          btn.href = '#';
-          text(btn, (rp.businessCode ? rp.businessCode + ' — ' : '') + (rp.title || ''));
-          btn.addEventListener('click', (e) => { e.preventDefault(); showDetail(rp.businessCode); });
-          p.appendChild(btn);
+        const basisSec = makeSection('gds-pd-sec-basis', 'fa-scale-balanced', 'Căn cứ pháp lý');
+        const grid = element('div', 'gds-pd-basis-grid');
+        for (const b of basisDisplayList) {
+          const bCard = element('div', 'gds-pd-basis-card');
+          if (b.documentNumber) bCard.appendChild(element('span', 'gds-pd-basis-num', String(b.documentNumber).trim()));
+          if (b.title) bCard.appendChild(element('div', 'gds-pd-basis-title', String(b.title).trim()));
+          if (b.clause) bCard.appendChild(element('div', 'gds-pd-basis-clause', 'Điều khoản: ' + String(b.clause).trim()));
+          const bUrl = safeHttpUrl(b.sourceUrl);
+          if (bUrl) {
+            const a = element('a', 'gds-pd-basis-link');
+            a.href = bUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.append(icon('fa-arrow-up-right-from-square'), document.createTextNode('Đối chiếu văn bản'));
+            bCard.appendChild(a);
+          }
+          grid.appendChild(bCard);
         }
+        basisSec.appendChild(grid);
+        registerSection(basisSec, 'Căn cứ pháp lý', 'fa-scale-balanced');
       }
 
-      // 12. Nội dung bổ sung (nếu có)
+      // 9. Thủ tục hành chính liên quan
+      if (Array.isArray(meta.relatedProcedures) && meta.relatedProcedures.length) {
+        const relSec = makeSection('gds-pd-sec-related', 'fa-link', 'Thủ tục hành chính liên quan');
+        const ul = element('ul', 'gds-pd-list');
+        for (const rp of meta.relatedProcedures) {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = '#';
+          text(a, (rp.businessCode ? rp.businessCode + ' — ' : '') + (rp.title || ''));
+          a.addEventListener('click', (e) => { e.preventDefault(); showDetail(rp.businessCode); });
+          li.appendChild(a);
+          ul.appendChild(li);
+        }
+        relSec.appendChild(ul);
+        registerSection(relSec, 'Thủ tục liên quan', 'fa-link');
+      }
+
+      // 10. Nội dung bổ sung (chỉ hiển thị khi có nội dung)
       if (item.bodyMarkdown && item.bodyMarkdown.trim()) {
-        create('h4', 'Nội dung bổ sung');
-        create('p', item.bodyMarkdown);
+        const extraSec = makeSection('gds-pd-sec-extra', 'fa-circle-info', 'Nội dung bổ sung');
+        extraSec.appendChild(element('p', 'gds-pd-text', String(item.bodyMarkdown).trim()));
+        registerSection(extraSec, 'Nội dung bổ sung', 'fa-circle-info');
       }
 
-      // 13. Nguồn thông tin chính thức
-      if (meta.sourceUrl && /^https?:\/\//i.test(meta.sourceUrl)) {
-        create('h4', 'Nguồn thông tin chính thức');
-        const p = create('p', '');
+      // 11. Nguồn thông tin chính thức
+      const srcHref = safeHttpUrl(meta.sourceUrl);
+      if (srcHref) {
+        const srcSec = makeSection('gds-pd-sec-source', 'fa-shield-halved', 'Nguồn thông tin chính thức');
+        const box = element('div', 'gds-pd-source-box');
+        box.appendChild(icon('fa-circle-check'));
         const a = document.createElement('a');
-        a.href = meta.sourceUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        text(a, meta.sourceTitle || meta.sourceUrl);
-        p.appendChild(a);
+        a.href = srcHref; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        text(a, meta.sourceTitle || srcHref);
+        box.appendChild(a);
+        srcSec.appendChild(box);
+        registerSection(srcSec, 'Nguồn chính thức', 'fa-shield-halved');
       }
 
-      const back = document.createElement('button');
-      back.type = 'button'; text(back, 'Quay lại danh sách');
-      back.addEventListener('click', () => search());
-      results.appendChild(back);
+      // Chèn mục lục điều hướng nhanh khi có từ 4 mục trở lên
+      if (sections.length >= 4) {
+        const toc = element('nav', 'gds-pd-toc');
+        toc.setAttribute('aria-label', 'Mục lục nội dung thủ tục');
+        const tTitle = element('div', 'gds-pd-toc-title');
+        tTitle.append(icon('fa-compass'), document.createTextNode('Mục lục nhanh'));
+        const links = element('div', 'gds-pd-toc-links');
+        for (const s of sections) {
+          const a = element('a', 'gds-pd-toc-link');
+          a.href = '#' + s.id;
+          a.append(icon(s.icon), document.createTextNode(s.label));
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            s.node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          links.appendChild(a);
+        }
+        toc.append(tTitle, links);
+        root.appendChild(toc);
+      }
+
+      for (const s of sections) root.appendChild(s.node);
+
+      const foot = element('div', 'gds-pd-footer-actions');
+      foot.appendChild(makeBackBtn('Quay lại danh sách'));
+      root.appendChild(foot);
+
+      results.appendChild(root);
+      results.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      text(heading, 'Không thể mở thủ tục (' + err.message + '). Vui lòng tra cứu lại.');
+      results.replaceChildren(element('p', 'gds-empty', 'Không thể mở thủ tục (' + err.message + '). Vui lòng tra cứu lại.'));
+      results.appendChild(makeBackBtn('Quay lại danh sách'));
     }
   }
   window.gdsSearchProcedures = () => search();
