@@ -43,4 +43,17 @@ test('tài liệu dài: lấy được điều khoản ở cuối, không vượ
   assert.ok(ra.startsWith('Luật thử nghiệm.') && ra.length <= 600);
 });
 test('không khớp từ nào thì lấy phần đầu như cũ', () => assert.equal(search.pickPassages(dai, 'zzz qqq', 600), dai.slice(0, 600)));
+test('gõ đủ dấu "gia cảnh" không bị hiểu thành "giả danh"', () => {
+  const p = search.analyze('Giảm trừ gia cảnh thuế thu nhập cá nhân áp dụng thế nào?');
+  assert.equal(p.urgentSafety, false);
+  assert.deepEqual(p.missingInformation, []);
+  assert.equal(search.analyze('Có người gia danh công an đòi chuyển tiền').urgentSafety, true);
+});
+test('điều kiện trong tài liệu không bị xếp thành câu cần hỏi lại', () => {
+  const ra = logic.retrievalFallback('Điều kiện hưởng trợ cấp thất nghiệp là gì?', [{ id: 'S1', domain: 'ADMIN', title: 'Trợ cấp', summary: '',
+    excerpt: '[Điều kiện] Đóng đủ 12 tháng.\n[Giấy tờ phải nộp] Đơn đề nghị' }], false);
+  assert.deepEqual(ra.conditions, []);
+  assert.deepEqual(ra.eligibility, ['Đóng đủ 12 tháng.']);
+  assert.deepEqual(ra.documents, ['Đơn đề nghị']);
+});
 console.log('CHAT NANG CAP: ' + n + '/' + n + ' PASS');

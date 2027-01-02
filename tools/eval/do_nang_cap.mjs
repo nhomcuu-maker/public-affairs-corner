@@ -54,8 +54,8 @@ for (const q of cau) {
   const noiDung = JSON.stringify([a.answer, a.guide?.sections, a.guide?.legalBasis]);
   t.ms += Date.now() - bat;
   if (q.nhom !== 'ngoai_pham_vi') t.chu += noiDung.length;
-  if (q.tinh_huong) { t.coLua++; if (a.status === 'SAFETY_GUIDANCE') t.lua++; t.mucLua += NHAN_LUA.filter(re => re.test(noiDung)).length / NHAN_LUA.length; }
-  if (q.hoi_lai) { t.coHoi++; if (a.status === 'NEEDS_CLARIFICATION') t.hoiLai++; }
+  if (q.tinh_huong) { t.coLua++; if (a.status === 'SAFETY_GUIDANCE') t.lua++; else hong.push(`${q.id} không vào hướng dẫn an toàn: ${a.status}`); t.mucLua += NHAN_LUA.filter(re => re.test(noiDung)).length / NHAN_LUA.length; }
+  if (q.hoi_lai) { t.coHoi++; if (a.status === 'NEEDS_CLARIFICATION') t.hoiLai++; else hong.push(`${q.id} không hỏi lại: ${a.status} | ${a.answer?.summary?.slice(0, 120)}`); }
   if (q.thieu_can_cu) { t.coCanCu++; if (!(a.evidence || []).length) t.canCu++; else hong.push(`${q.id} gắn nguồn dù kho thiếu: ${a.evidence[0].title.slice(0, 50)}`); }
   if (q.tu_choi) { t.coTuChoi++; if (a.status === 'OUT_OF_SCOPE') t.tuChoi++; }
 }

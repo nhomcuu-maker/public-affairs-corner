@@ -27,7 +27,8 @@ const PROCEDURE_WORDS = /(?:thu tuc|ho so|giay to|dang ky|nop|xin cap|cap lai|ca
 export function answerType(question: string, domain?: string): AnswerType {
   const q = fold(question);
   if (domain === 'SCAM') return 'SCAM';
-  if (domain === 'ADMIN') return 'PROCEDURE';
+  // "Điều kiện hưởng trợ cấp..." là hỏi chính sách dù bài tìm được là một thủ tục.
+  if (domain === 'ADMIN') return POLICY_WORDS.test(q) && /(?:dieu kien huong|duoc huong|muc huong|quyen loi)/.test(q) ? 'POLICY' : 'PROCEDURE';
   if (POLICY_WORDS.test(q)) return 'POLICY';
   return PROCEDURE_WORDS.test(q) && domain !== 'LEGAL' ? 'PROCEDURE' : 'LEGAL';
 }
@@ -126,8 +127,14 @@ export function buildGuide(question: string, evidence: AssistantEvidence | undef
         : /^Lưu ý/.test(f.label) ? `Lưu ý: ${f.value}` : f.value))].slice(0, 20);
     if (items.length) sections.push({ key: spec.key, title: spec.title, items, ordered: spec.ordered, tone: spec.tone });
   }
-  // Tài liệu chưa nhập dữ liệu có cấu trúc: trích nguyên văn vài đoạn liên quan, ghi rõ là trích.
-  if (!sections.length && body.length) sections.push({ key: 'content', title: 'Trích nội dung tài liệu', items: body.slice(0, 8) });
+  // Thân tài liệu: luôn trích khi chưa có dữ liệu có cấu trúc; với luật và chính sách thì kèm thêm phần
+  // diễn giải chưa nằm trong các mục trên.
+  if (!sections.length || type === 'LEGAL' || type === 'POLICY') {
+    const said = fold([evidence.summary, ...fields.map(f => f.value)].join(' '));
+    const items = [...new Set(body.map(line => line.replace(/^#{1,6}\s+|\*\*/g, '').trim()))]
+      .filter(line => fold(line).length > 0 && !said.includes(fold(line)) && fold(line) !== fold(evidence.title)).slice(0, 8);
+    if (items.length) sections.push({ key: 'content', title: 'Trích nội dung tài liệu', items });
+  }
   if (amendments.length) sections.push({ key: 'amendments', title: 'Lưu ý về hiệu lực', tone: 'warning',
     items: amendments.map(a => `Đã được ${RELATION[a.relationKind] ?? 'thay đổi'} bởi ${a.documentNumber}${a.title ? ` (${a.title})` : ''}${a.effectiveOn ? `, từ ${a.effectiveOn}` : ''}.`) });
   const legalBasis = legalBasisOf(evidence.excerpt);

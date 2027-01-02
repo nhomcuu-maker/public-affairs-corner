@@ -206,7 +206,8 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   const extractedSteps = lines
     .filter(l => /^\[Bước \d+\]/i.test(l) || /^\[Hướng dẫn\]/i.test(l) || /^\[Xử lý ngay\]/i.test(l) || /^\[Nơi trình báo\]/i.test(l))
     .map(l => l.replace(/^\[(Bước \d+|Hướng dẫn|Xử lý ngay|Nơi trình báo)\]\s*/i, (_, tag) => /^Bước/i.test(tag) ? `${tag}: ` : ''));
-  const extractedDocs = lines.filter(l => /^\[Giấy tờ\]/i.test(l)).map(l => l.replace(/^\[Giấy tờ\]\s*/i, ''));
+  const docLine = /^\[Giấy tờ(?: phải nộp| phải xuất trình)?\]\s*/i;
+  const extractedDocs = lines.filter(l => docLine.test(l)).map(l => l.replace(docLine, ''));
   const feeInfo = lines.filter(l => /^\[Lệ phí\]/i.test(l)).map(l => l.replace(/^\[Lệ phí\]\s*/i, ''));
   const timeInfo = lines.find(l => /^\[Thời hạn\]/i.test(l))?.replace(/^\[Thời hạn\]\s*/i, 'Thời hạn giải quyết: ');
   const entitlementInfo = lines.find(l => /^\[Quyền lợi\]/i.test(l))?.replace(/^\[Quyền lợi\]\s*/i, '');
@@ -245,7 +246,8 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
         ? `Tìm thấy thủ tục hoặc tài liệu tham khảo liên quan: ${title}.${procedureInfo} Nguồn bên ngoài chưa được kiểm duyệt trong SQL; hãy mở nguồn để kiểm tra nội dung và hiệu lực.`
         : `${title}${procedureInfo}${detailSummary ? ' — ' + detailSummary : '. Vui lòng mở nguồn để đối chiếu chi tiết.'}`
     : 'Chưa tìm thấy căn cứ đã đủ điều kiện để đưa ra kết luận cho câu hỏi này.';
-  const conditions = extractedConds.length ? extractedConds.slice(0, 4) : (askSteps ? [] : profile.missingInformation.slice(0, 4));
+  // "conditions" là câu cần hỏi lại người dân; điều kiện ghi trong tài liệu nằm ở "eligibility".
+  const conditions = extractedConds.length || askSteps ? [] : profile.missingInformation.slice(0, 4);
   const procedure = /(?:thu tuc|ho so|giay to|ho chieu|cccd|can cuoc|khai sinh|cu tru|dang ky|nop don|chung thuc|cong chung)/.test(q);
   const dispute = /(?:no luong|khong tra luong|khieu nai|khieu kien|to cao|tranh chap|bi sa thai|bi tu choi|qua han)/.test(q);
   const safety = profile.urgentSafety;
@@ -276,6 +278,7 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   if (staff) warnings.push('BẢN NHÁP NỘI BỘ: nguồn đang chờ kiểm chứng; không sử dụng như tư vấn chính thức.');
   if (!items.length) warnings.push('KHÔNG ĐỦ CĂN CỨ: hệ thống không tự tạo ra quy định, thời hạn, số tiền hoặc kết luận.');
   const out: AssistantAnswer = { summary, conditions, nextSteps, warnings, citationIds: items.map(x => x.id).slice(0, 3) };
+  if (extractedConds.length) out.eligibility = extractedConds.slice(0, 8);
   if (askDocs && extractedDocs.length) out.documents = extractedDocs.slice(0, 10);
   return out;
 }

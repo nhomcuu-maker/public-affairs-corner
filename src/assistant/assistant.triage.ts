@@ -280,6 +280,14 @@ export function routeScope(question: string, history: string[] = []): ScopeRoute
   if (history.some(x => hasCitizenSignal(fold(x))) && (CONTINUE.test(q) || FOLLOW_UP_HINT.test(q) || q.length < 90)) return 'IN_SCOPE';
   return 'CLARIFY_SCOPE'; // Ambiguous citizen query: ask, don't incorrectly reject.
 }
+const VAGUE_WORDS = new Set(('toi ban minh em anh chi cho xin muon can hoi giup do tu van ve cua duoc khong co gi nao the nhu la va mot cac nhung may thong tin tim hieu biet them nay do '
+  + 'quyen loi phap luat quy dinh thu tuc ho so giay to che chinh sach tro huong').split(' '));
+/** "Tôi muốn hỏi về quyền lợi": chưa nói việc gì thì hỏi lại, không đem một bài bất kỳ ra trả lời. */
+export function isVagueQuestion(question: string): boolean {
+  const words = fold(question).split(' ').filter(Boolean);
+  return words.length > 0 && words.every(w => VAGUE_WORDS.has(w));
+}
+
 export function scopeReply(route: Exclude<ScopeRoute, 'IN_SCOPE'>): AssistantAnswer {
   if (route === 'OUT_OF_SCOPE') return {
     summary: 'Mình chỉ hỗ trợ các vấn đề về pháp luật, quyền lợi người dân, thủ tục hành chính và phòng tránh hoặc xử lý lừa đảo. Câu hỏi này nằm ngoài phạm vi của Trợ lý Dân Sinh.',

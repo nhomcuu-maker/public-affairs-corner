@@ -6,7 +6,7 @@ import {
   AssistantEvidence, answerResponseFormat, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
   modelFoundNoSupport, parseModelAnswer, answerDepth, answerTokenLimit, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
 } from './assistant.logic';
-import { ConversationTurn, fakeAppScamGuidance, policeImpersonationGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, readRecentTurns, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustRejectionReason, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim, pruneUnsupportedNumbers } from './assistant.triage';
+import { ConversationTurn, fakeAppScamGuidance, policeImpersonationGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, readRecentTurns, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, isVagueQuestion, gdsEvidenceFits, gdsTrustRejectionReason, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim, pruneUnsupportedNumbers } from './assistant.triage';
 import { answerType, buildGuide } from './answer-structure';
 import { detectScamScenario, scamAnswer, scamGuide } from './scam-playbook';
 import { ConversationStoreService } from './conversation-store.service';
@@ -224,6 +224,15 @@ export class AssistantService {
         disclaimer: 'Trợ lý chỉ hỗ trợ pháp luật, quyền lợi, thủ tục hành chính và phòng tránh lừa đảo.',
       },
       trace: simpleTrace(scope === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'NEEDS_CLARIFICATION', 'GENERAL'),
+    };
+    if (!recent.length && isVagueQuestion(safeQuestion)) return {
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'NEEDS_CLARIFICATION',
+        modelActive: false, intent: 'GENERAL', urgentSafety: false,
+        missingInformation: [], evidence: [], links: [], answer: scopeReply('CLARIFY_SCOPE'),
+        disclaimer: 'Trợ lý chỉ hỗ trợ pháp luật, quyền lợi, thủ tục hành chính và phòng tránh lừa đảo.',
+      },
+      trace: simpleTrace('NEEDS_CLARIFICATION', 'GENERAL'),
     };
     const mixed = filterMixedQuestion(safeQuestion);
     const activeQuestion = mixed.hadFilteredPart ? mixed.sanitizedQuestion : safeQuestion;

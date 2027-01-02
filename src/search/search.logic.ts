@@ -216,7 +216,11 @@ export function normalizeForSearch(sentence: string): string {
   const surface = normalizeSurface(sentence);
   const folded = stripAccentsLower(surface).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
   const words = folded.split(' ');
+  // Từ người hỏi đã gõ đủ dấu là cố ý: "gia cảnh" không được sửa thành "giả danh".
+  const accented = new Set((surface.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter(w => stripAccentsLower(w) !== w).map(stripAccentsLower));
   for (let i = 0; i < words.length - 1; i++) {
+    if (accented.has(words[i]) || accented.has(words[i + 1])) continue;
     if (VALID_FOLDED_WORDS.has(words[i]) && VALID_FOLDED_WORDS.has(words[i + 1])) continue;
     const pair = `${words[i]} ${words[i + 1]}`;
     if (FOLDED_PHRASE_VOCAB.includes(pair)) continue;
@@ -276,7 +280,8 @@ export function analyze(question: string) {
     const [a, b] = bg.split(' ');
     return !GENERIC_QUERY_WORDS.has(a) && !GENERIC_QUERY_WORDS.has(b);
   }))];
-  const missingInformation = intent === 'BENEFIT'
+  // Ba câu hỏi thêm này chỉ có nghĩa khi người dân hỏi về thất nghiệp, nghỉ việc.
+  const missingInformation = intent === 'BENEFIT' && /(?:that nghiep|nghi viec|thoi viec|mat viec|sa thai|bhtn)/.test(q)
     ? ['Thời gian và quá trình đóng bảo hiểm thất nghiệp', 'Lý do và thời điểm chấm dứt việc làm', 'Tình trạng việc làm hiện tại']
     : intent === 'SAFETY'
       ? ['Đã chuyển tiền hoặc cung cấp mã OTP hay chưa?', 'Thông tin nào có thể xác minh qua kênh chính thức?']
