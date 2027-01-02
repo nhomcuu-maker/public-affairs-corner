@@ -143,8 +143,8 @@ export function evidenceFromSearch(
   }
   return result;
 }
-/** Số tài liệu tối đa gửi cho AI mỗi câu: vừa hạn mức token, vừa tránh AI lạc sang tài liệu ít liên quan. */
-export const MAX_MODEL_EVIDENCE = 4;
+/** Số tài liệu tối đa gửi cho AI mỗi câu: vừa hạn mức token miễn phí, vừa tránh AI lạc sang tài liệu ít liên quan. */
+export const MAX_MODEL_EVIDENCE = 3;
 const titleWords = (x: string): Set<string> => new Set(fold(x).split(' ').filter(w => w.length >= 2));
 /**
  * Chọn các tài liệu có tên sát câu hỏi nhất, mỗi tài liệu một nguồn (các nguồn của cùng tài liệu có đoạn trích giống nhau).

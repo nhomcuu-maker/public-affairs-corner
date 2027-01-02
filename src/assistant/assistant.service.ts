@@ -1,5 +1,5 @@
 /** Grounded assistant: source-aware retrieval with optional model synthesis. */
-import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { SearchService } from '../search/search.service';
 import { catalogEvidence } from './assistant.catalog';
 import {
@@ -9,7 +9,34 @@ import {
 import { ConversationTurn, fakeAppScamGuidance, policeImpersonationGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, readRecentTurns, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustRejectionReason, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
 import { ConversationStoreService } from './conversation-store.service';
 import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
-import { RetrievalLogService, RetrievalTraceRejected } from './retrieval-log.service';
+
+interface RetrievalTraceRejected {
+  versionId?: number;
+  businessCode: string;
+  domain: string;
+  reason: string;
+}
+
+interface RetrievalTraceRecord {
+  id: number;
+  recordedAt: string;
+  mode: 'PUBLISHED_ONLY' | 'STAFF_DRAFT_PREVIEW';
+  requestKind: string;
+  durationMs: number;
+  detectedDomain: string;
+  detectedIntent: string;
+  questionRedacted: string;
+  contextualQuestionRedacted: string;
+  retrievedCandidates: Array<{ versionId?: number; businessCode: string; domain: string; score?: number; rank?: number }>;
+  selectedEvidence: Array<{ id: string; businessCode: string; domain: string; reviewLabel?: string }>;
+  rejectedCandidates: RetrievalTraceRejected[];
+  modelStatus: string;
+  errorType: string | null;
+}
+
+const MAX_RETRIEVAL_LOGS = 200;
+const RETRIEVAL_LOGS: RetrievalTraceRecord[] = [];
+let RETRIEVAL_LOG_SEQ = 1;
 
 /** Chờ tối đa bấy nhiêu giây khi nhà cung cấp AI báo hết hạn mức phút; lâu hơn thì hiện kết quả tra cứu. */
 const MAX_RATE_LIMIT_WAIT_SECONDS = 20;
@@ -20,8 +47,39 @@ export class AssistantService {
   constructor(
     private readonly search: SearchService,
     private readonly conversationStore?: ConversationStoreService,
-    @Optional() private readonly retrievalLogs?: RetrievalLogService,
   ) {}
+
+  getRecentRetrievalLogs(limit = 50): { count: number; items: RetrievalTraceRecord[] } {
+    const safeLimit = Math.min(Math.max(1, Number(limit) || 50), MAX_RETRIEVAL_LOGS);
+    const items = RETRIEVAL_LOGS.slice(-safeLimit).reverse();
+    return { count: items.length, items };
+  }
+
+  private recordTrace(trace: Omit<RetrievalTraceRecord, 'id' | 'recordedAt' | 'questionRedacted' | 'contextualQuestionRedacted'> & { question: string; contextualQuestion: string }) {
+    const rec: RetrievalTraceRecord = {
+      id: RETRIEVAL_LOG_SEQ++,
+      recordedAt: new Date().toISOString(),
+      mode: trace.mode,
+      requestKind: trace.requestKind,
+      durationMs: Math.max(0, Math.round(trace.durationMs)),
+      detectedDomain: trace.detectedDomain,
+      detectedIntent: trace.detectedIntent,
+      questionRedacted: redactSecrets(trace.question).slice(0, 240),
+      contextualQuestionRedacted: redactSecrets(trace.contextualQuestion).slice(0, 240),
+      retrievedCandidates: trace.retrievedCandidates.slice(0, 12),
+      selectedEvidence: trace.selectedEvidence.slice(0, 6),
+      rejectedCandidates: trace.rejectedCandidates.slice(0, 20),
+      modelStatus: trace.modelStatus,
+      errorType: trace.errorType ? String(trace.errorType).slice(0, 80) : null,
+    };
+    RETRIEVAL_LOGS.push(rec);
+    if (RETRIEVAL_LOGS.length > MAX_RETRIEVAL_LOGS) {
+      RETRIEVAL_LOGS.splice(0, RETRIEVAL_LOGS.length - MAX_RETRIEVAL_LOGS);
+    }
+    if (process.env.AI_DEBUG_FORMAT === '1') {
+      this.logger.log('RETRIEVAL_TRACE ' + JSON.stringify(rec));
+    }
+  }
 
   async listUserHistory(userId: number, conversationId?: number | null) {
     if (!this.conversationStore) return { conversationId: null, conversations: [], messages: [] };
@@ -36,7 +94,6 @@ export class AssistantService {
   async ask(body: Record<string, unknown>, staff: boolean, userId?: number | null) {
     const startedAt = Date.now();
     const { response, trace } = await this.askCore(body, staff);
-    let savedConversationId: number | null = null;
     let finalResult: Record<string, unknown> = response;
     if (body.saveConversation === true && body.consentGiven === true && this.conversationStore) {
       try {
@@ -55,19 +112,17 @@ export class AssistantService {
           assistantText: answerSummary,
         });
         if (saved) {
-          savedConversationId = saved.conversationId;
           finalResult = { ...response, conversation: saved };
         }
       } catch (err) {
         this.logger.warn(`Không lưu được hội thoại ẩn danh: ${(err as Error).message}`);
       }
     }
-    if (this.retrievalLogs && trace) {
-      await this.retrievalLogs.record({
+    if (trace) {
+      this.recordTrace({
         ...trace,
         durationMs: Date.now() - startedAt,
-        conversationId: savedConversationId,
-      }).catch(() => undefined);
+      });
     }
     return finalResult;
   }
@@ -492,7 +547,7 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
         mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY',
         evidence: context,
       }) },
-    ], temperature: 0.1, max_tokens: 1100, response_format: answerResponseFormat(base, model) };
+    ], temperature: 0.1, max_tokens: 900, response_format: answerResponseFormat(base, model) };
     const controller = new AbortController();
     // Local CPU inference can take longer than a remote model.
     const timeout = setTimeout(() => controller.abort(), process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 180000 : 30000);

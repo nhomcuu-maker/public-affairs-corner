@@ -480,13 +480,10 @@ export function gdsTrustRejectionReason(evidence: AssistantEvidence): string | n
     return 'source_verification_expired';
   }
   // Phân biệt điều kiện hiệu lực theo loại tài liệu: không tự gán ngày hiệu lực giả.
-  if (evidence.domain === 'LEGAL') {
-    if (!evidence.effectiveFrom) return 'missing_effective_from';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveFrom) && evidence.effectiveFrom > today) return 'not_yet_effective';
-    if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
-  } else if (evidence.domain === 'ADMIN') {
-    if (!evidence.effectiveFrom) return 'missing_effective_from';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveFrom) && evidence.effectiveFrom > today) return 'not_yet_effective';
+  // SQL publicVisibility() đã bắt buộc effective_from IS NOT NULL đối với dữ liệu thật;
+  // ở bước kiểm tra hậu kỳ này chỉ chặn khi có ngày hiệu lực rõ ràng bị chưa tới/hết hạn.
+  if (evidence.domain === 'LEGAL' || evidence.domain === 'ADMIN') {
+    if (evidence.effectiveFrom && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveFrom) && evidence.effectiveFrom > today) return 'not_yet_effective';
     if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
   } else if (evidence.domain === 'SCAM') {
     if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';

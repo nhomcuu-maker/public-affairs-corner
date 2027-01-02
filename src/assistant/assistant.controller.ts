@@ -127,7 +127,10 @@ export class StaffAssistantController {
     res.setHeader('Cache-Control','no-store');
     const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
     if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem nhật ký truy xuất.');
-    if(!this.retrievalLogs) return { count:0, items:[] };
-    return this.retrievalLogs.listRecent(limitRaw && /^\d+$/.test(limitRaw) ? Number(limitRaw) : 50);
+    const limit = limitRaw && /^\d+$/.test(limitRaw) ? Number(limitRaw) : 50;
+    const fromSvc = this.assistant.getRecentRetrievalLogs(limit);
+    if (fromSvc.count > 0) return fromSvc;
+    if (!this.retrievalLogs) return { count:0, items:[] };
+    return this.retrievalLogs.listRecent(limit);
   }
 }
