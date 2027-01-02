@@ -131,7 +131,7 @@ export function evidenceFromSearch(
     for (const source of allowed) {
       result.push({
         id: 'S' + (result.length + 1), businessCode: code, domain: trim(item.domain, 10), title,
-        summary: trim(item.summary, 800), excerpt: trim(excerpts.get(Number(item.versionId)), 3600),
+        summary: trim(item.summary, 800), excerpt: trim(excerpts.get(Number(item.versionId)), 2200),
         editorialStatus: trim(item.editorialStatus, 30), sourceTitle: trim(source.title, 150),
         sourceUrl: typeof source.url === 'string' && /^https:\/\//i.test(source.url) ? source.url : null,
         sourceStatus: trim(source.status, 30), effectiveFrom: dateText(item.effectiveFrom),

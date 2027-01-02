@@ -5,7 +5,6 @@ import { AuthService } from '../auth/auth.service';
 import { AssistantService } from './assistant.service';
 import { ConversationInsightsService } from './conversation-insights.service';
 import { FeedbackService } from '../feedback/feedback.service';
-import { RetrievalLogService } from './retrieval-log.service';
 
 function secure(req:Request,res:Response) {
   res.setHeader('Cache-Control','no-store');
@@ -106,7 +105,6 @@ export class StaffAssistantController {
     private readonly assistant:AssistantService,
     private readonly feedback:FeedbackService,
     @Optional() private readonly insights?: ConversationInsightsService,
-    @Optional() private readonly retrievalLogs?: RetrievalLogService,
   ) {}
   @Post('ask')
   @HttpCode(200)
@@ -128,9 +126,6 @@ export class StaffAssistantController {
     const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
     if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem nhật ký truy xuất.');
     const limit = limitRaw && /^\d+$/.test(limitRaw) ? Number(limitRaw) : 50;
-    const fromSvc = this.assistant.getRecentRetrievalLogs(limit);
-    if (fromSvc.count > 0) return fromSvc;
-    if (!this.retrievalLogs) return { count:0, items:[] };
-    return this.retrievalLogs.listRecent(limit);
+    return this.assistant.getRecentRetrievalLogs(limit);
   }
 }

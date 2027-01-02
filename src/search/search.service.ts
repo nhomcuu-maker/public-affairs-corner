@@ -35,9 +35,9 @@ function str(v: unknown): string {
 function excerptBudgetForQuestion(question: string): number {
   const q = String(question || '').toLowerCase();
   if (/(giấy tờ|giay to|hồ sơ|ho so|xuất trình|xuat trinh|bước|buoc|trình tự|trinh tu|quy trình|quy trinh|lệ phí|le phi|phí|phi|trực tuyến|truc tuyen|online|ở đâu|o dau|cơ quan|co quan|nơi nộp|noi nop|căn cứ|can cu|điều kiện|dieu kien|mẫu đơn|mau don)/.test(q)) {
-    return 3400;
+    return 2200;
   }
-  return 2400;
+  return 1800;
 }
 
 function formatStructuredMeta(meta: Record<string, unknown>, hasDbSteps: boolean, hasDbReqs: boolean, hasDbFees: boolean): string[] {
