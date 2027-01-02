@@ -5,6 +5,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
+import { isSuperAdmin } from '../auth/super-admin';
 
 // Server-side, local-file-only evidence intake. This does NOT verify sources, accept
 // snapshots, approve knowledge or publish. A second human must verify the original.
@@ -213,7 +214,7 @@ export class EvidenceIntakeService {
       throw new ForbiddenException(fast
         ? 'Tài liệu rủi ro thấp: Người phê duyệt đối chiếu nguồn'
         : 'Tài liệu cần xác minh: Kiểm duyệt viên đối chiếu nguồn');
-    const isAdmin = actor.roles.includes('admin');
+    const isAdmin = isSuperAdmin(actor);
     if (!isAdmin && (ctx.createdBy===actor.id || ctx.submittedBy===actor.id || ctx.contentCheckedBy===actor.id))
       throw new ForbiddenException('Người tạo hoặc gửi duyệt không được tự xác minh nguồn');
     const d=this.db.dialect;
@@ -256,7 +257,7 @@ export class EvidenceIntakeService {
       throw new BadRequestException('Phải trực tiếp kiểm tra URL chính thức, bản lưu, SHA-256 và tính đầy đủ');
     const ctx=await this.context(version);
     if(ctx.status!=='review') throw new ConflictException('Bài viết phải ở trạng thái review trước khi xác minh');
-    const isAdmin = actor.roles.includes('admin');
+    const isAdmin = isSuperAdmin(actor);
     if(!isAdmin && (ctx.createdBy===actor.id || ctx.submittedBy===actor.id))
       throw new ForbiddenException('Người biên tập/gửi duyệt không được tự xác minh');
     const result=await this.db.request().input('v',sql.BigInt,version).input('snapshot',sql.BigInt,snapshot).query(`

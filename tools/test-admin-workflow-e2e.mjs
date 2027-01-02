@@ -15,6 +15,7 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.env.NODE_ENV = 'test';
+process.env.SUPER_ADMIN_EMAIL = 'admin.e2e@local.test';
 
 function loadTs(relPath, mocks = {}) {
   const fullPath = path.join(ROOT, relPath);
@@ -104,6 +105,7 @@ async function run() {
   for (const f of ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql', '04_triggers_constraints_security.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
+  await pg.exec(`CREATE OR REPLACE FUNCTION gds_super_admin_email() RETURNS TEXT LANGUAGE sql STABLE AS $$ SELECT 'admin.e2e@local.test'::TEXT $$;`);
   const db = makeDb(pg);
   db.request = () => db.requestFactory();
 
@@ -156,9 +158,8 @@ async function run() {
   };
 
   let v1;
-  await step('Lỗi 3: thiếu bước thực hiện / nơi nộp thì báo rõ ngay khi tiếp nhận', async () => {
+  await step('Lỗi 3: thiếu bước thực hiện thì báo rõ ngay khi tiếp nhận', async () => {
     await rejects(() => workflow.createIntake(tvA, { ...intakeBody }), /ít nhất 1 bước/, 'thiếu bước');
-    await rejects(() => workflow.createIntake(tvA, { ...intakeBody, steps: 'Nop ho so' }), /cơ quan tiếp nhận/, 'thiếu nơi nộp');
     // Giao dịch bị hoàn tác: không để lại tài liệu dở dang.
     assert.equal(Number((await pg.query(`SELECT count(*) AS n FROM knowledge_item WHERE business_code='E2E-TT-THUONG-TRU'`)).rows[0].n), 0);
   });
@@ -544,6 +545,47 @@ async function run() {
     const finalRow = (await pg.query(`SELECT editorial_status AS s, withdrawn_at AS w FROM knowledge_version WHERE id=$1`, [fv])).rows[0];
     assert.equal(finalRow.s, 'published');
     assert.equal(finalRow.w, null);
+  });
+
+  await step('Đổi lĩnh vực bản nháp: Biên tập viên được, vai trò khác và bài đã công bố thì không; nơi nộp không bắt buộc', async () => {
+    const legalCat = Number((await pg.query(`SELECT c.id FROM category c JOIN domain d ON d.id=c.domain_id WHERE d.code='LEGAL' ORDER BY c.id LIMIT 1`)).rows[0].id);
+    const r = await workflow.createIntake(tvA, { ...intakeBody, businessCode: 'E2E-DOI-LINH-VUC', documentNumber: '77/2025/TT-E2E',
+      relationKind: '', targetDocumentId: '', steps: 'Nop ho so', officeOrganizationId: '' });
+    const id = String(r.versionId);
+    await rejects(() => workflow.changeDomain(id, tvB, { domainCode: 'LEGAL', categoryId: String(legalCat) }), /không được thực hiện/, 'Kiểm duyệt viên');
+    await rejects(() => workflow.changeDomain(id, tvA, { domainCode: 'LEGAL', categoryId: String(adminCat) }), /Danh mục/, 'sai danh mục');
+    await workflow.changeDomain(id, tvA, { domainCode: 'LEGAL', categoryId: String(legalCat) });
+    const row = (await pg.query(`SELECT ki.kind, d.code, (SELECT count(*)::int FROM procedure_step WHERE version_id=$1) AS steps
+      FROM knowledge_version kv JOIN knowledge_item ki ON ki.id=kv.item_id JOIN domain d ON d.id=ki.domain_id WHERE kv.id=$1`, [r.versionId])).rows[0];
+    assert.deepEqual(row, { kind: 'benefit', code: 'LEGAL', steps: 0 });
+    await workflow.changeDomain(id, po, { domainCode: 'ADMIN', categoryId: String(adminCat) });
+    await rejects(() => workflow.changeDomain(String(v1), tvA, { domainCode: 'LEGAL', categoryId: String(legalCat) }), /chưa từng công bố/, 'bài đã công bố');
+  });
+
+  await step('Tự duyệt: chỉ Quản trị chính; tài khoản khác có vai trò admin vẫn bị chặn', async () => {
+    const otherId = Number((await pg.query(`INSERT INTO app_user (display_name, email, account_status, created_at)
+      VALUES ('Quan tri phu', 'phu.e2e@local.test', 'active', NOW()) RETURNING id`)).rows[0].id);
+    await pg.query(`INSERT INTO user_role (user_id, role_id, granted_at) SELECT $1::bigint, id, NOW() FROM role WHERE role_code='admin'`, [otherId]);
+    const other = { id: otherId, displayName: 'Phu', email: 'phu.e2e@local.test', roles: ['admin'] };
+    const mine = async (actor, code) => {
+      fastNo++;
+      const r = await workflow.createIntake(actor, { ...intakeBody, domainCode: 'LEGAL', categoryId: String(legalCatF), businessCode: code,
+        title: `Quyen loi tu duyet ${code}`, documentNumber: `9${fastNo}/2025/TT-E2E`, relationKind: '', targetDocumentId: '',
+        sourceUrl: `https://vanban.chinhphu.vn/e2e-${code}`, conditions: 'Dong BHXH du thoi gian theo quy dinh', scopeKind: 'nationwide' });
+      const id = String(r.versionId);
+      await workflow.runAutoCheck(id, actor, classify);
+      await workflow.submit(id, actor, { reason: 'Da doi chieu dieu kien huong voi van ban goc' });
+      return id;
+    };
+    const verify = async (actor, id) => evidence.verifyLink(id, actor, { snapshotId: await snapOf(id), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc' });
+    const a = await mine(other, 'E2E-PHU');
+    await rejects(() => verify(other, a), /không được tự xác minh/, 'quản trị phụ tự đối chiếu');
+    await rejects(() => workflow.publish(a, other, pubBody), /khác người/, 'quản trị phụ tự công bố');
+    const b = await mine(po, 'E2E-CHINH');
+    await verify(po, b);
+    assert.equal((await workflow.publish(b, po, pubBody)).status, 'published');
+    const doc = (await pg.query(`SELECT ld.editorial_status AS s FROM knowledge_basis_document kb JOIN legal_document ld ON ld.id=kb.legal_document_id WHERE kb.knowledge_version_id=$1`, [b])).rows[0];
+    assert.equal(doc.s, 'published');
   });
 
   await pg.close();

@@ -231,7 +231,7 @@
     searchInp.focus();
   }
 
-  function build({ d, opts, el, fmtVnDateTime, docStatusLabel, onDirty }) {
+  function build({ d, opts, el, fmtVnDateTime, docStatusLabel, onDirty, onChangeDomain }) {
     const meta = parseMeta(d.procedure?.structuredMeta);
     const markDirty = () => { if (typeof onDirty === 'function') onDirty(); };
     const root = el('div', undefined, 'proc-editor-root');
@@ -286,8 +286,18 @@
       [{ value: '', label: '-- Chọn danh mục chủ đề --' }, ...cats.map((c) => ({ value: c.id, label: c.name }))],
       d.categoryId || '',
     );
-    const fDomain = mkInput('text', 'Thủ tục hành chính (ADMIN)');
-    fDomain.readOnly = true;
+    const fDomain = mkSelect([
+      { value: 'ADMIN', label: 'Thủ tục hành chính (ADMIN)' },
+      { value: 'LEGAL', label: 'Pháp luật & Quyền lợi (LEGAL)' },
+      { value: 'SCAM', label: 'Cảnh báo lừa đảo (SCAM)' },
+    ], 'ADMIN');
+    fDomain.disabled = !onChangeDomain;
+    fDomain.onchange = (e) => {
+      e.stopPropagation();
+      const next = fDomain.value;
+      fDomain.value = 'ADMIN';
+      void onChangeDomain(next);
+    };
     const fProcType = mkSelect([
       { value: '', label: '-- Chọn loại thủ tục --' },
       { value: 'lien_thong', label: 'Thủ tục liên thông' },
@@ -405,7 +415,7 @@
       makeField(el, 'Cấp thực hiện (chọn nhiều)', lvlBox, false, true),
       makeField(el, 'Phạm vi áp dụng', fScope, true),
       unitField,
-      makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, true),
+      makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, false),
       makeField(el, 'Cơ quan thực hiện', fExecutingOrg, false),
       makeField(el, 'Cơ quan có thẩm quyền', fCompetentOrg, false),
       makeField(el, 'Địa chỉ tiếp nhận hồ sơ', fReceivingAddr, false),

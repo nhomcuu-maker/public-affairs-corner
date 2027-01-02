@@ -54,6 +54,7 @@ async function run() {
     '../auth/auth.service': { AuthService: class {} },
     './auto-check.service': { AutoCheckService: class {} },
     './procedure-docs': loadTsModule('src/admin/procedure-docs.ts'),
+    '../auth/super-admin': loadTsModule('src/auth/super-admin.ts'),
   });
 
   const guardNoAuth = new AdminGuard({

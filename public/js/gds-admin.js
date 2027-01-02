@@ -221,7 +221,7 @@
 
   function hasAnyRole(...roles) {
     const userRoles = state.user?.roles || [];
-    // Quản trị có toàn quyền nội dung (PO chốt 02/01/2027).
+    // Vai trò Quản trị thấy đủ nút; tự duyệt bài mình chỉ dành cho Quản trị chính (canManageUsers).
     return userRoles.includes('admin') || roles.some((r) => userRoles.includes(r));
   }
 
@@ -1123,7 +1123,7 @@
           .map((o) => ({ value: o.id, label: o.name, group: o.group })),
       );
       box.append(
-        mkSel('Cơ quan tiếp nhận hồ sơ *', 'officeOrganizationId', orgs, values.officeOrganizationId).lb,
+        mkSel('Cơ quan tiếp nhận hồ sơ', 'officeOrganizationId', orgs, values.officeOrganizationId).lb,
         mkSel('Cách nộp', 'submissionChannel', [
           { value: 'truc_tiep', label: 'Trực tiếp' },
           { value: 'online', label: 'Trực tuyến' },
@@ -2277,6 +2277,27 @@
     undoTimerId = setInterval(tick, 500);
   }
 
+  // Đổi lĩnh vực của bản nháp (Quản trị, Biên tập viên). Đổi xong các ô nhập đổi theo lĩnh vực mới.
+  async function changeDocDomain(d, domainCode) {
+    const cats = (state.intakeOptions?.categories || []).filter((c) => c.domainCode === domainCode);
+    const f = await askForm({
+      title: 'Đổi lĩnh vực',
+      message: `Đổi từ ${d.domainCode} sang ${domainCode}. Các ô riêng của lĩnh vực cũ (ví dụ các bước, giấy tờ, lệ phí) sẽ bị xóa, nội dung chưa lưu cũng mất.`,
+      fields: [{ name: 'categoryId', kind: 'select', label: 'Danh mục ở lĩnh vực mới', options: cats.map((c) => ({ value: c.id, label: c.name })) }],
+      okText: 'Đổi lĩnh vực',
+    });
+    if (!f) return;
+    try {
+      await api(`/api/admin/content/${d.versionId}/change-domain`, { method: 'POST', body: JSON.stringify({ domainCode, categoryId: f.categoryId }) });
+      setDetailDirty(false);
+      await openDetail(d.versionId, 'content', { preserveScroll: true });
+      void loadKnowledge();
+      showViewportToast('Đã đổi lĩnh vực.', 'Hãy điền các ô của lĩnh vực mới rồi chạy kiểm tra tự động.', 6000);
+    } catch (err) {
+      showViewportToast('Không đổi được lĩnh vực.', err.message || String(err), 8000);
+    }
+  }
+
   async function handleStartEdit(d) {
     if (!d) return;
     // 1 & 2. Tài liệu đang chờ kiểm duyệt / chờ phê duyệt (review)
@@ -2607,6 +2628,7 @@
           el,
           fmtVnDateTime,
           docStatusLabel,
+          onChangeDomain: hasAnyRole('editor', 'admin') ? (code) => changeDocDomain(d, code) : null,
           onDirty: () => {
             setDetailDirty(true);
             syncProcSubmitState();
@@ -2896,7 +2918,24 @@
       }
       catLb.append(catSel);
 
-      form.append(fTitle.lb, catLb, fSum.lb, fBody.lb);
+      const domLb = el('label', 'Lĩnh vực');
+      const domSel = el('select');
+      for (const [value, label] of [['LEGAL', 'Pháp luật & Quyền lợi (LEGAL)'], ['ADMIN', 'Thủ tục hành chính (ADMIN)'], ['SCAM', 'Cảnh báo lừa đảo (SCAM)']]) {
+        const opt = el('option', label);
+        opt.value = value;
+        opt.selected = value === d.domainCode;
+        domSel.append(opt);
+      }
+      domSel.disabled = !hasAnyRole('editor', 'admin');
+      domSel.onchange = (e) => {
+        e.stopPropagation();
+        const next = domSel.value;
+        domSel.value = d.domainCode;
+        void changeDocDomain(d, next);
+      };
+      domLb.append(domSel);
+
+      form.append(fTitle.lb, domLb, catLb, fSum.lb, fBody.lb);
       if (fEffFrom) form.append(fEffFrom.lb);
       if (fEffTo) form.append(fEffTo.lb);
 
@@ -3056,7 +3095,7 @@
 
         const reqFields = isScam ? ['title', 'summary', 'bodyMarkdown'] : ['title', 'summary', 'bodyMarkdown', 'effectiveFrom'];
         if (d.domainCode === 'ADMIN') {
-          reqFields.push('procedureCode', 'processingTime', 'resultDescription', 'steps', 'officeOrganizationId');
+          reqFields.push('procedureCode', 'processingTime', 'resultDescription', 'steps');
         } else if (d.domainCode === 'LEGAL') {
           reqFields.push('beneficiaryGroup', 'entitlementText', 'conditions');
         } else if (d.domainCode === 'SCAM') {
@@ -3658,7 +3697,7 @@
       const issData = state.detailIssues;
       if (hasAnyRole('reviewer') && d.editorialStatus === 'review' && d.reviewTrack !== 'nhanh' && window.GdsReviewerPanel) {
         const uidNow = Number(state.user?.id || 0);
-        const selfBlocked = !hasAnyRole('admin') && (uidNow === Number(d.createdBy) || uidNow === Number(d.submittedBy) || uidNow === Number(d.contentCheckedBy));
+        const selfBlocked = !canManageUsers() && (uidNow === Number(d.createdBy) || uidNow === Number(d.submittedBy) || uidNow === Number(d.contentCheckedBy));
         const slot = el('div');
         body.prepend(slot);
         void window.GdsReviewerPanel.renderChecklistPanel({
@@ -4179,7 +4218,7 @@
     }
 
     const fastTrack = d.reviewTrack === 'nhanh';
-    const notIndependent = !hasAnyRole('admin') && (uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy));
+    const notIndependent = !canManageUsers() && (uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy));
 
     // Đối chiếu từng nguồn với bản gốc: Kiểm duyệt viên (rủi ro cao) hoặc Người phê duyệt (rủi ro thấp).
     // Chưa đối chiếu hết thì CSDL không cho phê duyệt. Trả về số nguồn chưa đối chiếu.
@@ -4417,7 +4456,7 @@
     }
 
     if (st === 'approved' && isPublisher) {
-      const pubBlocked = notIndependent || (!hasAnyRole('admin') && uid === Number(d.approvedBy));
+      const pubBlocked = notIndependent || (!canManageUsers() && uid === Number(d.approvedBy));
       const hasPubApproved = Boolean(d.publisherApprovedAt);
       if (window.GdsPublisherPanel) {
         box.append(window.GdsPublisherPanel.renderPublisherActionBar({

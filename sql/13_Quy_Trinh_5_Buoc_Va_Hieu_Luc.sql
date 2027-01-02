@@ -140,6 +140,13 @@ IF OBJECT_ID(N'dbo.FK_gds_legal_entered_by',N'F') IS NULL
           OR is_legacy_import=1 OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)),
       CONSTRAINT CK_gds_legal_published CHECK (editorial_status NOT IN (N'published',N'archived') OR published_at IS NOT NULL);
 GO
+-- Tai khoan Quan tri chinh: duy nhat duoc tu duyet. Phai khop src/auth/super-admin.ts.
+CREATE OR ALTER FUNCTION dbo.fn_gds_is_super_admin(@user_id BIGINT) RETURNS BIT AS
+BEGIN
+    RETURN CASE WHEN EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id JOIN dbo.app_user u ON u.id=ur.user_id
+        WHERE ur.user_id=@user_id AND r.role_code=N'admin' AND u.account_status=N'active' AND LOWER(u.email)=N'gocdansinh@gmail.com') THEN 1 ELSE 0 END;
+END;
+GO
 -- Van ban can cu: nguoi duyet/cong bo phai khac nguoi nhap, TRU Quan tri (02/01/2027).
 IF OBJECT_ID(N'dbo.CK_gds_legal_no_self_approval',N'C') IS NOT NULL
     ALTER TABLE dbo.legal_document DROP CONSTRAINT CK_gds_legal_no_self_approval;
@@ -153,8 +160,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM inserted i
         CROSS APPLY (VALUES (CASE WHEN i.approved_by=i.entered_by THEN i.approved_by END),
                             (CASE WHEN i.published_by=i.entered_by OR i.published_by=i.approved_by THEN i.published_by END)) x(actor_id)
-        WHERE x.actor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id
-              WHERE ur.user_id=x.actor_id AND r.role_code=N'admin'))
+        WHERE x.actor_id IS NOT NULL AND dbo.fn_gds_is_super_admin(x.actor_id)=0)
         THROW 56160,N'Self-approval forbidden for legal document',1;
 END;
 GO
@@ -287,12 +293,12 @@ BEGIN
                      ORDER BY m.occurred_at DESC, m.id DESC) sub
         WHERE e.action IN (N'approve',N'publish')
           AND (e.actor_id=v.created_by OR e.actor_id=sub.actor_id OR e.actor_id=v.content_checked_by)
-          AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=e.actor_id AND r.role_code=N'admin'))
+          AND dbo.fn_gds_is_super_admin(e.actor_id)=0)
         THROW 56104,N'Self-approval forbidden: reviewer/publisher must differ from author, submitter and content checker',1;
     -- Buoc 3-4: luong xac minh (rui ro cao hoac chua phan loai) can nguoi cong bo KHAC nguoi kiem duyet.
     IF EXISTS (SELECT 1 FROM inserted e JOIN dbo.knowledge_version v ON v.id=e.version_id
                WHERE e.action=N'publish' AND ISNULL(v.review_track,N'xac_minh')=N'xac_minh' AND e.actor_id=v.approved_by
-               AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=e.actor_id AND r.role_code=N'admin'))
+               AND dbo.fn_gds_is_super_admin(e.actor_id)=0)
         THROW 56105,N'Verification track requires a publisher different from the reviewer',1;
     -- Buoc 5: dat lich hau kiem mac dinh khi cong bo.
     UPDATE v SET next_review_at=DATEADD(DAY, CASE WHEN i.kind=N'scam' THEN 90 ELSE 180 END, CAST(e.occurred_at AS DATE))
@@ -420,7 +426,7 @@ BEGIN
                      WHERE ur.user_id=@actor_user_id AND u.account_status=N'active' AND r.role_code IN (N'reviewer',N'publisher',N'admin'))
           THROW 56135,N'Reviewer or publisher role required',1;
       IF (@actor_user_id=@created_by OR @actor_user_id=@checked_by)
-         AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=@actor_user_id AND r.role_code=N'admin')
+         AND dbo.fn_gds_is_super_admin(@actor_user_id)=0
           THROW 56136,N'Author/content checker cannot classify own content',1;
       SET @track = CASE WHEN @risk_level=N'thap' THEN N'nhanh' ELSE N'xac_minh' END;
       UPDATE dbo.knowledge_version SET risk_level=@risk_level, review_track=@track, classified_by=@actor_user_id, classified_at=@now
@@ -800,7 +806,7 @@ BEGIN
         IF @lock_result<0 THROW 52021,'Could not acquire item lock',1;
         IF @status<>N'review' THROW 52022,'Only submitted version can be approved',1;
         IF @created_by=@reviewer_user_id
-           AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id WHERE ur.user_id=@reviewer_user_id AND r.role_code=N'admin')
+           AND dbo.fn_gds_is_super_admin(@reviewer_user_id)=0
             THROW 52023,'Reviewer must differ from author',1;
         IF ISNULL(@track,N'xac_minh')=N'nhanh'
         BEGIN
@@ -831,8 +837,7 @@ BEGIN
             THROW 52027,N'Primary category and item scope required before approval',1;
         IF (@kind=N'procedure' AND (
                 NOT EXISTS(SELECT 1 FROM dbo.procedure_detail WHERE version_id=@version_id) OR
-                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id) OR
-                NOT EXISTS(SELECT 1 FROM dbo.procedure_office WHERE version_id=@version_id)))
+                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id)))
            OR (@kind=N'benefit' AND (
                 NOT EXISTS(SELECT 1 FROM dbo.benefit_detail WHERE version_id=@version_id) OR
                 NOT EXISTS(SELECT 1 FROM dbo.benefit_condition WHERE version_id=@version_id)))

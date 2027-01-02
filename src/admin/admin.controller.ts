@@ -145,6 +145,12 @@ export class AdminController {
     checkSameOrigin(req); noCache(res);
     return this.workflow.saveDraft(id,await this.auth.profile(getToken(req)), body ?? {});
   }
+  @Post('content/:versionId/change-domain')
+  async changeDomain(@Param('versionId') id: string, @Body() body: Record<string,unknown>,
+                     @Req() req:Request, @Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.changeDomain(id,await this.auth.profile(getToken(req)), body ?? {});
+  }
   @Post('content/:versionId/submit')
   async submit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,
                @Req() req:Request,@Res({passthrough:true}) res:Response) {

@@ -56,11 +56,11 @@ ALTER TABLE legal_document DROP CONSTRAINT IF EXISTS CK_gds_legal_no_self_publis
 CREATE OR REPLACE FUNCTION gds_trg_legal_no_self() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.approved_by = NEW.entered_by AND NOT gds_has_role(NEW.approved_by, ARRAY['admin']) THEN
+  IF NEW.approved_by = NEW.entered_by AND NOT gds_is_super_admin(NEW.approved_by) THEN
     PERFORM gds_throw(56160, 'Self-approval forbidden for legal document');
   END IF;
   IF (NEW.published_by = NEW.entered_by OR NEW.published_by = NEW.approved_by)
-     AND NOT gds_has_role(NEW.published_by, ARRAY['admin']) THEN
+     AND NOT gds_is_super_admin(NEW.published_by) THEN
     PERFORM gds_throw(56161, 'Self-publish forbidden for legal document');
   END IF;
   RETURN NEW;
@@ -464,13 +464,13 @@ BEGIN
   SELECT m.actor_id INTO v_submitter FROM moderation_event m
    WHERE m.version_id = NEW.version_id AND m.action = 'submit' AND m.id < NEW.id
    ORDER BY m.occurred_at DESC, m.id DESC LIMIT 1;
-  IF NOT gds_has_role(NEW.actor_id, ARRAY['admin'])
+  IF NOT gds_is_super_admin(NEW.actor_id)
      AND (NEW.actor_id = v.created_by OR NEW.actor_id = v_submitter OR NEW.actor_id = v.content_checked_by) THEN
     PERFORM gds_throw(56104, 'Self-approval forbidden: reviewer/publisher must differ from author, submitter and content checker');
   END IF;
   IF NEW.action = 'publish' THEN
     -- Buoc 3-4: luong xac minh (rui ro cao hoac chua phan loai) can nguoi cong bo KHAC nguoi kiem duyet.
-    IF NOT gds_has_role(NEW.actor_id, ARRAY['admin'])
+    IF NOT gds_is_super_admin(NEW.actor_id)
        AND coalesce(v.review_track, 'xac_minh') = 'xac_minh' AND NEW.actor_id = v.approved_by THEN
       PERFORM gds_throw(56105, 'Verification track requires a publisher different from the reviewer');
     END IF;

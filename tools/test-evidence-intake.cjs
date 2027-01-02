@@ -17,7 +17,7 @@ const stubSql={BigInt:'bigint',Date:'date',NVarChar:()=> 'nvarchar',VarBinary:()
 const mod={exports:{}};
 vm.runInNewContext(compiled.outputText,{
   module:mod,exports:mod.exports,process,Buffer,URL,Date,
-  require(name){if(name==='@nestjs/common')return common;
+  require(name){if(name==='../auth/super-admin'){const m={exports:{}};const src=ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'..','src/auth/super-admin.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('exports','module','process',src)(m.exports,m,process);return m.exports;}if(name==='@nestjs/common')return common;
     if(name==='mssql'||name==='../database/db-types')return stubSql;
     if(name==='../database/database.service')return {DatabaseService:class {}};
     return require(name);},Reflect:{decorate:(_decorators,x)=>x}
