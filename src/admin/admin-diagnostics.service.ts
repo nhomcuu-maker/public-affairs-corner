@@ -92,6 +92,12 @@ export interface DiagnosticIssue {
 }
 
 const EDITORS = new Set(['editor', 'reviewer', 'admin']);
+/** Ghi nhận người thật đã tự mở link, lưu trong nhật ký kiểm duyệt (không đổi cấu trúc CSDL). */
+const MANUAL_LINK_NOTE = 'Đã mở link xem tay: ';
+
+function manualNote(url: string): string {
+  return `${MANUAL_LINK_NOTE}${url}`.slice(0, 1000);
+}
 
 function ensureId(raw: string): number {
   if (!/^[1-9]\d{0,14}$/.test(String(raw ?? ''))) {
@@ -134,6 +140,19 @@ export class AdminDiagnosticsService {
       | { versionId: number; title: string; editorialStatus: string; businessCode: string }
       | undefined;
     if (!ver) throw new NotFoundException('Không tìm thấy phiên bản nội dung');
+
+    const manualRes = await this.db.request()
+      .input('id', sql.BigInt, versionId)
+      .input('prefix', sql.NVarChar(100), `${MANUAL_LINK_NOTE}%`)
+      .query(`
+        SELECT me.reason_note AS "note", me.occurred_at AS "at", u.display_name AS "by"
+        FROM ${d.tbl('moderation_event')} me
+        JOIN ${d.tbl('app_user')} u ON u.id=me.actor_id
+        WHERE me.version_id=@id AND me.action='dismiss_issue' AND me.reason_note LIKE @prefix
+        ORDER BY me.occurred_at, me.id;
+      `);
+    // Xếp tăng dần nên lần xem sau cùng của mỗi link ghi đè lần trước.
+    const manualChecks = new Map(manualRes.recordset.map((row) => [String(row.note), { by: row.by, at: row.at }]));
 
     const [snapRes, legalRes] = await Promise.all([
       this.db.request().input('id', sql.BigInt, versionId).query(`
@@ -190,6 +209,7 @@ export class AdminDiagnosticsService {
         verifiedAt: row.verifiedAt,
         isDuplicate: duplicate,
         lastCheck: cached,
+        manualCheck: manualChecks.get(manualNote(url)) ?? null,
       };
     });
 
@@ -355,6 +375,28 @@ export class AdminDiagnosticsService {
       checkedCount: results.length,
       results,
     };
+  }
+
+  /** Người nhập xác nhận đã tự mở link. Chỉ là ghi nhận: không đổi trạng thái "Xác minh" của nguồn. */
+  async markLinkChecked(rawVersionId: string, actor: Identity, body: Record<string, unknown>) {
+    needAnyRole(actor, EDITORS);
+    const versionId = ensureId(rawVersionId);
+    const url = typeof body.url === 'string' ? body.url.trim() : '';
+    const data = await this.getLinks(String(versionId));
+    if (!url || !data.links.some((l) => l.url === url)) {
+      throw new BadRequestException('Đường dẫn này không thuộc tài liệu');
+    }
+    const d = this.db.dialect;
+    await this.db.request()
+      .input('ver', sql.BigInt, versionId)
+      .input('actor', sql.BigInt, actor.id)
+      .input('status', sql.NVarChar(20), data.editorialStatus)
+      .input('note', sql.NVarChar(1000), manualNote(url))
+      .query(`
+        INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+        VALUES (@ver, @actor, 'dismiss_issue', @status, @status, @note, ${d.now});
+      `);
+    return { ok: true, versionId };
   }
 
   async updateLink(rawVersionId: string, actor: Identity, body: Record<string, unknown>) {

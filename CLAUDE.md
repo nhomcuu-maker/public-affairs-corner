@@ -61,6 +61,8 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, ghi nhận "đã kiểm tra link thủ công" (đã có mã và kiểm thử, **chưa bấm thử bằng trình duyệt, chưa commit, chưa lên web thật**):** tab "Đường dẫn & Minh chứng" có nút "Tôi đã mở và kiểm tra" (Biên tập viên, Kiểm duyệt viên, Quản trị); cột "Kiểm tra link" hiện người và giờ kiểm tra. Chỉ là ghi nhận, **không** đổi "Xác minh" và không thay nút "Đối chiếu nguồn này". Lưu ở `moderation_event` (`dismiss_issue`, ghi chú "Đã mở link xem tay: <URL>"), không đổi CSDL. `tsc`, offline 63/63, PostgreSQL 32, e2e 32/32 đạt; SQL Server chưa thử.
+
 **02/01/2027, bổ sung chủ đề còn thiếu (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**):** thêm "Văn bằng, chứng chỉ" và các chủ đề khác vào "Danh mục chủ đề" (18 ADMIN, 13 LEGAL, 7 SCAM) trong khối "cơ quan trung ương, cấp tỉnh, cấp xã" của `db/postgres/02` và `sql/14`; "Loại thủ tục" thêm 18 loại tương ứng. Trang công khai vẫn chỉ có 3 nhóm mỗi lĩnh vực (`gds-taxonomy.js`, cố ý). Danh sách do Claude soạn, chưa đối chiếu đủ với danh mục lĩnh vực chính thức. **PO phải chạy lại khối đó trên Supabase** sau khi sao lưu. `tsc`, offline 63/63, PostgreSQL 32, SQL Server 17 (CSDL tạm) đạt.
 
 **02/01/2027, xóa link nguồn và nhớ chỗ đang xem (đã có mã và kiểm thử, đã bấm thử trên máy bằng máy chủ giả; **chưa commit, chưa lên web thật**):** tab "Đường dẫn & Minh chứng" có nút "Xóa link" (Biên tập viên, Quản trị; bắt nhập lý do). Trang quản trị ghi mục, bài, thẻ đang xem lên địa chỉ (`#knowledge/188/links`) nên tải lại trang không còn về Tổng quan. Không đổi CSDL.

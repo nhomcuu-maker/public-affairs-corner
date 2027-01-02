@@ -3725,6 +3725,12 @@
               head.style.color = color;
               tdChk.append(head, el('div', lc.message, 'sub'));
             }
+            if (l.manualCheck) {
+              const done = el('div', `✓ Đã kiểm tra thủ công: ${l.manualCheck.by}, ${new Date(l.manualCheck.at).toLocaleString('vi-VN')}`, 'sub');
+              done.style.color = '#15803d';
+              done.style.fontWeight = '600';
+              tdChk.append(done);
+            }
             tdChk.style.maxWidth = '320px';
             tdChk.style.whiteSpace = 'normal';
             const tdVer = el('td', l.verificationDecision || 'needs_review', 'cell-nowrap');
@@ -3783,6 +3789,22 @@
               }
             };
             acts.append(btnChk);
+            const btnSeen = el('button', 'Tôi đã mở và kiểm tra', 'btn-compact');
+            btnSeen.type = 'button';
+            btnSeen.title = 'Ghi nhận bạn đã tự mở link này và thấy đúng. Không thay cho bước đối chiếu nguồn của người duyệt.';
+            btnSeen.onclick = async () => {
+              btnSeen.disabled = true;
+              rowErr.hidden = true;
+              try {
+                await api(`/api/admin/content/${d.versionId}/links/manual-check`, { method: 'POST', body: JSON.stringify({ url: l.url }) });
+                renderDetailTab('links');
+              } catch (err) {
+                btnSeen.disabled = false;
+                rowErr.textContent = err.message || 'Không ghi nhận được.';
+                rowErr.hidden = false;
+              }
+            };
+            if (hasAnyRole('editor', 'reviewer', 'admin')) acts.append(btnSeen);
             const btnDel = el('button', 'Xóa link', 'danger btn-compact');
             btnDel.type = 'button';
             btnDel.onclick = async () => {

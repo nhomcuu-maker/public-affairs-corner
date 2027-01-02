@@ -349,6 +349,16 @@ async function run() {
     assert.equal(n, 2);
   });
 
+  await step('Ghi nhận đã kiểm tra link thủ công: lưu người xem, không đổi trạng thái xác minh', async () => {
+    const link = async () => (await diag.getLinks(String(v2))).links.find((l) => l.url === 'https://vbpl.vn/e2e');
+    assert.equal((await link()).manualCheck, null);
+    await diag.markLinkChecked(String(v2), tvA, { url: 'https://vbpl.vn/e2e' });
+    const after = await link();
+    assert.ok(after.manualCheck.by && after.manualCheck.at);
+    assert.equal(after.verificationDecision, 'needs_review');
+    await assert.rejects(diag.markLinkChecked(String(v2), tvA, { url: 'https://khong-thuoc.example' }));
+  });
+
   await step('Xóa link nguồn: nguồn vừa thêm được gỡ khỏi bài', async () => {
     const added = (await diag.getLinks(String(v2))).links.find((l) => l.url === 'https://vbpl.vn/e2e');
     assert.ok(added);

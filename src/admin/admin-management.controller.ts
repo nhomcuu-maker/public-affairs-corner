@@ -150,6 +150,17 @@ export class AdminManagementController {
     return this.diag.checkLinks(id, await this.auth.profile(getToken(req)), body ?? {});
   }
 
+  @Post('content/:versionId/links/manual-check')
+  async markLinkChecked(
+    @Param('versionId') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    checkSameOrigin(req); noCache(res);
+    return this.diag.markLinkChecked(id, await this.auth.profile(getToken(req)), body ?? {});
+  }
+
   @Post('content/:versionId/links/update')
   async updateLink(
     @Param('versionId') id: string,
