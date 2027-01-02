@@ -61,6 +61,8 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, danh sách thủ tục dạng thẻ (đã có mã, đã xem thử trên máy với dữ liệu web thật, máy tính và điện thoại; **chưa commit, chưa lên web thật**):** trang "Thủ tục hành chính" hiện mỗi thủ tục một thẻ có biểu tượng, màu theo nhóm (đoán theo tên, `TOPICS` trong `public/js/gds-locations.js`), mã thủ tục, tổng số; tóm tắt trùng tên thì ẩn; bấm cả thẻ để mở. `tsc`, offline 64/64, PostgreSQL 32 đạt.
+
 **02/01/2027, trợ lý trả lời đủ khi đã mất tiền (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**):** câu "bạn tôi bị lừa 100 triệu, làm sao lấy lại", "gọi video rồi điện thoại đơ, mất sạch tiền" và câu nối tiếp "không làm gì hết" trước đây bị hỏi lại; nay trả ngay các bước, bằng chứng, nơi liên hệ (`src/assistant/money-lost.ts`, soạn sẵn, không gọi AI). Câu chung như "tôi bị lừa 2 triệu" vẫn hỏi lại. `tsc`, offline 64/64, PostgreSQL 32 đạt; chưa bấm thử bằng trình duyệt.
 
 **02/01/2027, soạn 8 cảnh báo lừa đảo mới (chưa nhập lên web):** 7 danh mục SCAM chưa có bài (deepfake, lấy lại tiền, vé/tour, từ thiện, SIM, học bổng, phòng trọ) và "bắt cóc online". Nội dung đủ ô form ở `.agent-workspace/CAN_NGUOI_DUNG_DUYET.md`, mục L02-1; nhóm phải đối chiếu nguồn.

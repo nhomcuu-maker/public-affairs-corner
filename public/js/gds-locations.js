@@ -14,6 +14,61 @@
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   };
+  // Nhóm chỉ dùng để chọn biểu tượng và màu cho thẻ, đoán theo tên thủ tục.
+  const TOPICS = [
+    [/quyền sử dụng đất|đất đai|nhà ở|xây dựng/, 'Đất đai, nhà ở', 'fa-house-chimney', 'land'],
+    [/hộ chiếu|xuất cảnh|nhập cảnh|lãnh sự/, 'Xuất nhập cảnh', 'fa-passport', 'travel'],
+    [/lái xe|giao thông|đăng ký xe|phương tiện/, 'Giao thông', 'fa-car-side', 'traffic'],
+    [/khai sinh|kết hôn|khai tử|hộ tịch|con nuôi|giám hộ/, 'Hộ tịch', 'fa-people-roof', 'family'],
+    [/lương hưu|trợ cấp|bảo hiểm|bhyt|bhxh|người có công|người cao tuổi|bảo trợ/, 'Bảo hiểm, trợ cấp', 'fa-hand-holding-heart', 'welfare'],
+    [/cư trú|thường trú|tạm trú|tạm vắng|căn cước|định danh/, 'Cư trú, căn cước', 'fa-id-card', 'identity'],
+    [/văn bằng|chứng chỉ|giáo dục|tuyển sinh|học sinh|sinh viên/, 'Giáo dục', 'fa-graduation-cap', 'education'],
+    [/y tế|khám bệnh|chữa bệnh|hành nghề dược/, 'Y tế', 'fa-heart-pulse', 'health'],
+    [/hộ kinh doanh|doanh nghiệp|thuế/, 'Kinh doanh, thuế', 'fa-briefcase', 'business'],
+    [/chứng thực|công chứng/, 'Chứng thực', 'fa-stamp', 'legal'],
+    [/khiếu nại|tố cáo/, 'Khiếu nại, tố cáo', 'fa-scale-balanced', 'legal']
+  ];
+  const element = (tag, className, value) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined) text(node, value);
+    return node;
+  };
+  const icon = (name) => {
+    const node = element('i', 'fa-solid ' + name);
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+  };
+  const sameText = (a, b) => {
+    const clean = v => String(v || '').toLocaleLowerCase('vi').replace(/[\s.]+/g, ' ').trim();
+    return clean(a) === clean(b);
+  };
+  function card(row) {
+    const title = row.title || row.businessCode;
+    const lower = String(title).toLocaleLowerCase('vi');
+    const [, topic, iconName, tone] = TOPICS.find(t => t[0].test(lower)) || [null, 'Thủ tục khác', 'fa-file-lines', 'other'];
+    const item = element('article', 'gds-result-item gds-tone-' + tone);
+    const badge = element('span', 'gds-card-icon');
+    badge.appendChild(icon(iconName));
+    const body = element('div', 'gds-card-body');
+    const tags = element('div', 'gds-card-tags');
+    tags.appendChild(element('span', 'gds-card-topic', topic));
+    if (row.procedureCode) tags.appendChild(element('span', 'gds-card-code', 'Mã ' + row.procedureCode));
+    const heading = element('h4', 'gds-card-title');
+    const anchor = element('a', '', title);
+    anchor.href = '/api/procedures/' + encodeURIComponent(row.businessCode);
+    anchor.addEventListener('click', e => { e.preventDefault(); showDetail(row.businessCode); });
+    heading.appendChild(anchor);
+    body.append(tags, heading);
+    // Nhiều bài có tóm tắt trùng hệt tên: không in lại lần nữa.
+    if (row.summary && !sameText(row.summary, title)) body.appendChild(element('p', 'gds-card-summary', row.summary));
+    const more = element('span', 'gds-card-more', 'Xem chi tiết ');
+    more.setAttribute('aria-hidden', 'true');
+    more.appendChild(icon('fa-arrow-right'));
+    body.appendChild(more);
+    item.append(badge, body);
+    return item;
+  }
   async function search(query) {
     const current = ++requestId;
     const code = province.value;
@@ -47,21 +102,13 @@
         ref.textContent = 'Tra cứu thủ tục tại Cổng Dịch vụ công Quốc gia ↗';
         results.appendChild(ref);
       } else {
-        const note = document.createElement('p');
+        heading.appendChild(element('span', 'gds-list-count', found.length + ' thủ tục'));
+        const note = element('p', 'gds-list-note');
         text(note, 'Nội dung dùng chung có thể áp dụng toàn quốc; địa chỉ tiếp nhận địa phương chỉ hiển thị sau xác minh riêng.');
         results.appendChild(note);
-        for (const row of found) {
-          const item = document.createElement('article');
-          item.className = 'gds-result-item';
-          const anchor = document.createElement('a');
-          anchor.href = '/api/procedures/' + encodeURIComponent(row.businessCode);
-          text(anchor, row.title || row.businessCode);
-          anchor.addEventListener('click', e => { e.preventDefault(); showDetail(row.businessCode); });
-          const desc = document.createElement('p');
-          text(desc, row.summary || '');
-          item.append(anchor, desc);
-          results.appendChild(item);
-        }
+        const list = element('div', 'gds-card-grid');
+        list.append(...found.map(card));
+        results.appendChild(list);
       }
     } catch (err) {
       if (current !== requestId) return;

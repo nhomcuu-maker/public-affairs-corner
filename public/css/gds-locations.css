@@ -5,7 +5,34 @@
 .gds-location-panel p{margin:10px 0 0;line-height:1.5;font-size:14px}
 .gds-location-results{max-width:1050px;margin:16px auto 26px;padding:20px;border:1px solid #cbd5e1;background:#fff;border-radius:12px;color:#1e293b}
 .gds-location-results h3{margin:0 0 10px;color:#1e3a8a;font-size:19px}
-.gds-location-results .gds-result-item{padding:12px;border-top:1px solid #e2e8f0}
 .gds-location-results a{color:#1d4ed8;text-decoration:underline}
 .gds-location-results .gds-empty{background:#f8fafc;padding:16px;border-radius:8px;line-height:1.6}
+/* Danh sách thủ tục dạng thẻ */
+.gds-location-results .gds-list-count{display:inline-block;margin-left:10px;padding:3px 11px;border-radius:999px;background:#e0e7ff;color:#1e3a8a;font-size:13px;font-weight:700;vertical-align:2px;white-space:nowrap}
+.gds-location-results .gds-list-note{margin:0 0 16px;color:#475569;font-size:14px;line-height:1.6}
+.gds-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:14px}
+.gds-location-results .gds-result-item{--tone:#475569;--tone-bg:#f1f5f9;position:relative;display:flex;align-items:flex-start;gap:14px;min-width:0;padding:16px;background:#fff;border:1px solid #e2e8f0;border-top:3px solid var(--tone);border-radius:12px;transition:box-shadow .18s,transform .18s,border-color .18s}
+.gds-location-results .gds-result-item:hover,.gds-location-results .gds-result-item:focus-within{box-shadow:0 10px 24px #0f172a1a;transform:translateY(-2px);border-color:var(--tone)}
+.gds-card-icon{flex:0 0 44px;height:44px;display:grid;place-items:center;border-radius:11px;background:var(--tone-bg);color:var(--tone);font-size:19px}
+.gds-card-body{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;gap:8px}
+.gds-card-tags{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:700}
+.gds-card-topic{padding:3px 9px;border-radius:6px;background:var(--tone-bg);color:var(--tone)}
+.gds-card-code{padding:3px 9px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;font-weight:600}
+.gds-location-results .gds-card-title{margin:0;font-size:16px;line-height:1.45;font-weight:700;text-align:left!important}
+.gds-location-results .gds-card-title a{color:#0f2a5c;text-decoration:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* Bấm vào đâu trên thẻ cũng mở được thủ tục */
+.gds-card-title a::after{content:"";position:absolute;inset:0;border-radius:12px}
+.gds-location-results .gds-card-summary{margin:0;color:#475569;font-size:14px;line-height:1.55;text-align:left!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gds-card-more{margin-top:auto;padding-top:4px;color:var(--tone);font-size:13px;font-weight:700}
+.gds-location-results .gds-tone-land{--tone:#9a4d0b;--tone-bg:#fdf0e1}
+.gds-location-results .gds-tone-travel{--tone:#4338ca;--tone-bg:#eeecfd}
+.gds-location-results .gds-tone-traffic{--tone:#0369a1;--tone-bg:#e3f3fc}
+.gds-location-results .gds-tone-welfare{--tone:#be185d;--tone-bg:#fce8f1}
+.gds-location-results .gds-tone-family{--tone:#7e22ce;--tone-bg:#f4e9fd}
+.gds-location-results .gds-tone-identity{--tone:#1d4ed8;--tone-bg:#e8efff}
+.gds-location-results .gds-tone-education{--tone:#0f766e;--tone-bg:#dff5f1}
+.gds-location-results .gds-tone-health{--tone:#b91c1c;--tone-bg:#fdeaea}
+.gds-location-results .gds-tone-business{--tone:#856006;--tone-bg:#fbf2d5}
+.gds-location-results .gds-tone-legal{--tone:#15703a;--tone-bg:#e4f5e9}
+@media(prefers-reduced-motion:reduce){.gds-location-results .gds-result-item{transition:none}.gds-location-results .gds-result-item:hover{transform:none}}
 @media(max-width:700px){.gds-location-panel,.gds-location-results{margin:12px 14px;padding:15px}}
