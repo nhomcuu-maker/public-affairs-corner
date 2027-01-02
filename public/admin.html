@@ -16,7 +16,7 @@
   <script defer src="./js/gds-procedure-editor.js?v=20261229b"></script>
   <script defer src="./js/gds-reviewer-panel.js?v=20261226s"></script>
   <script defer src="./js/gds-publisher-panel.js?v=20261226s"></script>
-  <script defer src="./js/gds-admin.js?v=20270102b"></script>
+  <script defer src="./js/gds-admin.js?v=20270102c"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -280,6 +280,13 @@
               <label>Đến ngày<input type="date" name="to"></label>
               <button type="submit" class="primary">Lọc</button>
             </form>
+            <div id="wfBatchBar" class="batch-bar" hidden>
+              <span id="wfBatchCount">Đã chọn 0 tài liệu</span>
+              <button id="wfBatchPublishSelected" type="button" class="primary">Công bố đã chọn</button>
+              <button id="wfBatchPublishAll" type="button" class="btn-compact">Công bố tất cả</button>
+              <button id="wfBatchClear" type="button" class="btn-compact">Bỏ chọn</button>
+            </div>
+            <div id="wfBatchResults" class="panel" hidden style="margin-bottom:10px"></div>
             <div class="tablewrap">
               <table><thead><tr><th>Phiên bản</th><th>Loại tài liệu</th><th>Mã / Tên tài liệu</th><th class="col-track">Luồng &amp; Mức độ rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
             </div>

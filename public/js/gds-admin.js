@@ -659,6 +659,136 @@
 
   // 2. KHO TRI THỨC
   const selectedKmIds = new Set();
+  const selectedWfIds = new Set();
+  let wfCurrentRows = [];
+
+  function canBulkPublishCurrentTab() {
+    return hasAnyRole('publisher', 'admin') && (state.wfStatus === 'da_phe_duyet' || state.wfStatus === 'cho_phe_duyet');
+  }
+
+  function refreshWfBatchBar() {
+    const bar = byId('wfBatchBar');
+    if (!bar) return;
+    const enabled = canBulkPublishCurrentTab() && wfCurrentRows.length > 0;
+    bar.hidden = !enabled;
+    if (!enabled) return;
+    const countEl = byId('wfBatchCount');
+    if (countEl) countEl.textContent = `Đã chọn ${selectedWfIds.size}/${wfCurrentRows.length} tài liệu`;
+    const btnSel = byId('wfBatchPublishSelected');
+    if (btnSel) {
+      btnSel.disabled = selectedWfIds.size === 0;
+      btnSel.textContent = selectedWfIds.size > 0
+        ? `Công bố đã chọn (${selectedWfIds.size})`
+        : 'Công bố đã chọn';
+    }
+    const btnAll = byId('wfBatchPublishAll');
+    if (btnAll) {
+      btnAll.textContent = `Công bố tất cả (${wfCurrentRows.length})`;
+      btnAll.disabled = wfCurrentRows.length === 0;
+    }
+    const selAll = byId('wfSelectAll');
+    if (selAll) {
+      selAll.checked = wfCurrentRows.length > 0 && selectedWfIds.size === wfCurrentRows.length;
+      selAll.indeterminate = selectedWfIds.size > 0 && selectedWfIds.size < wfCurrentRows.length;
+    }
+  }
+
+  async function runBulkPublish(targets) {
+    if (!targets.length) {
+      showViewportToast('Chưa chọn tài liệu nào để công bố.', '', 4000);
+      return;
+    }
+    const hasFastPending = targets.some((r) => r.editorialStatus === 'review' && r.reviewTrack === 'nhanh');
+    const f = await askForm({
+      title: `Xác nhận công bố ${targets.length} tài liệu`,
+      message: hasFastPending
+        ? `Hệ thống sẽ kiểm tra và công bố ${targets.length} tài liệu đã chọn lên website Góc Dân Sinh (các bài luồng nhanh đang chờ phê duyệt sẽ được phê duyệt & công bố trong cùng bước). Những bài chưa đủ điều kiện sẽ bị bỏ qua và báo rõ lý do.`
+        : `Hệ thống sẽ kiểm tra và công bố ${targets.length} tài liệu đã chọn lên website Góc Dân Sinh. Những bài chưa đủ điều kiện sẽ bị bỏ qua và báo rõ lý do.`,
+      fields: [
+        { name: 'verifiedLegal', kind: 'checkbox', label: 'Đã kiểm lại căn cứ pháp lý và ngày hiệu lực', required: true },
+        { name: 'verifiedEvidence', kind: 'checkbox', label: 'Đã kiểm lại nguồn chính thức và ý kiến xác minh', required: true },
+        { name: 'reason', kind: 'textarea', label: 'Ghi chú / căn cứ công bố', minLength: 30, value: 'Đã xác nhận kiểm lại căn cứ pháp lý, ngày hiệu lực, nguồn và đủ điều kiện công bố hàng loạt trên website.' },
+        { name: 'publishConfirm', kind: 'text', label: 'Gõ chính xác CONG_BO để xác nhận', exact: 'CONG_BO', placeholder: 'CONG_BO' },
+      ],
+      okText: `Công bố ${targets.length} tài liệu`,
+    });
+    if (!f) return;
+
+    const btnSel = byId('wfBatchPublishSelected');
+    const btnAll = byId('wfBatchPublishAll');
+    const resBox = byId('wfBatchResults');
+    if (btnSel) btnSel.disabled = true;
+    if (btnAll) btnAll.disabled = true;
+    if (resBox) {
+      resBox.hidden = false;
+      resBox.replaceChildren(el('p', `Đang công bố 0/${targets.length} tài liệu...`));
+    }
+
+    let okCount = 0;
+    const failures = [];
+    try {
+      for (let i = 0; i < targets.length; i += 1) {
+        const row = targets[i];
+        if (resBox) resBox.replaceChildren(el('p', `Đang công bố ${i + 1}/${targets.length}: ${row.businessCode} (#${row.versionId})...`));
+        try {
+          await api(`/api/admin/content/${row.versionId}/publish`, {
+            method: 'POST',
+            body: JSON.stringify({
+              publishConfirm: f.publishConfirm,
+              verifiedLegal: f.verifiedLegal,
+              verifiedEvidence: f.verifiedEvidence,
+              reason: f.reason,
+            }),
+          });
+          okCount += 1;
+        } catch (err) {
+          failures.push({
+            versionId: row.versionId,
+            businessCode: row.businessCode || `#${row.versionId}`,
+            error: err?.message || String(err),
+          });
+        }
+      }
+      if (state.detailData && targets.some((t) => Number(t.versionId) === Number(state.detailData.versionId))) {
+        clearAndCloseDetailPanel();
+      }
+      selectedWfIds.clear();
+      await loadWorkflowQueue();
+      void loadKnowledge();
+      void refreshPublisherTabCounts();
+      void refreshNavCounts();
+
+      if (resBox) {
+        resBox.replaceChildren();
+        const head = el('div', undefined, 'section-head');
+        head.style.marginBottom = '8px';
+        head.append(el('strong', `Kết quả công bố hàng loạt: ${okCount}/${targets.length} thành công`));
+        const btnClose = el('button', 'Đóng', 'btn-compact');
+        btnClose.type = 'button';
+        btnClose.onclick = () => { resBox.hidden = true; resBox.replaceChildren(); };
+        head.append(btnClose);
+        resBox.append(head);
+        if (!failures.length) {
+          resBox.append(el('div', `Đã công bố thành công ${okCount} tài liệu lên website.`, 'notice ok'));
+        } else {
+          resBox.append(el('div', `Thành công: ${okCount}. Bị chặn/lỗi: ${failures.length}.`, 'notice warn'));
+          const ul = el('ul');
+          for (const fail of failures) {
+            ul.append(el('li', `${fail.businessCode} (#${fail.versionId}): ${fail.error}`));
+          }
+          resBox.append(ul);
+        }
+        resBox.hidden = false;
+      }
+      showViewportToast(
+        `Đã công bố ${okCount}/${targets.length} tài liệu.`,
+        failures.length ? `${failures.length} mục bị chặn — xem danh sách chi tiết bên trên.` : 'Tất cả đã hiển thị công khai trên website.',
+        6500,
+      );
+    } finally {
+      refreshWfBatchBar();
+    }
+  }
 
   function canQuickSubmitVersion(v) {
     return Boolean(v && hasAnyRole('editor', 'admin') && (v.editorialStatus === 'draft' || v.editorialStatus === 'rejected' || v.editorialStatus === 'withdrawn'));
@@ -1314,9 +1444,33 @@
       }
       return;
     }
+    const showWfBulk = canBulkPublishCurrentTab();
+    selectedWfIds.clear();
+    wfCurrentRows = [];
+    refreshWfBatchBar();
     const theadRow = tbody.parentElement?.querySelector('thead tr');
     if (theadRow) {
-      theadRow.replaceChildren(
+      const cols = [];
+      if (showWfBulk) {
+        const thChk = el('th');
+        const selAllCb = document.createElement('input');
+        selAllCb.type = 'checkbox';
+        selAllCb.id = 'wfSelectAll';
+        selAllCb.setAttribute('aria-label', 'Chọn tất cả tài liệu');
+        selAllCb.onchange = () => {
+          selectedWfIds.clear();
+          if (selAllCb.checked) {
+            for (const row of wfCurrentRows) selectedWfIds.add(Number(row.versionId));
+          }
+          for (const cb of tbody.querySelectorAll('input[data-wf-vid]')) {
+            cb.checked = selAllCb.checked;
+          }
+          refreshWfBatchBar();
+        };
+        thChk.append(selAllCb);
+        cols.push(thChk);
+      }
+      cols.push(
         el('th', 'Phiên bản'),
         el('th', 'Loại tài liệu'),
         el('th', 'Mã / Tên tài liệu'),
@@ -1325,6 +1479,7 @@
         el('th', 'Trạng thái'),
         el('th', 'Thao tác'),
       );
+      theadRow.replaceChildren(...cols);
     }
     if (state.wfStatus === 'de_xuat_go') {
       await loadWithdrawProposals(seq, tbody);
@@ -1337,6 +1492,8 @@
       if (seq !== wfReqSeq) return;
       tbody.replaceChildren();
       const rows = data.items || [];
+      wfCurrentRows = showWfBulk ? rows : [];
+      refreshWfBatchBar();
       const hasUnroutedReview = state.wfStatus === 'cho_xac_minh'
         && rows.some((r) => !r.reviewTrack || !r.riskLevel);
       if (hasUnroutedReview && !state.autoSyncUnroutedDone) {
@@ -1363,7 +1520,7 @@
           ? 'Không có tài liệu cần chỉnh sửa.'
           : t('Không có tài liệu nào trong mục này.', 'No items in this queue.');
         const td = el('td', emptyMsg);
-        td.colSpan = 7;
+        td.colSpan = showWfBulk ? 8 : 7;
         tr.append(td);
         tbody.append(tr);
         return;
@@ -1401,6 +1558,21 @@
         const stText = r.withdrawnAt ? 'Đã gỡ công bố'
           : r.editorialStatus === 'approved' && r.publisherApprovedAt ? 'Đã phê duyệt'
           : statusLabel(r.editorialStatus);
+        if (showWfBulk) {
+          const tdChk = el('td');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.dataset.wfVid = String(r.versionId);
+          cb.setAttribute('aria-label', `Chọn ${r.businessCode}`);
+          cb.checked = selectedWfIds.has(Number(r.versionId));
+          cb.onchange = () => {
+            if (cb.checked) selectedWfIds.add(Number(r.versionId));
+            else selectedWfIds.delete(Number(r.versionId));
+            refreshWfBatchBar();
+          };
+          tdChk.append(cb);
+          tr.append(tdChk);
+        }
         tr.append(
           el('td', `#${r.versionId} (v${r.versionNo})`, 'cell-nowrap'),
           el('td', domainLabelVi(r.domainCode), 'cell-nowrap'),
@@ -5676,6 +5848,27 @@
     byId('pubFilterStatus').onchange = () => void loadPublicFeedback();
     byId('pubFilterKind').onchange = () => void loadPublicFeedback();
 
+    const wfBatchPubSel = byId('wfBatchPublishSelected');
+    if (wfBatchPubSel) {
+      wfBatchPubSel.onclick = () => {
+        const targets = wfCurrentRows.filter((r) => selectedWfIds.has(Number(r.versionId)));
+        void runBulkPublish(targets);
+      };
+    }
+    const wfBatchPubAll = byId('wfBatchPublishAll');
+    if (wfBatchPubAll) {
+      wfBatchPubAll.onclick = () => {
+        void runBulkPublish([...wfCurrentRows]);
+      };
+    }
+    const wfBatchClear = byId('wfBatchClear');
+    if (wfBatchClear) {
+      wfBatchClear.onclick = () => {
+        selectedWfIds.clear();
+        for (const cb of document.querySelectorAll('#wfBody input[data-wf-vid]')) cb.checked = false;
+        refreshWfBatchBar();
+      };
+    }
     // Users
     const btnCreateUser = byId('btnOpenCreateUser');
     if (btnCreateUser) btnCreateUser.onclick = () => openCreateUserModal();
