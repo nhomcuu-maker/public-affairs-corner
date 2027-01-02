@@ -390,7 +390,7 @@ GO
 CREATE TABLE dbo.[document_type] (
     [id] BIGINT IDENTITY(1,1) NOT NULL,
     [code] NVARCHAR(60) NOT NULL,
-    [name] NVARCHAR(220) NOT NULL,
+    [name] NVARCHAR(MAX) NOT NULL,
     CONSTRAINT [PK_document_type] PRIMARY KEY ([id])
 );
 GO

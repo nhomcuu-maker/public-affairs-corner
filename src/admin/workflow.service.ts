@@ -309,7 +309,7 @@ export class WorkflowService implements OnModuleInit {
           let typeId = Number((await req().input('c', sql.NVarChar(60), code)
             .query(`SELECT ${d.top1Head} id FROM ${d.tbl('document_type')} WHERE code=@c ${d.limit1Tail};`)).recordset[0]?.id ?? 0);
           if (!typeId) {
-            const ins = await req().input('c', sql.NVarChar(60), code).input('n', sql.NVarChar(220), r.name)
+            const ins = await req().input('c', sql.NVarChar(60), code).input('n', sql.NVarChar(sql.MAX), r.name)
               .query(d.isPg
                 ? `INSERT INTO document_type(code, name) VALUES (@c, @n) RETURNING id;`
                 : `INSERT INTO dbo.[document_type](code, name) VALUES (@c, @n); SELECT CONVERT(BIGINT,SCOPE_IDENTITY()) AS id;`);
