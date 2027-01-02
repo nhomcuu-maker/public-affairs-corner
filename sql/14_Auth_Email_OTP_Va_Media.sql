@@ -314,6 +314,54 @@ WHERE NOT EXISTS (
   SELECT 1 FROM dbo.category c WHERE c.domain_id = d.id AND (c.code = v.code OR c.name = v.name)
 );
 GO
+-- Bổ sung chủ đề còn thiếu cho cả 3 lĩnh vực (02/01/2027).
+INSERT INTO dbo.category (domain_id, code, name, is_active)
+SELECT d.id, v.code, v.name, 1
+FROM (VALUES
+  (N'ADMIN', N'VAN_BANG_CHUNG_CHI', N'Văn bằng, chứng chỉ'),
+  (N'ADMIN', N'QUOC_TICH_CON_NUOI', N'Quốc tịch và nuôi con nuôi'),
+  (N'ADMIN', N'NGUOI_NUOC_NGOAI', N'Xuất nhập cảnh và người nước ngoài'),
+  (N'ADMIN', N'LAO_DONG_NUOC_NGOAI', N'Đi làm việc ở nước ngoài'),
+  (N'ADMIN', N'TRE_EM_BINH_DANG_GIOI', N'Trẻ em và bình đẳng giới'),
+  (N'ADMIN', N'DAN_TOC_TON_GIAO', N'Dân tộc, tín ngưỡng và tôn giáo'),
+  (N'ADMIN', N'AN_TOAN_THUC_PHAM', N'An toàn thực phẩm'),
+  (N'ADMIN', N'DUOC_HANH_NGHE_Y', N'Dược, mỹ phẩm và hành nghề y, dược'),
+  (N'ADMIN', N'CAN_BO_CONG_CHUC', N'Cán bộ, công chức, viên chức'),
+  (N'ADMIN', N'THI_DUA_KHEN_THUONG', N'Thi đua, khen thưởng'),
+  (N'ADMIN', N'HOI_QUY', N'Hội, quỹ và tổ chức phi chính phủ'),
+  (N'ADMIN', N'VAN_THU_LUU_TRU', N'Văn thư, lưu trữ'),
+  (N'ADMIN', N'KHCN_SHTT', N'Khoa học, công nghệ và sở hữu trí tuệ'),
+  (N'ADMIN', N'THONG_TIN_TRUYEN_THONG', N'Thông tin, truyền thông, viễn thông và bưu chính'),
+  (N'ADMIN', N'CONG_THUONG', N'Công thương và thương mại'),
+  (N'ADMIN', N'NGAN_HANG_BAO_HIEM', N'Ngân hàng, tín dụng và bảo hiểm thương mại'),
+  (N'ADMIN', N'TOA_AN_THI_HANH_AN', N'Tòa án và thi hành án dân sự'),
+  (N'ADMIN', N'TRO_GIUP_PHAP_LY', N'Trợ giúp pháp lý và bồi thường nhà nước'),
+  (N'LEGAL', N'VAN_BANG_CHUNG_CHI', N'Văn bằng, chứng chỉ'),
+  (N'LEGAL', N'Y_TE', N'Y tế và khám chữa bệnh'),
+  (N'LEGAL', N'NHA_O_XAY_DUNG', N'Nhà ở và xây dựng'),
+  (N'LEGAL', N'DOANH_NGHIEP', N'Doanh nghiệp và hộ kinh doanh'),
+  (N'LEGAL', N'HINH_SU', N'Hình sự và tố tụng'),
+  (N'LEGAL', N'XU_PHAT_HANH_CHINH', N'Xử phạt vi phạm hành chính'),
+  (N'LEGAL', N'KHIEU_NAI_TO_CAO', N'Khiếu nại, tố cáo và khiếu kiện'),
+  (N'LEGAL', N'NGUOI_CO_CONG', N'Người có công và trợ giúp xã hội'),
+  (N'LEGAL', N'TRE_EM', N'Trẻ em, người cao tuổi và người khuyết tật'),
+  (N'LEGAL', N'NGUOI_TIEU_DUNG', N'Bảo vệ người tiêu dùng'),
+  (N'LEGAL', N'AN_NINH_MANG_DU_LIEU', N'An ninh mạng và dữ liệu cá nhân'),
+  (N'LEGAL', N'MOI_TRUONG', N'Môi trường'),
+  (N'LEGAL', N'QUAN_SU', N'Nghĩa vụ quân sự'),
+  (N'SCAM', N'DEEPFAKE_AI', N'Giả giọng nói, hình ảnh bằng AI (deepfake)'),
+  (N'SCAM', N'LAY_LAI_TIEN', N'Giả hỗ trợ lấy lại tiền bị lừa'),
+  (N'SCAM', N'DU_LICH_VE', N'Đặt phòng, tour, vé máy bay giả'),
+  (N'SCAM', N'TU_THIEN', N'Kêu gọi từ thiện, quyên góp giả'),
+  (N'SCAM', N'SIM_THONG_TIN', N'Chiếm đoạt SIM và thông tin cá nhân'),
+  (N'SCAM', N'HOC_TAP_VAN_BANG', N'Lừa đảo học tập, du học, văn bằng giả'),
+  (N'SCAM', N'NHA_DAT', N'Lừa đảo mua bán, cho thuê nhà đất')
+) AS v(domain_code, code, name)
+JOIN dbo.domain d ON d.code = v.domain_code
+WHERE NOT EXISTS (
+  SELECT 1 FROM dbo.category c WHERE c.domain_id = d.id AND (c.code = v.code OR c.name = v.name)
+);
+GO
 -- ===== KẾT THÚC: cơ quan trung ương, cấp tỉnh, cấp xã =====
 GO
 

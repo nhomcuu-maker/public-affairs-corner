@@ -256,6 +256,53 @@ JOIN domain d ON d.code = 'ADMIN'
 WHERE NOT EXISTS (
   SELECT 1 FROM category c WHERE c.domain_id = d.id AND (c.code = v.code OR c.name = v.name)
 );
+-- Bổ sung chủ đề còn thiếu cho cả 3 lĩnh vực (02/01/2027).
+INSERT INTO category (domain_id, code, name, is_active)
+SELECT d.id, v.code, v.name, TRUE
+FROM (VALUES
+  ('ADMIN', 'VAN_BANG_CHUNG_CHI', 'Văn bằng, chứng chỉ'),
+  ('ADMIN', 'QUOC_TICH_CON_NUOI', 'Quốc tịch và nuôi con nuôi'),
+  ('ADMIN', 'NGUOI_NUOC_NGOAI', 'Xuất nhập cảnh và người nước ngoài'),
+  ('ADMIN', 'LAO_DONG_NUOC_NGOAI', 'Đi làm việc ở nước ngoài'),
+  ('ADMIN', 'TRE_EM_BINH_DANG_GIOI', 'Trẻ em và bình đẳng giới'),
+  ('ADMIN', 'DAN_TOC_TON_GIAO', 'Dân tộc, tín ngưỡng và tôn giáo'),
+  ('ADMIN', 'AN_TOAN_THUC_PHAM', 'An toàn thực phẩm'),
+  ('ADMIN', 'DUOC_HANH_NGHE_Y', 'Dược, mỹ phẩm và hành nghề y, dược'),
+  ('ADMIN', 'CAN_BO_CONG_CHUC', 'Cán bộ, công chức, viên chức'),
+  ('ADMIN', 'THI_DUA_KHEN_THUONG', 'Thi đua, khen thưởng'),
+  ('ADMIN', 'HOI_QUY', 'Hội, quỹ và tổ chức phi chính phủ'),
+  ('ADMIN', 'VAN_THU_LUU_TRU', 'Văn thư, lưu trữ'),
+  ('ADMIN', 'KHCN_SHTT', 'Khoa học, công nghệ và sở hữu trí tuệ'),
+  ('ADMIN', 'THONG_TIN_TRUYEN_THONG', 'Thông tin, truyền thông, viễn thông và bưu chính'),
+  ('ADMIN', 'CONG_THUONG', 'Công thương và thương mại'),
+  ('ADMIN', 'NGAN_HANG_BAO_HIEM', 'Ngân hàng, tín dụng và bảo hiểm thương mại'),
+  ('ADMIN', 'TOA_AN_THI_HANH_AN', 'Tòa án và thi hành án dân sự'),
+  ('ADMIN', 'TRO_GIUP_PHAP_LY', 'Trợ giúp pháp lý và bồi thường nhà nước'),
+  ('LEGAL', 'VAN_BANG_CHUNG_CHI', 'Văn bằng, chứng chỉ'),
+  ('LEGAL', 'Y_TE', 'Y tế và khám chữa bệnh'),
+  ('LEGAL', 'NHA_O_XAY_DUNG', 'Nhà ở và xây dựng'),
+  ('LEGAL', 'DOANH_NGHIEP', 'Doanh nghiệp và hộ kinh doanh'),
+  ('LEGAL', 'HINH_SU', 'Hình sự và tố tụng'),
+  ('LEGAL', 'XU_PHAT_HANH_CHINH', 'Xử phạt vi phạm hành chính'),
+  ('LEGAL', 'KHIEU_NAI_TO_CAO', 'Khiếu nại, tố cáo và khiếu kiện'),
+  ('LEGAL', 'NGUOI_CO_CONG', 'Người có công và trợ giúp xã hội'),
+  ('LEGAL', 'TRE_EM', 'Trẻ em, người cao tuổi và người khuyết tật'),
+  ('LEGAL', 'NGUOI_TIEU_DUNG', 'Bảo vệ người tiêu dùng'),
+  ('LEGAL', 'AN_NINH_MANG_DU_LIEU', 'An ninh mạng và dữ liệu cá nhân'),
+  ('LEGAL', 'MOI_TRUONG', 'Môi trường'),
+  ('LEGAL', 'QUAN_SU', 'Nghĩa vụ quân sự'),
+  ('SCAM', 'DEEPFAKE_AI', 'Giả giọng nói, hình ảnh bằng AI (deepfake)'),
+  ('SCAM', 'LAY_LAI_TIEN', 'Giả hỗ trợ lấy lại tiền bị lừa'),
+  ('SCAM', 'DU_LICH_VE', 'Đặt phòng, tour, vé máy bay giả'),
+  ('SCAM', 'TU_THIEN', 'Kêu gọi từ thiện, quyên góp giả'),
+  ('SCAM', 'SIM_THONG_TIN', 'Chiếm đoạt SIM và thông tin cá nhân'),
+  ('SCAM', 'HOC_TAP_VAN_BANG', 'Lừa đảo học tập, du học, văn bằng giả'),
+  ('SCAM', 'NHA_DAT', 'Lừa đảo mua bán, cho thuê nhà đất')
+) AS v(domain_code, code, name)
+JOIN domain d ON d.code = v.domain_code
+WHERE NOT EXISTS (
+  SELECT 1 FROM category c WHERE c.domain_id = d.id AND (c.code = v.code OR c.name = v.name)
+);
 -- ===== KẾT THÚC: cơ quan trung ương, cấp tỉnh, cấp xã =====
 
 -- --- Danh mục 34 tỉnh/thành phố theo QĐ 19/2025/QĐ-TTg (từ 20) ---

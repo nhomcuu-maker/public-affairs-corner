@@ -50,6 +50,13 @@ assert.ok(types.length >= 30, 'Thiếu loại thủ tục');
 assert.ok(types.some(([, v]) => v === 'y_te'), 'Thiếu loại thủ tục y tế');
 for (const [, value, label] of types) assert.ok(labels.includes(`  ${value}: '${label}',`), `search.service thiếu nhãn ${value}`);
 
+// Chủ đề bổ sung phải giống nhau ở hai tệp SQL.
+const topics = (file) => [...read(file).matchAll(/\(N?'(ADMIN|LEGAL|SCAM)',\s*N?'([A-Z0-9_]+)',\s*N?'([^']+)'\)/g)].map((m) => m.slice(1).join('|'));
+const extra = topics('db/postgres/02_core_seed_and_rbac.sql');
+const extraMs = new Set(topics('sql/14_Auth_Email_OTP_Va_Media.sql'));
+for (const row of extraMs) assert.ok(extra.includes(row), `db/postgres/02 thiếu chủ đề ${row}`);
+assert.ok(extraMs.has('ADMIN|VAN_BANG_CHUNG_CHI|Văn bằng, chứng chỉ'), 'Thiếu chủ đề Văn bằng, chứng chỉ');
+
 // Ô tiếp nhận không được chọn sẵn Chính phủ; cơ quan khác ngoài danh sách thì vẫn giữ.
 const sandbox = { window: {} };
 vm.runInNewContext(src.slice(src.indexOf('const orgCodes'), src.indexOf('// Thêm một lựa chọn vào <select>')), sandbox);
