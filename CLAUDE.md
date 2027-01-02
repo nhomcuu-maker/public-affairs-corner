@@ -61,6 +61,8 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, lỗi "Internal server error" khi công bố thủ tục (tìm ra nguyên nhân):** so CSDL web thật (chỉ đọc) với kho mã: hàm duyệt, công bố trên Supabase vẫn là **bản cũ** (còn đòi "Cơ quan tiếp nhận hồ sơ", quyền tự duyệt theo vai trò `admin`), tức `db/postgres/08` bản mới chưa áp dụng. Bản sao dữ liệu chạy hàm mới thì công bố được. **Cùng ngày PO cho phép, `db/postgres/08` đã chạy trên Supabase** (một giao dịch, báo thành công; bài #186 trước đó có 0 nơi tiếp nhận, đã sao lưu 71 bảng trước khi chạy); chưa xác nhận #186 công bố được trên web. Đã thêm (chưa commit): lỗi quy tắc CSDL hiện lý do; nút "Tôi đã kiểm tra cả N nguồn" ở khung duyệt. `tsc`, offline 63/63, PostgreSQL 32 đạt; chưa bấm thử bằng trình duyệt.
+
 **02/01/2027, nhãn bài luồng nhanh (đã sửa, **chưa bấm thử bằng trình duyệt, chưa commit, chưa lên web thật**):** bài rủi ro thấp đang chờ duyệt nay hiện "Chờ phê duyệt" thay vì "Chờ kiểm duyệt" ở trang quản trị (`docStatusLabel` trong `gds-admin.js` nhận thêm luồng duyệt). Nơi công bố: menu "Kiểm duyệt & công bố", tab "Chờ phê duyệt". `tsc`, offline 63/63, PostgreSQL 32 đạt.
 
 **02/01/2027, ghi nhận "đã kiểm tra link thủ công" (đã có mã và kiểm thử, **chưa bấm thử bằng trình duyệt, chưa commit, chưa lên web thật**):** tab "Đường dẫn & Minh chứng" có nút "Tôi đã mở và kiểm tra" (Biên tập viên, Kiểm duyệt viên, Quản trị); cột "Kiểm tra link" hiện người và giờ kiểm tra. Chỉ là ghi nhận, **không** đổi "Xác minh" và không thay nút "Đối chiếu nguồn này". Lưu ở `moderation_event` (`dismiss_issue`, ghi chú "Đã mở link xem tay: <URL>"), không đổi CSDL. `tsc`, offline 63/63, PostgreSQL 32, e2e 32/32 đạt; SQL Server chưa thử.

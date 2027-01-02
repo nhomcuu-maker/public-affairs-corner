@@ -4476,6 +4476,38 @@
         }
         evBox.append(line);
       }
+      // Đã tự mở và kiểm tra hết thì xác nhận một lần, máy chủ vẫn kiểm quyền và ghi riêng từng nguồn.
+      const unchecked = pending.filter((e) => e.verificationDecision !== 'rejected');
+      if (unchecked.length > 1) {
+        const all = el('button', `Tôi đã kiểm tra cả ${unchecked.length} nguồn`, 'btn-compact primary');
+        all.type = 'button';
+        all.onclick = async () => {
+          const f = await askForm({
+            title: 'Xác nhận đã đối chiếu các nguồn',
+            message: unchecked.map((e) => e.sourceUrl || e.sourceTitle).join('\n'),
+            fields: [
+              { name: 'checkedOriginal', kind: 'checkbox', label: 'Tôi đã mở từng đường dẫn và đối chiếu nội dung với bản gốc', required: true },
+              { name: 'reason', kind: 'textarea', label: 'Ghi chú đối chiếu', minLength: 20 },
+            ],
+            okText: 'Xác nhận tất cả',
+          });
+          if (!f) return;
+          all.disabled = true;
+          try {
+            for (const e of unchecked) {
+              await api(`/api/admin/content/${d.versionId}/evidence-verify-link`, {
+                method: 'POST',
+                body: JSON.stringify({ snapshotId: e.snapshotId, decision: 'accepted', checkedOriginal: f.checkedOriginal, reason: f.reason }),
+              });
+            }
+            showAlert('Đã lưu kết quả đối chiếu các nguồn.', 'ok');
+          } catch (err) {
+            showAlert(err.message, 'error');
+          }
+          await openDetail(d.versionId);
+        };
+        evBox.append(all);
+      }
       if (!evid.length) evBox.append(el('div', 'Bài chưa có nguồn chứng cứ nào: trả lại để Biên tập viên bổ sung.', 'v'));
       box.append(evBox);
       return evid.length ? pending.length : 1;

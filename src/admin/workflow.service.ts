@@ -114,6 +114,15 @@ function samePeople(
   }
 }
 
+// Quy tắc CSDL chặn công bố (mã GDS-...) phải hiện lý do, không để thành "Internal server error".
+function publishError(err: unknown): never {
+  const e = err as { detail?: string; message?: string };
+  const code = String(e?.detail ?? '').match(/GDS-(\d+)/)?.[1];
+  if (!code) throw err;
+  const hint = code === '52011' ? ' Thiếu mục bắt buộc của nội dung (CSDL bản cũ còn đòi "Cơ quan tiếp nhận hồ sơ").' : '';
+  throw new ConflictException(`Không thể công bố (mã ${code}): ${e.message}.${hint}`);
+}
+
 @Injectable()
 export class WorkflowService implements OnModuleInit {
   private readonly logger = new Logger(WorkflowService.name);
@@ -2042,7 +2051,7 @@ export class WorkflowService implements OnModuleInit {
         VALUES (@id, @actor, 'publish_note', 'published', 'published', @note, ${d.now});
       `);
       await this.afterPublish(req, id, actor);
-    });
+    }).catch(publishError);
     return { ok: true, status: 'published', versionId: id, aiIndexUpdated: true };
   }
 
@@ -2094,7 +2103,7 @@ export class WorkflowService implements OnModuleInit {
         VALUES (@id, @actor, 'publish_note', 'published', 'published', @note, ${d.now});
       `);
       await this.afterPublish(req, id, actor);
-    });
+    }).catch(publishError);
     return { ok: true, status: 'published', versionId: id, aiIndexUpdated: true, fastTrack: true };
   }
 
