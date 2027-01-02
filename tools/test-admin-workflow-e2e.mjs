@@ -349,6 +349,13 @@ async function run() {
     assert.equal(n, 2);
   });
 
+  await step('Xóa link nguồn: nguồn vừa thêm được gỡ khỏi bài', async () => {
+    const added = (await diag.getLinks(String(v2))).links.find((l) => l.url === 'https://vbpl.vn/e2e');
+    assert.ok(added);
+    await diag.updateLink(String(v2), tvA, { action: 'remove', snapshotId: added.snapshotId, reason: 'Them nham nguon' });
+    assert.ok(!(await diag.getLinks(String(v2))).links.some((l) => l.url === 'https://vbpl.vn/e2e'));
+  });
+
   await step('Lĩnh vực LEGAL và SCAM: tiếp nhận có điều kiện / dấu hiệu, kiểm tra tự động không thiếu dữ liệu', async () => {
     const legalCat = Number((await pg.query(`SELECT c.id FROM category c JOIN domain d ON d.id=c.domain_id WHERE d.code='LEGAL' ORDER BY c.id LIMIT 1`)).rows[0].id);
     const scamCat = Number((await pg.query(`SELECT c.id FROM category c JOIN domain d ON d.id=c.domain_id WHERE d.code='SCAM' ORDER BY c.id LIMIT 1`)).rows[0].id);

@@ -486,6 +486,21 @@
   }
 
   // Navigation
+  // Ghi mục, bài và thẻ đang xem lên địa chỉ (#knowledge/188/links) để tải lại trang vẫn ở đúng chỗ.
+  function syncRoute() {
+    const panel = byId('detailPanel');
+    let route = state.section || 'dashboard';
+    if (panel && !panel.hidden && state.selectedVersionId) route += `/${state.selectedVersionId}/${state.detailTab || 'overview'}`;
+    window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}#${route}`);
+  }
+
+  async function restoreRoute() {
+    const [sec, version, tab] = window.location.hash.slice(1).split('/');
+    const known = Array.from(document.querySelectorAll('#sidebarNav .nav-item'), (b) => b.dataset.section);
+    switchSectionImmediate(known.includes(sec) ? sec : 'dashboard');
+    if (/^\d+$/.test(version || '')) await openDetail(Number(version), /^[a-z]+$/.test(tab || '') ? tab : 'overview');
+  }
+
   function switchSection(sec) {
     if (state.detailDirty) {
       void guardUnsavedChanges(() => switchSectionImmediate(sec));
@@ -521,6 +536,7 @@
     else if (sec === 'users') void loadUsers();
     else if (sec === 'system') void loadSystem();
     else if (sec === 'trash') void loadTrash();
+    syncRoute();
   }
 
   // 1. TỔNG QUAN
@@ -2583,6 +2599,7 @@
     if (!d) return;
     if (tabName === 'validity' && d.domainCode === 'SCAM') tabName = 'overview';
     state.detailTab = tabName;
+    syncRoute();
     for (const b of document.querySelectorAll('#detailTabs .tab-btn')) {
       b.hidden = (b.dataset.dtab === 'validity' && d.domainCode === 'SCAM');
       b.classList.toggle('active', b.dataset.dtab === tabName);
@@ -3766,7 +3783,30 @@
               }
             };
             acts.append(btnChk);
-            if (hasAnyRole('editor', 'admin')) acts.append(btnRep);
+            const btnDel = el('button', 'Xóa link', 'danger btn-compact');
+            btnDel.type = 'button';
+            btnDel.onclick = async () => {
+              const f = await askForm({
+                title: 'Xóa link nguồn',
+                message: `Gỡ link này khỏi tài liệu: ${l.url}` + (d.editorialStatus === 'published' ? ' Bài đã công bố nên việc xóa được ghi vào một bản nháp mới, bản đang hiển thị chưa đổi.' : ''),
+                fields: [{ name: 'reason', kind: 'textarea', label: 'Lý do xóa', minLength: 5 }],
+                okText: 'Xóa link',
+              });
+              if (!f) return;
+              btnDel.disabled = true;
+              try {
+                const res = await api(`/api/admin/content/${d.versionId}/links/update`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'remove', snapshotId: l.snapshotId, reason: f.reason }),
+                });
+                showViewportToast('Đã xóa link nguồn.', '', 4000);
+                await openDetail(res.versionId, 'links');
+              } catch (err) {
+                btnDel.disabled = false;
+                showLinkMsg(err.message || 'Không xóa được link.', 'err');
+              }
+            };
+            if (hasAnyRole('editor', 'admin')) acts.append(btnRep, btnDel);
             tdAct.append(acts, rowErr);
             tr.append(tdSrc, tdUrl, tdChk, tdVer, tdAct);
             tb.append(tr);
@@ -4254,6 +4294,7 @@
       issPill.textContent = '0';
       issPill.hidden = true;
     }
+    syncRoute();
   }
 
   async function openDetail(versionId, initialTab = 'overview', opts = {}) {
@@ -6494,7 +6535,7 @@
       applyMenuPermissions();
       applyAdminLang();
       void refreshNavCounts();
-      await loadOverview();
+      await restoreRoute();
     } catch (err) {
       gate.className = 'panel notice warn';
       const link = el('a', 'Đăng nhập tại đây →');
