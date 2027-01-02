@@ -1,10 +1,14 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { join } from 'node:path';
 import { json, urlencoded } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { AppModule } from './app.module';
+
+// Trang có cả IPv4 và IPv6: mặc định Node chỉ chờ mỗi địa chỉ 250 ms, máy chủ ở xa thì báo ETIMEDOUT oan.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
