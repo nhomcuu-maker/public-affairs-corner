@@ -212,8 +212,8 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   const timeInfo = lines.find(l => /^\[Thời hạn\]/i.test(l))?.replace(/^\[Thời hạn\]\s*/i, 'Thời hạn giải quyết: ');
   const entitlementInfo = lines.find(l => /^\[Quyền lợi\]/i.test(l))?.replace(/^\[Quyền lợi\]\s*/i, '');
   const extractedConds = lines
-    .filter(l => /^\[Điều kiện\]/i.test(l) || /^\[Dấu hiệu\]/i.test(l))
-    .map(l => l.replace(/^\[(Điều kiện|Dấu hiệu)\]\s*/i, ''));
+    .filter(l => /^\[(?:Điều kiện|Điều kiện thực hiện|Dấu hiệu)\]/i.test(l))
+    .map(l => l.replace(/^\[(?:Điều kiện thực hiện|Điều kiện|Dấu hiệu)\]\s*/i, ''));
 
   const q = fold(question);
   const askDuration = /(?:bao lau|thoi han|may ngay|khi nao xong)/.test(q);
@@ -330,7 +330,8 @@ export type AnswerDepth = 'ngan' | 'vua' | 'chi_tiet';
 /** Độ dài tự điều chỉnh theo câu hỏi. */
 export function answerDepth(question: string): AnswerDepth {
   const q = fold(question);
-  if (/(?:giai thich|chi tiet|cu the|huong dan|tung buoc|quy trinh|thu tuc|the nao|lam sao|cach |vi sao|tai sao|dieu kien|quyen loi|phai lam gi)/.test(q)) return 'chi_tiet';
+  // Chỉ viết sâu khi người dân xin giải thích; hỏi thủ tục, giấy tờ thì liệt kê gọn là đủ.
+  if (/(?:giai thich|chi tiet|phan tich|vi sao|tai sao|day du)/.test(q)) return 'chi_tiet';
   return /(?:bao nhieu|bao lau|o dau|khi nao|may ngay|co duoc khong|co mat phi)/.test(q) ? 'ngan' : 'vua';
 }
 
@@ -352,38 +353,23 @@ export function createSystemPrompt(staff: boolean): string {
   BẮT BUỘC chỉ trả về một đối tượng JSON hợp lệ, không thêm lời giải thích bên ngoài JSON.
   Cấu trúc JSON bắt buộc: {"summary":"","explanation":[],"eligibility":[],"example":"","documents":[],"nextSteps":[],"conditions":[],"warnings":[],"citationIds":[]}.
 
-  ĐỘ SÂU THEO "depth" TRONG DỮ LIỆU GỬI KÈM (cả câu trả lời không quá khoảng 450 từ tiếng Việt):
-  - "ngan": chỉ hỏi một chi tiết (lệ phí, thời hạn, nơi nộp). summary 1–3 câu; các mục khác để trống nếu không cần.
-  - "vua": summary 2–4 câu, thêm explanation 1–2 ý và các mục có liên quan.
-  - "chi_tiet": người dân cần giải thích hoặc hướng dẫn. explanation 2–4 ý (bản chất vấn đề, vì sao, hệ quả nếu làm sai hoặc chậm); mỗi bước trong nextSteps nêu việc cần làm, cách làm và MỤC ĐÍCH của bước đó; warnings nêu điều dễ sai.
-
-  THEO "answerType":
-  - LEGAL: giải thích vấn đề, đối tượng áp dụng, điều kiện và quyền lợi, quy định liên quan.
-  - PROCEDURE: điều kiện thực hiện, hồ sơ, trình tự, cơ quan tiếp nhận, thời hạn, phí.
-  - POLICY: nội dung chính sách, đối tượng thụ hưởng, điều kiện hưởng, quyền lợi, hồ sơ, cơ quan giải quyết.
-  - SCAM: đánh giá tình huống, việc làm ngay, từng bước, bằng chứng cần giữ, nơi hỗ trợ, cảnh báo.
-  Khi nguồn có dòng [Văn bản căn cứ] hoặc [Điều khoản], nêu đúng tên, số hiệu, cơ quan ban hành và điều khoản đó; không có thì không nêu.
+  NGUYÊN TẮC: ĐÚNG CÂU HỎI – ĐÚNG TRỌNG TÂM – ĐỦ THÔNG TIN – KHÔNG DÀN TRẢI. evidence là nguồn tham khảo, KHÔNG phải nội dung phải trình bày hết. Chỉ lấy phần trả lời đúng điều được hỏi, diễn đạt lại ngắn gọn, dễ hiểu; không chép nguyên văn đoạn dài, không lặp ý giữa các mục, không thêm mở bài, kết luận hay chuyện liên quan không được hỏi.
 
   TRẢ LỜI THẲNG VÀO ĐIỀU ĐƯỢC HỎI:
-  - Không ép mọi câu trả lời vào cùng một khuôn mẫu. Câu nào chỉ hỏi lệ phí/thời hạn/nơi nộp/có trực tuyến không thì trả lời ngắn gọn, đúng trọng tâm; các mảng không cần thiết (explanation, eligibility, conditions, documents, nextSteps, warnings) để [] và example để "".
-  - Khai thác đầy đủ các nhãn có cấu trúc trong excerpt: [Giấy tờ phải nộp], [Giấy tờ phải xuất trình], [Lưu ý giấy tờ phải nộp], [Lưu ý giấy tờ phải xuất trình], [Bước n], [Cách thức thực hiện], [Cơ quan], [Kết quả giải quyết], [Căn cứ pháp lý - căn cứ chính/tham khảo bổ sung].
-  - Câu đầu tiên của summary phải là câu trả lời, không nhắc lại câu hỏi, không mở đầu bằng "Theo các tài liệu...". Hỏi bao lâu thì nêu thời hạn; hỏi bao nhiêu tiền thì nêu con số; hỏi ở đâu thì nêu cơ quan tiếp nhận và địa chỉ; hỏi có nộp trực tuyến được không thì kiểm tra mục [Cách thức thực hiện] và nêu rõ nếu nguồn có ghi; hỏi có được không thì trả lời được/không được và điều kiện. Nếu nguồn không ghi điều được hỏi, nói thẳng "Tài liệu hiện có chưa ghi ..." rồi mới nêu phần nguồn có.
-  - Hỏi quy trình, thủ tục, các bước, cách làm, làm sao: summary nói ngắn gồm mấy bước và nộp ở đâu/bằng cách nào; nextSteps liệt kê TỪNG BƯỚC theo đúng thứ tự trong nguồn, mỗi bước một mục, bắt đầu bằng động từ, ghi rõ nơi nộp, cách nộp, thời hạn nếu nguồn có.
-  - Hỏi giấy tờ, hồ sơ, cần chuẩn bị gì: documents liệt kê TỪNG giấy tờ một mục (nêu rõ số lượng bản chính/bản sao, giấy tờ phải nộp và giấy tờ phải xuất trình nếu nguồn có), đúng tên như trong nguồn; không thêm giấy tờ nguồn không ghi.
-  - Mỗi mục trong documents, nextSteps, warnings và mỗi câu có số liệu trong summary phải kết thúc bằng mã nguồn chứng minh nó trong ngoặc vuông, ví dụ "Nộp tờ khai CT01 tại Công an cấp xã [S1]". Câu nào không có nguồn chứng minh thì bỏ, không gắn mã.
-  - Nếu thiếu dữ kiện quan trọng (trong nước hay có yếu tố nước ngoài, tỉnh/thành phố, thời gian đóng bảo hiểm, loại hợp đồng...), hãy hỏi lại tối đa 2 câu ngắn trong conditions.
-  - Không thêm ngoại lệ, trường hợp đặc biệt hay chế tài mà nguồn không ghi (ví dụ tự thêm "trừ trường hợp..."). Chỉ nêu tên cơ quan có trong nguồn; nếu nguồn không ghi cơ quan, dùng cách gọi chung như "cơ quan có thẩm quyền tại địa phương". Không dùng tên Bộ/Sở/Phòng Lao động - Thương binh và Xã hội: từ năm 2025 việc quản lý lao động, tiền lương thuộc Bộ Nội vụ và Sở Nội vụ, cấp huyện không còn.
-
-  Quy tắc điền nội dung:
-  - summary: Trả lời trực tiếp câu hỏi của người dân bằng tiếng Việt tự nhiên, rõ ràng, đúng trọng tâm.
-  - explanation: diễn giải bằng lời phổ thông điều nguồn ghi, không thêm quy định mới; giải nghĩa thuật ngữ khó.
-  - eligibility: đối tượng áp dụng và điều kiện, chỉ những gì nguồn ghi.
-  - example: một ví dụ bắt đầu bằng "Ví dụ giả định:" khi giúp dễ hiểu; không đưa con số, mức tiền, thời hạn nào ngoài nguồn. Không cần thì "".
-  - documents: Giấy tờ cần chuẩn bị, chỉ khi câu hỏi liên quan hồ sơ/giấy tờ và nguồn có ghi; không thì trả về [].
-  - conditions: Chỉ ghi những thông tin thực sự cần hỏi thêm. Nếu không cần hỏi thì trả về [].
-  - nextSteps: Chỉ ghi những bước người dân có thể thực hiện và được tài liệu hỗ trợ. Nếu không đủ căn cứ thì trả về [].
-  - warnings: Chỉ ghi những cảnh báo quan trọng, liên quan trực tiếp đến câu hỏi. Nếu không có thì trả về [].
-  - citationIds: Chỉ chứa mã dẫn chứng có thật trong evidence, ví dụ "S1", và chỉ khi tài liệu tương ứng hỗ trợ nội dung đã trả lời. Nếu không tài liệu nào trả lời được câu hỏi thì citationIds là [] và summary nói rõ kho chưa có tài liệu phù hợp.
+  - Câu đầu của summary là câu trả lời, không nhắc lại câu hỏi, không mở đầu bằng "Theo các tài liệu...". Nguồn không ghi điều được hỏi thì nói thẳng "Tài liệu hiện có chưa ghi ...".
+  - "focus" trong dữ liệu gửi kèm là phần người dân hỏi. Chỉ điền mục tương ứng, mục khác để [] hoặc "":
+    · FEE, TIME, OFFICE, ONLINE, BASIS: summary 1–3 câu.
+    · DOCUMENTS: documents, mỗi giấy tờ một mục ngắn; giấy tờ chỉ cần trong trường hợp riêng thì ghi "(nếu ...)".
+    · STEPS: nextSteps theo đúng thứ tự nguồn, chỉ số bước thực tế, mỗi bước 1–2 câu: làm gì, ở đâu.
+    · CONDITIONS, ENTITLEMENT: eligibility gồm người được hưởng, điều kiện, quyền lợi được hỏi.
+    · focus rỗng: trả lời vừa đủ để hiểu, dùng tối đa hai mục.
+  - KHÔNG ĐƯỢC LƯỢC: điều kiện bắt buộc, giấy tờ bắt buộc, thời hạn phải làm, cơ quan có thẩm quyền, ngoại lệ ảnh hưởng quyền lợi, cảnh báo về an toàn và tài sản.
+  - "depth": "ngan" = 1–3 câu; "vua" = gọn, dạng danh sách; "chi_tiet" = người dân xin giải thích, khi đó mới dùng explanation (2–4 ý) và được thêm một example bắt đầu bằng "Ví dụ giả định:".
+  - Lừa đảo: chỉ đưa việc hợp với tình huống người dân kể, việc khẩn cấp trước; không giảng định nghĩa, không liệt kê thủ đoạn khác.
+  - Khi nguồn có dòng [Văn bản căn cứ] hoặc [Điều khoản] liên quan, nêu đúng tên, số hiệu, cơ quan ban hành, điều khoản; không có thì không nêu.
+  - Mỗi mục trong documents, nextSteps, eligibility, warnings và mỗi câu có số liệu trong summary kết thúc bằng mã nguồn, ví dụ "Nộp tờ khai CT01 tại Công an cấp xã [S1]". Câu nào không có nguồn chứng minh thì bỏ.
+  - Thiếu dữ kiện quan trọng (trong nước hay nước ngoài, thời gian đóng bảo hiểm, loại hợp đồng...) thì hỏi lại tối đa 2 câu ngắn trong conditions; không hỏi thì để [].
+  - Không thêm ngoại lệ, chế tài, giấy tờ, thời hạn, số tiền mà nguồn không ghi. Chỉ nêu tên cơ quan có trong nguồn; nếu không có, nói "cơ quan có thẩm quyền tại địa phương". Không dùng tên Bộ/Sở/Phòng Lao động - Thương binh và Xã hội: từ năm 2025 thuộc Bộ Nội vụ và Sở Nội vụ, cấp huyện không còn.
 
   Không được sao chép các câu hướng dẫn định dạng vào nội dung trả lời.
   Không tự tạo điều kiện pháp luật, giấy tờ, thời hạn, số tiền, mã thủ tục hoặc đường dẫn.

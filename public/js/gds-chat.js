@@ -410,7 +410,8 @@
     listSection(target, d.status === 'NEEDS_CLARIFICATION' ? 'Mình cần hỏi thêm' : 'Thông tin cần làm rõ', answer.conditions, 3);
     if (guide) {
       const holder = isScam ? el('div', 'gds-chat-guide', undefined, target) : el('details', 'gds-chat-guide', undefined, target);
-      if (!isScam) { holder.open = true; el('summary', '', 'Chi tiết theo tài liệu: ' + String(guide.title || '').slice(0, 150), holder); }
+      // AI đã trả lời thẳng thì phần chép từ tài liệu để thu gọn, trừ khi nó đang thay cho danh sách của AI.
+      if (!isScam) { holder.open = d.status !== 'AI_GENERATED' || useGuideDocs || useGuideSteps; el('summary', '', 'Chi tiết theo tài liệu: ' + String(guide.title || '').slice(0, 150), holder); }
       const said = new Set(uniqueStrings(answer.nextSteps, 20));
       for (const section of guide.sections) {
         if (!section || (section.key === 'documents' && !isScam && !useGuideDocs) || (section.key === 'steps' && !isScam && !useGuideSteps)) continue;
@@ -436,7 +437,8 @@
       const badge = el('p', 'gds-chat-review-badge', reviewLabel, target);
       badge.style.cssText = 'display:inline-block;margin:6px 0;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534';
     }
-    const related = Array.isArray(d.links) ? d.links.slice(0, 5) : [];
+    // Không tự mở sang chuyện khác: mục liên quan chỉ hiện khi chưa có câu trả lời theo tài liệu.
+    const related = !guide && d.status !== 'AI_GENERATED' && Array.isArray(d.links) ? d.links.slice(0, 5) : [];
     if (related.length) {
       const relBox = el('div', 'gds-chat-related', undefined, target); el('strong', '', 'Mục liên quan', relBox);
       const ul = el('ul', '', undefined, relBox);

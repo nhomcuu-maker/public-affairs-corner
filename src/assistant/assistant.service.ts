@@ -8,6 +8,7 @@ import {
 } from './assistant.logic';
 import { ConversationTurn, fakeAppScamGuidance, policeImpersonationGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, readRecentTurns, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, isVagueQuestion, gdsEvidenceFits, gdsTrustRejectionReason, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim, pruneUnsupportedNumbers } from './assistant.triage';
 import { answerType, buildGuide } from './answer-structure';
+import { detectFocus, focusExcerpt, shapeLookup, trimAnswer } from './question-focus';
 import { detectScamScenario, scamAnswer, scamGuide } from './scam-playbook';
 import { moneyLostReply } from './money-lost';
 import { ConversationStoreService } from './conversation-store.service';
@@ -331,7 +332,14 @@ export class AssistantService {
     const evidence = result.intent === 'SAFETY' && fitting.some(e => e.domain === 'SCAM')
       ? fitting.filter(e => e.domain === 'SCAM')
       : fitting;
-    const fallback = retrievalFallback(contextualQuestion, evidence, staff);
+    // Người dân hỏi phần nào (giấy tờ, lệ phí...). Xét câu hiện tại, không lấy chủ đề của câu trước.
+    const focus = detectFocus(activeQuestion);
+    const narrow = focus.size > 0 && evidence.length > 0 && !result.urgentSafety && !scenario;
+    // Hỏi một phần cụ thể thì trả lời theo tài liệu có tên sát câu hỏi nhất, chỉ dẫn nguồn đó.
+    const ranked = narrow ? selectModelEvidence(contextualQuestion, evidence) : evidence;
+    const lookup = retrievalFallback(contextualQuestion, ranked, staff);
+    const fallback = narrow
+      ? { ...shapeLookup(lookup, focus, ranked[0].excerpt, ranked[0].title), citationIds: [ranked[0].id] } : lookup;
     const guideFor = (items: AssistantEvidence[], citedIds: string[] = []) => {
       const main = items.find(e => citedIds.includes(e.id)) ?? items[0];
       // Tình huống lừa đảo đã có hướng dẫn của phân hệ (nằm sẵn trong base).
@@ -407,7 +415,7 @@ export class AssistantService {
     const draftsEnabled = process.env.AI_ALLOW_STAFF_DRAFTS === 'true';
     if (!key || !model || (staff && !draftsEnabled)) {
       return {
-        response: { ...base, ...guideFor(evidence), status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
+        response: { ...base, ...guideFor(ranked), status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
           notice: staff && !draftsEnabled ? 'AI chưa được phép sử dụng bản nháp; bật AI_ALLOW_STAFF_DRAFTS chỉ khi thử nghiệm nội bộ.'
             : 'Chưa cấu hình mô hình AI. Hãy chạy tools/ai/start-gds.ps1; hiện chỉ tra cứu dữ liệu.' },
         trace: makeTrace('RETRIEVAL_ONLY', gdsVerified, 'skipped', 'not_configured'),
@@ -554,7 +562,9 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
           trace: makeTrace('RETRIEVAL_ONLY', usedEvidence, 'invalid_json', 'unsupported_numeric_claim'),
         };
       }
-      const shown = staff ? parsed : pruneUnsupportedNumbers(safeQuestion, parsed, usedEvidence);
+      const checked = staff ? parsed : pruneUnsupportedNumbers(safeQuestion, parsed, usedEvidence);
+      // Câu an toàn giữ nguyên mọi bước; câu thường chỉ giữ phần được hỏi.
+      const shown = result.urgentSafety || scenario ? checked : trimAnswer(checked, focus);
       return {
         response: { ...base, ...guideFor(usedEvidence, shown.citationIds), status: 'AI_GENERATED', answer: shown, modelActive: true,
           evidence: usedEvidence.map(({ excerpt, ...rest }) => rest), links: usedEvidence.length ? base.links : [],
@@ -583,9 +593,11 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(url.hostname)))
       throw new ServiceUnavailableException('AI_BASE_URL không hợp lệ.');
     // Chỉ gửi mã thủ tục thật (ví dụ 1.014748). Mã nội bộ GDS-... từng bị AI chép ra như mã thủ tục nhà nước.
+    // Chỉ gửi phần của tài liệu liên quan tới điều được hỏi; câu an toàn gửi đủ.
+    const focus = detectScamScenario(question) ? new Set<never>() : detectFocus(question);
     const context = evidence.map((e, index) => ({ id: e.id, domain: e.domain,
       ...(/^\d+(?:\.\d+)+$/.test(e.businessCode) ? { businessCode: e.businessCode } : {}), title: e.title,
-      summary: e.summary, excerpt: index ? e.excerpt.slice(0, SECONDARY_EXCERPT_CHARS) : e.excerpt, sourceTitle: e.sourceTitle, sourceUrl: e.sourceUrl,
+      summary: e.summary, excerpt: focusExcerpt(e.excerpt, focus).slice(0, index ? SECONDARY_EXCERPT_CHARS : e.excerpt.length), sourceTitle: e.sourceTitle, sourceUrl: e.sourceUrl,
       sourceStatus: e.sourceStatus, editorialStatus: e.editorialStatus }));
     // Tối đa 2 lượt trả lời trợ lý gần nhất + tối đa 6 lượt câu hỏi, đánh dấu rõ KHÔNG phải căn cứ pháp lý.
     const assistantCount = { n: 0 };
@@ -609,9 +621,10 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
         mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY',
         answerType: answerType(question, evidence[0]?.domain),
         depth: answerDepth(question),
+        focus: [...focus],
         evidence: context,
       }) },
-    ], temperature: 0.1, max_tokens: answerTokenLimit(base, process.env.AI_MAX_TOKENS), response_format: answerResponseFormat(base, model) };
+    ], temperature: 0.1, max_tokens: Math.min(answerTokenLimit(base, process.env.AI_MAX_TOKENS), answerDepth(question) === 'ngan' ? 600 : 4000), response_format: answerResponseFormat(base, model) };
     const controller = new AbortController();
     // Local CPU inference can take longer than a remote model.
     const timeout = setTimeout(() => controller.abort(), process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 180000 : 30000);
@@ -628,7 +641,11 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
           response = await call();
         }
       }
-      if (!response.ok) throw new Error('AI provider HTTP error');
+      if (!response.ok) {
+        // Ghi mã lỗi (429 hết hạn mức, 413 câu gửi quá dài...) để đọc được trong nhật ký; không ghi nội dung.
+        this.logger.warn('AI provider HTTP ' + response.status);
+        throw new Error('AI provider HTTP error');
+      }
       const json: unknown = await response.json();
       const content = (json as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;
       if (typeof content !== 'string' || content.length > 14000) throw new Error('Malformed provider response');

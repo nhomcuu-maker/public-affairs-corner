@@ -199,6 +199,14 @@ export function urgencyOf(id: ScamScenarioId, question: string): Urgency {
   return id === 'GIA_DANH' || id === 'LO_OTP' || id === 'TONG_TIEN' ? 'CAO' : 'CẦN CHÚ Ý';
 }
 
+/** Hỏi riêng bằng chứng hay nơi trình báo thì chỉ đưa phần đó (kèm việc làm ngay); theo dõi chỉ hiện khi được hỏi. */
+function askedSections(sections: GuideSection[], question: string): GuideSection[] {
+  const q = fold(question);
+  const wanted = /bang chung/.test(q) ? ['evidence'] : /(?:trinh bao|lien he|bao cho ai|o dau)/.test(q) ? ['contacts']
+    : /(?:theo doi|tiep theo|sau do)/.test(q) ? ['steps', 'followUp'] : ['steps', 'evidence', 'contacts', 'risks'];
+  return sections.filter(x => x.key === 'now' || wanted.includes(x.key));
+}
+
 export function scamGuide(id: ScamScenarioId, question: string): AnswerGuide {
   const s = SCAM_SCENARIOS[id];
   const urgency = urgencyOf(id, question);
@@ -211,7 +219,7 @@ export function scamGuide(id: ScamScenarioId, question: string): AnswerGuide {
     { key: 'risks', title: 'Rủi ro có thể tiếp diễn', items: s.risks, tone: 'warning' },
     { key: 'followUp', title: 'Theo dõi quá trình xử lý', items: s.followUp },
   ];
-  return { type: 'SCAM', title: s.label, urgency, sections, legalBasis: [], followUps: s.suggestions };
+  return { type: 'SCAM', title: s.label, urgency, sections: askedSections(sections, question), legalBasis: [], followUps: s.suggestions };
 }
 
 /** Câu trả lời soạn sẵn cho tình huống chưa có luồng sơ cứu riêng. */
