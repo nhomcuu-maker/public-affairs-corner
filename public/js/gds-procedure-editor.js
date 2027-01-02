@@ -293,6 +293,7 @@
       { value: 'lien_thong', label: 'Thủ tục liên thông' },
       { value: 'noi_bo', label: 'Thủ tục hành chính nội bộ' },
       { value: 'dich_vu_cong', label: 'Dịch vụ công trực tuyến' },
+      { value: 'bao_hiem_xa_hoi', label: 'Bảo hiểm xã hội' },
       { value: 'khac', label: 'Khác' },
     ], meta.procedureType || '');
     const fSummary = mkArea(d.summary || '', 3, 'Tóm tắt ngắn gọn mục đích, kết quả thủ tục', 1600);
@@ -504,172 +505,253 @@
         }));
 
     const docTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
-    const docTable = el('table', undefined, 'proc-dyn-table');
-    const docHead = el('thead');
-    const dhRow = el('tr');
-    for (const h of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng', 'Mẫu đơn, tờ khai (Tải tệp / URL)', 'Thao tác']) {
-      dhRow.append(el('th', h));
-    }
-    docHead.append(dhRow);
-    const docBody = el('tbody');
-    docTable.append(docHead, docBody);
+    const docTable = el('div', undefined, 'proc-doc-groups');
+    const docBody = docTable;
     docTableWrap.append(docTable);
 
+    // Nhóm các giấy tờ theo cùng "Trường hợp áp dụng" (giữ nguyên mảng phẳng docsState nên tương thích 100% backend & AI).
     const renderDocRows = () => {
       docBody.replaceChildren();
       if (!docsState.length) {
-        const tr = el('tr');
-        const td = el('td', 'Chưa có giấy tờ nào. Nhấn "+ Thêm giấy tờ" để bổ sung.', 'muted');
-        td.colSpan = 6;
-        tr.append(td);
-        docBody.append(tr);
+        const empty = el('div', 'Chưa có giấy tờ nào. Nhấn "+ Thêm trường hợp áp dụng" hoặc "+ Thêm giấy tờ" để bổ sung.', 'muted');
+        empty.style.cssText = 'padding:12px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc;';
+        docBody.append(empty);
         return;
       }
+
+      // Xây dựng các nhóm theo thứ tự xuất hiện đầu tiên trong docsState.
+      const groups = [];
+      const groupMap = new Map();
       docsState.forEach((doc, idx) => {
-        const tr = el('tr');
-        const iName = mkInput('text', doc.name || '', 'Tên giấy tờ / tờ khai');
-        iName.oninput = () => { doc.name = iName.value; markDirty(); };
-        const iOrig = mkInput('number', doc.originals ?? 1);
-        iOrig.min = '0'; iOrig.style.width = '64px';
-        iOrig.oninput = () => { doc.originals = Number(iOrig.value || 0); markDirty(); };
-        const iCopy = mkInput('number', doc.copies ?? 0);
-        iCopy.min = '0'; iCopy.style.width = '64px';
-        iCopy.oninput = () => { doc.copies = Number(iCopy.value || 0); markDirty(); };
-        const iCond = mkInput('text', doc.conditionNote || '', 'Bắt buộc hoặc ghi trường hợp áp dụng');
-        iCond.oninput = () => { doc.conditionNote = iCond.value; markDirty(); };
-        const cbReq = document.createElement('input');
-        cbReq.type = 'checkbox';
-        cbReq.checked = doc.isRequired !== false;
-        cbReq.title = 'Giấy tờ bắt buộc';
-        cbReq.onchange = () => { doc.isRequired = cbReq.checked; markDirty(); };
-        const condCell = el('td');
-        const reqLb = el('label');
-        reqLb.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:11.5px;margin-top:3px;';
-        reqLb.append(cbReq, document.createTextNode('Bắt buộc'));
-        condCell.append(iCond, reqLb);
+        const key = String(doc.conditionNote || '').trim();
+        let grp = groupMap.get(key);
+        if (!grp) {
+          grp = { key, label: String(doc.conditionNote || ''), indices: [] };
+          groupMap.set(key, grp);
+          groups.push(grp);
+        }
+        grp.indices.push(idx);
+      });
 
-        const tplTd = el('td');
-        tplTd.style.minWidth = '230px';
-        if (!Array.isArray(doc.files)) doc.files = [];
+      groups.forEach((grp, gIdx) => {
+        const card = el('div', undefined, 'proc-doc-group');
+        card.style.cssText = 'border:1px solid #cbd5e1;border-radius:10px;background:#ffffff;margin-bottom:12px;overflow:hidden;';
 
-        const statusLine = el('div', '', 'proc-tpl-status');
-        statusLine.hidden = true;
-        const progWrap = el('div', undefined, 'proc-tpl-progress');
-        progWrap.hidden = true;
-        const progBar = el('div');
-        progWrap.append(progBar);
-
-        const doUploadFiles = async (fileList, replaceIdx = -1) => {
-          const arr = Array.from(fileList || []);
-          if (!arr.length) return;
-          for (const file of arr) {
-            statusLine.hidden = false;
-            statusLine.className = 'proc-tpl-status';
-            statusLine.textContent = `Đang tải lên: ${file.name}...`;
-            progWrap.hidden = false;
-            progBar.style.width = '10%';
-            try {
-              const uploaded = await uploadSingleTemplate(file, d.versionId, (pct) => {
-                progBar.style.width = `${pct}%`;
-              });
-              if (replaceIdx >= 0 && replaceIdx < doc.files.length) {
-                doc.files[replaceIdx] = uploaded;
-              } else {
-                doc.files.push(uploaded);
-              }
-              markDirty();
-              statusLine.className = 'proc-tpl-status ok';
-              statusLine.textContent = `Đã tải lên "${uploaded.name}" thành công.`;
-              renderDocRows();
-            } catch (err) {
-              statusLine.className = 'proc-tpl-status err';
-              statusLine.textContent = err.message || 'Tải tệp thất bại.';
-              progWrap.hidden = true;
-            }
+        // Header của từng Trường hợp áp dụng
+        const head = el('div', undefined, 'proc-doc-group-head');
+        head.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;';
+        const badge = el('span', `Trường hợp ${gIdx + 1}`, 'badge');
+        badge.style.cssText = 'background:#dbeafe;color:#1e40af;font-weight:600;white-space:nowrap;';
+        const iGroupCond = mkInput('text', grp.label, 'Nhập trường hợp áp dụng chung (để trống nếu áp dụng cho mọi trường hợp)...');
+        iGroupCond.style.cssText = 'flex:1;min-width:240px;background:#fff;';
+        iGroupCond.oninput = () => {
+          const val = iGroupCond.value;
+          for (const docIdx of grp.indices) {
+            if (docsState[docIdx]) docsState[docIdx].conditionNote = val;
           }
+          grp.label = val;
+          markDirty();
         };
-
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.multiple = true;
-        fileInput.accept = '.pdf,.doc,.docx,.xls,.xlsx';
-        fileInput.hidden = true;
-        fileInput.onchange = () => {
-          void doUploadFiles(fileInput.files);
-          fileInput.value = '';
+        const btnAddInGroup = el('button', '+ Thêm hồ sơ', 'btn-compact');
+        btnAddInGroup.type = 'button';
+        btnAddInGroup.style.whiteSpace = 'nowrap';
+        btnAddInGroup.onclick = () => {
+          const insertAt = grp.indices[grp.indices.length - 1] + 1;
+          docsState.splice(insertAt, 0, {
+            name: '',
+            originals: 1,
+            copies: 0,
+            isRequired: true,
+            conditionNote: grp.label || '',
+            templateUrl: '',
+            files: [],
+          });
+          renderDocRows();
+          markDirty();
         };
-
-        const dropzone = el('div', 'Tải tệp lên hoặc kéo thả (PDF/DOC/DOCX/XLS/XLSX ≤ 10MB)', 'proc-tpl-dropzone');
-        dropzone.onclick = () => fileInput.click();
-        dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
-        dropzone.ondragleave = () => dropzone.classList.remove('dragover');
-        dropzone.ondrop = (e) => {
-          e.preventDefault();
-          dropzone.classList.remove('dragover');
-          if (e.dataTransfer?.files?.length) void doUploadFiles(e.dataTransfer.files);
+        const btnDelGroup = el('button', 'Xóa nhóm', 'btn-compact danger');
+        btnDelGroup.type = 'button';
+        btnDelGroup.style.whiteSpace = 'nowrap';
+        btnDelGroup.title = 'Xóa toàn bộ giấy tờ thuộc trường hợp áp dụng này';
+        btnDelGroup.onclick = () => {
+          const toRemove = new Set(grp.indices);
+          docsState = docsState.filter((_, i) => !toRemove.has(i));
+          renderDocRows();
+          markDirty();
         };
+        head.append(badge, iGroupCond, btnAddInGroup);
+        if (groups.length > 1) head.append(btnDelGroup);
 
-        const filesListEl = el('div', undefined, 'proc-tpl-list');
-        doc.files.forEach((f, fIdx) => {
-          const item = el('div', undefined, 'proc-tpl-item');
-          const fMeta = el('div', undefined, 'proc-tpl-meta');
-          fMeta.append(
-            el('span', f.name || 'tep-mau-don', 'proc-tpl-name'),
-            el('span', `${String(f.ext || '').toUpperCase()} · ${formatBytes(f.sizeBytes)}`, 'proc-tpl-size'),
+        const tbl = el('table', undefined, 'proc-dyn-table');
+        tbl.style.margin = '0';
+        const thead = el('thead');
+        const hRow = el('tr');
+        for (const h of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Bắt buộc', 'Mẫu đơn, tờ khai (Tải tệp / URL)', 'Thao tác']) {
+          hRow.append(el('th', h));
+        }
+        thead.append(hRow);
+        const tb = el('tbody');
+        tbl.append(thead, tb);
+
+        for (const idx of grp.indices) {
+          const doc = docsState[idx];
+          const tr = el('tr');
+          const iName = mkInput('text', doc.name || '', 'Tên giấy tờ / tờ khai');
+          iName.style.minWidth = '180px';
+          iName.oninput = () => { doc.name = iName.value; markDirty(); };
+          const iOrig = mkInput('number', doc.originals ?? 1);
+          iOrig.min = '0'; iOrig.style.width = '64px';
+          iOrig.oninput = () => { doc.originals = Number(iOrig.value || 0); markDirty(); };
+          const iCopy = mkInput('number', doc.copies ?? 0);
+          iCopy.min = '0'; iCopy.style.width = '64px';
+          iCopy.oninput = () => { doc.copies = Number(iCopy.value || 0); markDirty(); };
+          const cbReq = document.createElement('input');
+          cbReq.type = 'checkbox';
+          cbReq.checked = doc.isRequired !== false;
+          cbReq.title = 'Giấy tờ bắt buộc';
+          cbReq.onchange = () => { doc.isRequired = cbReq.checked; markDirty(); };
+          const reqTd = el('td');
+          reqTd.style.whiteSpace = 'nowrap';
+          const reqLb = el('label');
+          reqLb.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;';
+          reqLb.append(cbReq, document.createTextNode('Bắt buộc'));
+          reqTd.append(reqLb);
+
+          const tplTd = el('td');
+          tplTd.style.minWidth = '230px';
+          if (!Array.isArray(doc.files)) doc.files = [];
+
+          const statusLine = el('div', '', 'proc-tpl-status');
+          statusLine.hidden = true;
+          const progWrap = el('div', undefined, 'proc-tpl-progress');
+          progWrap.hidden = true;
+          const progBar = el('div');
+          progWrap.append(progBar);
+
+          const doUploadFiles = async (fileList, replaceIdx = -1) => {
+            const arr = Array.from(fileList || []);
+            if (!arr.length) return;
+            for (const file of arr) {
+              statusLine.hidden = false;
+              statusLine.className = 'proc-tpl-status';
+              statusLine.textContent = `Đang tải lên: ${file.name}...`;
+              progWrap.hidden = false;
+              progBar.style.width = '10%';
+              try {
+                const uploaded = await uploadSingleTemplate(file, d.versionId, (pct) => {
+                  progBar.style.width = `${pct}%`;
+                });
+                if (replaceIdx >= 0 && replaceIdx < doc.files.length) {
+                  doc.files[replaceIdx] = uploaded;
+                } else {
+                  doc.files.push(uploaded);
+                }
+                markDirty();
+                statusLine.className = 'proc-tpl-status ok';
+                statusLine.textContent = `Đã tải lên "${uploaded.name}" thành công.`;
+                renderDocRows();
+              } catch (err) {
+                statusLine.className = 'proc-tpl-status err';
+                statusLine.textContent = err.message || 'Tải tệp thất bại.';
+                progWrap.hidden = true;
+              }
+            }
+          };
+
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.multiple = true;
+          fileInput.accept = '.pdf,.doc,.docx,.xls,.xlsx';
+          fileInput.hidden = true;
+          fileInput.onchange = () => {
+            void doUploadFiles(fileInput.files);
+            fileInput.value = '';
+          };
+
+          const dropzone = el('div', 'Tải tệp lên hoặc kéo thả (PDF/DOC/DOCX/XLS/XLSX ≤ 10MB)', 'proc-tpl-dropzone');
+          dropzone.onclick = () => fileInput.click();
+          dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
+          dropzone.ondragleave = () => dropzone.classList.remove('dragover');
+          dropzone.ondrop = (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            if (e.dataTransfer?.files?.length) void doUploadFiles(e.dataTransfer.files);
+          };
+
+          const filesListEl = el('div', undefined, 'proc-tpl-list');
+          doc.files.forEach((f, fIdx) => {
+            const item = el('div', undefined, 'proc-tpl-item');
+            const fMeta = el('div', undefined, 'proc-tpl-meta');
+            fMeta.append(
+              el('span', f.name || 'tep-mau-don', 'proc-tpl-name'),
+              el('span', `${String(f.ext || '').toUpperCase()} · ${formatBytes(f.sizeBytes)}`, 'proc-tpl-size'),
+            );
+            const fActs = el('div', undefined, 'proc-tpl-actions');
+            const aView = document.createElement('a');
+            aView.href = f.url || `/api/form-templates/${f.id}`;
+            aView.target = '_blank';
+            aView.rel = 'noopener noreferrer';
+            aView.textContent = 'Xem / Tải xuống';
+            aView.className = 'btn-compact';
+            const bRep = el('button', 'Thay thế', 'btn-compact');
+            bRep.type = 'button';
+            bRep.onclick = () => {
+              const repInp = document.createElement('input');
+              repInp.type = 'file';
+              repInp.accept = '.pdf,.doc,.docx,.xls,.xlsx';
+              repInp.onchange = () => { if (repInp.files?.length) void doUploadFiles(repInp.files, fIdx); };
+              repInp.click();
+            };
+            const bRm = el('button', 'Xóa tệp', 'btn-compact danger');
+            bRm.type = 'button';
+            bRm.onclick = () => {
+              doc.files.splice(fIdx, 1);
+              markDirty();
+              renderDocRows();
+            };
+            fActs.append(aView, bRep, bRm);
+            item.append(fMeta, fActs);
+            filesListEl.append(item);
+          });
+
+          const iTpl = mkInput('url', doc.templateUrl || '', 'Hoặc dán URL mẫu đơn bên ngoài (https://...)');
+          iTpl.style.marginTop = '4px';
+          iTpl.oninput = () => { doc.templateUrl = iTpl.value; markDirty(); };
+          tplTd.append(fileInput, dropzone, progWrap, statusLine, filesListEl, iTpl);
+
+          const bDel = el('button', '✕', 'btn-compact danger');
+          bDel.type = 'button';
+          bDel.title = 'Xóa giấy tờ này';
+          bDel.onclick = () => { docsState.splice(idx, 1); renderDocRows(); markDirty(); };
+          tr.append(
+            (() => { const td = el('td'); td.append(iName); return td; })(),
+            (() => { const td = el('td'); td.append(iOrig); return td; })(),
+            (() => { const td = el('td'); td.append(iCopy); return td; })(),
+            reqTd,
+            tplTd,
+            (() => { const td = el('td'); td.append(bDel); return td; })(),
           );
-          const fActs = el('div', undefined, 'proc-tpl-actions');
-          const aView = document.createElement('a');
-          aView.href = f.url || `/api/form-templates/${f.id}`;
-          aView.target = '_blank';
-          aView.rel = 'noopener noreferrer';
-          aView.textContent = 'Xem / Tải xuống';
-          aView.className = 'btn-compact';
-          const bRep = el('button', 'Thay thế', 'btn-compact');
-          bRep.type = 'button';
-          bRep.onclick = () => {
-            const repInp = document.createElement('input');
-            repInp.type = 'file';
-            repInp.accept = '.pdf,.doc,.docx,.xls,.xlsx';
-            repInp.onchange = () => { if (repInp.files?.length) void doUploadFiles(repInp.files, fIdx); };
-            repInp.click();
-          };
-          const bRm = el('button', 'Xóa tệp', 'btn-compact danger');
-          bRm.type = 'button';
-          bRm.onclick = () => {
-            doc.files.splice(fIdx, 1);
-            markDirty();
-            renderDocRows();
-          };
-          fActs.append(aView, bRep, bRm);
-          item.append(fMeta, fActs);
-          filesListEl.append(item);
-        });
+          tb.append(tr);
+        }
 
-        const iTpl = mkInput('url', doc.templateUrl || '', 'Hoặc dán URL mẫu đơn bên ngoài (https://...)');
-        iTpl.style.marginTop = '4px';
-        iTpl.oninput = () => { doc.templateUrl = iTpl.value; markDirty(); };
-        tplTd.append(fileInput, dropzone, progWrap, statusLine, filesListEl, iTpl);
-
-        const bDel = el('button', '✕', 'btn-compact danger');
-        bDel.type = 'button';
-        bDel.title = 'Xóa giấy tờ này';
-        bDel.onclick = () => { docsState.splice(idx, 1); renderDocRows(); markDirty(); };
-        tr.append(
-          (() => { const td = el('td'); td.append(iName); return td; })(),
-          (() => { const td = el('td'); td.append(iOrig); return td; })(),
-          (() => { const td = el('td'); td.append(iCopy); return td; })(),
-          condCell,
-          tplTd,
-          (() => { const td = el('td'); td.append(bDel); return td; })(),
-        );
-        docBody.append(tr);
+        card.append(head, tbl);
+        docBody.append(card);
       });
     };
-    const btnAddDoc = el('button', '+ Thêm giấy tờ', 'btn-compact');
+    const btnAddDoc = el('button', '+ Thêm trường hợp áp dụng', 'btn-compact');
     btnAddDoc.type = 'button';
     btnAddDoc.style.marginTop = '8px';
     btnAddDoc.onclick = () => {
-      docsState.push({ name: '', originals: 1, copies: 0, isRequired: true, conditionNote: '', templateUrl: '', files: [] });
+      const nextNo = new Set(docsState.map((x) => String(x.conditionNote || '').trim())).size + 1;
+      docsState.push({
+        name: '',
+        originals: 1,
+        copies: 0,
+        isRequired: true,
+        conditionNote: `Trường hợp ${nextNo}: `,
+        templateUrl: '',
+        files: [],
+      });
       renderDocRows();
       markDirty();
     };
