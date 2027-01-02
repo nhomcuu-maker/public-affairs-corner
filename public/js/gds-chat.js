@@ -179,6 +179,7 @@
   const notice = el('p', 'gds-chat-notice', undefined, foot); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite');
   let waiting = false; let aborter = null; let sequence = 0;
   let recentQuestions = []; // short, in-memory conversation context (up to 10 turns); cleared on new chat
+  let recentTurns = []; // includes last assistant replies (context only, never legal evidence)
   let savedConversationId = null;
   let isLoggedIn = false;
   let savedConversations = [];
@@ -229,10 +230,10 @@
         savedConversationId = h.conversationId; deleteSavedBtn.hidden = false;
         if (expandLink) expandLink.href = './tro-ly-ai.html?conversationId=' + encodeURIComponent(savedConversationId);
         if (Array.isArray(h.messages) && h.messages.length) {
-          recentQuestions = []; feed.replaceChildren();
+          recentQuestions = []; recentTurns = []; feed.replaceChildren();
           for (const m of h.messages) {
-            if (m.role === 'user') { userBubble(m.text); recentQuestions = [...recentQuestions.slice(-9), m.text]; }
-            else { const b = el('div', 'gds-chat-bubble gds-chat-bot', undefined, feed); el('p', 'gds-chat-summary', m.text, b); }
+            if (m.role === 'user') { userBubble(m.text); recentQuestions = [...recentQuestions.slice(-9), m.text]; recentTurns = [...recentTurns.slice(-9), { role: 'user', text: String(m.text).slice(0, 240) }]; }
+            else { const b = el('div', 'gds-chat-bubble gds-chat-bot', undefined, feed); el('p', 'gds-chat-summary', m.text, b); recentTurns = [...recentTurns.slice(-9), { role: 'assistant', text: String(m.text).slice(0, 600) }]; }
           }
           scroll();
         }
@@ -262,7 +263,7 @@
     el('p', '', 'Xin chào! Bạn cần tìm hiểu về quyền lợi, thủ tục hành chính hay nhận diện lừa đảo?', block);
     scroll();
   }
-  function clearChat() { recentQuestions = []; savedConversationId = null; if (expandLink) expandLink.href = './tro-ly-ai.html'; clientToken = makeClientToken(); deleteSavedBtn.hidden = true; sequence++; if (aborter) { aborter.abort(); aborter = null; } waiting = false; submit.disabled = false; cancelBtn.hidden = true; input.disabled = false; input.value = ''; notice.textContent = ''; feed.replaceChildren(); welcome(); }
+  function clearChat() { recentQuestions = []; recentTurns = []; savedConversationId = null; if (expandLink) expandLink.href = './tro-ly-ai.html'; clientToken = makeClientToken(); deleteSavedBtn.hidden = true; sequence++; if (aborter) { aborter.abort(); aborter = null; } waiting = false; submit.disabled = false; cancelBtn.hidden = true; input.disabled = false; input.value = ''; notice.textContent = ''; feed.replaceChildren(); welcome(); }
   cancelBtn.addEventListener('click', () => {
     if (!waiting || !aborter) return;
     sequence++; aborter.abort(); aborter = null; waiting = false; submit.disabled = false; cancelBtn.hidden = true; input.disabled = false;
@@ -399,13 +400,15 @@
     if (q.length < 5 || q.length > 240) { notice.textContent = 'Hãy nhập câu hỏi từ 5 đến 240 ký tự.'; input.focus(); return; }
     notice.textContent = ''; userBubble(q); input.value = '';
     const history = recentQuestions.slice(-10);
+    const turns = recentTurns.slice(-10);
     recentQuestions = [...recentQuestions.slice(-9), q];
+    recentTurns = [...recentTurns.slice(-9), { role: 'user', text: q.slice(0, 240) }];
     const wantSave = Boolean(consentCheck.checked);
     const pending = el('div', 'gds-chat-bubble gds-chat-bot gds-chat-pending', 'Đang tìm căn cứ…', feed); scroll();
     waiting = true; input.disabled = true; submit.disabled = true; cancelBtn.hidden = false;
     const ticket = ++sequence; aborter = new AbortController();
     try {
-      const payload={question:q,domain,history,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
+      const payload={question:q,domain,history,turns,saveConversation:wantSave,consentGiven:wantSave,consentVersion:'v1-180d'};
       if (wantSave) { payload.clientToken = clientToken; if (savedConversationId) payload.conversationId = savedConversationId; }
       const r = await fetch(staff ? '/api/admin/assistant/ask' : '/api/assistant/ask', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -416,6 +419,9 @@
       if (ticket !== sequence) return;
       if (d && (d.status === 'OUT_OF_SCOPE' || d.status === 'INSUFFICIENT_EVIDENCE')) {
         recentQuestions = recentQuestions.slice(0, -1);
+        recentTurns = recentTurns.slice(0, -1);
+      } else if (d && d.answer && typeof d.answer.summary === 'string' && d.answer.summary.trim()) {
+        recentTurns = [...recentTurns.slice(-9), { role: 'assistant', text: d.answer.summary.trim().slice(0, 600) }];
       }
       if (wantSave && d && d.conversation && d.conversation.conversationId) {
         savedConversationId = d.conversation.conversationId; deleteSavedBtn.hidden = false;

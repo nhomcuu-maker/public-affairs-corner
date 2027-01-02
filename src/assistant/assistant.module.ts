@@ -7,10 +7,11 @@ import { AssistantService } from './assistant.service';
 import { ConversationInsightsService } from './conversation-insights.service';
 import { ConversationStoreService } from './conversation-store.service';
 import { FeedbackModule } from '../feedback/feedback.module';
+import { RetrievalLogService } from './retrieval-log.service';
 
 @Module({
   imports: [SearchModule, AuthModule, FeedbackModule],
   controllers: [PublicAssistantController, StaffAssistantController],
-  providers: [AssistantService, ConversationStoreService, ConversationInsightsService, AdminGuard],
+  providers: [AssistantService, ConversationStoreService, ConversationInsightsService, RetrievalLogService, AdminGuard],
 })
 export class AssistantModule {}

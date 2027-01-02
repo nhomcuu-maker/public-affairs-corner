@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { AssistantService } from './assistant.service';
 import { ConversationInsightsService } from './conversation-insights.service';
 import { FeedbackService } from '../feedback/feedback.service';
+import { RetrievalLogService } from './retrieval-log.service';
 
 function secure(req:Request,res:Response) {
   res.setHeader('Cache-Control','no-store');
@@ -32,6 +33,8 @@ function valid(body:unknown):Record<string,unknown> {
     throw new BadRequestException('Câu hỏi cần từ 5 đến 240 ký tự.');
   if(d.history!==undefined && (!Array.isArray(d.history) || d.history.length>10 || !d.history.every((x:unknown)=>typeof x==='string' && x.length>=5 && x.length<=240)))
     throw new BadRequestException('Lịch sử trao đổi không hợp lệ.');
+  if(d.turns!==undefined && (!Array.isArray(d.turns) || d.turns.length>10 || !d.turns.every((x:unknown)=>Boolean(x && typeof x==='object' && ['user','assistant'].includes(String((x as Record<string,unknown>).role)) && typeof (x as Record<string,unknown>).text==='string' && String((x as Record<string,unknown>).text).length<=1000))))
+    throw new BadRequestException('Lịch sử hội thoại không hợp lệ.');
   if(d.domain!==undefined&&!['ALL','LEGAL','ADMIN','SCAM'].includes(String(d.domain)))
     throw new BadRequestException('Lĩnh vực không hợp lệ.');
   if(d.saveConversation!==undefined&&typeof d.saveConversation!=='boolean')
@@ -103,6 +106,7 @@ export class StaffAssistantController {
     private readonly assistant:AssistantService,
     private readonly feedback:FeedbackService,
     @Optional() private readonly insights?: ConversationInsightsService,
+    @Optional() private readonly retrievalLogs?: RetrievalLogService,
   ) {}
   @Post('ask')
   @HttpCode(200)
@@ -117,5 +121,13 @@ export class StaffAssistantController {
     if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem thống kê câu hỏi.');
     if(!this.insights) return { enabled:false, unansweredQuestions:[], abbreviationSuggestions:[], faqSuggestions:[] };
     return this.insights.analyze();
+  }
+  @Get('retrieval-logs')
+  getRetrievalLogs(@Query('limit') limitRaw: string | undefined, @Req() req:Request, @Res({passthrough:true}) res:Response) {
+    res.setHeader('Cache-Control','no-store');
+    const actor=(req as Request & {gdsActor?:{roles?:string[]}}).gdsActor;
+    if(actor && !actor.roles?.some(r=>r==='reviewer'||r==='admin')) throw new ForbiddenException('Chỉ kiểm duyệt viên hoặc quản trị viên mới được xem nhật ký truy xuất.');
+    if(!this.retrievalLogs) return { count:0, items:[] };
+    return this.retrievalLogs.listRecent(limitRaw && /^\d+$/.test(limitRaw) ? Number(limitRaw) : 50);
   }
 }

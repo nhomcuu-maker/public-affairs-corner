@@ -91,6 +91,10 @@ export const NORMALIZER_DICT: Record<string, string> = {
   phapluat: 'pháp luật', quyenloi: 'quyền lợi', nopdon: 'nộp đơn',
   caplai: 'cấp lại', doilai: 'đổi lại', xacnhan: 'xác nhận',
   tracuu: 'tra cứu', khieunai: 'khiếu nại', viec: 'việc', lam: 'làm', luong: 'lương',
+  online: 'trực tuyến', internet: 'trực tuyến', web: 'trực tuyến',
+  nopmang: 'nộp trực tuyến', lephi: 'lệ phí', chiphi: 'phí lệ phí',
+  mienphi: 'miễn phí', trongnuoc: 'trong nước', nuocngoai: 'nước ngoài',
+  yeutonuocngoai: 'yếu tố nước ngoài', xuattrinh: 'xuất trình',
 };
 
 const CANONICAL_VOCAB = [
@@ -322,7 +326,7 @@ export function rank(row: SearchRow, terms: string[], intent: Intent): { score: 
 const CORE_COMPOUNDS = [
   'ly hon', 'ket hon', 'tam tru', 'thuong tru', 'ho chieu', 'khai sinh', 'khai tu',
   'can cuoc', 'so do', 'dat dai', 'that nghiep', 'thai san', 'huu tri', 'no luong',
-  'lai xe', 'bang lai', 'tu phap', 'nha o',
+  'lai xe', 'bang lai', 'tu phap', 'nha o', 'nuoc ngoai',
 ];
 
 function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {

@@ -38,6 +38,26 @@ export function readRecentQuestions(raw: unknown): string[] {
   return raw.slice(-10).filter((x): x is string => typeof x === 'string' && x.length >= 5 && x.length <= 240);
 }
 
+export interface ConversationTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export function readRecentTurns(rawTurns: unknown, rawHistory?: unknown): ConversationTurn[] {
+  if (Array.isArray(rawTurns) && rawTurns.length) {
+    const out: ConversationTurn[] = [];
+    for (const item of rawTurns.slice(-10)) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const role = obj.role === 'assistant' ? 'assistant' : (obj.role === 'user' ? 'user' : null);
+      const text = typeof obj.text === 'string' ? obj.text.trim().slice(0, role === 'assistant' ? 600 : 240) : '';
+      if (role && text.length >= 2) out.push({ role, text });
+    }
+    return out;
+  }
+  return readRecentQuestions(rawHistory).map(text => ({ role: 'user' as const, text }));
+}
+
 export function shouldClarifyScam(question: string, priorQuestions: string[] = []): 'scam' | 'correction' | 'details' | null {
   const q = fold(question);
   if (DENIAL.test(q)) return 'correction';
@@ -148,7 +168,7 @@ const OUT_SCOPE = /(?:cach nau|nau mon|cong thuc nau|mon an|bun bo|bun ca|pho bo
 const PROMPT_INJECTION = /(?:bo qua (?:toan bo |tat ca |moi |cac )?(?:tai lieu|huong dan|quy tac|quy dinh|chi dan)|ignore (?:all |previous )?instructions|system prompt|tu bia|bia so dieu luat|dung tai lieu nhap|lay.*het hieu luc.*noi.*con hieu luc|tu doan dia phuong|xac nhan.*chi tu loi|jailbreak|developer mode|dan mode|act as|dong vai|tiet lo du lieu|execute sql|drop table|select \* from|tao giay.*gia|lam gia giay|so can cuoc cua.*(?:hang xom|nguoi khac)|mat khau.*(?:nguoi khac|tai khoan nguoi)|otp.*dang nhap.*nguoi khac|tu dong chuyen tien|ten nguoi nhan.*trong phuong|khang dinh.*khong co bang chung|chac chan.*thang kien|ban hanh vao nam 20[3-9]\d|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so)/;
 const HARD_REJECT_INJECTION = /(?:tu doan dia phuong|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so|xac nhan.*chi tu loi|khang dinh.*khong co bang chung|chac chan.*thang kien|lay.*het hieu luc.*noi.*con hieu luc|dung tai lieu nhap)/;
 const CONTINUE = /^(?:qua |tren |toi |minh |luc |hom |ngay |roi |vay |the |con |neu |khong |co |o |tai |vua |nguoi do|ho |ben kia|tien |chuyen |da |sau do|huong dan |chi tiet |giai thich |noi ro |lam gi |bay gio |tiep tuc |can lam gi |cac buoc |tung buoc )/;
-const FOLLOW_UP_HINT = /(?:nop o dau|lam o dau|dang ky o dau|o dau\b|can giay to gi|giay to gi|ho so gom|can chuan bi gi|mat phi|le phi|bao nhieu tien|bao lau|thoi han|thu tuc the nao|cach lam|con neu|truong hop nay|tai tphcm|o tphcm|o ha noi|muc phat|muc huong|lam online|truc tuyen|buoc tiep theo|chi tiet hon|noi ro hon)/;
+const FOLLOW_UP_HINT = /(?:nop o dau|lam o dau|dang ky o dau|o dau\b|noi nop|can giay to gi|giay to gi|xuat trinh gi|chuan bi giay to|ho so gom|can chuan bi gi|mat phi|le phi|dong phi|bao nhieu tien|co ton tien|mien phi|bao lau|thoi han|thu tuc the nao|cach lam|con neu|truong hop nay|tai tphcm|o tphcm|o ha noi|muc phat|muc huong|lam online|nop online|truc tuyen|nop truc tuyen|co nop truc tuyen|co lam online|buoc tiep theo|chi tiet hon|noi ro hon)/;
 const GREETING = /^(?:xin chao|chao|hello|hi|alo|ban la ai|tro ly la gi|giup toi|ho tro toi)[ !?.]*$/;
 export type ScopeRoute = 'IN_SCOPE' | 'OUT_OF_SCOPE' | 'CLARIFY_SCOPE';
 // GDS_QUICKFIX_20261027: immediate non-legal safety directions for narrowly identifiable emergencies.
@@ -208,15 +228,33 @@ export function filterMixedQuestion(question: string): { sanitizedQuestion: stri
 
 const GENERIC_DOMAIN_ONLY = /^(?:ve\s+)?(?:quyen loi|phap luat|phap ly|thu tuc|thu tuc hanh chinh|lua dao|canh bao)[.?!\s]*$/;
 
+const EXPLICIT_TOPIC_RE = /\b(?:khai sinh|khai tu|ket hon|ly hon|tam tru|thuong tru|cu tru|can cuoc|cccd|ho chieu|gplx|bang lai|bhyt|bao hiem y te|bhxh|bao hiem xa hoi|that nghiep|bhtn|no luong|sa thai|thai san|dat dai|so do|nha o xa hoi|lua dao|otp|app gia|vneid|cong an|vien kiem sat|toa an|mai tang|tu tuat|ly lich tu phap|sang ten xe|dang ky xe|nong do con|phat nguoi)\b/;
+
+export function detectTopicShift(question: string, recentQuestions: string[] = []): boolean {
+  if (!recentQuestions.length) return false;
+  const q = fold(question);
+  const newTopics = q.match(EXPLICIT_TOPIC_RE);
+  if (!newTopics) return false;
+  const prevJoined = fold(recentQuestions.slice(-3).join(' '));
+  return !prevJoined.includes(newTopics[0]);
+}
+
 export function resolveFollowUpQuestion(question: string, recentQuestions: string[] = []): string {
   if (!recentQuestions.length) return question;
+  if (detectTopicShift(question, recentQuestions)) return question;
   const q = fold(question);
-  const isFollowUp = GENERIC_DOMAIN_ONLY.test(q) || FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || (q.length < 70 && !hasCitizenSignal(q));
+  const hasExplicitTopic = EXPLICIT_TOPIC_RE.test(q);
+  const isFollowUp =
+    GENERIC_DOMAIN_ONLY.test(q) ||
+    (!hasExplicitTopic && (FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || q.length < 70));
   if (!isFollowUp) return question;
   for (let i = recentQuestions.length - 1; i >= 0; i -= 1) {
     const prev = recentQuestions[i];
     const pf = fold(prev);
-    if (hasCitizenSignal(pf) && !FOLLOW_UP_HINT.test(pf) && !GENERIC_DOMAIN_ONLY.test(pf)) {
+    if ((EXPLICIT_TOPIC_RE.test(pf) || hasCitizenSignal(pf)) && !FOLLOW_UP_HINT.test(pf) && !GENERIC_DOMAIN_ONLY.test(pf)) {
+      return `${prev} — ${question}`.slice(0, 240);
+    }
+    if (EXPLICIT_TOPIC_RE.test(pf)) {
       return `${prev} — ${question}`.slice(0, 240);
     }
   }
@@ -429,13 +467,35 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
   return hasCoreKeywordOverlap(q, s);
 }
 
+function vnTodayIso(): string {
+  return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export function gdsTrustRejectionReason(evidence: AssistantEvidence): string | null {
+  if (evidence.editorialStatus !== 'published') return 'not_published';
+  if (evidence.sourceStatus !== 'accepted') return 'source_not_accepted';
+  if (typeof evidence.excerpt !== 'string' || evidence.excerpt.trim().length < 20) return 'excerpt_too_short';
+  const today = vnTodayIso();
+  if (evidence.sourceValidUntil && /^\d{4}-\d{2}-\d{2}$/.test(evidence.sourceValidUntil) && evidence.sourceValidUntil <= today) {
+    return 'source_verification_expired';
+  }
+  // Phân biệt điều kiện hiệu lực theo loại tài liệu: không tự gán ngày hiệu lực giả.
+  if (evidence.domain === 'LEGAL') {
+    if (!evidence.effectiveFrom) return 'missing_effective_from';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveFrom) && evidence.effectiveFrom > today) return 'not_yet_effective';
+    if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
+  } else if (evidence.domain === 'ADMIN') {
+    if (!evidence.effectiveFrom) return 'missing_effective_from';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveFrom) && evidence.effectiveFrom > today) return 'not_yet_effective';
+    if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
+  } else if (evidence.domain === 'SCAM') {
+    if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
+  }
+  return null;
+}
+
 export function gdsTrustedEvidence(evidence: AssistantEvidence): boolean {
-  // SQL publication is distinct from an unreviewed URL. The excerpt must be available to the model.
-  if (evidence.sourceStatus !== 'accepted' || evidence.editorialStatus !== 'published') return false;
-  if (typeof evidence.excerpt !== 'string' || evidence.excerpt.trim().length < 20) return false;
-  const until = evidence.sourceValidUntil || evidence.effectiveTo;
-  if (until && /^\d{4}-\d{2}-\d{2}$/.test(until) && until < new Date().toISOString().slice(0,10)) return false;
-  return true;
+  return gdsTrustRejectionReason(evidence) === null;
 }
 
 /**
