@@ -1071,6 +1071,42 @@
     return state.intakeOptions;
   }
 
+  // Nút thêm cơ quan còn thiếu, đặt cạnh ô chọn để không phải rời form đang nhập. Chỉ Quản trị cao nhất thấy.
+  function orgAddButton(select, receiving) {
+    if (!canManageUsers()) return null;
+    const btn = el('button', '+ Thêm cơ quan còn thiếu');
+    btn.type = 'button';
+    btn.onclick = async () => {
+      const fields = [
+        { name: 'name', label: 'Tên đầy đủ của cơ quan', minLength: 5 },
+        { name: 'organizationType', kind: 'select', label: 'Loại', options: [
+          { value: 'government_agency', label: 'Cơ quan nhà nước' },
+          { value: 'local_government', label: 'Cơ quan chính quyền địa phương' },
+          { value: 'ministry', label: 'Bộ, cơ quan ngang bộ' },
+          { value: 'service_provider', label: 'Đơn vị dịch vụ' },
+        ] },
+      ];
+      if (!receiving) fields.push({ name: 'receiving', kind: 'checkbox', label: 'Người dân có thể nộp hồ sơ tại đây' });
+      const v = await askForm({ title: 'Thêm cơ quan', message: 'Chép đúng tên theo văn bản chính thức. Thêm xong là lưu vào danh mục chung.', fields, okText: 'Thêm' });
+      if (!v) return;
+      try {
+        const org = await api('/api/admin/organizations', { method: 'POST', body: JSON.stringify({ ...v, receiving: receiving || v.receiving === true }) });
+        state.intakeOptions?.organizations?.push(org);
+        for (const target of new Set([select, byId('intakeOrg'), ...document.querySelectorAll('datalist[id^="gdsOrg"]')])) {
+          if (!target) continue;
+          const opt = el('option', org.name);
+          opt.value = target.tagName === 'DATALIST' ? org.name : org.id;
+          target.append(opt);
+        }
+        select.value = String(org.id);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    };
+    return btn;
+  }
+
   // Ô nhập dữ liệu có cấu trúc mà CSDL bắt buộc trước khi duyệt. Dùng cho cả form tiếp nhận và trang sửa.
   function appendStructureFields(container, domainCode, values) {
     const opts = state.intakeOptions || {};
@@ -1122,8 +1158,11 @@
         window.gdsReceivingOrgs(opts.organizations || [], values.officeOrganizationId)
           .map((o) => ({ value: o.id, label: o.name, group: o.group })),
       );
+      const receiving = mkSel('Cơ quan tiếp nhận hồ sơ', 'officeOrganizationId', orgs, values.officeOrganizationId).lb;
+      const addOrg = orgAddButton(receiving.querySelector('select'), true);
+      if (addOrg) receiving.append(addOrg);
       box.append(
-        mkSel('Cơ quan tiếp nhận hồ sơ', 'officeOrganizationId', orgs, values.officeOrganizationId).lb,
+        receiving,
         mkSel('Cách nộp', 'submissionChannel', [
           { value: 'truc_tiep', label: 'Trực tiếp' },
           { value: 'online', label: 'Trực tuyến' },
@@ -1175,6 +1214,8 @@
         opt.value = o.id;
         orgSel.append(opt);
       }
+      const addOrg = orgAddButton(orgSel, false);
+      if (addOrg) orgSel.parentElement.append(addOrg);
       const docSel = byId('intakeTargetDoc');
       docSel.replaceChildren(el('option', '-- Chọn văn bản bị ảnh hưởng --'));
       for (const d of opts.documents || []) {
@@ -2628,6 +2669,7 @@
           el,
           fmtVnDateTime,
           docStatusLabel,
+          orgAddButton,
           onChangeDomain: hasAnyRole('editor', 'admin') ? (code) => changeDocDomain(d, code) : null,
           onDirty: () => {
             setDetailDirty(true);

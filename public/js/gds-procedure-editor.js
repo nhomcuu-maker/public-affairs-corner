@@ -27,35 +27,38 @@
 
   // Nơi người dân nộp hồ sơ. Ghi theo loại cơ quan; Quốc hội, Chính phủ, bộ không nằm trong danh sách này.
   const NOI_TIEP_NHAN = byLevel([
-    ['Cấp xã', 'UBND_XA MOT_CUA_XA CA_XA'],
-    ['Cấp tỉnh', `UBND_TINH TTPVHCC CA_TINH ${SO} CSGT XNC QLHC BHXH_TINH THUE_TINH`],
-    ['Cơ sở, khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV THADS VP_DKDD'],
-    ['Đơn vị dịch vụ', 'DVVL CONG_CHUNG KCB DANG_KIEM DIEN_LUC CSGD'],
-    ['Trung ương (cục tiếp nhận trực tiếp)', 'CUC_XNC CUC_LANH_SU'],
+    ['Cấp xã', 'UBND_XA MOT_CUA_XA CA_XA CHQS_XA TRAM_Y_TE'],
+    ['Cấp tỉnh', `UBND_TINH TTPVHCC CA_TINH ${SO} CSGT XNC QLHC PHONG_HSNV PHONG_ANM PHONG_PCCC BHXH_TINH THUE_TINH SO_ATTP BQL_KCN TTTGPL TOA_TINH VKS_TINH CHQS_TINH`],
+    ['Cơ sở, khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV VKS_KV THADS VP_DKDD CN_VPDKDD HAI_QUAN_KV KHO_BAC_KV BIEN_PHONG'],
+    ['Đơn vị dịch vụ', 'DVVL CONG_CHUNG LUAT_SU KCB DANG_KIEM DIEN_LUC CAP_NUOC VIEN_THONG BUU_DIEN NGAN_HANG NHCSXH CO_SO_GD CSGD'],
+    ['Trung ương (cục tiếp nhận trực tiếp)', 'CUC_XNC CUC_LANH_SU CUC_HO_SO_NV CUC_SHTT CUC_LDNN CUC_DKGDBD'],
     ['Ở nước ngoài', 'CQ_DAI_DIEN'],
   ]);
 
   // Cơ quan có thẩm quyền: cơ quan nhà nước được quyết định, không gồm nơi chỉ tiếp nhận hay đơn vị dịch vụ.
   const THAM_QUYEN = byLevel([
-    ['Trung ương', 'CHINH_PHU BQP BCA BNG BNV BTP BTC BCT BNNMT BXD BVHTTDL BKHCN BGDDT BYT BDTTG NHNN TTCP VPCP BHXH BHXH_VN'],
-    ['Cục thuộc bộ', 'CUC_XNC CUC_QLHC CUC_CSGT CUC_LANH_SU CUC_HCTP CUC_THUE CUC_VIEC_LAM'],
-    ['Cấp tỉnh', `UBND_TINH VP_UBND_TINH CA_TINH THANH_TRA_TINH ${SO} CSGT XNC QLHC BHXH_TINH THUE_TINH`],
-    ['Cấp xã', 'UBND_XA CA_XA'],
-    ['Khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV THADS'],
+    ['Trung ương', 'CHU_TICH_NUOC CHINH_PHU TANDTC VKSNDTC BQP BCA BNG BNV BTP BTC BCT BNNMT BXD BVHTTDL BKHCN BGDDT BYT BDTTG NHNN TTCP VPCP BHXH BHXH_VN'],
+    ['Cục thuộc bộ', 'CUC_XNC CUC_QLHC CUC_CSGT CUC_LANH_SU CUC_HCTP CUC_THUE CUC_VIEC_LAM CUC_HO_SO_NV CUC_ANM CUC_PCCC CUC_HAI_QUAN KHO_BAC CUC_LDNN CUC_NCC CUC_SHTT CUC_DKGDBD CUC_THADS'],
+    ['Cấp tỉnh', `UBND_TINH CHU_TICH_TINH HDND_TINH VP_UBND_TINH CA_TINH THANH_TRA_TINH ${SO} CSGT XNC QLHC BHXH_TINH THUE_TINH PHONG_HSNV PHONG_ANM PHONG_PCCC SO_ATTP BQL_KCN TOA_TINH VKS_TINH CHQS_TINH`],
+    ['Cấp xã', 'UBND_XA CHU_TICH_XA HDND_XA CA_XA CHQS_XA'],
+    ['Khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV VKS_KV THADS HAI_QUAN_KV KHO_BAC_KV BIEN_PHONG'],
     ['Ở nước ngoài', 'CQ_DAI_DIEN'],
   ]);
 
   // Thực hiện, được ủy quyền, phối hợp: thêm phòng chuyên môn cấp xã và đơn vị phục vụ, dịch vụ.
   const THUC_HIEN = THAM_QUYEN.concat(byLevel([
     ['Phòng chuyên môn cấp xã', 'VP_HDND_UBND_XA PHONG_KINH_TE PHONG_KTHTDT PHONG_VHXH'],
-    ['Đơn vị phục vụ, dịch vụ', 'TTPVHCC MOT_CUA_XA VP_DKDD DVVL CONG_CHUNG KCB DANG_KIEM DIEN_LUC CSGD'],
+    ['Đơn vị phục vụ, dịch vụ', 'TTPVHCC MOT_CUA_XA VP_DKDD CN_VPDKDD TTTGPL TRAM_Y_TE DVVL CONG_CHUNG LUAT_SU KCB DANG_KIEM DIEN_LUC CAP_NUOC VIEN_THONG BUU_DIEN NGAN_HANG NHCSXH CO_SO_GD CSGD'],
   ]));
 
   const pickOrgs = (list, entries) => entries.flatMap(({ group, code }) => list.filter((o) => o.code === code).map((o) => ({ ...o, group })));
 
   // Giữ lại cơ quan bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
+  // Cơ quan Quản trị thêm trên trang quản trị: tiền tố N là nơi nhận hồ sơ.
+  const addedOrgs = (list, prefix) => list.filter((o) => String(o.code || '').startsWith(prefix)).map((o) => ({ ...o, group: 'Tự thêm' }));
+
   window.gdsReceivingOrgs = (list, selectedId) => {
-    const known = pickOrgs(list, NOI_TIEP_NHAN);
+    const known = pickOrgs(list, NOI_TIEP_NHAN).concat(addedOrgs(list, 'GDS_ORG_THEM_N_'));
     if (!known.length) return list;
     const old = list.find((o) => String(o.id) === String(selectedId) && !known.some((k) => k.id === o.id));
     return old ? [...known, { ...old, group: 'Đang chọn' }] : known;
@@ -255,7 +258,7 @@
     searchInp.focus();
   }
 
-  function build({ d, opts, el, fmtVnDateTime, docStatusLabel, onDirty, onChangeDomain }) {
+  function build({ d, opts, el, fmtVnDateTime, docStatusLabel, onDirty, onChangeDomain, orgAddButton }) {
     const meta = parseMeta(d.procedure?.structuredMeta);
     const markDirty = () => { if (typeof onDirty === 'function') onDirty(); };
     const root = el('div', undefined, 'proc-editor-root');
@@ -431,7 +434,7 @@
     ]) {
       const suggest = el('datalist');
       suggest.id = id;
-      for (const o of pickOrgs(opts?.organizations || [], entries)) {
+      for (const o of pickOrgs(opts?.organizations || [], entries).concat(addedOrgs(opts?.organizations || [], 'GDS_ORG_THEM_'))) {
         const opt = document.createElement('option');
         opt.value = o.name;
         opt.label = o.group;
@@ -441,12 +444,16 @@
       g2Grid.append(suggest);
     }
 
+    const receivingField = makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, false);
+    const addOrg = orgAddButton?.(fReceivingOrg, true);
+    if (addOrg) receivingField.append(addOrg);
+
     g2Grid.append(
       makeField(el, 'Đối tượng thực hiện (chọn nhiều)', audBox, true, true),
       makeField(el, 'Cấp thực hiện (chọn nhiều)', lvlBox, false, true),
       makeField(el, 'Phạm vi áp dụng', fScope, true),
       unitField,
-      makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, false),
+      receivingField,
       makeField(el, 'Cơ quan thực hiện', fExecutingOrg, false),
       makeField(el, 'Cơ quan có thẩm quyền', fCompetentOrg, false),
       makeField(el, 'Địa chỉ tiếp nhận hồ sơ', fReceivingAddr, false),

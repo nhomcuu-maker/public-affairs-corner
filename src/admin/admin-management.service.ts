@@ -17,6 +17,7 @@ const ALLOWED_ROLES = new Set(['user', 'editor', 'reviewer', 'publisher', 'admin
 const ALLOWED_USER_STATUS = new Set(['active', 'locked']);
 const WRITER_ROLES = ['editor'];
 const APPROVER_ROLES = ['reviewer', 'publisher'];
+const ORGANIZATION_TYPES = new Set(['ministry', 'government_agency', 'local_government', 'service_provider']);
 
 function optionalReason(value: unknown): string | null {
   if (value === undefined || value === null || value === '') return null;
@@ -593,6 +594,29 @@ export class AdminManagementService {
     const res = await this.db.request().input('id', sql.BigInt, id).query(`UPDATE ${d.tbl('category')} SET is_active=${val} WHERE id=@id;`);
     if (Number(res.rowsAffected[0]) !== 1) throw new NotFoundException('Không tìm thấy danh mục');
     return { ok: true, id, isActive };
+  }
+
+  // Thêm cơ quan còn thiếu khi đang nhập liệu. Mã GDS_ORG_THEM_N_ là nơi nhận hồ sơ, GDS_ORG_THEM_K_ là loại khác;
+  // giao diện dựa vào tiền tố này để đưa cơ quan vào đúng danh sách chọn.
+  async createOrganization(actor: Identity, body: Record<string, unknown>) {
+    this.requireAdmin(actor);
+    const clean = (v: unknown) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    const name = clean(body.name);
+    if (name.length < 5 || name.length > 200) throw new BadRequestException('Tên cơ quan cần từ 5 đến 200 ký tự');
+    const type = String(body.organizationType ?? '');
+    if (!ORGANIZATION_TYPES.has(type)) throw new BadRequestException('Loại cơ quan không hợp lệ');
+    const d = this.db.dialect;
+    const all = await this.db.request().query(`SELECT name FROM ${d.tbl('organization')};`);
+    const key = name.toLocaleLowerCase('vi');
+    const same = all.recordset.find((r: { name?: unknown }) => clean(r.name).toLocaleLowerCase('vi') === key);
+    if (same) throw new ConflictException(`Cơ quan "${clean(same.name)}" đã có trong danh mục`);
+    const code = `GDS_ORG_THEM_${body.receiving === true ? 'N' : 'K'}_${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
+    await this.db.request()
+      .input('code', sql.NVarChar(64), code).input('name', sql.NVarChar(200), name).input('type', sql.NVarChar(40), type)
+      .query(`INSERT INTO ${d.tbl('organization')}(organization_code, name, organization_type) VALUES (@code, @name, @type);`);
+    const row = await this.db.request().input('code', sql.NVarChar(64), code)
+      .query(`SELECT id FROM ${d.tbl('organization')} WHERE organization_code=@code;`);
+    return { id: Number(row.recordset[0]?.id), name, code };
   }
 
   // --- 5.6 Quản lý RAG ---

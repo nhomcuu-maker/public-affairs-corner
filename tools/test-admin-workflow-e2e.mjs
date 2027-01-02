@@ -589,6 +589,19 @@ async function run() {
     assert.equal(doc.s, 'published');
   });
 
+  await step('Thêm cơ quan: chỉ Quản trị chính; chặn trùng tên; cơ quan mới có trong danh sách chọn', async () => {
+    const top = { id: ids[3], displayName: 'Quan tri', email: 'admin.e2e@local.test', roles: ['admin'] };
+    const input = { name: '  Đội   quản lý thử nghiệm ', organizationType: 'government_agency', receiving: true };
+    await rejects(() => mgmt.createOrganization(tvA, input), /Quản trị viên cao nhất/, 'biên tập viên thêm cơ quan');
+    const org = await mgmt.createOrganization(top, input);
+    assert.equal(org.name, 'Đội quản lý thử nghiệm');
+    assert.match(org.code, /^GDS_ORG_THEM_N_[0-9A-F]{12}$/);
+    assert.ok((await admin.intakeOptions()).organizations.some((o) => Number(o.id) === org.id && o.code === org.code));
+    await rejects(() => mgmt.createOrganization(top, { ...input, name: 'đội quản lý THỬ nghiệm' }), /đã có trong danh mục/, 'trùng tên');
+    await rejects(() => mgmt.createOrganization(top, { ...input, name: 'abc' }), /5 đến 200/, 'tên ngắn');
+    await rejects(() => mgmt.createOrganization(top, { ...input, name: 'Cơ quan khác', organizationType: 'x' }), /Loại cơ quan/, 'loại sai');
+  });
+
   await pg.close();
   console.log(`ADMIN WORKFLOW E2E: ${passed}/${passed} PASS (PGlite, mã máy chủ thật, không đụng CSDL thật)`);
 }

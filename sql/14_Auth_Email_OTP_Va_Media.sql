@@ -231,7 +231,55 @@ FROM (VALUES
   (N'GDS_ORG_VP_HDND_UBND_XA', N'Văn phòng Hội đồng nhân dân và Ủy ban nhân dân cấp xã', N'local_government'),
   (N'GDS_ORG_PHONG_KINH_TE', N'Phòng Kinh tế cấp xã', N'local_government'),
   (N'GDS_ORG_PHONG_KTHTDT', N'Phòng Kinh tế, Hạ tầng và Đô thị cấp xã', N'local_government'),
-  (N'GDS_ORG_PHONG_VHXH', N'Phòng Văn hóa - Xã hội cấp xã', N'local_government')
+  (N'GDS_ORG_PHONG_VHXH', N'Phòng Văn hóa - Xã hội cấp xã', N'local_government'),
+  -- Đợt 2: cơ quan trung ương khác
+  (N'GDS_ORG_UBTVQH', N'Ủy ban Thường vụ Quốc hội', N'national_legislature'),
+  (N'GDS_ORG_CHU_TICH_NUOC', N'Chủ tịch nước', N'central_government'),
+  (N'GDS_ORG_TANDTC', N'Tòa án nhân dân tối cao', N'government_agency'),
+  (N'GDS_ORG_VKSNDTC', N'Viện kiểm sát nhân dân tối cao', N'government_agency'),
+  (N'GDS_ORG_KTNN', N'Kiểm toán nhà nước', N'government_agency'),
+  -- Đợt 2: cục, kho bạc
+  (N'GDS_ORG_CUC_HO_SO_NV', N'Cục Hồ sơ nghiệp vụ, Bộ Công an', N'government_agency'),
+  (N'GDS_ORG_CUC_ANM', N'Cục An ninh mạng và phòng, chống tội phạm sử dụng công nghệ cao, Bộ Công an', N'government_agency'),
+  (N'GDS_ORG_CUC_PCCC', N'Cục Cảnh sát phòng cháy, chữa cháy và cứu nạn, cứu hộ, Bộ Công an', N'government_agency'),
+  (N'GDS_ORG_CUC_HAI_QUAN', N'Cục Hải quan, Bộ Tài chính', N'government_agency'),
+  (N'GDS_ORG_KHO_BAC', N'Kho bạc Nhà nước', N'government_agency'),
+  (N'GDS_ORG_CUC_LDNN', N'Cục Quản lý lao động ngoài nước, Bộ Nội vụ', N'government_agency'),
+  (N'GDS_ORG_CUC_NCC', N'Cục Người có công, Bộ Nội vụ', N'government_agency'),
+  (N'GDS_ORG_CUC_SHTT', N'Cục Sở hữu trí tuệ, Bộ Khoa học và Công nghệ', N'government_agency'),
+  (N'GDS_ORG_CUC_DKGDBD', N'Cục Đăng ký giao dịch bảo đảm và Bồi thường nhà nước, Bộ Tư pháp', N'government_agency'),
+  (N'GDS_ORG_CUC_THADS', N'Cục Quản lý Thi hành án dân sự, Bộ Tư pháp', N'government_agency'),
+  -- Đợt 2: cấp tỉnh
+  (N'GDS_ORG_CHU_TICH_TINH', N'Chủ tịch Ủy ban nhân dân cấp tỉnh', N'local_government'),
+  (N'GDS_ORG_HDND_TINH', N'Hội đồng nhân dân cấp tỉnh', N'local_government'),
+  (N'GDS_ORG_TOA_TINH', N'Tòa án nhân dân cấp tỉnh', N'government_agency'),
+  (N'GDS_ORG_VKS_TINH', N'Viện kiểm sát nhân dân cấp tỉnh', N'government_agency'),
+  (N'GDS_ORG_PHONG_HSNV', N'Phòng Hồ sơ nghiệp vụ, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_PHONG_ANM', N'Phòng An ninh mạng và phòng, chống tội phạm sử dụng công nghệ cao, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_PHONG_PCCC', N'Phòng Cảnh sát phòng cháy, chữa cháy và cứu nạn, cứu hộ, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_CHQS_TINH', N'Bộ Chỉ huy quân sự tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_SO_ATTP', N'Sở An toàn thực phẩm', N'local_government'),
+  (N'GDS_ORG_BQL_KCN', N'Ban Quản lý khu công nghiệp, khu kinh tế cấp tỉnh', N'local_government'),
+  (N'GDS_ORG_TTTGPL', N'Trung tâm Trợ giúp pháp lý nhà nước', N'local_government'),
+  -- Đợt 2: cơ sở, khu vực
+  (N'GDS_ORG_VKS_KV', N'Viện kiểm sát nhân dân khu vực', N'government_agency'),
+  (N'GDS_ORG_HAI_QUAN_KV', N'Hải quan khu vực', N'government_agency'),
+  (N'GDS_ORG_KHO_BAC_KV', N'Kho bạc Nhà nước khu vực', N'government_agency'),
+  (N'GDS_ORG_CN_VPDKDD', N'Chi nhánh Văn phòng đăng ký đất đai', N'government_agency'),
+  (N'GDS_ORG_BIEN_PHONG', N'Đồn Biên phòng', N'government_agency'),
+  -- Đợt 2: cấp xã
+  (N'GDS_ORG_CHU_TICH_XA', N'Chủ tịch Ủy ban nhân dân cấp xã', N'local_government'),
+  (N'GDS_ORG_HDND_XA', N'Hội đồng nhân dân cấp xã', N'local_government'),
+  (N'GDS_ORG_CHQS_XA', N'Ban Chỉ huy quân sự cấp xã', N'government_agency'),
+  (N'GDS_ORG_TRAM_Y_TE', N'Trạm Y tế cấp xã', N'local_government'),
+  -- Đợt 2: đơn vị dịch vụ
+  (N'GDS_ORG_BUU_DIEN', N'Doanh nghiệp bưu chính (Bưu điện)', N'service_provider'),
+  (N'GDS_ORG_NGAN_HANG', N'Ngân hàng, tổ chức tín dụng', N'service_provider'),
+  (N'GDS_ORG_NHCSXH', N'Ngân hàng Chính sách xã hội', N'government_agency'),
+  (N'GDS_ORG_CO_SO_GD', N'Cơ sở giáo dục', N'service_provider'),
+  (N'GDS_ORG_LUAT_SU', N'Tổ chức hành nghề luật sư', N'service_provider'),
+  (N'GDS_ORG_CAP_NUOC', N'Đơn vị cấp nước', N'service_provider'),
+  (N'GDS_ORG_VIEN_THONG', N'Doanh nghiệp viễn thông', N'service_provider')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code OR o.name = v.name
