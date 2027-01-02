@@ -259,9 +259,14 @@
   function scroll() { feed.scrollTop = feed.scrollHeight; }
   function isEmergencyQuestion(q) { const s = String(q || '').toLowerCase(); return /(chuyển tiền|công an|tòa án|viện kiểm sát|otp|mã xác nhận|cài app|lừa đảo|chiếm đoạt|phong tỏa|bắt giữ|đe dọa)/.test(s); }
   function welcome() {
-    const block = el('div', 'gds-chat-bubble gds-chat-bot', undefined, feed);
-    el('p', '', 'Xin chào! Bạn cần tìm hiểu về quyền lợi, thủ tục hành chính hay nhận diện lừa đảo?', block);
-    scroll();
+    const empty = el('div', 'gds-chat-empty-state', undefined, feed);
+    el('p', 'gds-chat-empty-text', 'Bạn cần tìm kiếm thông tin gì?', empty);
+  }
+  function dismissWelcome() {
+    const empty = feed.querySelector('.gds-chat-empty-state');
+    if (!empty) return;
+    empty.classList.add('is-leaving');
+    setTimeout(() => { if (empty.parentNode) empty.remove(); }, 280);
   }
   function clearChat() { recentQuestions = []; recentTurns = []; savedConversationId = null; if (expandLink) expandLink.href = './tro-ly-ai.html'; clientToken = makeClientToken(); deleteSavedBtn.hidden = true; sequence++; if (aborter) { aborter.abort(); aborter = null; } waiting = false; submit.disabled = false; cancelBtn.hidden = true; input.disabled = false; input.value = ''; notice.textContent = ''; feed.replaceChildren(); welcome(); }
   cancelBtn.addEventListener('click', () => {
@@ -481,7 +486,7 @@
     if (waiting) return;
     const q = String(question || '').trim();
     if (q.length < 5 || q.length > 240) { notice.textContent = 'Hãy nhập câu hỏi từ 5 đến 240 ký tự.'; input.focus(); return; }
-    notice.textContent = ''; userBubble(q); input.value = '';
+    notice.textContent = ''; dismissWelcome(); userBubble(q); input.value = '';
     const history = recentQuestions.slice(-10);
     const turns = recentTurns.slice(-10);
     recentQuestions = [...recentQuestions.slice(-9), q];

@@ -36,7 +36,7 @@
 .gds-chat-actions button:hover,.gds-chat-actions a:hover{background:#ffffff25}
 .gds-chat-actions .gds-chat-close{font-size:22px;line-height:20px;width:28px;height:30px;padding:4px}
 .gds-chat-actions .gds-chat-expand{font-size:16px;line-height:20px;width:28px;height:30px;padding:4px}
-.gds-chat-messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:#f5f8fa}
+.gds-chat-messages{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:#f5f8fa}
 .gds-chat-bubble{width:fit-content;max-width:92%;border-radius:16px;padding:13px 15px;line-height:1.58;font-size:14px;overflow-wrap:anywhere}
 .gds-chat-bubble p{margin:0 0 9px}.gds-chat-bubble p:last-child{margin-bottom:0}
 .gds-chat-bot{border:1px solid #e1e8ef;border-bottom-left-radius:4px;background:#fff;color:#213b4d}
@@ -103,3 +103,12 @@
 .gds-chat-followups{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .gds-chat-followups strong{flex-basis:100%;font-size:13px;color:#174c60}
 .gds-chat-followups button{text-align:left;white-space:normal;border-radius:12px;font-weight:550}
+
+/* Màn hình chào tối giản khi mở cuộc trò chuyện mới */
+.gds-chat-empty-state{margin:auto;padding:28px 18px;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .28s ease,transform .28s ease}
+.gds-chat-empty-state.is-leaving{position:absolute;inset:0;opacity:0;transform:translateY(-8px);pointer-events:none}
+.gds-chat-empty-text{margin:0;font-size:clamp(18px,2.4vw,24px);font-weight:650;line-height:1.4;letter-spacing:-0.015em;background:linear-gradient(120deg,#1e3a8a 0%,#2563eb 38%,#0284c7 68%,#1e3a8a 100%);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gdsWelcomeIn .6s cubic-bezier(.22,1,.36,1) both,gdsGradientShift 6s ease-in-out .6s infinite}
+.gds-chat-popup .gds-chat-empty-text{font-size:19px}
+@keyframes gdsWelcomeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes gdsGradientShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){.gds-chat-empty-text{animation:none;color:#1e3a8a;background:none}.gds-chat-empty-state{transition:none}}
