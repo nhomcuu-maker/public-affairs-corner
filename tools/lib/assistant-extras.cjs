@@ -17,8 +17,10 @@ const questionFocus = load('src/assistant/question-focus.ts', { '../search/searc
 const answerStructure = load('src/assistant/answer-structure.ts', { '../search/search.logic': searchLogic, './question-focus': questionFocus });
 const scamPlaybook = load('src/assistant/scam-playbook.ts', { '../search/search.logic': searchLogic });
 
+const moneyLost = load('src/assistant/money-lost.ts', { '../search/search.logic': searchLogic, './scam-playbook': scamPlaybook });
+
 module.exports = {
   searchModules: { './chunking': chunking, './ranking': ranking },
-  assistantModules: { './question-focus': questionFocus, './answer-structure': answerStructure, './scam-playbook': scamPlaybook },
-  searchLogic, textNormalize, ranking, chunking, questionFocus, answerStructure, scamPlaybook,
+  assistantModules: { './question-focus': questionFocus, './answer-structure': answerStructure, './scam-playbook': scamPlaybook, './money-lost': moneyLost },
+  searchLogic, textNormalize, ranking, chunking, questionFocus, answerStructure, scamPlaybook, moneyLost,
 };

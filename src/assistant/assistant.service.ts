@@ -10,6 +10,7 @@ import { ConversationTurn, fakeAppScamGuidance, policeImpersonationGuidance, cit
 import { answerType, buildGuide } from './answer-structure';
 import { detectFocus, focusExcerpt, shapeLookup, trimAnswer } from './question-focus';
 import { detectScamScenario, scamAnswer, scamGuide } from './scam-playbook';
+import { moneyLostReply } from './money-lost';
 import { ConversationStoreService } from './conversation-store.service';
 import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
 
@@ -173,7 +174,18 @@ export class AssistantService {
     const rescued = ruleScope === 'CLARIFY_SCOPE' ? rescueUnclearQuestion(safeQuestion) : null;
     const scope = !rescued ? ruleScope : rescued === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'IN_SCOPE';
     // Never depend on SQL Server or a live LLM to provide time-critical OTP first aid.
-    const otpSafety = financialEmergencyFirstAid(safeQuestion, recent) || otpFirstAid(safeQuestion, recent);
+    const moneyLost = moneyLostReply(safeQuestion, recent);
+    const otpSafety = moneyLost?.first ? null : financialEmergencyFirstAid(safeQuestion, recent) || otpFirstAid(safeQuestion, recent);
+    // Đã mất tiền mà chưa luồng sơ cứu nào ở trên nhận: trả lời đủ bước ngay, không hỏi lại trước.
+    if (moneyLost && !otpSafety) return {
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+        modelActive: false, intent: 'SAFETY', urgentSafety: true,
+        missingInformation: moneyLost.answer.conditions, evidence: [], links: [], answer: moneyLost.answer, guide: moneyLost.guide,
+        disclaimer: 'Hướng dẫn bảo vệ tài khoản ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức đã lừa đảo.',
+      },
+      trace: simpleTrace('SAFETY_GUIDANCE', 'SAFETY'),
+    };
     if (otpSafety) return {
       response: {
         mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
