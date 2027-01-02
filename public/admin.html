@@ -16,7 +16,7 @@
   <script defer src="./js/gds-procedure-editor.js?v=20270102i"></script>
   <script defer src="./js/gds-reviewer-panel.js?v=20261226s"></script>
   <script defer src="./js/gds-publisher-panel.js?v=20261226s"></script>
-  <script defer src="./js/gds-admin.js?v=20270102i"></script>
+  <script defer src="./js/gds-admin.js?v=20270102j"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -43,6 +43,7 @@
         <div class="nav-group-title">Quản trị hệ thống</div>
         <button type="button" class="nav-item" data-section="users"><i class="nav-icon">👥</i><span class="nav-label">Tài khoản &amp; phân quyền</span></button>
         <button type="button" class="nav-item" data-section="system"><i class="nav-icon">⚙️</i><span class="nav-label">Quản lý hệ thống</span></button>
+        <button type="button" class="nav-item" data-section="trash"><i class="nav-icon">🗑️</i><span class="nav-label">Thùng rác</span></button>
       </nav>
       <div class="sidebar-foot">
         <div>Kiến trúc KMS + RAG</div>
@@ -123,9 +124,6 @@
               <button type="button" id="btnSelectAllDrafts" class="btn-compact">Chọn tất cả bản nháp</button>
             </form>
             <div id="total" class="notice" hidden></div>
-            <div class="inline-actions" style="justify-content:flex-end;margin-bottom:8px">
-              <button id="kmTrash" type="button" class="btn-compact" hidden>🗑 Thùng rác</button>
-            </div>
             <div id="kmBatchBar" class="batch-bar" hidden>
               <span id="kmBatchCount">Đã chọn 0 mục</span>
               <button id="kmBatchSubmitDrafts" type="button" class="btn-submit-review">Gửi kiểm duyệt hàng loạt</button>
@@ -426,6 +424,17 @@
           </section>
 
           <!-- 9. QUẢN LÝ HỆ THỐNG -->
+          <section id="sec-trash" class="admin-sec" hidden>
+            <div class="section-head"><h2>Thùng rác</h2><button id="refreshTrash" type="button">Tải lại</button></div>
+            <p class="muted">Bài đã xóa nằm ở đây 7 ngày. Quá hạn, hệ thống xóa vĩnh viễn và không lấy lại được.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Ngày xóa</th><th>Còn lại</th><th>Thao tác</th></tr></thead>
+                <tbody id="trashItems"></tbody>
+              </table>
+            </div>
+          </section>
+
           <section id="sec-system" class="admin-sec" hidden>
             <div class="section-head"><h2>Quản lý hệ thống &amp; Danh mục</h2><button id="refreshSystem" type="button">Tải lại</button></div>
             <div class="tabs" id="sysTabs">

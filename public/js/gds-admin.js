@@ -25,6 +25,7 @@
     feedback: 'Phản hồi người dùng',
     users: 'Tài khoản & phân quyền',
     system: 'Quản lý hệ thống',
+    trash: 'Thùng rác',
   };
   const SECTION_NAMES_EN = {
     dashboard: 'Dashboard',
@@ -36,6 +37,7 @@
     feedback: 'User Feedback',
     users: 'Users & Roles',
     system: 'System Management',
+    trash: 'Trash',
   };
 
   const STATUS_LABEL = {
@@ -242,6 +244,7 @@
   // Mục menu được thấy theo vai trò (thiết kế 21/12/2026 + chuẩn hóa 24/12/2026). Máy chủ vẫn chặn từng API.
   function canSeeSection(sec) {
     if (sec === 'users' || sec === 'system') return canManageUsers();
+    if (sec === 'trash') return canManageUsers();
     if (sec === 'intake') return hasAnyRole('editor', 'admin');
     if (sec === 'workflow') return hasAnyRole('reviewer', 'publisher', 'admin');
     return hasAnyRole('editor', 'reviewer', 'publisher', 'admin');
@@ -517,6 +520,7 @@
     else if (sec === 'feedback') void loadFeedbackAll();
     else if (sec === 'users') void loadUsers();
     else if (sec === 'system') void loadSystem();
+    else if (sec === 'trash') void loadTrash();
   }
 
   // 1. TỔNG QUAN
@@ -885,37 +889,52 @@
     }
   }
 
-  async function openTrash() {
+  async function loadTrash() {
+    const tbody = byId('trashItems');
+    const row = (text) => {
+      const tr = el('tr');
+      const td = el('td', text);
+      td.colSpan = 5;
+      tr.append(td);
+      tbody.replaceChildren(tr);
+    };
+    row('Đang tải...');
     try {
       const { items = [] } = await api('/api/admin/trash');
-      if (!items.length) { showAlert('Thùng rác đang trống.', 'ok'); return; }
-      const form = await askForm({
-        title: 'Thùng rác',
-        message: `${items.length} bài đã xóa. Bài quá 7 ngày sẽ bị xóa vĩnh viễn. Chọn bài cần khôi phục.`,
-        fields: [{
-          name: 'versionId', label: 'Bài đã xóa', kind: 'select',
-          options: items.map((x) => ({
-            value: String(x.versionId),
-            label: `${x.businessCode} - ${x.title} (còn ${Math.max(0, Math.ceil(7 - (Date.now() - new Date(x.deletedAt).getTime()) / 86400000))} ngày)`,
-          })),
-        }],
-        okText: 'Khôi phục',
-      });
-      if (!form) return;
-      await api(`/api/admin/trash/${form.versionId}/restore`, { method: 'POST', body: '{}' });
-      await loadKnowledge();
-      showAlert('Đã khôi phục bài.', 'ok');
+      if (!items.length) { row('Thùng rác đang trống.'); return; }
+      tbody.replaceChildren(...items.map((x) => {
+        const tr = el('tr');
+        const tdDom = el('td');
+        tdDom.append(el('span', x.domainCode, 'badge ' + x.domainCode));
+        const tdTitle = el('td');
+        tdTitle.append(el('strong', x.businessCode), el('div', x.title || '', 'doc-title-clamp'));
+        const left = Math.ceil(7 - (Date.now() - new Date(x.deletedAt).getTime()) / 86400000);
+        const btn = el('button', 'Khôi phục', 'primary btn-compact');
+        btn.type = 'button';
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            await api(`/api/admin/trash/${x.versionId}/restore`, { method: 'POST', body: '{}' });
+            await loadTrash();
+            void refreshNavCounts();
+            showAlert(`Đã khôi phục ${x.businessCode}.`, 'ok');
+          } catch (err) {
+            btn.disabled = false;
+            showAlert(err.message, 'error');
+          }
+        };
+        const tdAct = el('td');
+        tdAct.append(btn);
+        tr.append(tdDom, tdTitle, el('td', fmtVnDateTime(x.deletedAt), 'cell-nowrap'),
+          el('td', left > 0 ? `${left} ngày` : 'Chờ xóa', 'cell-nowrap'), tdAct);
+        return tr;
+      }));
     } catch (err) {
-      showAlert(err.message, 'error');
+      row(err.message);
     }
   }
 
   async function loadKnowledge() {
-    const trashBtn = byId('kmTrash');
-    if (trashBtn) {
-      trashBtn.hidden = state.user?.canManageUsers !== true;
-      trashBtn.onclick = () => void openTrash();
-    }
     const tbody = byId('items');
     const totalBox = byId('total');
     void refreshNavCounts();
@@ -6034,6 +6053,7 @@
       };
     }
     byId('refreshSystem').onclick = () => void loadSystem();
+    byId('refreshTrash').onclick = () => void loadTrash();
 
     // Logout
     byId('logout').onclick = async () => {
