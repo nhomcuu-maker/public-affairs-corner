@@ -49,4 +49,12 @@ const types = [...options.matchAll(/value: '([a-z_]+)', label: '([^']+)'/g)];
 assert.ok(types.length >= 9, 'Thiếu loại thủ tục');
 for (const [, value, label] of types) assert.ok(labels.includes(`  ${value}: '${label}',`), `search.service thiếu nhãn ${value}`);
 
+// Ô tiếp nhận không được chọn sẵn Chính phủ; cơ quan khác ngoài danh sách thì vẫn giữ.
+const sandbox = { window: {} };
+vm.runInNewContext(src.slice(src.indexOf('const orgCodes'), src.indexOf('// Thêm một lựa chọn vào <select>')), sandbox);
+const sample = [{ id: 1, code: 'CHINH_PHU' }, { id: 2, code: 'GDS_ORG_CA_XA' }, { id: 3, code: 'BHXH' }];
+const offered = (id) => Array.from(sandbox.window.gdsReceivingOrgs(sample, id), (o) => o.id);
+assert.deepStrictEqual(offered(1), [2], 'Chính phủ không được chọn sẵn');
+assert.deepStrictEqual(offered(3), [2, 3], 'Giá trị khác đang lưu phải giữ lại');
+
 console.log(`Danh mục cơ quan đạt: ${pg.size} mã trong SQL, tiếp nhận ${lists.NOI_TIEP_NHAN.length}, thẩm quyền ${lists.THAM_QUYEN.length}, thực hiện ${lists.THUC_HIEN.length}.`);

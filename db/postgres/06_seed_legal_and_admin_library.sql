@@ -268,7 +268,8 @@ BEGIN
     INSERT INTO procedure_step(version_id, step_no, step_title, instruction)
     VALUES (v_ver, 1, 'Chuẩn bị và nộp hồ sơ', v_rec.step_txt);
     INSERT INTO procedure_office(version_id, organization_id, office_role, submission_channel, instructions)
-    VALUES (v_ver, v_rec.org_id, 'receiving', 'online', 'Nộp trực tuyến qua Cổng Dịch vụ công Quốc gia hoặc tại bộ phận Một cửa.');
+    SELECT v_ver, v_rec.org_id, 'receiving', 'online', 'Nộp trực tuyến qua Cổng Dịch vụ công Quốc gia hoặc tại bộ phận Một cửa.'
+    WHERE v_rec.org_id IS DISTINCT FROM v_org_cp; -- Chính phủ không phải nơi nộp hồ sơ
     INSERT INTO knowledge_version_source(version_id, snapshot_id, evidence_role)
     VALUES (v_ver, v_snap, 'supporting');
     INSERT INTO knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role)
@@ -442,7 +443,8 @@ BEGIN
       (v_ver, 2, 'Nộp hồ sơ trực tuyến hoặc tại bộ phận Một cửa', v_rec.s2),
       (v_ver, 3, 'Theo dõi giải quyết và nhận kết quả', v_rec.s3);
     INSERT INTO procedure_office(version_id, organization_id, office_role, submission_channel, instructions)
-    VALUES (v_ver, v_rec.org_id, 'receiving', 'online', 'Thực hiện qua Cổng Dịch vụ công Quốc gia hoặc tại cơ quan tiếp nhận có thẩm quyền.');
+    SELECT v_ver, v_rec.org_id, 'receiving', 'online', 'Thực hiện qua Cổng Dịch vụ công Quốc gia hoặc tại cơ quan tiếp nhận có thẩm quyền.'
+    WHERE v_rec.org_id IS DISTINCT FROM v_org_cp;
     INSERT INTO knowledge_version_source(version_id, snapshot_id, evidence_role) VALUES (v_ver, v_snap, 'supporting');
     INSERT INTO knowledge_basis_document(knowledge_version_id, legal_document_id, basis_role) VALUES (v_ver, v_doc, 'primary');
 
@@ -704,8 +706,6 @@ BEGIN
         (v_ver, 1, 'Chuẩn bị hồ sơ theo thành phần quy định', v_rec.summary),
         (v_ver, 2, 'Nộp hồ sơ trực tuyến hoặc tại Bộ phận Một cửa', 'Đăng nhập Cổng Dịch vụ công Quốc gia bằng VNeID hoặc nộp trực tiếp tại cơ quan tiếp nhận có thẩm quyền.'),
         (v_ver, 3, 'Theo dõi giải quyết và nhận kết quả', 'Tra cứu tiến độ xử lý theo mã hồ sơ trên Cổng Dịch vụ công và nhận kết quả đúng hẹn.');
-      INSERT INTO procedure_office(version_id, organization_id, office_role, submission_channel, instructions)
-      VALUES (v_ver, v_org_cp, 'receiving', 'online', 'Cổng Dịch vụ công Quốc gia hoặc cơ quan tiếp nhận theo thẩm quyền.');
     ELSE
       INSERT INTO benefit_detail(version_id, beneficiary_group, entitlement_text, claim_guidance)
       VALUES (v_ver, 'Công dân và đối tượng áp dụng thuộc nhóm ' || v_rec.topic_name, v_rec.summary, 'Đối chiếu văn bản gốc tại nguồn chính thức và liên hệ cơ quan có thẩm quyền khi thực hiện.');

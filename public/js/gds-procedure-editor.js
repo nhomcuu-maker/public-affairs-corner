@@ -54,14 +54,17 @@
 
   const pickOrgs = (list, entries) => entries.flatMap(({ group, code }) => list.filter((o) => o.code === code).map((o) => ({ ...o, group })));
 
-  // Giữ lại cơ quan bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
+  // Quốc hội, Chính phủ không bao giờ là nơi nộp hồ sơ (dữ liệu mẫu từng ghi nhầm), nên không chọn sẵn lại.
+  const NEVER_RECEIVING = /^(CHINH_PHU|QUOC_HOI)$/;
+
+  // Giữ lại cơ quan khác bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
   // Cơ quan Quản trị thêm trên trang quản trị: tiền tố N là nơi nhận hồ sơ.
   const addedOrgs = (list, prefix) => list.filter((o) => String(o.code || '').startsWith(prefix)).map((o) => ({ ...o, group: 'Tự thêm' }));
 
   window.gdsReceivingOrgs = (list, selectedId) => {
     const known = pickOrgs(list, NOI_TIEP_NHAN).concat(addedOrgs(list, 'GDS_ORG_THEM_N_'));
     if (!known.length) return list;
-    const old = list.find((o) => String(o.id) === String(selectedId) && !known.some((k) => k.id === o.id));
+    const old = list.find((o) => String(o.id) === String(selectedId) && !known.some((k) => k.id === o.id) && !NEVER_RECEIVING.test(o.code));
     return old ? [...known, { ...old, group: 'Đang chọn' }] : known;
   };
 
@@ -451,6 +454,10 @@
     }
 
     const receivingField = makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, false);
+    const wrong = (opts?.organizations || []).find((o) => String(o.id) === String(d.offices?.[0]?.organizationId) && NEVER_RECEIVING.test(o.code));
+    if (wrong) {
+      receivingField.append(el('p', `Bài đang ghi "${wrong.name}", không phải nơi nộp hồ sơ. Hãy chọn lại; nếu để trống, lưu bài sẽ xóa giá trị sai này.`, 'muted'));
+    }
     const addOrg = orgAddButton?.(fReceivingOrg, true);
     if (addOrg) receivingField.append(addOrg);
 
