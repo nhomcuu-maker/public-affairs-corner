@@ -61,6 +61,8 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, "Loại thủ tục" đủ lĩnh vực (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**):** thêm Y tế và các lĩnh vực khác theo danh mục chủ đề, chia nhóm "Theo tính chất thủ tục" / "Theo lĩnh vực" (31 loại); nhãn cho trợ lý ở `search.service.ts`. Không đổi CSDL. `tsc`, offline 63/63, PostgreSQL 32 đạt. Kiểm tra web thật cùng ngày: 22 danh mục chủ đề ADMIN đã có (gồm Y tế). Commit `d5aa540` "9", `6f9fe55` "10" (đã có trong `main`): sửa phần kiểm tra liên kết ở trang quản trị, thêm danh mục "Sát hạch, cấp giấy phép lái xe".
+
 **02/01/2027, nút "Xóa bài", Thùng rác, tự xóa vĩnh viễn sau 7 ngày (PO yêu cầu; đã có mã và kiểm thử, phần 7 ngày đã commit, push và lên web thật 02/01; nút bị khuất đã sửa và commit; mục "Thùng rác" ở menu trái **chưa commit**):**
 - Nút "🗑 Xóa bài" ở mỗi dòng và trong khung chi tiết; mục "Thùng rác" ở menu trái (bảng bài đã xóa, số ngày còn lại, nút Khôi phục; thay nút nhỏ trên bảng). **Chỉ Quản trị chính.** Đã thử trên máy bằng máy chủ giả: nút hiện với Quản trị chính; nút ở dòng danh sách bị khuất trên màn hình hẹp nên đã xếp dưới nút "Xem". Chưa bấm xóa thử trên web thật.
 - Xóa = đánh dấu `knowledge_item.deleted_at`. Quá 7 ngày, máy chủ (khi khởi động và mỗi 6 giờ) xóa hẳn bài, mọi phiên bản và lịch sử duyệt; nguồn và văn bản pháp luật dùng chung được giữ; `audit_log` ghi một dòng. Đây là ngoại lệ của quy tắc "giữ mọi phiên bản cũ".

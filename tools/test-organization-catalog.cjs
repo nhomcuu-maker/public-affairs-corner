@@ -46,7 +46,8 @@ assert.ok(!lists.NOI_TIEP_NHAN.some((e) => /CHINH_PHU|QUOC_HOI/.test(e.code)), '
 const options = src.slice(src.indexOf('const fProcType'), src.indexOf("meta.procedureType || ''"));
 const labels = read('src/search/search.service.ts');
 const types = [...options.matchAll(/value: '([a-z_]+)', label: '([^']+)'/g)];
-assert.ok(types.length >= 9, 'Thiếu loại thủ tục');
+assert.ok(types.length >= 30, 'Thiếu loại thủ tục');
+assert.ok(types.some(([, v]) => v === 'y_te'), 'Thiếu loại thủ tục y tế');
 for (const [, value, label] of types) assert.ok(labels.includes(`  ${value}: '${label}',`), `search.service thiếu nhãn ${value}`);
 
 // Ô tiếp nhận không được chọn sẵn Chính phủ; cơ quan khác ngoài danh sách thì vẫn giữ.
