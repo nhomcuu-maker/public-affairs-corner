@@ -69,11 +69,43 @@
     item.append(badge, body);
     return item;
   }
+  // Danh sách gập lại: rê chuột vào tiêu đề thì mở, bấm tiêu đề thì giữ mở (điện thoại, bàn phím).
+  let pinned = false;
+  let openTimer = 0;
+  let closeTimer = 0;
+  function setOpen(open) {
+    results.classList.toggle('gds-open', open);
+    results.querySelector('.gds-list-toggle')?.setAttribute('aria-expanded', String(open));
+  }
+  function toggleHeading(title, count) {
+    const heading = element('h3', 'gds-list-title');
+    const button = element('button', 'gds-list-toggle');
+    button.type = 'button';
+    const hint = element('span', 'gds-list-hint', 'Rê chuột để xem · bấm để giữ mở');
+    const arrow = icon('fa-chevron-down');
+    arrow.classList.add('gds-list-arrow');
+    button.append(icon('fa-folder-open'), element('span', 'gds-list-name', title),
+      element('span', 'gds-list-count', count + ' thủ tục'), hint, arrow);
+    button.addEventListener('mouseenter', () => { openTimer = setTimeout(() => setOpen(true), 120); });
+    button.addEventListener('mouseleave', () => clearTimeout(openTimer));
+    button.addEventListener('click', () => { clearTimeout(openTimer); pinned = !pinned; setOpen(pinned); });
+    heading.appendChild(button);
+    return heading;
+  }
+  results.addEventListener('mouseenter', () => clearTimeout(closeTimer));
+  results.addEventListener('mouseleave', () => {
+    clearTimeout(openTimer);
+    closeTimer = setTimeout(() => {
+      // Đang duyệt các thẻ bằng bàn phím thì không đóng.
+      if (!pinned && !results.querySelector('.gds-list-body :focus')) setOpen(false);
+    }, 350);
+  });
   async function search(query) {
     const current = ++requestId;
     const code = province.value;
     const phrase = String(query ?? document.getElementById('procedureSearch')?.value ?? '').trim().toLocaleLowerCase('vi');
     results.hidden = false;
+    results.classList.remove('gds-collapsible', 'gds-open');
     results.replaceChildren();
     const heading = document.createElement('h3');
     text(heading, 'Thủ tục đã được công bố · ' + label(code));
@@ -102,13 +134,16 @@
         ref.textContent = 'Tra cứu thủ tục tại Cổng Dịch vụ công Quốc gia ↗';
         results.appendChild(ref);
       } else {
-        heading.appendChild(element('span', 'gds-list-count', found.length + ' thủ tục'));
         const note = element('p', 'gds-list-note');
         text(note, 'Nội dung dùng chung có thể áp dụng toàn quốc; địa chỉ tiếp nhận địa phương chỉ hiển thị sau xác minh riêng.');
-        results.appendChild(note);
         const list = element('div', 'gds-card-grid');
         list.append(...found.map(card));
-        results.appendChild(list);
+        const body = element('div', 'gds-list-body');
+        body.append(note, list);
+        heading.replaceWith(toggleHeading('Thủ tục đã được công bố · ' + label(code), found.length));
+        results.appendChild(body);
+        results.classList.add('gds-collapsible');
+        setOpen(pinned);
       }
     } catch (err) {
       if (current !== requestId) return;
@@ -118,6 +153,7 @@
   async function showDetail(code) {
     const current = ++requestId;
     results.hidden = false;
+    results.classList.remove('gds-collapsible', 'gds-open');
     results.replaceChildren();
     const heading = document.createElement('h3');
     text(heading, 'Đang mở thủ tục đã được công bố…');
@@ -310,14 +346,15 @@
 
       const back = document.createElement('button');
       back.type = 'button'; text(back, 'Quay lại danh sách');
-      back.addEventListener('click', () => search());
+      back.addEventListener('click', () => { pinned = true; search(); });
       results.appendChild(back);
     } catch (err) {
       text(heading, 'Không thể mở thủ tục (' + err.message + '). Vui lòng tra cứu lại.');
     }
   }
-  window.gdsSearchProcedures = () => search();
+  window.gdsSearchProcedures = () => { pinned = true; return search(); };
   window.gdsSearchCategory = name => {
+    pinned = true;
     const input = document.getElementById('procedureSearch');
     if (input) input.value = name;
     return search(name);
