@@ -602,6 +602,26 @@ async function run() {
     await rejects(() => mgmt.createOrganization(top, { ...input, name: 'Cơ quan khác', organizationType: 'x' }), /Loại cơ quan/, 'loại sai');
   });
 
+  await step('Thùng rác: chỉ Quản trị chính xóa bài đã công bố; bài biến khỏi danh sách; khôi phục được', async () => {
+    const top = { id: ids[3], displayName: 'Quan tri', email: 'admin.e2e@local.test', roles: ['admin'] };
+    const target = (await pg.query(`SELECT kv.id, ki.business_code AS code, ki.id AS item FROM knowledge_version kv
+      JOIN knowledge_item ki ON ki.id=kv.item_id WHERE kv.editorial_status='published' AND kv.withdrawn_at IS NULL ORDER BY kv.id LIMIT 1`)).rows[0];
+    const id = String(target.id);
+    const listed = async () => JSON.stringify(await admin.list({ q: target.code })).includes(target.code);
+    const why = { reason: 'Bai trung voi mot bai khac' };
+    assert.ok(await listed(), 'truoc khi xoa phai thay bai');
+    await rejects(() => mgmt.trashItem(tvC, id, why), /Quản trị viên cao nhất/, 'người phê duyệt xóa');
+    await rejects(() => mgmt.trashItem(top, id, { reason: 'ngan' }), /10 đến 500/, 'lý do ngắn');
+    await mgmt.trashItem(top, id, why);
+    assert.equal(await listed(), false);
+    await rejects(() => mgmt.trashItem(top, id, why), /đã nằm trong Thùng rác/, 'xóa hai lần');
+    assert.ok((await mgmt.listTrash(top)).items.some((x) => x.businessCode === target.code));
+    await rejects(() => mgmt.listTrash(tvA), /Quản trị viên cao nhất/, 'xem thùng rác');
+    await mgmt.restoreItem(top, id);
+    assert.ok(await listed(), 'khoi phuc xong phai thay lai');
+    await rejects(() => mgmt.restoreItem(top, id), /không nằm trong Thùng rác/, 'khôi phục hai lần');
+  });
+
   await pg.close();
   console.log(`ADMIN WORKFLOW E2E: ${passed}/${passed} PASS (PGlite, mã máy chủ thật, không đụng CSDL thật)`);
 }

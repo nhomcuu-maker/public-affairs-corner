@@ -102,6 +102,25 @@ export class AdminManagementController {
     return this.mgmt.createOrganization(await this.auth.profile(getToken(req)), body ?? {});
   }
 
+  @Get('trash')
+  async listTrash(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    noCache(res);
+    return this.mgmt.listTrash(await this.auth.profile(getToken(req)));
+  }
+
+  @Post('trash/:versionId')
+  async trashItem(@Param('versionId') id: string, @Body() body: Record<string, unknown>,
+                  @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.mgmt.trashItem(await this.auth.profile(getToken(req)), id, body ?? {});
+  }
+
+  @Post('trash/:versionId/restore')
+  async restoreItem(@Param('versionId') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.mgmt.restoreItem(await this.auth.profile(getToken(req)), id);
+  }
+
   @Get('rag/overview')
   ragOverview(@Res({ passthrough: true }) res: Response) {
     noCache(res);

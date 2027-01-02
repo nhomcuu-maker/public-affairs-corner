@@ -61,6 +61,11 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, nút "Xóa bài" và Thùng rác (đã có mã và kiểm thử, **chưa commit, chưa lên web thật, chưa bấm thử bằng trình duyệt**; không đổi CSDL):**
+- Trang "Tài liệu" có nút "🗑 Xóa bài" ở mỗi dòng (thủ tục, pháp luật, lừa đảo) và nút "🗑 Thùng rác" để khôi phục. **Chỉ Quản trị chính** thấy và dùng được, phải ghi lý do.
+- Xóa = đánh dấu `knowledge_item.deleted_at` (mọi phiên bản), bài biến khỏi web, tìm kiếm, trợ lý, trang quản trị; không xóa dòng nào trong CSDL, ghi nhật ký `archive`/`revise`. Mã: `admin-management.service.ts` (`/api/admin/trash`).
+- `tsc`, offline 63/63, PostgreSQL 32 đạt; e2e quy trình 29/29. SQL Server chưa thử.
+
 **02/01/2027, bổ sung danh mục cơ quan (đã có mã và kiểm thử, đã commit và push lên `main`, Render tự triển khai; chưa kiểm tra trên web thật; không đổi cấu trúc CSDL):**
 - Thêm 33 cơ quan vào `db/postgres/02` và `sql/14` (khối "cơ quan trung ương, cấp tỉnh, cấp xã"): 15 bộ, cơ quan ngang bộ còn thiếu; 7 cục; 7 cơ quan cấp tỉnh (có Công an tỉnh); 4 phòng cấp xã. Danh mục trên PostgreSQL tạm có 70 cơ quan, không trùng tên.
 - 5 ô cơ quan của thủ tục có danh sách riêng lấy từ CSDL (`public/js/gds-procedure-editor.js`); 4 ô chữ vẫn gõ được tên khác. Nơi tiếp nhận thêm Công an tỉnh, 4 sở đặc thù, Cục Quản lý xuất nhập cảnh, Cục Lãnh sự.

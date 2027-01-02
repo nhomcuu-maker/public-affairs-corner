@@ -619,6 +619,71 @@ export class AdminManagementService {
     return { id: Number(row.recordset[0]?.id), name, code };
   }
 
+  // --- Thùng rác ---
+  // Xóa bài = đánh dấu knowledge_item.deleted_at: mọi nơi đọc đã lọc cột này nên bài biến khỏi web,
+  // tìm kiếm, trợ lý và danh sách quản trị. Không xóa dòng nào, nên khôi phục được và giữ lịch sử.
+  async trashItem(actor: Identity, rawVersionId: string, body: Record<string, unknown>) {
+    this.requireAdmin(actor);
+    const versionId = ensureId(rawVersionId, 'Mã phiên bản');
+    const reason = String(body.reason ?? '').trim();
+    if (reason.length < 10 || reason.length > 500) throw new BadRequestException('Lý do xóa cần từ 10 đến 500 ký tự');
+    return this.setTrashed(actor, versionId, true, reason);
+  }
+
+  async restoreItem(actor: Identity, rawVersionId: string) {
+    this.requireAdmin(actor);
+    return this.setTrashed(actor, ensureId(rawVersionId, 'Mã phiên bản'), false, 'Khôi phục từ Thùng rác');
+  }
+
+  private async setTrashed(actor: Identity, versionId: number, trash: boolean, reason: string) {
+    const d = this.db.dialect;
+    let itemId = 0;
+    await this.db.transaction(async (req) => {
+      const cur = await req().input('v', sql.BigInt, versionId).query(`
+        SELECT kv.item_id AS "itemId", kv.editorial_status AS status, ki.deleted_at AS "deletedAt"
+        FROM ${d.tbl('knowledge_version')} kv
+        JOIN ${d.tbl('knowledge_item')} ki ON ki.id=kv.item_id
+        WHERE kv.id=@v;
+      `);
+      const row = cur.recordset[0] as { itemId?: number; status?: string; deletedAt?: unknown } | undefined;
+      if (!row?.itemId) throw new NotFoundException('Không tìm thấy bài');
+      itemId = Number(row.itemId);
+      const upd = await req().input('i', sql.BigInt, itemId).query(`
+        UPDATE ${d.tbl('knowledge_item')} SET deleted_at=${trash ? d.now : 'NULL'}
+        WHERE id=@i AND deleted_at IS ${trash ? '' : 'NOT '}NULL;
+      `);
+      if (upd.rowsAffected[0] !== 1) {
+        throw new ConflictException(trash ? 'Bài đã nằm trong Thùng rác' : 'Bài không nằm trong Thùng rác');
+      }
+      await req()
+        .input('v', sql.BigInt, versionId).input('a', sql.BigInt, actor.id)
+        .input('act', sql.NVarChar(24), trash ? 'archive' : 'revise')
+        .input('s', sql.NVarChar(24), String(row.status))
+        .input('n', sql.NVarChar(1000), `${trash ? 'Xóa bài (Thùng rác)' : 'Khôi phục bài'}: ${reason}`)
+        .query(`
+          INSERT INTO ${d.tbl('moderation_event')}(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at)
+          VALUES (@v, @a, @act, @s, @s, @n, ${d.now});
+        `);
+    });
+    return { ok: true, itemId, versionId, deleted: trash };
+  }
+
+  async listTrash(actor: Identity) {
+    this.requireAdmin(actor);
+    const d = this.db.dialect;
+    const res = await this.db.request().query(`
+      SELECT ki.business_code AS "businessCode", dm.code AS "domainCode", ki.deleted_at AS "deletedAt",
+             kv.id AS "versionId", kv.title
+      FROM ${d.tbl('knowledge_item')} ki
+      JOIN ${d.tbl('domain')} dm ON dm.id=ki.domain_id
+      JOIN ${d.tbl('knowledge_version')} kv
+        ON kv.id=(SELECT MAX(x.id) FROM ${d.tbl('knowledge_version')} x WHERE x.item_id=ki.id)
+      WHERE ki.deleted_at IS NOT NULL
+      ORDER BY ki.deleted_at DESC;
+    `);
+    return { items: res.recordset };
+  }
+
   // --- 5.6 Quản lý RAG ---
   async ragOverview() {
     const d = this.db.dialect;

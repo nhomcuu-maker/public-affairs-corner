@@ -866,7 +866,56 @@
     }
   }
 
+  async function handleTrashItem(r) {
+    const live = r.publishedVersion ? ' Bài ĐANG CÔNG BỐ sẽ biến khỏi web và trợ lý ngay.' : '';
+    const form = await askForm({
+      title: `Xóa bài ${r.businessCode}`,
+      message: `"${r.title || ''}" sẽ được đưa vào Thùng rác (mọi phiên bản).${live} Bạn khôi phục lại được.`,
+      fields: [{ name: 'reason', label: 'Lý do xóa', kind: 'textarea', minLength: 10 }],
+      okText: 'Xóa bài',
+    });
+    if (!form) return;
+    try {
+      await api(`/api/admin/trash/${r.versionId}`, { method: 'POST', body: JSON.stringify({ reason: form.reason }) });
+      if (byId('detailPanel')) byId('detailPanel').hidden = true;
+      await loadKnowledge();
+      showAlert(`Đã đưa ${r.businessCode} vào Thùng rác.`, 'ok');
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
+  async function openTrash() {
+    try {
+      const { items = [] } = await api('/api/admin/trash');
+      if (!items.length) { showAlert('Thùng rác đang trống.', 'ok'); return; }
+      const form = await askForm({
+        title: 'Thùng rác',
+        message: `${items.length} bài đã xóa. Chọn bài cần khôi phục.`,
+        fields: [{
+          name: 'versionId', label: 'Bài đã xóa', kind: 'select',
+          options: items.map((x) => ({
+            value: String(x.versionId),
+            label: `${x.businessCode} - ${x.title} (xóa ${fmtVnDateTime(x.deletedAt)})`,
+          })),
+        }],
+        okText: 'Khôi phục',
+      });
+      if (!form) return;
+      await api(`/api/admin/trash/${form.versionId}/restore`, { method: 'POST', body: '{}' });
+      await loadKnowledge();
+      showAlert('Đã khôi phục bài.', 'ok');
+    } catch (err) {
+      showAlert(err.message, 'error');
+    }
+  }
+
   async function loadKnowledge() {
+    const trashBtn = byId('kmTrash');
+    if (trashBtn) {
+      trashBtn.hidden = state.user?.canManageUsers !== true;
+      trashBtn.onclick = () => void openTrash();
+    }
     const tbody = byId('items');
     const totalBox = byId('total');
     void refreshNavCounts();
@@ -971,6 +1020,12 @@
         btnView.type = 'button';
         btnView.onclick = () => void openDetail(r.versionId, 'overview');
         tdAct.append(btnView);
+        if (state.user?.canManageUsers === true) {
+          const btnTrash = el('button', '🗑 Xóa bài', 'danger btn-compact');
+          btnTrash.type = 'button';
+          btnTrash.onclick = () => void handleTrashItem(r);
+          tdAct.append(btnTrash);
+        }
 
         const tdDom = el('td');
         tdDom.append(domBadge);

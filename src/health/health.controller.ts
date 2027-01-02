@@ -21,7 +21,9 @@ export class HealthController {
     let publishedCount = 0;
     try {
       const cntRes = await this.database.request().query(
-        `SELECT COUNT(*) AS cnt FROM ${d.tbl('knowledge_version')} WHERE editorial_status = 'published' AND withdrawn_at IS NULL;`,
+        `SELECT COUNT(*) AS cnt FROM ${d.tbl('knowledge_version')} kv
+         JOIN ${d.tbl('knowledge_item')} ki ON ki.id = kv.item_id AND ki.deleted_at IS NULL
+         WHERE kv.editorial_status = 'published' AND kv.withdrawn_at IS NULL;`,
       );
       publishedCount = Number(cntRes.recordset[0]?.cnt ?? 0);
     } catch {
