@@ -61,7 +61,7 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-**02/01/2027, nâng cấp chatbot theo yêu cầu mới (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**; không đổi CSDL):**
+**02/01/2027, nâng cấp chatbot theo yêu cầu mới (đã có mã và kiểm thử, commit ở nhánh `nang-cap-chatbot`, **chưa push, chưa gộp vào `main`, chưa lên web thật**; không đổi CSDL):**
 - Nguyên nhân trả lời ngắn: giới hạn 900 token của Groq, giới hạn độ dài từng mục, lời nhắc bảo AI viết gọn, và lớn nhất là kho mỏng (mã không khắc phục được).
 - Truy xuất: mở rộng câu hỏi, xếp hạng lại bằng BM25 (`src/search/ranking.ts`), cắt đoạn theo Chương/Điều (`chunking.ts`), chuẩn hóa chữ lúc đọc (`text-normalize.ts`). Vẫn là tìm theo từ khóa, **chưa có tìm theo ngữ nghĩa (embedding)**.
 - Lừa đảo: 8 tình huống, mức khẩn cấp, việc cần làm, bằng chứng, nơi liên hệ (`scam-playbook.ts`). Câu trả lời có cấu trúc theo loại, căn cứ pháp lý, câu hỏi gợi ý (`answer-structure.ts`); giao diện có nút sao chép, lưu.
