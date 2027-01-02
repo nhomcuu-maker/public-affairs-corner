@@ -870,7 +870,7 @@
     const live = r.publishedVersion ? ' Bài ĐANG CÔNG BỐ sẽ biến khỏi web và trợ lý ngay.' : '';
     const form = await askForm({
       title: `Xóa bài ${r.businessCode}`,
-      message: `"${r.title || ''}" sẽ được đưa vào Thùng rác (mọi phiên bản).${live} Bạn khôi phục lại được.`,
+      message: `"${r.title || ''}" sẽ được đưa vào Thùng rác (mọi phiên bản).${live} Khôi phục được trong 7 ngày; sau đó bài bị XÓA VĨNH VIỄN, không lấy lại được.`,
       fields: [{ name: 'reason', label: 'Lý do xóa', kind: 'textarea', minLength: 10 }],
       okText: 'Xóa bài',
     });
@@ -879,7 +879,7 @@
       await api(`/api/admin/trash/${r.versionId}`, { method: 'POST', body: JSON.stringify({ reason: form.reason }) });
       if (byId('detailPanel')) byId('detailPanel').hidden = true;
       await loadKnowledge();
-      showAlert(`Đã đưa ${r.businessCode} vào Thùng rác.`, 'ok');
+      showAlert(`Đã đưa ${r.businessCode} vào Thùng rác. Sau 7 ngày sẽ bị xóa vĩnh viễn.`, 'ok');
     } catch (err) {
       showAlert(err.message, 'error');
     }
@@ -891,12 +891,12 @@
       if (!items.length) { showAlert('Thùng rác đang trống.', 'ok'); return; }
       const form = await askForm({
         title: 'Thùng rác',
-        message: `${items.length} bài đã xóa. Chọn bài cần khôi phục.`,
+        message: `${items.length} bài đã xóa. Bài quá 7 ngày sẽ bị xóa vĩnh viễn. Chọn bài cần khôi phục.`,
         fields: [{
           name: 'versionId', label: 'Bài đã xóa', kind: 'select',
           options: items.map((x) => ({
             value: String(x.versionId),
-            label: `${x.businessCode} - ${x.title} (xóa ${fmtVnDateTime(x.deletedAt)})`,
+            label: `${x.businessCode} - ${x.title} (còn ${Math.max(0, Math.ceil(7 - (Date.now() - new Date(x.deletedAt).getTime()) / 86400000))} ngày)`,
           })),
         }],
         okText: 'Khôi phục',
@@ -4242,6 +4242,8 @@
       if (reqSeq !== detailReqSeq) return;
       state.detailData = d;
       state.detailIssues = issuesData;
+      const btnTrashHeader = byId('btnTrashDetail');
+      if (btnTrashHeader) btnTrashHeader.hidden = state.user?.canManageUsers !== true;
       const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
@@ -5476,6 +5478,13 @@
 
     byId('refreshOverview').onclick = () => void loadOverview();
     byId('btnGoIntake').onclick = () => switchSection('intake');
+    const btnTrashDetail = byId('btnTrashDetail');
+    if (btnTrashDetail) {
+      btnTrashDetail.onclick = () => {
+        const d = state.detailData;
+        if (d) void handleTrashItem({ ...d, publishedVersion: d.editorialStatus === 'published' && !d.withdrawnAt });
+      };
+    }
     byId('closeDetail').onclick = () => {
       void guardUnsavedChanges(() => {
         clearAndCloseDetailPanel();

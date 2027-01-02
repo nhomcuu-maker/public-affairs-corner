@@ -103,7 +103,7 @@ async function rejects(fn, pattern, label) {
 async function run() {
   const pg = await PGlite.create({ extensions: { pgcrypto } });
   await pg.exec('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;');
-  for (const f of ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql', '04_triggers_constraints_security.sql']) {
+  for (const f of ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql', '04_triggers_constraints_security.sql', '09_xoa_vinh_vien.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
   await pg.exec(`CREATE OR REPLACE FUNCTION gds_super_admin_email() RETURNS TEXT LANGUAGE sql STABLE AS $$ SELECT 'admin.e2e@local.test'::TEXT $$;`);
@@ -620,6 +620,28 @@ async function run() {
     await mgmt.restoreItem(top, id);
     assert.ok(await listed(), 'khoi phuc xong phai thay lai');
     await rejects(() => mgmt.restoreItem(top, id), /không nằm trong Thùng rác/, 'khôi phục hai lần');
+  });
+
+  await step('Thùng rác: quá 7 ngày thì xóa vĩnh viễn đúng bài đó; chưa đủ ngày thì giữ; chốt chặn bật lại', async () => {
+    const top = { id: ids[3], displayName: 'Quan tri', email: 'admin.e2e@local.test', roles: ['admin'] };
+    const purger = new ValidityRefreshService(db);
+    const count = async (sqlText, args = []) => Number((await pg.query(sqlText, args)).rows[0].n);
+    const targets = (await pg.query(`SELECT max(kv.id) AS id, ki.id AS item, ki.kind FROM knowledge_item ki
+      JOIN knowledge_version kv ON kv.item_id=ki.id GROUP BY ki.id, ki.kind ORDER BY ki.id`)).rows;
+    assert.ok(targets.length >= 2, 'can it nhat 2 bai');
+    const itemsBefore = await count('SELECT count(*) AS n FROM knowledge_item');
+    for (const t of targets) await mgmt.trashItem(top, String(t.id), { reason: 'Xoa de kiem tra tu don' });
+    assert.equal(await purger.purgeTrash(), 0, 'chua du 7 ngay');
+    await pg.query(`UPDATE knowledge_item SET deleted_at = NOW() - INTERVAL '8 days' WHERE id <> $1 AND deleted_at IS NOT NULL`, [targets[0].item]);
+    assert.equal(await purger.purgeTrash(), targets.length - 1);
+    assert.equal(await count('SELECT count(*) AS n FROM knowledge_item'), itemsBefore - (targets.length - 1));
+    assert.equal(await count('SELECT count(*) AS n FROM knowledge_version WHERE item_id=$1', [targets[0].item]) > 0, true);
+    assert.equal(await count(`SELECT count(*) AS n FROM audit_log WHERE action='purge'`), targets.length - 1);
+    await rejects(() => pg.query('DELETE FROM moderation_event'), /./, 'nhật ký duyệt vẫn không xóa tay được');
+    await rejects(() => pg.query(`DELETE FROM knowledge_version WHERE item_id=$1`, [targets[0].item]), /./, 'bài đã công bố vẫn không xóa tay được');
+    assert.equal(await count(`SELECT count(*) AS n FROM pg_trigger WHERE tgenabled='D'`), 0, 'moi trigger da bat lai');
+    await mgmt.restoreItem(top, String(targets[0].id));
+    console.log(`   da xoa vinh vien ${targets.length - 1} bai, loai: ${[...new Set(targets.slice(1).map((t) => t.kind))].join(', ')}`);
   });
 
   await pg.close();

@@ -61,10 +61,11 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-**02/01/2027, nút "Xóa bài" và Thùng rác (đã có mã và kiểm thử, **chưa commit, chưa lên web thật, chưa bấm thử bằng trình duyệt**; không đổi CSDL):**
-- Trang "Tài liệu" có nút "🗑 Xóa bài" ở mỗi dòng (thủ tục, pháp luật, lừa đảo) và nút "🗑 Thùng rác" để khôi phục. **Chỉ Quản trị chính** thấy và dùng được, phải ghi lý do.
-- Xóa = đánh dấu `knowledge_item.deleted_at` (mọi phiên bản), bài biến khỏi web, tìm kiếm, trợ lý, trang quản trị; không xóa dòng nào trong CSDL, ghi nhật ký `archive`/`revise`. Mã: `admin-management.service.ts` (`/api/admin/trash`).
-- `tsc`, offline 63/63, PostgreSQL 32 đạt; e2e quy trình 29/29. SQL Server chưa thử.
+**02/01/2027, nút "Xóa bài", Thùng rác, tự xóa vĩnh viễn sau 7 ngày (PO yêu cầu; đã có mã và kiểm thử, **phần 7 ngày chưa commit, chưa lên web thật**; chưa bấm thử bằng trình duyệt):**
+- Nút "🗑 Xóa bài" ở mỗi dòng và trong khung chi tiết; "🗑 Thùng rác" để khôi phục. **Chỉ Quản trị chính.** Bản đầu (nút ở dòng, Thùng rác) đã lên web 02/01.
+- Xóa = đánh dấu `knowledge_item.deleted_at`. Quá 7 ngày, máy chủ (khi khởi động và mỗi 6 giờ) xóa hẳn bài, mọi phiên bản và lịch sử duyệt; nguồn và văn bản pháp luật dùng chung được giữ; `audit_log` ghi một dòng. Đây là ngoại lệ của quy tắc "giữ mọi phiên bản cũ".
+- **PO phải chạy `db/postgres/09_xoa_vinh_vien.sql` trên Supabase** sau khi sao lưu. Chưa chạy thì bài chỉ nằm trong Thùng rác, không bị xóa hẳn.
+- e2e 30/30; SQL Server (`sql/17`) thử trên CSDL tạm với 1 thủ tục đạt.
 
 **02/01/2027, bổ sung danh mục cơ quan (đã có mã và kiểm thử, đã commit và push lên `main`, Render tự triển khai; chưa kiểm tra trên web thật; không đổi cấu trúc CSDL):**
 - Thêm 33 cơ quan vào `db/postgres/02` và `sql/14` (khối "cơ quan trung ương, cấp tỉnh, cấp xã"): 15 bộ, cơ quan ngang bộ còn thiếu; 7 cục; 7 cơ quan cấp tỉnh (có Công an tỉnh); 4 phòng cấp xã. Danh mục trên PostgreSQL tạm có 70 cơ quan, không trùng tên.

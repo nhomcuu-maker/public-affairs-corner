@@ -1,11 +1,14 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import * as sql from '../database/db-types';
 
 // Tính lại hiệu lực văn bản theo ngày (văn bản đến ngày hết hiệu lực, văn bản thay thế đến ngày áp dụng...).
 // Trước đây chỉ chạy khi có người mở trang quản trị. Render gói miễn phí ngủ khi không có truy cập,
 // nên chạy cả lúc máy chủ khởi động (sau 45 giây) và lặp lại mỗi 6 giờ.
 const INITIAL_DELAY_MS = 45 * 1000;
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Bài nằm trong Thùng rác đủ chừng này ngày thì bị xóa vĩnh viễn (db/postgres/09, sql/17).
+export const TRASH_KEEP_DAYS = 7;
 
 @Injectable()
 export class ValidityRefreshService implements OnModuleInit, OnModuleDestroy {
@@ -20,9 +23,9 @@ export class ValidityRefreshService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test' || process.env.DISABLE_VALIDITY_REFRESH === 'true') return;
-    this.initialTimer = setTimeout(() => { void this.runOnce(); }, INITIAL_DELAY_MS);
+    this.initialTimer = setTimeout(() => { void this.runScheduled(); }, INITIAL_DELAY_MS);
     this.initialTimer.unref();
-    this.timer = setInterval(() => { void this.runOnce(); }, INTERVAL_MS);
+    this.timer = setInterval(() => { void this.runScheduled(); }, INTERVAL_MS);
     this.timer.unref();
   }
 
@@ -31,6 +34,37 @@ export class ValidityRefreshService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
     this.initialTimer = null;
     this.timer = null;
+  }
+
+  private async runScheduled(): Promise<void> {
+    await this.runOnce();
+    await this.purgeTrash();
+  }
+
+  // Mỗi bài một giao dịch: một bài lỗi không giữ lại các bài khác. Điều kiện 7 ngày được CSDL kiểm lại.
+  async purgeTrash(): Promise<number> {
+    const d = this.db.dialect;
+    let purged = 0;
+    try {
+      const due = await this.db.request().query(
+        `SELECT id FROM ${d.tbl('knowledge_item')} WHERE deleted_at IS NOT NULL ORDER BY deleted_at;`,
+      );
+      for (const row of due.recordset as { id: number }[]) {
+        try {
+          await this.db.transaction(async (req) => {
+            const res = await req().input('i', sql.BigInt, row.id).query(d.isPg
+              ? `SELECT gds_purge_trashed_item(@i) AS ok;`
+              : `EXEC dbo.usp_purge_trashed_item @item_id=@i;`);
+            if (res.recordset?.[0]?.ok) purged++;
+          });
+        } catch (err) {
+          this.logger.warn(`Không xóa vĩnh viễn được bài ${row.id}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Không đọc được Thùng rác: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return purged;
   }
 
   async runOnce(): Promise<boolean> {
