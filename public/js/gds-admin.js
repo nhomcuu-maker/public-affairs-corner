@@ -125,7 +125,11 @@
     return `${get('hour')}:${get('minute')}:${get('second')} - ${get('day')}/${get('month')}/${get('year')}`;
   };
 
-  const docStatusLabel = (editorialStatus, withdrawnAt) => {
+  const docStatusLabel = (editorialStatus, withdrawnAt, reviewTrack) => {
+    // Bài luồng nhanh đang 'review' là chờ Người phê duyệt, không qua Kiểm duyệt viên.
+    if (String(editorialStatus || '').trim().toLowerCase() === 'review' && reviewTrack === 'nhanh') {
+      return t('Chờ phê duyệt', 'Awaiting approval');
+    }
     if (String(editorialStatus || '').trim().toLowerCase() === 'published' && withdrawnAt) {
       return t('Đã gỡ công bố', 'Unpublished');
     }
@@ -1022,13 +1026,13 @@
           stStack.append(
             el(
               'span',
-              `${docStatusLabel(r.workingVersion.editorialStatus, r.workingVersion.withdrawnAt)} (v${r.workingVersion.versionNo})`,
+              `${docStatusLabel(r.workingVersion.editorialStatus, r.workingVersion.withdrawnAt, r.workingVersion.reviewTrack)} (v${r.workingVersion.versionNo})`,
               'badge ' + docStatusClass(r.workingVersion.editorialStatus, r.workingVersion.withdrawnAt),
             ),
           );
         }
         if (!r.publishedVersion && !r.workingVersion) {
-          stStack.append(el('span', docStatusLabel(r.editorialStatus, r.withdrawnAt), 'badge ' + docStatusClass(r.editorialStatus, r.withdrawnAt)));
+          stStack.append(el('span', docStatusLabel(r.editorialStatus, r.withdrawnAt, r.reviewTrack), 'badge ' + docStatusClass(r.editorialStatus, r.withdrawnAt)));
         }
         tdSt.append(stStack);
 
@@ -1085,7 +1089,7 @@
             const left = el('div', undefined, 'ver-subitem-left');
             left.append(
               el('strong', `v${v.versionNo} (#${v.versionId})`),
-              el('span', docStatusLabel(v.editorialStatus, v.withdrawnAt), 'badge ' + docStatusClass(v.editorialStatus, v.withdrawnAt)),
+              el('span', docStatusLabel(v.editorialStatus, v.withdrawnAt, v.reviewTrack), 'badge ' + docStatusClass(v.editorialStatus, v.withdrawnAt)),
               el('span', v.title || '', 'muted'),
               el('span', `Sửa: ${fmtVnDateTime(v.lastEditedAt)}`, 'muted'),
             );
@@ -2638,7 +2642,7 @@
       const boxes = [
         [t('Mã nghiệp vụ', 'Business Code'), d.businessCode],
         [t('Lĩnh vực / Danh mục', 'Domain / Category'), `${d.domainCode} · ${d.categoryName || t('Chưa phân loại', 'Uncategorized')}`],
-        [t('Trạng thái công bố trên web', 'Publication Status'), docStatusLabel(d.editorialStatus, d.withdrawnAt)],
+        [t('Trạng thái công bố trên web', 'Publication Status'), docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack)],
         [t('Luồng / Rủi ro', 'Track / Risk'), `${trackLabel(d.reviewTrack)} / ${riskLabel(d.riskLevel)}`],
         ...(d.domainCode === 'SCAM' ? [] : [[t('Thời gian hiệu lực pháp lý', 'Legal Validity Period'), `${fmtShortDate(d.effectiveFrom)} → ${fmtShortDate(d.effectiveTo)}`]]),
         [t('Người tạo / Kiểm duyệt / Phê duyệt', 'Author / Reviewer / Publisher'), `${d.createdByName || d.createdBy || '—'} / ${d.approvedByName || (d.approvedBy ? `ID ${d.approvedBy}` : '—')} / ${d.publisherApprovedByName || (d.publisherApprovedBy ? `ID ${d.publisherApprovedBy}` : '—')}`],
@@ -2830,7 +2834,7 @@
               d.editorialStatus = restored;
               if (state.detailData) state.detailData.editorialStatus = restored;
               const mb = byId('detailMetaBadges');
-              if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+              if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
               renderWorkflow(d);
               syncProcSubmitState();
               if (state.section === 'knowledge') void loadKnowledge();
@@ -2920,7 +2924,7 @@
             const statusChangedProc = prevStatusProc !== d.editorialStatus;
             if (!silent || statusChangedProc) {
               const mb = byId('detailMetaBadges');
-              if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+              if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
               renderWorkflow(d);
             }
             syncProcSubmitState();
@@ -2979,7 +2983,7 @@
               if (res.riskLevel) state.detailData.riskLevel = res.riskLevel;
             }
             const mb = byId('detailMetaBadges');
-            if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
+            if (mb) mb.replaceChildren(el('span', d.domainCode, 'badge ' + d.domainCode), el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)), el('span', `v${d.versionNo}`, 'badge badge-info'));
             renderWorkflow(d);
             syncProcSubmitState();
             if (state.section === 'knowledge') void loadKnowledge();
@@ -3336,7 +3340,7 @@
             if (metaBadges) {
               metaBadges.replaceChildren(
                 el('span', d.domainCode, 'badge ' + d.domainCode),
-                el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+                el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
                 el('span', `v${d.versionNo}`, 'badge badge-info'),
               );
             }
@@ -3506,7 +3510,7 @@
             if (metaBadges) {
               metaBadges.replaceChildren(
                 el('span', d.domainCode, 'badge ' + d.domainCode),
-                el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+                el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
                 el('span', `v${d.versionNo}`, 'badge badge-info'),
               );
             }
@@ -3579,7 +3583,7 @@
           if (metaBadges) {
             metaBadges.replaceChildren(
               el('span', d.domainCode, 'badge ' + d.domainCode),
-              el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+              el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
               el('span', `v${d.versionNo}`, 'badge badge-info'),
             );
           }
@@ -4014,7 +4018,7 @@
             row.style.gap = '10px';
             const left = el('div');
             left.append(
-              el('strong', `#${v.versionId} (v${v.versionNo}) — ${statusLabel(v.editorialStatus)}${Number(v.versionId) === Number(d.versionId) ? ' [Đang mở]' : ''}`),
+              el('strong', `#${v.versionId} (v${v.versionNo}) — ${docStatusLabel(v.editorialStatus, null, v.reviewTrack)}${Number(v.versionId) === Number(d.versionId) ? ' [Đang mở]' : ''}`),
               el('div', `${v.title || ''} · Tạo bởi: ${v.createdByName || '—'} lúc ${fmtDate(v.createdAt)}${v.approvedByName ? ' · Duyệt bởi: ' + v.approvedByName : ''}`, 'sub'),
             );
             row.append(left);
@@ -4360,7 +4364,7 @@
       if (metaBadges) {
         metaBadges.replaceChildren(
           el('span', d.domainCode, 'badge ' + d.domainCode),
-          el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
+          el('span', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack), 'badge ' + docStatusClass(d.editorialStatus, d.withdrawnAt)),
           el('span', `v${d.versionNo}`, 'badge badge-info'),
         );
       }
@@ -4394,7 +4398,7 @@
     const info = el('div', undefined, 'wf-head');
     info.append(
       el('strong', t('Thao tác kiểm duyệt & công bố', 'Review & Publishing Actions')),
-      el('span', ` — ${t('Trạng thái công bố trên web', 'Publication status')}: ${docStatusLabel(st, d.withdrawnAt)}`),
+      el('span', ` — ${t('Trạng thái công bố trên web', 'Publication status')}: ${docStatusLabel(st, d.withdrawnAt, d.reviewTrack)}`),
     );
     box.append(info);
 

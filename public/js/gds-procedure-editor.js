@@ -1369,7 +1369,7 @@
       ['Chỉnh sửa lần cuối', fmtVnDateTime(d.lastEditedAt)],
       ['Người chỉnh sửa lần cuối', d.lastEditedByName || '—'],
       ['Phiên bản tài liệu', `v${d.versionNo} (#${d.versionId})`],
-      ['Trạng thái công bố', docStatusLabel(d.editorialStatus, d.withdrawnAt)],
+      ['Trạng thái công bố', docStatusLabel(d.editorialStatus, d.withdrawnAt, d.reviewTrack)],
     ];
     for (const [k, v] of roItems) {
       const b = el('div', undefined, 'proc-readonly-box');
