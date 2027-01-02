@@ -16,8 +16,10 @@ const chunking = load('src/search/chunking.ts', { './text-normalize': textNormal
 const answerStructure = load('src/assistant/answer-structure.ts', { '../search/search.logic': searchLogic });
 const scamPlaybook = load('src/assistant/scam-playbook.ts', { '../search/search.logic': searchLogic });
 
+const moneyLost = load('src/assistant/money-lost.ts', { '../search/search.logic': searchLogic, './scam-playbook': scamPlaybook });
+
 module.exports = {
   searchModules: { './chunking': chunking, './ranking': ranking },
-  assistantModules: { './answer-structure': answerStructure, './scam-playbook': scamPlaybook },
-  searchLogic, textNormalize, ranking, chunking, answerStructure, scamPlaybook,
+  assistantModules: { './answer-structure': answerStructure, './scam-playbook': scamPlaybook, './money-lost': moneyLost },
+  searchLogic, moneyLost, textNormalize, ranking, chunking, answerStructure, scamPlaybook,
 };

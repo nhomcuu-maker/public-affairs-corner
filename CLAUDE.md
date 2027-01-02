@@ -61,6 +61,10 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, trợ lý trả lời đủ khi đã mất tiền (đã có mã và kiểm thử, **chưa commit, chưa lên web thật**):** câu "bạn tôi bị lừa 100 triệu, làm sao lấy lại", "gọi video rồi điện thoại đơ, mất sạch tiền" và câu nối tiếp "không làm gì hết" trước đây bị hỏi lại; nay trả ngay các bước, bằng chứng, nơi liên hệ (`src/assistant/money-lost.ts`, soạn sẵn, không gọi AI). Câu chung như "tôi bị lừa 2 triệu" vẫn hỏi lại. `tsc`, offline 64/64, PostgreSQL 32 đạt; chưa bấm thử bằng trình duyệt.
+
+**02/01/2027, soạn 8 cảnh báo lừa đảo mới (chưa nhập lên web):** 7 danh mục SCAM chưa có bài (deepfake, lấy lại tiền, vé/tour, từ thiện, SIM, học bổng, phòng trọ) và "bắt cóc online". Nội dung đủ ô form ở `.agent-workspace/CAN_NGUOI_DUNG_DUYET.md`, mục L02-1; nhóm phải đối chiếu nguồn.
+
 **02/01/2027, lỗi "Internal server error" khi công bố thủ tục (tìm ra nguyên nhân):** so CSDL web thật (chỉ đọc) với kho mã: hàm duyệt, công bố trên Supabase vẫn là **bản cũ** (còn đòi "Cơ quan tiếp nhận hồ sơ", quyền tự duyệt theo vai trò `admin`), tức `db/postgres/08` bản mới chưa áp dụng. Bản sao dữ liệu chạy hàm mới thì công bố được. **Cùng ngày PO cho phép, `db/postgres/08` đã chạy trên Supabase** (một giao dịch, báo thành công; bài #186 trước đó có 0 nơi tiếp nhận, đã sao lưu 71 bảng trước khi chạy); chưa xác nhận #186 công bố được trên web. Đã thêm (chưa commit): lỗi quy tắc CSDL hiện lý do; nút "Tôi đã kiểm tra cả N nguồn" ở khung duyệt. `tsc`, offline 63/63, PostgreSQL 32 đạt; chưa bấm thử bằng trình duyệt.
 
 **02/01/2027, nhãn bài luồng nhanh (đã sửa, **chưa bấm thử bằng trình duyệt, chưa commit, chưa lên web thật**):** bài rủi ro thấp đang chờ duyệt nay hiện "Chờ phê duyệt" thay vì "Chờ kiểm duyệt" ở trang quản trị (`docStatusLabel` trong `gds-admin.js` nhận thêm luồng duyệt). Nơi công bố: menu "Kiểm duyệt & công bố", tab "Chờ phê duyệt". `tsc`, offline 63/63, PostgreSQL 32 đạt.
