@@ -25,12 +25,13 @@
   const byLevel = (rows) => rows.flatMap(([group, codes]) => orgCodes(codes).map((code) => ({ group, code })));
   const SO = 'SO_NV SO_TP SO_TC SO_XD SO_NNMT SO_CT SO_KHCN SO_VHTTDL SO_GDDT SO_YT SO_DTTG SO_NGOAI_VU SO_DU_LICH SO_QHKT';
 
-  // Nơi người dân nộp hồ sơ. Ghi theo loại cơ quan; Quốc hội, Chính phủ, bộ không nằm trong danh sách này.
+  // Nơi người dân nộp hồ sơ. Quốc hội, Chính phủ không nằm trong danh sách này; bộ được thêm 02/01/2027.
   const NOI_TIEP_NHAN = byLevel([
     ['Cấp xã', 'UBND_XA MOT_CUA_XA CA_XA CHQS_XA TRAM_Y_TE'],
     ['Cấp tỉnh', `UBND_TINH TTPVHCC CA_TINH ${SO} CSGT XNC QLHC PHONG_HSNV PHONG_ANM PHONG_PCCC BHXH_TINH THUE_TINH SO_ATTP BQL_KCN TTTGPL TOA_TINH VKS_TINH CHQS_TINH`],
     ['Cơ sở, khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV VKS_KV THADS VP_DKDD CN_VPDKDD HAI_QUAN_KV KHO_BAC_KV BIEN_PHONG'],
     ['Đơn vị dịch vụ', 'DVVL CONG_CHUNG LUAT_SU KCB DANG_KIEM DIEN_LUC CAP_NUOC VIEN_THONG BUU_DIEN NGAN_HANG NHCSXH CO_SO_GD CSGD'],
+    ['Bộ, cơ quan ngang bộ', 'BQP BCA BNG BNV BTP BTC BCT BNNMT BXD BVHTTDL BKHCN BGDDT BYT BDTTG NHNN TTCP VPCP'],
     ['Trung ương (cục tiếp nhận trực tiếp)', 'CUC_XNC CUC_LANH_SU CUC_HO_SO_NV CUC_SHTT CUC_LDNN CUC_DKGDBD'],
     ['Ở nước ngoài', 'CQ_DAI_DIEN'],
   ]);
@@ -327,6 +328,11 @@
     };
     const fProcType = mkSelect([
       { value: '', label: '-- Chọn loại thủ tục --' },
+      // Thêm mã mới thì thêm nhãn ở PROCEDURE_TYPES trong src/search/search.service.ts.
+      { value: 'thong_thuong', label: 'Thủ tục hành chính thông thường' },
+      { value: 'luat_giao', label: 'TTHC được luật giao quy định chi tiết' },
+      { value: 'khong_luat_giao', label: 'TTHC không được luật giao cho địa phương quy định chi tiết' },
+      { value: 'dac_thu', label: 'Thủ tục đặc thù của địa phương' },
       { value: 'lien_thong', label: 'Thủ tục liên thông' },
       { value: 'noi_bo', label: 'Thủ tục hành chính nội bộ' },
       { value: 'dich_vu_cong', label: 'Dịch vụ công trực tuyến' },

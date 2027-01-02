@@ -285,6 +285,34 @@ WHERE NOT EXISTS (
   SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code OR o.name = v.name
 );
 GO
+
+-- Danh mục chủ đề của thủ tục hành chính (02/01/2027).
+INSERT INTO dbo.category (domain_id, code, name, is_active)
+SELECT d.id, v.code, v.name, 1
+FROM (VALUES
+  (N'DAT_DAI_NHA_O', N'Đất đai, nhà ở và xây dựng'),
+  (N'GIAO_THONG', N'Giao thông và phương tiện'),
+  (N'Y_TE', N'Y tế và bảo hiểm y tế'),
+  (N'GIAO_DUC', N'Giáo dục và đào tạo'),
+  (N'LAO_DONG_VIEC_LAM', N'Lao động và việc làm'),
+  (N'HON_NHAN_GIA_DINH', N'Hôn nhân và gia đình'),
+  (N'TU_PHAP', N'Tư pháp, chứng thực và lý lịch tư pháp'),
+  (N'NGUOI_CO_CONG', N'Người có công và trợ giúp xã hội'),
+  (N'KINH_DOANH', N'Kinh doanh, doanh nghiệp và hộ kinh doanh'),
+  (N'THUE_PHI', N'Thuế, phí và lệ phí'),
+  (N'AN_NINH_TRAT_TU', N'An ninh, trật tự và phòng cháy chữa cháy'),
+  (N'KHIEU_NAI', N'Khiếu nại, tố cáo và khiếu kiện'),
+  (N'NONG_NGHIEP_MT', N'Nông nghiệp và môi trường'),
+  (N'VAN_HOA_DU_LICH', N'Văn hóa, thể thao và du lịch'),
+  (N'DIEN_NUOC', N'Điện, nước và dịch vụ thiết yếu'),
+  (N'QUAN_SU', N'Nghĩa vụ quân sự'),
+  (N'LINH_VUC_KHAC', N'Lĩnh vực khác')
+) AS v(code, name)
+JOIN dbo.domain d ON d.code = N'ADMIN'
+WHERE NOT EXISTS (
+  SELECT 1 FROM dbo.category c WHERE c.domain_id = d.id AND (c.code = v.code OR c.name = v.name)
+);
+GO
 -- ===== KẾT THÚC: cơ quan trung ương, cấp tỉnh, cấp xã =====
 GO
 

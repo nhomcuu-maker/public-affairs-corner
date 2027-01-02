@@ -228,6 +228,33 @@ FROM (VALUES
 WHERE NOT EXISTS (
   SELECT 1 FROM organization o WHERE o.organization_code = v.code OR o.name = v.name
 );
+
+-- Danh mục chủ đề của thủ tục hành chính (02/01/2027).
+INSERT INTO category (domain_id, code, name, is_active)
+SELECT d.id, v.code, v.name, TRUE
+FROM (VALUES
+  ('DAT_DAI_NHA_O', 'Đất đai, nhà ở và xây dựng'),
+  ('GIAO_THONG', 'Giao thông và phương tiện'),
+  ('Y_TE', 'Y tế và bảo hiểm y tế'),
+  ('GIAO_DUC', 'Giáo dục và đào tạo'),
+  ('LAO_DONG_VIEC_LAM', 'Lao động và việc làm'),
+  ('HON_NHAN_GIA_DINH', 'Hôn nhân và gia đình'),
+  ('TU_PHAP', 'Tư pháp, chứng thực và lý lịch tư pháp'),
+  ('NGUOI_CO_CONG', 'Người có công và trợ giúp xã hội'),
+  ('KINH_DOANH', 'Kinh doanh, doanh nghiệp và hộ kinh doanh'),
+  ('THUE_PHI', 'Thuế, phí và lệ phí'),
+  ('AN_NINH_TRAT_TU', 'An ninh, trật tự và phòng cháy chữa cháy'),
+  ('KHIEU_NAI', 'Khiếu nại, tố cáo và khiếu kiện'),
+  ('NONG_NGHIEP_MT', 'Nông nghiệp và môi trường'),
+  ('VAN_HOA_DU_LICH', 'Văn hóa, thể thao và du lịch'),
+  ('DIEN_NUOC', 'Điện, nước và dịch vụ thiết yếu'),
+  ('QUAN_SU', 'Nghĩa vụ quân sự'),
+  ('LINH_VUC_KHAC', 'Lĩnh vực khác')
+) AS v(code, name)
+JOIN domain d ON d.code = 'ADMIN'
+WHERE NOT EXISTS (
+  SELECT 1 FROM category c WHERE c.domain_id = d.id AND (c.code = v.code OR c.name = v.name)
+);
 -- ===== KẾT THÚC: cơ quan trung ương, cấp tỉnh, cấp xã =====
 
 -- --- Danh mục 34 tỉnh/thành phố theo QĐ 19/2025/QĐ-TTg (từ 20) ---

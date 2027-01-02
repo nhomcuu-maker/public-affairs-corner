@@ -68,11 +68,24 @@ function plausibleBasis(title: string, text: string, lines: string[]): string[] 
     : [...keep].some(num => l.startsWith(`[Văn bản căn cứ] ${num} |`)));
 }
 
+// Nhãn của ô "Loại thủ tục" (public/js/gds-procedure-editor.js), để trợ lý không nhận mã thô.
+const PROCEDURE_TYPES: Record<string, string> = {
+  thong_thuong: 'Thủ tục hành chính thông thường',
+  luat_giao: 'TTHC được luật giao quy định chi tiết',
+  khong_luat_giao: 'TTHC không được luật giao cho địa phương quy định chi tiết',
+  dac_thu: 'Thủ tục đặc thù của địa phương',
+  lien_thong: 'Thủ tục liên thông',
+  noi_bo: 'Thủ tục hành chính nội bộ',
+  dich_vu_cong: 'Dịch vụ công trực tuyến',
+  bao_hiem_xa_hoi: 'Bảo hiểm xã hội',
+  khac: 'Khác',
+};
+
 function formatStructuredMeta(meta: Record<string, unknown>, hasDbSteps: boolean, hasDbReqs: boolean, hasDbFees: boolean): string[] {
   const lines: string[] = [];
   const procType = str(meta.procedureType);
   const decisionNo = str(meta.decisionNumber);
-  if (procType) lines.push(`[Loại thủ tục] ${procType}`);
+  if (procType) lines.push(`[Loại thủ tục] ${PROCEDURE_TYPES[procType] ?? procType}`);
   if (decisionNo) lines.push(`[Số QĐ công bố] ${decisionNo}`);
 
   const audiences = Array.isArray(meta.targetAudiences) ? meta.targetAudiences.map(str).filter(Boolean) : [];

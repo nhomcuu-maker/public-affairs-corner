@@ -74,6 +74,12 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 - Chỉ 2 ô bắt buộc chọn trong danh sách: "Cơ quan tiếp nhận hồ sơ" và "Cơ quan ban hành / nguồn". Nút **"+ Thêm cơ quan còn thiếu"** nằm ngay dưới 2 ô đó, chỉ Quản trị chính thấy (`POST /api/admin/organizations`; mã `GDS_ORG_THEM_N_`/`K_`, không đổi CSDL). Đã bấm thử trên máy bằng máy chủ giả; e2e 28/28.
 - Tên nhiều cơ quan đợt 2 chưa đối chiếu văn bản gốc (xem T02-2).
 
+**02/01/2027, ô "Loại thủ tục" (đã có mã và kiểm thử, đã commit; chưa kiểm tra trên web thật):** thêm "thông thường", "được luật giao quy định chi tiết", "không được luật giao…", "đặc thù của địa phương" (tổng 9 loại); trợ lý nhận tên loại thay vì mã (`src/search/search.service.ts`). Không đổi CSDL, không cần chạy SQL. Nhãn "không được luật giao…" chưa tìm được nguồn xác nhận.
+
+**02/01/2027, bộ vào ô tiếp nhận và danh mục chủ đề thủ tục (đã có mã và kiểm thử, đã commit; chưa kiểm tra trên web thật):**
+- PO yêu cầu (thay quyết định 29/12): ô "Cơ quan tiếp nhận hồ sơ" có 14 bộ, 3 cơ quan ngang bộ.
+- Thêm 17 danh mục chủ đề ADMIN (đất đai, giao thông, y tế, giáo dục…), nằm trong cùng khối SQL. **PO phải chạy lại khối đó trên Supabase**: lần chạy trước chưa có cơ quan đợt 2 và các danh mục này.
+
 **02/01/2027, nâng cấp chatbot theo yêu cầu mới (đã có mã và kiểm thử, đã gộp vào `main` và push, Render tự triển khai; không đổi CSDL):**
 - Nguyên nhân trả lời ngắn: giới hạn 900 token của Groq, giới hạn độ dài từng mục, lời nhắc bảo AI viết gọn, và lớn nhất là kho mỏng (mã không khắc phục được).
 - Truy xuất: mở rộng câu hỏi, xếp hạng lại bằng BM25 (`src/search/ranking.ts`), cắt đoạn theo Chương/Điều (`chunking.ts`), chuẩn hóa chữ lúc đọc (`text-normalize.ts`). Vẫn là tìm theo từ khóa, **chưa có tìm theo ngữ nghĩa (embedding)**.

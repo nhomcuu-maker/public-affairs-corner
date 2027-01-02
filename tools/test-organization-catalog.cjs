@@ -39,6 +39,14 @@ for (const code of ['GDS_ORG_CUC_XNC', 'GDS_ORG_XNC', 'GDS_ORG_CA_TINH', 'GDS_OR
   assert.ok(lists.THAM_QUYEN.some((e) => e.code === code), `THAM_QUYEN thiếu ${code}`);
 }
 assert.ok(lists.NOI_TIEP_NHAN.some((e) => e.code === 'GDS_ORG_TTPVHCC'));
-assert.ok(!lists.NOI_TIEP_NHAN.some((e) => e.code === 'BCA'), 'Bộ không phải nơi tiếp nhận');
+assert.strictEqual(lists.NOI_TIEP_NHAN.filter((e) => e.group === 'Bộ, cơ quan ngang bộ').length, 17, 'Thiếu bộ, cơ quan ngang bộ');
+assert.ok(!lists.NOI_TIEP_NHAN.some((e) => /CHINH_PHU|QUOC_HOI/.test(e.code)), 'Quốc hội, Chính phủ không phải nơi tiếp nhận');
+
+// Mỗi "Loại thủ tục" trên giao diện phải có nhãn cho trợ lý.
+const options = src.slice(src.indexOf('const fProcType'), src.indexOf("meta.procedureType || ''"));
+const labels = read('src/search/search.service.ts');
+const types = [...options.matchAll(/value: '([a-z_]+)', label: '([^']+)'/g)];
+assert.ok(types.length >= 9, 'Thiếu loại thủ tục');
+for (const [, value, label] of types) assert.ok(labels.includes(`  ${value}: '${label}',`), `search.service thiếu nhãn ${value}`);
 
 console.log(`Danh mục cơ quan đạt: ${pg.size} mã trong SQL, tiếp nhận ${lists.NOI_TIEP_NHAN.length}, thẩm quyền ${lists.THAM_QUYEN.length}, thực hiện ${lists.THUC_HIEN.length}.`);
