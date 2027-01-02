@@ -3,12 +3,49 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { SearchService } from '../search/search.service';
 import { catalogEvidence } from './assistant.catalog';
 import {
-  AssistantEvidence, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
-  modelFoundNoSupport, parseModelAnswer, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
+  AssistantEvidence, answerResponseFormat, createSystemPrompt, enforceSafetyFloor, evidenceFromSearch,
+  modelFoundNoSupport, parseModelAnswer, answerDepth, answerTokenLimit, redactSecrets, retrievalFallback, selectModelEvidence, validateQuestion,
 } from './assistant.logic';
-import { fakeAppScamGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim } from './assistant.triage';
+import { ConversationTurn, fakeAppScamGuidance, policeImpersonationGuidance, citizenEmergencyFirstAid, evidenceMatchesQuestion, filterMixedQuestion, financialEmergencyFirstAid, otpFirstAid, readRecentQuestions, readRecentTurns, resolveFollowUpQuestion, routeScope, scopeReply, scamClarification, shouldClarifyScam, gdsEvidenceFits, gdsTrustRejectionReason, gdsTrustedEvidence, gdsSafeGuidance, gdsUnsupportedClaim, pruneUnsupportedNumbers } from './assistant.triage';
+import { answerType, buildGuide } from './answer-structure';
+import { detectScamScenario, scamAnswer, scamGuide } from './scam-playbook';
 import { ConversationStoreService } from './conversation-store.service';
 import { classifyIntent, isConfidentDomain, rescueUnclearQuestion } from './intent-classifier';
+
+interface RetrievalTraceRejected {
+  versionId?: number;
+  businessCode: string;
+  domain: string;
+  reason: string;
+}
+
+interface RetrievalTraceRecord {
+  id: number;
+  recordedAt: string;
+  mode: 'PUBLISHED_ONLY' | 'STAFF_DRAFT_PREVIEW';
+  requestKind: string;
+  durationMs: number;
+  detectedDomain: string;
+  detectedIntent: string;
+  questionRedacted: string;
+  contextualQuestionRedacted: string;
+  retrievedCandidates: Array<{ versionId?: number; businessCode: string; domain: string; score?: number; rank?: number }>;
+  selectedEvidence: Array<{ id: string; businessCode: string; domain: string; reviewLabel?: string }>;
+  rejectedCandidates: RetrievalTraceRejected[];
+  modelStatus: string;
+  errorType: string | null;
+}
+
+const MAX_RETRIEVAL_LOGS = 200;
+const RETRIEVAL_LOGS: RetrievalTraceRecord[] = [];
+let RETRIEVAL_LOG_SEQ = 1;
+
+const DIRECT_SCENARIOS = ['TONG_TIEN', 'MANG_XA_HOI', 'VIEC_LAM_DAU_TU'];
+/** Người dân đang đính chính ("tôi có nói gì đâu") thì không áp hướng dẫn soạn sẵn. */
+const DENIAL_FIRST = (question: string, recent: string[]) => shouldClarifyScam(question, recent) === 'correction';
+
+/** Tài liệu chính giữ đoạn dài, tài liệu phụ ngắn hơn để vừa hạn mức token mỗi phút. */
+const SECONDARY_EXCERPT_CHARS = 1500;
 
 /** Chờ tối đa bấy nhiêu giây khi nhà cung cấp AI báo hết hạn mức phút; lâu hơn thì hiện kết quả tra cứu. */
 const MAX_RATE_LIMIT_WAIT_SECONDS = 20;
@@ -21,6 +58,38 @@ export class AssistantService {
     private readonly conversationStore?: ConversationStoreService,
   ) {}
 
+  getRecentRetrievalLogs(limit = 50): { count: number; items: RetrievalTraceRecord[] } {
+    const safeLimit = Math.min(Math.max(1, Number(limit) || 50), MAX_RETRIEVAL_LOGS);
+    const items = RETRIEVAL_LOGS.slice(-safeLimit).reverse();
+    return { count: items.length, items };
+  }
+
+  private recordTrace(trace: Omit<RetrievalTraceRecord, 'id' | 'recordedAt' | 'questionRedacted' | 'contextualQuestionRedacted'> & { question: string; contextualQuestion: string }) {
+    const rec: RetrievalTraceRecord = {
+      id: RETRIEVAL_LOG_SEQ++,
+      recordedAt: new Date().toISOString(),
+      mode: trace.mode,
+      requestKind: trace.requestKind,
+      durationMs: Math.max(0, Math.round(trace.durationMs)),
+      detectedDomain: trace.detectedDomain,
+      detectedIntent: trace.detectedIntent,
+      questionRedacted: redactSecrets(trace.question).slice(0, 240),
+      contextualQuestionRedacted: redactSecrets(trace.contextualQuestion).slice(0, 240),
+      retrievedCandidates: trace.retrievedCandidates.slice(0, 12),
+      selectedEvidence: trace.selectedEvidence.slice(0, 6),
+      rejectedCandidates: trace.rejectedCandidates.slice(0, 20),
+      modelStatus: trace.modelStatus,
+      errorType: trace.errorType ? String(trace.errorType).slice(0, 80) : null,
+    };
+    RETRIEVAL_LOGS.push(rec);
+    if (RETRIEVAL_LOGS.length > MAX_RETRIEVAL_LOGS) {
+      RETRIEVAL_LOGS.splice(0, RETRIEVAL_LOGS.length - MAX_RETRIEVAL_LOGS);
+    }
+    if (process.env.AI_DEBUG_FORMAT === '1') {
+      this.logger.log('RETRIEVAL_TRACE ' + JSON.stringify(rec));
+    }
+  }
+
   async listUserHistory(userId: number, conversationId?: number | null) {
     if (!this.conversationStore) return { conversationId: null, conversations: [], messages: [] };
     return this.conversationStore.listUserHistory(userId, conversationId);
@@ -32,12 +101,14 @@ export class AssistantService {
   }
 
   async ask(body: Record<string, unknown>, staff: boolean, userId?: number | null) {
-    const result = await this.askCore(body, staff);
+    const startedAt = Date.now();
+    const { response, trace } = await this.askCore(body, staff);
+    let finalResult: Record<string, unknown> = response;
     if (body.saveConversation === true && body.consentGiven === true && this.conversationStore) {
       try {
         const answerSummary =
-          result && typeof result.answer === 'object' && result.answer && 'summary' in result.answer
-            ? String((result.answer as { summary?: unknown }).summary ?? '')
+          response && typeof response.answer === 'object' && response.answer && 'summary' in response.answer
+            ? String((response.answer as { summary?: unknown }).summary ?? '')
             : '';
         const saved = await this.conversationStore.saveTurn({
           saveConversation: true,
@@ -50,28 +121,51 @@ export class AssistantService {
           assistantText: answerSummary,
         });
         if (saved) {
-          return { ...result, conversation: saved };
+          finalResult = { ...response, conversation: saved };
         }
       } catch (err) {
         this.logger.warn(`Không lưu được hội thoại ẩn danh: ${(err as Error).message}`);
       }
     }
-    return result;
+    if (trace) {
+      this.recordTrace({
+        ...trace,
+        durationMs: Date.now() - startedAt,
+      });
+    }
+    return finalResult;
   }
 
   private async askCore(body: Record<string, unknown>, staff: boolean) {
+    const mode: 'PUBLISHED_ONLY' | 'STAFF_DRAFT_PREVIEW' = staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY';
     const question = validateQuestion(body.question);
     const domain = body.domain === undefined ? 'ALL' : body.domain;
     if (!['ALL', 'LEGAL', 'ADMIN', 'SCAM'].includes(String(domain)))
       throw new Error('Lĩnh vực không hợp lệ.');
     const safeQuestion = redactSecrets(question);
     const recent = readRecentQuestions(body.history).map(redactSecrets);
+    const recentTurns: ConversationTurn[] = readRecentTurns(body.turns, body.history).map(t => ({
+      role: t.role,
+      text: redactSecrets(t.text),
+    }));
+    const simpleTrace = (requestKind: 'SAFETY_GUIDANCE' | 'OUT_OF_SCOPE' | 'NEEDS_CLARIFICATION', detectedIntent: string) => ({
+      mode, requestKind, detectedDomain: String(domain), detectedIntent,
+      question: safeQuestion, contextualQuestion: safeQuestion,
+      retrievedCandidates: [], selectedEvidence: [], rejectedCandidates: [],
+      modelStatus: 'skipped' as const, errorType: null,
+    });
+    // Phân hệ lừa đảo: nhận diện tình huống để kèm hướng dẫn đủ bước, bằng chứng, nơi liên hệ.
+    const scenario = detectScamScenario(safeQuestion, recent);
+    const withGuide = scenario ? { guide: scamGuide(scenario, safeQuestion) } : {};
     const citizenEmergency = citizenEmergencyFirstAid(safeQuestion);
     if (citizenEmergency) return {
-      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
-      modelActive: false, intent: 'SAFETY', urgentSafety: true,
-      missingInformation: [], evidence: [], links: [], answer: citizenEmergency,
-      disclaimer: 'Hướng dẫn an toàn ban đầu, không thay thế cơ quan cứu hộ hoặc nhân viên y tế.',
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+        modelActive: false, intent: 'SAFETY', urgentSafety: true,
+        missingInformation: [], evidence: [], links: [], answer: citizenEmergency, ...withGuide,
+        disclaimer: 'Hướng dẫn an toàn ban đầu, không thay thế cơ quan cứu hộ hoặc nhân viên y tế.',
+      },
+      trace: simpleTrace('SAFETY_GUIDANCE', 'SAFETY'),
     };
     const ruleScope = routeScope(safeQuestion, recent);
     // Luật không nhận ra chủ đề: hỏi mô hình trước khi bắt người dân nói lại.
@@ -80,24 +174,56 @@ export class AssistantService {
     // Never depend on SQL Server or a live LLM to provide time-critical OTP first aid.
     const otpSafety = financialEmergencyFirstAid(safeQuestion, recent) || otpFirstAid(safeQuestion, recent);
     if (otpSafety) return {
-      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
-      modelActive: false, intent: 'SAFETY', urgentSafety: true,
-      missingInformation: otpSafety.conditions, evidence: [], links: [], answer: otpSafety,
-      disclaimer: 'Hướng dẫn bảo vệ tài khoản ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức đã lừa đảo.',
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+        modelActive: false, intent: 'SAFETY', urgentSafety: true,
+        missingInformation: otpSafety.conditions, evidence: [], links: [], answer: otpSafety, ...withGuide,
+        disclaimer: 'Hướng dẫn bảo vệ tài khoản ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức đã lừa đảo.',
+      },
+      trace: simpleTrace('SAFETY_GUIDANCE', 'SAFETY'),
     };
     const fakeApp = fakeAppScamGuidance(safeQuestion);
     if (fakeApp) return {
-      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
-      modelActive: false, intent: 'SAFETY', urgentSafety: true,
-      missingInformation: fakeApp.conditions, evidence: [], links: [], answer: fakeApp,
-      disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+        modelActive: false, intent: 'SAFETY', urgentSafety: true,
+        missingInformation: fakeApp.conditions, evidence: [], links: [], answer: fakeApp, ...withGuide,
+        disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
+      },
+      trace: simpleTrace('SAFETY_GUIDANCE', 'SAFETY'),
     };
+    const police = policeImpersonationGuidance(safeQuestion);
+    if (police) return {
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+        modelActive: false, intent: 'SAFETY', urgentSafety: true,
+        missingInformation: police.conditions, evidence: [], links: [], answer: police, ...withGuide,
+        disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
+      },
+      trace: simpleTrace('SAFETY_GUIDANCE', 'SAFETY'),
+    };
+    // Tình huống chưa có luồng sơ cứu riêng ở trên. Câu chung chung ("bị lừa 2 triệu") vẫn đi luồng hỏi lại bên dưới.
+    if (scenario && DIRECT_SCENARIOS.includes(scenario) && !DENIAL_FIRST(safeQuestion, recent) && routeScope(safeQuestion, recent) !== 'OUT_OF_SCOPE') {
+      const playbook = scamAnswer(scenario);
+      return {
+        response: {
+          mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', status: 'SAFETY_GUIDANCE',
+          modelActive: false, intent: 'SAFETY', urgentSafety: true,
+          missingInformation: playbook.conditions, evidence: [], links: [], answer: playbook, ...withGuide,
+          disclaimer: 'Hướng dẫn tự bảo vệ ban đầu; không phải kết luận rằng cá nhân hoặc tổ chức cụ thể đã lừa đảo.',
+        },
+        trace: simpleTrace('SAFETY_GUIDANCE', 'SAFETY'),
+      };
+    }
     if (scope !== 'IN_SCOPE') return {
-      mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
-      status: scope === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'NEEDS_CLARIFICATION',
-      modelActive: false, intent: 'GENERAL', urgentSafety: false,
-      missingInformation: [], evidence: [], links: [], answer: scopeReply(scope),
-      disclaimer: 'Trợ lý chỉ hỗ trợ pháp luật, quyền lợi, thủ tục hành chính và phòng tránh lừa đảo.',
+      response: {
+        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
+        status: scope === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'NEEDS_CLARIFICATION',
+        modelActive: false, intent: 'GENERAL', urgentSafety: false,
+        missingInformation: [], evidence: [], links: [], answer: scopeReply(scope),
+        disclaimer: 'Trợ lý chỉ hỗ trợ pháp luật, quyền lợi, thủ tục hành chính và phòng tránh lừa đảo.',
+      },
+      trace: simpleTrace(scope === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'NEEDS_CLARIFICATION', 'GENERAL'),
     };
     const mixed = filterMixedQuestion(safeQuestion);
     const activeQuestion = mixed.hadFilteredPart ? mixed.sanitizedQuestion : safeQuestion;
@@ -105,17 +231,20 @@ export class AssistantService {
     const clarification = shouldClarifyScam(activeQuestion, recent) || (rescued === 'SCAM' ? 'details' : null);
     if (clarification) {
       return {
-        mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
-        status: 'NEEDS_CLARIFICATION', modelActive: false, intent: 'SAFETY',
-        urgentSafety: true, missingInformation: [], evidence: [], links: [],
-        answer: scamClarification(activeQuestion, clarification, staff),
-        disclaimer: 'Đây là hướng dẫn xử lý ban đầu; không suy đoán thủ đoạn hay kết luận pháp lý.',
+        response: {
+          mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY',
+          status: 'NEEDS_CLARIFICATION', modelActive: false, intent: 'SAFETY',
+          urgentSafety: true, missingInformation: [], evidence: [], links: [],
+          answer: scamClarification(activeQuestion, clarification, staff), ...(clarification === 'correction' ? {} : withGuide),
+          disclaimer: 'Đây là hướng dẫn xử lý ban đầu; không suy đoán thủ đoạn hay kết luận pháp lý.',
+        },
+        trace: simpleTrace('NEEDS_CLARIFICATION', 'SAFETY'),
       };
     }
     const trainedIntent = classifyIntent(contextualQuestion);
-    const result = await this.search.search({ q: contextualQuestion, domain, limit: '5' }, staff);
+    const result = await this.search.search({ q: contextualQuestion, domain, limit: '8' }, staff);
     const all = [...result.results, ...result.related];
-    const excerpts = await this.search.excerptsForAssistant(all, staff);
+    const excerpts = await this.search.excerptsForAssistant(all, staff, contextualQuestion);
     const amendByCode = new Map<string, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
     const metaByCode = new Map<string, { reviewTrack?: string | null; seedApproved: boolean }>();
     for (const item of all as Array<{ businessCode?: string; reviewTrack?: string | null; seedApproved?: boolean; approvedByEmail?: string | null; amendments?: Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }> }>) {
@@ -126,10 +255,31 @@ export class AssistantService {
         }
       }
     }
-    const sqlEvidence = evidenceFromSearch(result, excerpts, staff)
-      .filter(e => evidenceMatchesQuestion(contextualQuestion, e))
+    const rejectedCandidates: RetrievalTraceRejected[] = [];
+    const retrievedCandidates = all.slice(0, 12).map((item, idx) => ({
+      versionId: Number((item as { versionId?: unknown }).versionId || 0) || undefined,
+      businessCode: String((item as { businessCode?: unknown }).businessCode ?? ''),
+      domain: String((item as { domain?: unknown }).domain ?? ''),
+      score: Number((item as { score?: unknown }).score ?? 0),
+      rank: idx + 1,
+    }));
+    const rawSqlEvidence = evidenceFromSearch(result, excerpts, staff);
+    const sqlEvidence = rawSqlEvidence
+      .filter(e => {
+        if (!evidenceMatchesQuestion(contextualQuestion, e)) {
+          rejectedCandidates.push({ businessCode: e.businessCode, domain: e.domain, reason: 'evidenceMatchesQuestion_mismatch' });
+          return false;
+        }
+        return true;
+      })
       // Câu do mô hình cứu không có từ khóa chủ đề, nên tài liệu phải khớp từ khóa chặt như nguồn tham khảo ngoài.
-      .filter(e => !rescued || evidenceMatchesQuestion(contextualQuestion, { ...e, sourceStatus: 'reference_not_verified_in_sql' }))
+      .filter(e => {
+        if (rescued && !evidenceMatchesQuestion(contextualQuestion, { ...e, sourceStatus: 'reference_not_verified_in_sql' })) {
+          rejectedCandidates.push({ businessCode: e.businessCode, domain: e.domain, reason: 'rescued_strict_mismatch' });
+          return false;
+        }
+        return true;
+      })
       .map(e => {
         const ams = amendByCode.get(e.businessCode);
         const meta = metaByCode.get(e.businessCode);
@@ -149,12 +299,28 @@ export class AssistantService {
     // Official-site links are supplementary references only when SQL has no verified match, never overriding SQL publications.
     const referenceEvidence = (staff || sqlEvidence.length > 0) ? [] : catalogEvidence(contextualQuestion, String(domain), 0)
       .filter(e => evidenceMatchesQuestion(contextualQuestion, e));
-    const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => gdsEvidenceFits(contextualQuestion, e));
+    const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => {
+      if (!gdsEvidenceFits(contextualQuestion, e)) {
+        rejectedCandidates.push({ businessCode: e.businessCode, domain: e.domain, reason: 'gdsEvidenceFits_mismatch' });
+        return false;
+      }
+      return true;
+    });
     const fallback = retrievalFallback(contextualQuestion, evidence, staff);
+    const guideFor = (items: AssistantEvidence[], citedIds: string[] = []) => {
+      const main = items.find(e => citedIds.includes(e.id)) ?? items[0];
+      // Tình huống lừa đảo đã có hướng dẫn của phân hệ (nằm sẵn trong base).
+      if (scenario) return {};
+      // Liên kết ngoài chưa xác minh không được dựng thành hướng dẫn.
+      if (!main || main.sourceStatus === 'reference_not_verified_in_sql') return {};
+      const guide = buildGuide(contextualQuestion, main, amendByCode.get(main.businessCode));
+      return guide ? { guide } : {};
+    };
     const resolvedIntent = result.intent === 'GENERAL' && trainedIntent && isConfidentDomain(trainedIntent)
       ? trainedIntent.intent
       : result.intent;
     const base = {
+      ...withGuide,
       mode: staff ? 'STAFF_DRAFT_PREVIEW' : 'PUBLISHED_ONLY', retrieval: result.retrieval,
       intent: resolvedIntent,
       intentModel: trainedIntent ? { label: trainedIntent.label, confidence: trainedIntent.confidence, version: trainedIntent.modelVersion } : undefined,
@@ -164,21 +330,48 @@ export class AssistantService {
         ? 'CHỈ DÙNG NỘI BỘ: bản nháp và nguồn chưa xác minh; không phải tư vấn pháp lý hoặc kết luận chính thức.'
         : 'Trợ lý thông tin không thay thế cơ quan có thẩm quyền. Tài liệu SQL đã duyệt và liên kết tham khảo bên ngoài có trạng thái khác nhau; liên kết ngoài chưa được xác minh theo quy trình SQL.',
     };
+    const makeTrace = (
+      requestKind: 'RETRIEVAL_ONLY' | 'AI_GENERATED' | 'PROVIDER_UNAVAILABLE',
+      selected: AssistantEvidence[],
+      modelStatus: 'skipped' | 'succeeded' | 'retry_succeeded' | 'invalid_json' | 'no_support' | 'provider_error',
+      errorType: string | null = null,
+    ) => ({
+      mode, requestKind, detectedDomain: String(domain), detectedIntent: resolvedIntent,
+      question: safeQuestion, contextualQuestion,
+      retrievedCandidates,
+      selectedEvidence: selected.map(e => ({ id: e.id, businessCode: e.businessCode, domain: e.domain, reviewLabel: e.reviewLabel })),
+      rejectedCandidates,
+      modelStatus,
+      errorType,
+    });
     // GDS_FULLFIX_20261027: public legal information must not rely on unverified model memory.
     // Set AI_ALLOW_UNVERIFIED_GENERAL=1 ONLY for explicitly opted-in development experiments.
-    const gdsVerified = evidence.filter(e => gdsTrustedEvidence(e));
+    const gdsVerified = evidence.filter(e => {
+      const reason = gdsTrustRejectionReason(e);
+      if (reason) {
+        rejectedCandidates.push({ businessCode: e.businessCode, domain: e.domain, reason });
+        return false;
+      }
+      return true;
+    });
     if (!staff && gdsVerified.length === 0 && process.env.AI_ALLOW_UNVERIFIED_GENERAL !== '1') {
       const focused = gdsSafeGuidance(contextualQuestion);
       const guardedAnswer = focused || fallback;
-      return { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
-        answer: { ...guardedAnswer, citationIds: [] },
-        notice: 'Thiếu căn cứ: chưa có đoạn nguồn SQL đã công bố và được xác minh cho câu hỏi; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
+      return {
+        response: { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
+          answer: { ...guardedAnswer, citationIds: [] },
+          notice: 'Thiếu căn cứ: chưa có đoạn nguồn SQL đã công bố và được xác minh cho câu hỏi; hiển thị hướng dẫn an toàn, không khẳng định quy định.' },
+        trace: makeTrace('RETRIEVAL_ONLY', [], 'skipped'),
+      };
     }
     // GDS_QUICKFIX_20261027: reference-only evidence cannot support freeform official legal guidance.
     // Return the grounded fallback *before* calling slow Ollama (the old guard below remains defensive).
     if (evidence.length && evidence.every(e => e.sourceStatus === 'reference_not_verified_in_sql')) {
-      return { ...base, status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
-        notice: 'Đã tìm thấy liên kết tham khảo liên quan nhưng chưa kiểm duyệt trong SQL; vui lòng kiểm tra tại nguồn.' };
+      return {
+        response: { ...base, status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
+          notice: 'Đã tìm thấy liên kết tham khảo liên quan nhưng chưa kiểm duyệt trong SQL; vui lòng kiểm tra tại nguồn.' },
+        trace: makeTrace('RETRIEVAL_ONLY', evidence, 'skipped'),
+      };
     }
     // Lack of published evidence is NOT a reason to suppress the real model.
     // The model may offer non-authoritative general guidance but no legal specifics or fake citations.
@@ -188,14 +381,17 @@ export class AssistantService {
     const model = process.env.AI_MODEL?.trim();
     const draftsEnabled = process.env.AI_ALLOW_STAFF_DRAFTS === 'true';
     if (!key || !model || (staff && !draftsEnabled)) {
-      return { ...base, status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
-        notice: staff && !draftsEnabled ? 'AI chưa được phép sử dụng bản nháp; bật AI_ALLOW_STAFF_DRAFTS chỉ khi thử nghiệm nội bộ.'
-          : 'Chưa cấu hình mô hình AI. Hãy chạy tools/ai/start-gds.ps1; hiện chỉ tra cứu dữ liệu.' };
+      return {
+        response: { ...base, ...guideFor(evidence), status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
+          notice: staff && !draftsEnabled ? 'AI chưa được phép sử dụng bản nháp; bật AI_ALLOW_STAFF_DRAFTS chỉ khi thử nghiệm nội bộ.'
+            : 'Chưa cấu hình mô hình AI. Hãy chạy tools/ai/start-gds.ps1; hiện chỉ tra cứu dữ liệu.' },
+        trace: makeTrace('RETRIEVAL_ONLY', gdsVerified, 'skipped', 'not_configured'),
+      };
     }
     // AI chỉ nhận vài tài liệu sát nhất. Người dân: chỉ lấy tài liệu đã đủ điều kiện làm căn cứ, nếu có.
     const usedEvidence = selectModelEvidence(contextualQuestion, !staff && gdsVerified.length ? gdsVerified : evidence);
     try {
-      const raw = await this.generate(safeQuestion, recent, usedEvidence, staff, key, model);
+      const raw = await this.generate(safeQuestion, recent, recentTurns, usedEvidence, staff, key, model);
 
 let parsedBase = parseModelAnswer(raw, usedEvidence, staff);
 
@@ -232,6 +428,7 @@ if (!parsedBase && evidence.length > 0) {
   retryRaw = await this.generate(
     citationReminder,
     recent,
+    recentTurns,
     usedEvidence,
     staff,
     key,
@@ -272,21 +469,28 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
       // không đem các tài liệu đó ra làm câu trả lời dự phòng, vì chúng không liên quan.
       if (!parsedBase && !staff && (modelFoundNoSupport(retryRaw) || (retryRaw === null && modelFoundNoSupport(raw)))) {
         const guided = gdsSafeGuidance(contextualQuestion) || retrievalFallback(contextualQuestion, [], staff);
-        return { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
-          answer: { ...guided, citationIds: [] },
-          notice: 'Kho dữ liệu chưa có tài liệu đã kiểm duyệt trả lời đúng câu hỏi này; hiển thị hướng dẫn an toàn, không khẳng định quy định.' };
+        return {
+          response: { ...base, evidence: [], links: [], status: 'RETRIEVAL_ONLY', modelActive: false,
+            answer: { ...guided, citationIds: [] },
+            notice: 'Kho dữ liệu chưa có tài liệu đã kiểm duyệt trả lời đúng câu hỏi này; hiển thị hướng dẫn an toàn, không khẳng định quy định.' },
+          trace: makeTrace('RETRIEVAL_ONLY', [], 'no_support'),
+        };
       }
       // Nếu AI vẫn không tạo được câu trả lời có dẫn chứng hợp lệ,
       // chỉ hiển thị tài liệu tham khảo, không tự suy đoán.
       if (!parsedBase && evidence.length) {
         return {
-          ...base,
-          status: 'RETRIEVAL_ONLY',
-          answer: fallback,
-          modelActive: false,
-          notice:
-            'AI chưa tạo được câu trả lời có dẫn chứng hợp lệ. ' +
-            'Hệ thống hiển thị tài liệu tham khảo thay vì tự suy đoán.'
+          response: {
+            ...base,
+            ...guideFor(usedEvidence),
+            status: 'RETRIEVAL_ONLY',
+            answer: fallback,
+            modelActive: false,
+            notice:
+              'AI chưa tạo được câu trả lời có dẫn chứng hợp lệ. ' +
+              'Hệ thống hiển thị tài liệu tham khảo thay vì tự suy đoán.'
+          },
+          trace: makeTrace('RETRIEVAL_ONLY', usedEvidence, 'invalid_json'),
         };
       }
       // Nguồn tham khảo bên ngoài chưa kiểm duyệt SQL:
@@ -299,51 +503,90 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
 
       if (externalOnly) {
         return {
-          ...base,
-          status: 'RETRIEVAL_ONLY',
-          answer: fallback,
-          modelActive: false,
-          notice:
-            'Hệ thống đã tìm thấy tài liệu tham khảo và mã thủ tục liên quan. ' +
-            'Nội dung nguồn chưa được kiểm duyệt trong SQL nên chưa thể ' +
-            'xác nhận các bước thực hiện, điều kiện hoặc thời hạn cụ thể.'
+          response: {
+            ...base,
+            status: 'RETRIEVAL_ONLY',
+            answer: fallback,
+            modelActive: false,
+            notice:
+              'Hệ thống đã tìm thấy tài liệu tham khảo và mã thủ tục liên quan. ' +
+              'Nội dung nguồn chưa được kiểm duyệt trong SQL nên chưa thể ' +
+              'xác nhận các bước thực hiện, điều kiện hoặc thời hạn cụ thể.'
+          },
+          trace: makeTrace('RETRIEVAL_ONLY', usedEvidence, 'skipped'),
         };
       }
       const parsed = parsedBase ? enforceSafetyFloor(safeQuestion, parsedBase) : null;
-      if (!parsed) return { ...base, status: 'PROVIDER_UNAVAILABLE', answer: fallback, modelActive: false,
-        notice: 'Mô hình không trả về JSON hợp lệ hoặc không dẫn nguồn phù hợp; đang hiển thị kết quả tra cứu dự phòng.' };
+      if (!parsed) return {
+        response: { ...base, ...guideFor(usedEvidence), status: 'PROVIDER_UNAVAILABLE', answer: fallback, modelActive: false,
+          notice: 'Mô hình không trả về JSON hợp lệ hoặc không dẫn nguồn phù hợp; đang hiển thị kết quả tra cứu dự phòng.' },
+        trace: makeTrace('PROVIDER_UNAVAILABLE', usedEvidence, 'invalid_json'),
+      };
       if (!staff && gdsUnsupportedClaim(safeQuestion, parsed, usedEvidence)) {
-        return { ...base, status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
-          notice: 'Chi tiet dinh luong trong cau tra loi AI chua duoc chung minh boi tai lieu; su dung ket qua tra cuu.' };
+        return {
+          response: { ...base, ...guideFor(usedEvidence), status: 'RETRIEVAL_ONLY', answer: fallback, modelActive: false,
+            notice: 'Chi tiet dinh luong trong cau tra loi AI chua duoc chung minh boi tai lieu; su dung ket qua tra cuu.' },
+          trace: makeTrace('RETRIEVAL_ONLY', usedEvidence, 'invalid_json', 'unsupported_numeric_claim'),
+        };
       }
-      return { ...base, status: 'AI_GENERATED', answer: parsed, modelActive: true,
-        evidence: usedEvidence.map(({ excerpt, ...rest }) => rest), links: usedEvidence.length ? base.links : [],
-        notice: usedEvidence.length
-          ? 'AI tổng hợp từ tài liệu liên quan. Liên kết tham khảo bên ngoài chưa qua quy trình xác minh/công bố SQL; cần kiểm tra hiệu lực và nội dung tại nguồn.'
-          : 'AI trả lời hướng dẫn chung; kho dữ liệu hiện chưa có nguồn đã kiểm chứng cho câu hỏi này.' };
+      const shown = staff ? parsed : pruneUnsupportedNumbers(safeQuestion, parsed, usedEvidence);
+      return {
+        response: { ...base, ...guideFor(usedEvidence, shown.citationIds), status: 'AI_GENERATED', answer: shown, modelActive: true,
+          evidence: usedEvidence.map(({ excerpt, ...rest }) => rest), links: usedEvidence.length ? base.links : [],
+          notice: usedEvidence.length
+            ? (usedEvidence.some(e => e.sourceStatus === 'reference_not_verified_in_sql')
+              ? 'AI tổng hợp từ tài liệu liên quan. Liên kết tham khảo bên ngoài chưa qua quy trình xác minh/công bố SQL; cần kiểm tra hiệu lực và nội dung tại nguồn.'
+              : 'AI tổng hợp từ tài liệu đã công bố trong kho; nội dung có thể chưa đầy đủ, cần đối chiếu tại nguồn.')
+            : 'AI trả lời hướng dẫn chung; kho dữ liệu hiện chưa có nguồn đã kiểm chứng cho câu hỏi này.' },
+        trace: makeTrace('AI_GENERATED', usedEvidence, retryRaw !== null ? 'retry_succeeded' : 'succeeded'),
+      };
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn('Provider unavailable (' + reason + '); fallback to retrieval-only answer.');
-      return { ...base, status: 'PROVIDER_UNAVAILABLE', answer: fallback, modelActive: false,
-        notice: 'Dịch vụ AI hiện không phản hồi; hệ thống vẫn hiển thị thông tin tìm được và không tự tạo kết luận.' };
+      return {
+        response: { ...base, ...guideFor(usedEvidence), status: 'PROVIDER_UNAVAILABLE', answer: fallback, modelActive: false,
+          notice: 'Dịch vụ AI hiện không phản hồi; hệ thống vẫn hiển thị thông tin tìm được và không tự tạo kết luận.' },
+        trace: makeTrace('PROVIDER_UNAVAILABLE', usedEvidence, 'provider_error', reason),
+      };
     }
   }
 
-  private async generate(question: string, history: string[], evidence: AssistantEvidence[], staff: boolean, key: string, model: string): Promise<string> {
+  private async generate(question: string, history: string[], turns: ConversationTurn[], evidence: AssistantEvidence[], staff: boolean, key: string, model: string): Promise<string> {
     const base = process.env.AI_BASE_URL?.trim() ||
       (process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 'http://127.0.0.1:11434/v1' : 'https://api.openai.com/v1');
     const url = new URL(base.replace(/\/+$/, '') + '/chat/completions');
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(url.hostname)))
       throw new ServiceUnavailableException('AI_BASE_URL không hợp lệ.');
     // Chỉ gửi mã thủ tục thật (ví dụ 1.014748). Mã nội bộ GDS-... từng bị AI chép ra như mã thủ tục nhà nước.
-    const context = evidence.map(e => ({ id: e.id, domain: e.domain,
+    const context = evidence.map((e, index) => ({ id: e.id, domain: e.domain,
       ...(/^\d+(?:\.\d+)+$/.test(e.businessCode) ? { businessCode: e.businessCode } : {}), title: e.title,
-      summary: e.summary, excerpt: e.excerpt, sourceTitle: e.sourceTitle, sourceUrl: e.sourceUrl,
+      summary: e.summary, excerpt: index ? e.excerpt.slice(0, SECONDARY_EXCERPT_CHARS) : e.excerpt, sourceTitle: e.sourceTitle, sourceUrl: e.sourceUrl,
       sourceStatus: e.sourceStatus, editorialStatus: e.editorialStatus }));
+    // Tối đa 2 lượt trả lời trợ lý gần nhất + tối đa 6 lượt câu hỏi, đánh dấu rõ KHÔNG phải căn cứ pháp lý.
+    const assistantCount = { n: 0 };
+    const compactTurns = [...turns].reverse().filter(t => {
+      if (t.role === 'assistant') {
+        if (assistantCount.n >= 2) return false;
+        assistantCount.n += 1;
+      }
+      return true;
+    }).reverse().slice(-8);
     const payload = { model, messages: [
       { role: 'system', content: createSystemPrompt(staff) },
-      { role: 'user', content: JSON.stringify({ question, recentUserMessages: history.slice(-10), mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY', evidence: context }) },
-    ], temperature: 0.1, max_tokens: 1200, response_format: { type: 'json_object' } };
+      { role: 'user', content: JSON.stringify({
+        question,
+        recentUserMessages: history.slice(-10),
+        recentConversation: {
+          isEvidence: false,
+          note: 'Chỉ dùng để hiểu ngữ cảnh câu hỏi nối tiếp; KHÔNG phải căn cứ pháp lý.',
+          turns: compactTurns,
+        },
+        mode: staff ? 'DRAFT_INTERNAL' : 'PUBLISHED_ONLY',
+        answerType: answerType(question, evidence[0]?.domain),
+        depth: answerDepth(question),
+        evidence: context,
+      }) },
+    ], temperature: 0.1, max_tokens: answerTokenLimit(base, process.env.AI_MAX_TOKENS), response_format: answerResponseFormat(base, model) };
     const controller = new AbortController();
     // Local CPU inference can take longer than a remote model.
     const timeout = setTimeout(() => controller.abort(), process.env.AI_PROVIDER?.toLowerCase() === 'ollama' ? 180000 : 30000);

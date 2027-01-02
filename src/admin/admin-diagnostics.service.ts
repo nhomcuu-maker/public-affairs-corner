@@ -50,7 +50,7 @@ export interface DiagnosticIssue {
   dismissReason?: string;
 }
 
-const EDITORS = new Set(['editor', 'reviewer']);
+const EDITORS = new Set(['editor', 'reviewer', 'admin']);
 
 function ensureId(raw: string): number {
   if (!/^[1-9]\d{0,14}$/.test(String(raw ?? ''))) {
@@ -155,7 +155,6 @@ export class AdminDiagnosticsService {
     return {
       versionId,
       businessCode: ver.businessCode,
-      internalPath: `/chi-tiet.html?code=${encodeURIComponent(ver.businessCode)}`,
       editorialStatus: ver.editorialStatus,
       links,
       legalDocuments: legalRes.recordset,

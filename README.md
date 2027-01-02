@@ -38,6 +38,14 @@ Khi dựng mới CSDL `GocDanSinh` trong SSMS, chạy theo đúng thứ tự mig
 7. `sql/12_Mo_Rong_Trang_Thai_Phan_Hoi.sql` — chạy sau `sql/10` và `sql/11` để nâng cấp ràng buộc `CK_assistant_feedback_status` trên database đã có lên đủ 8 trạng thái đồng bộ với backend (an toàn chạy lại nhiều lần; tự `SKIP` nếu bảng chưa tồn tại).
 8. `sql/13_Quy_Trinh_5_Buoc_Va_Hieu_Luc.sql` — quy trình 5 bước, quản lý hiệu lực văn bản, hậu kiểm, đồng ý và xoá hội thoại, vai trò `viewer`.
 
+### Xem dữ liệu web thật trên SQL Server (một chiều: web → máy)
+
+```powershell
+npm run db:dong-bo -- --lap 30
+```
+
+Công cụ cần `DATABASE_URL` trong `.env` và đã chạy `sql/10`, `13`, `14`, `15`. Cứ 30 giây nó kiểm tra web, có thay đổi thì chép lại; bỏ `--lap 30` để chép một lần. **Toàn bộ dữ liệu trong CSDL `GocDanSinh` trên máy bị thay bằng dữ liệu web**, sửa trên máy không đẩy ngược lên. Không chép phiên đăng nhập, mã OTP. Bản chép có email thật: không chia sẻ.
+
 ## 2.2. Dựng và chạy DB demo (`GocDanSinh_Demo`) trên máy khác
 
 Để cài đặt và chạy thử trên một máy Windows khác mà không đụng vào database thật `GocDanSinh`, xem hướng dẫn chi tiết từng bước tại [docs/CAI_DAT_DB_DEMO.md](docs/CAI_DAT_DB_DEMO.md).

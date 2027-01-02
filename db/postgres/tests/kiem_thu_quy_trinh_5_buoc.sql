@@ -102,8 +102,12 @@ BEGIN
   INSERT INTO moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at) VALUES (v,ed,'submit','draft','review','gui',now());
   PERFORM usp_run_auto_check(v,ed);
   PERFORM usp_classify_knowledge_version(v,rv,'cao','rui ro cao');
-  PERFORM usp_approve_knowledge_version(v,ad,'ok');
-  PERFORM pg_temp.expect('verify-track same person', format('SELECT usp_publish_knowledge_version(%s,%s)',v,ad), '56105');
+  INSERT INTO user_role(user_id, role_id, granted_at)
+  SELECT rv, id, clock_timestamp() FROM role WHERE role_code = 'publisher'
+  ON CONFLICT DO NOTHING;
+  PERFORM usp_approve_knowledge_version(v,rv,'ok');
+  PERFORM pg_temp.expect('verify-track same person', format('SELECT usp_publish_knowledge_version(%s,%s)',v,rv), '56105');
+  DELETE FROM user_role WHERE user_id = rv AND role_id = (SELECT id FROM role WHERE role_code = 'publisher');
   -- hieu luc
   INSERT INTO legal_document_relation(from_document_id,to_document_id,relation_kind,effective_on) VALUES (d2,d3,'thay_the','2026-07-01');
   INSERT INTO legal_document_relation(from_document_id,to_document_id,relation_kind,effective_on) VALUES (d8,d5,'bai_bo_mot_phan','2026-01-01');

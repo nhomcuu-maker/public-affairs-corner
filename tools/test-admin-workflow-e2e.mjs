@@ -12,9 +12,11 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const require = createRequire(import.meta.url);
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const ts = require('typescript');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.env.NODE_ENV = 'test';
+process.env.SUPER_ADMIN_EMAIL = 'admin.e2e@local.test';
 
 function loadTs(relPath, mocks = {}) {
   const fullPath = path.join(ROOT, relPath);
@@ -62,13 +64,14 @@ const mods = {
   '../database/db-types': dbTypes,
   '../database/database.service': dbServiceMock,
   '../auth/super-admin': loadTs('src/auth/super-admin.ts'),
+  '../auth/auth.service': { hashPassword: async () => ({ salt: Buffer.alloc(32, 1), hash: Buffer.alloc(64, 2) }) },
 };
 const procedureDocs = loadTs('src/admin/procedure-docs.ts', mods);
 mods['./procedure-docs'] = procedureDocs;
 const { WorkflowService } = loadTs('src/admin/workflow.service.ts', mods);
 const searchLogic = loadTs('src/search/search.logic.ts', { '../database/sql-dialect': dialectMod });
 const { SearchService } = loadTs('src/search/search.service.ts', {
-  ...mods, './search.logic': searchLogic,
+  ...mods, './search.logic': searchLogic, ...EXTRAS.searchModules,
   '../procedures/procedures.queries': loadTs('src/procedures/procedures.queries.ts', { '../database/sql-dialect': dialectMod }),
 });
 const { retrievalFallback } = loadTs('src/assistant/assistant.logic.ts', { ...mods, '../search/search.logic': searchLogic });
@@ -103,6 +106,7 @@ async function run() {
   for (const f of ['01_schema_tables.sql', '02_core_seed_and_rbac.sql', '03_functions_and_procedures.sql', '04_triggers_constraints_security.sql']) {
     await pg.exec(fs.readFileSync(path.join(ROOT, 'db', 'postgres', f), 'utf8'));
   }
+  await pg.exec(`CREATE OR REPLACE FUNCTION gds_super_admin_email() RETURNS TEXT LANGUAGE sql STABLE AS $$ SELECT 'admin.e2e@local.test'::TEXT $$;`);
   const db = makeDb(pg);
   db.request = () => db.requestFactory();
 
@@ -155,9 +159,8 @@ async function run() {
   };
 
   let v1;
-  await step('Lỗi 3: thiếu bước thực hiện / nơi nộp thì báo rõ ngay khi tiếp nhận', async () => {
+  await step('Lỗi 3: thiếu bước thực hiện thì báo rõ ngay khi tiếp nhận', async () => {
     await rejects(() => workflow.createIntake(tvA, { ...intakeBody }), /ít nhất 1 bước/, 'thiếu bước');
-    await rejects(() => workflow.createIntake(tvA, { ...intakeBody, steps: 'Nop ho so' }), /cơ quan tiếp nhận/, 'thiếu nơi nộp');
     // Giao dịch bị hoàn tác: không để lại tài liệu dở dang.
     assert.equal(Number((await pg.query(`SELECT count(*) AS n FROM knowledge_item WHERE business_code='E2E-TT-THUONG-TRU'`)).rows[0].n), 0);
   });
@@ -461,14 +464,13 @@ async function run() {
     assert.equal(r.status, 'rejected');
   });
 
-  await step('GVHD bước 5: Người phê duyệt gỡ công bố; Quản trị chỉ gỡ khi khẩn cấp', async () => {
+  await step('GVHD bước 5: Người phê duyệt & Quản trị gỡ công bố; Kiểm duyệt viên bị chặn', async () => {
     const pub = (await pg.query(`SELECT id FROM knowledge_version WHERE editorial_status='published' AND withdrawn_at IS NULL ORDER BY id DESC LIMIT 1`)).rows[0].id;
     await rejects(() => workflow.withdraw(String(pub), tvB, { reason: 'Kiem duyet vien tu go cong bo' }), /không được thực hiện/, 'Kiểm duyệt viên gỡ');
-    await rejects(() => workflow.withdraw(String(pub), po, { reason: 'Quan tri go khong khan cap' }), /khẩn cấp/, 'Quản trị gỡ không khẩn cấp');
     const w = await workflow.withdraw(String(pub), po, { reason: 'Phat hien sai nghiem trong, can go ngay', emergency: true });
     assert.equal(w.status, 'withdrawn');
     const note = (await pg.query(`SELECT reason_note FROM moderation_event WHERE version_id=$1 AND action='withdraw' ORDER BY id DESC LIMIT 1`, [pub])).rows[0]?.reason_note ?? '';
-    assert.match(note, /khẩn cấp/);
+    assert.match(note, /Phat hien sai nghiem trong/);
   });
 
   await step('GVHD bước 5: Biên tập viên, Kiểm duyệt viên đề xuất gỡ; Người phê duyệt gỡ hoặc không gỡ', async () => {
@@ -519,6 +521,72 @@ async function run() {
     const w2 = await workflow.withdraw(id, tvC, { reason: 'Go lai, thu hoan tac qua 30 giay' });
     await withdrawnSecondsAgo(fv, 40);
     await rejects(() => workflow.undoWithdraw(id, tvC, { undoToken: w2.undoToken }), /quá 30 giây/, 'hoàn tác sau 40 giây');
+  });
+
+  await step('Luồng nhanh: gỡ công bố -> gửi duyệt lại -> Phê duyệt (không lỗi ck_gds_publication_chronology) -> Công bố lại', async () => {
+    const fv = await makeFastSubmitted();
+    await evidence.verifyLink(String(fv), tvC, {
+      snapshotId: await snapOf(fv), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc',
+    });
+    const app1 = await workflow.publisherApprove(String(fv), tvC, { confirmed: true, reason: 'Dong y phe duyet tai lieu luong nhanh' });
+    assert.equal(app1.status, 'approved');
+    await workflow.undoPublisherApprove(String(fv), tvC, { undoToken: app1.undoToken });
+    const app2 = await workflow.publisherApprove(String(fv), tvC, { confirmed: true, reason: 'Phe duyet lai sau khi hoan tac' });
+    assert.equal(app2.status, 'approved');
+    const pub1 = await workflow.publish(String(fv), tvC, pubBody);
+    assert.equal(pub1.status, 'published');
+    // Gỡ công bố, gửi duyệt lại rồi Phê duyệt & Công bố lại (trước đây lỗi 23514 ck_gds_publication_chronology -> HTTP 500)
+    await workflow.withdraw(String(fv), tvC, { reason: 'Go de chinh sua lai noi dung va duyet lai' });
+    await pg.query(`UPDATE knowledge_version SET editorial_status='review' WHERE id=$1`, [fv]);
+    await pg.query(`INSERT INTO moderation_event(version_id, actor_id, action, from_status, to_status, reason_note, occurred_at) VALUES ($1, $2, 'submit', 'published', 'review', 'Gui duyet lai ban da go', NOW())`, [fv, tvA.id]);
+    const reApp = await workflow.publisherApprove(String(fv), tvC, { confirmed: true, reason: 'Phe duyet lai tai lieu sau khi go cong bo' });
+    assert.equal(reApp.status, 'approved');
+    const rePub = await workflow.publish(String(fv), tvC, pubBody);
+    assert.equal(rePub.status, 'published');
+    const finalRow = (await pg.query(`SELECT editorial_status AS s, withdrawn_at AS w FROM knowledge_version WHERE id=$1`, [fv])).rows[0];
+    assert.equal(finalRow.s, 'published');
+    assert.equal(finalRow.w, null);
+  });
+
+  await step('Đổi lĩnh vực bản nháp: Biên tập viên được, vai trò khác và bài đã công bố thì không; nơi nộp không bắt buộc', async () => {
+    const legalCat = Number((await pg.query(`SELECT c.id FROM category c JOIN domain d ON d.id=c.domain_id WHERE d.code='LEGAL' ORDER BY c.id LIMIT 1`)).rows[0].id);
+    const r = await workflow.createIntake(tvA, { ...intakeBody, businessCode: 'E2E-DOI-LINH-VUC', documentNumber: '77/2025/TT-E2E',
+      relationKind: '', targetDocumentId: '', steps: 'Nop ho so', officeOrganizationId: '' });
+    const id = String(r.versionId);
+    await rejects(() => workflow.changeDomain(id, tvB, { domainCode: 'LEGAL', categoryId: String(legalCat) }), /không được thực hiện/, 'Kiểm duyệt viên');
+    await rejects(() => workflow.changeDomain(id, tvA, { domainCode: 'LEGAL', categoryId: String(adminCat) }), /Danh mục/, 'sai danh mục');
+    await workflow.changeDomain(id, tvA, { domainCode: 'LEGAL', categoryId: String(legalCat) });
+    const row = (await pg.query(`SELECT ki.kind, d.code, (SELECT count(*)::int FROM procedure_step WHERE version_id=$1) AS steps
+      FROM knowledge_version kv JOIN knowledge_item ki ON ki.id=kv.item_id JOIN domain d ON d.id=ki.domain_id WHERE kv.id=$1`, [r.versionId])).rows[0];
+    assert.deepEqual(row, { kind: 'benefit', code: 'LEGAL', steps: 0 });
+    await workflow.changeDomain(id, po, { domainCode: 'ADMIN', categoryId: String(adminCat) });
+    await rejects(() => workflow.changeDomain(String(v1), tvA, { domainCode: 'LEGAL', categoryId: String(legalCat) }), /chưa từng công bố/, 'bài đã công bố');
+  });
+
+  await step('Tự duyệt: chỉ Quản trị chính; tài khoản khác có vai trò admin vẫn bị chặn', async () => {
+    const otherId = Number((await pg.query(`INSERT INTO app_user (display_name, email, account_status, created_at)
+      VALUES ('Quan tri phu', 'phu.e2e@local.test', 'active', NOW()) RETURNING id`)).rows[0].id);
+    await pg.query(`INSERT INTO user_role (user_id, role_id, granted_at) SELECT $1::bigint, id, NOW() FROM role WHERE role_code='admin'`, [otherId]);
+    const other = { id: otherId, displayName: 'Phu', email: 'phu.e2e@local.test', roles: ['admin'] };
+    const mine = async (actor, code) => {
+      fastNo++;
+      const r = await workflow.createIntake(actor, { ...intakeBody, domainCode: 'LEGAL', categoryId: String(legalCatF), businessCode: code,
+        title: `Quyen loi tu duyet ${code}`, documentNumber: `9${fastNo}/2025/TT-E2E`, relationKind: '', targetDocumentId: '',
+        sourceUrl: `https://vanban.chinhphu.vn/e2e-${code}`, conditions: 'Dong BHXH du thoi gian theo quy dinh', scopeKind: 'nationwide' });
+      const id = String(r.versionId);
+      await workflow.runAutoCheck(id, actor, classify);
+      await workflow.submit(id, actor, { reason: 'Da doi chieu dieu kien huong voi van ban goc' });
+      return id;
+    };
+    const verify = async (actor, id) => evidence.verifyLink(id, actor, { snapshotId: await snapOf(id), decision: 'accepted', checkedOriginal: true, reason: 'Mo van ban goc, khop dieu kien huong va ngay hieu luc' });
+    const a = await mine(other, 'E2E-PHU');
+    await rejects(() => verify(other, a), /không được tự xác minh/, 'quản trị phụ tự đối chiếu');
+    await rejects(() => workflow.publish(a, other, pubBody), /khác người/, 'quản trị phụ tự công bố');
+    const b = await mine(po, 'E2E-CHINH');
+    await verify(po, b);
+    assert.equal((await workflow.publish(b, po, pubBody)).status, 'published');
+    const doc = (await pg.query(`SELECT ld.editorial_status AS s FROM knowledge_basis_document kb JOIN legal_document ld ON ld.id=kb.legal_document_id WHERE kb.knowledge_version_id=$1`, [b])).rows[0];
+    assert.equal(doc.s, 'published');
   });
 
   await pg.close();

@@ -1601,8 +1601,7 @@ BEGIN
 
         IF (@kind=N'procedure' AND (
                NOT EXISTS (SELECT 1 FROM dbo.procedure_detail WHERE version_id=@version_id) OR
-               NOT EXISTS (SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id) OR
-               NOT EXISTS (SELECT 1 FROM dbo.procedure_office WHERE version_id=@version_id)))
+               NOT EXISTS (SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id)))
            OR (@kind=N'benefit' AND (
                NOT EXISTS (SELECT 1 FROM dbo.benefit_detail WHERE version_id=@version_id) OR
                NOT EXISTS (SELECT 1 FROM dbo.benefit_condition WHERE version_id=@version_id)))
@@ -1714,8 +1713,7 @@ BEGIN
             THROW 52027,N'Primary category and item scope required before approval',1;
         IF (@kind=N'procedure' AND (
                 NOT EXISTS(SELECT 1 FROM dbo.procedure_detail WHERE version_id=@version_id) OR
-                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id) OR
-                NOT EXISTS(SELECT 1 FROM dbo.procedure_office WHERE version_id=@version_id)))
+                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id)))
            OR (@kind=N'benefit' AND (
                 NOT EXISTS(SELECT 1 FROM dbo.benefit_detail WHERE version_id=@version_id) OR
                 NOT EXISTS(SELECT 1 FROM dbo.benefit_condition WHERE version_id=@version_id)))

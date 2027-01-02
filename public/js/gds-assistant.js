@@ -6,6 +6,8 @@
   const reasons={incorrect:'Nội dung sai / không phù hợp',outdated:'Thông tin có thể đã cũ',missing_source:'Thiếu nguồn hoặc nguồn không rõ',unclear:'Giải thích khó hiểu',unsafe:'Hướng dẫn có thể không an toàn',other:'Vấn đề khác'};
   let requestId=0;
   let feedbackPanel=null;
+  let recentQuestions=[];
+  let recentTurns=[];
   const validExternal=url=>{try{const x=new URL(url);return x.protocol==='https:'&&!x.username&&!x.password?x:null;}catch{return null;}};
   const formatDate=value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const [y,m,d]=value.split('-');return `${d}/${m}/${y}`;};
   function simpleSection(id,heading,values,klass=''){
@@ -95,10 +97,19 @@
     if(feedbackPanel){feedbackPanel.remove();feedbackPanel=null;}
     try{
       const api=staff?'/api/admin/assistant/ask':'/api/assistant/ask';
-      const res=await fetch(api,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({question,domain})});
+      const history=recentQuestions.slice(-10);
+      const turns=recentTurns.slice(-10);
+      const res=await fetch(api,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({question,domain,history,turns})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok)throw Error(res.status===401?'Cần đăng nhập để xem bản nháp.':res.status===403?'Không có quyền hoặc yêu cầu bị chặn.':Array.isArray(data.message)?data.message.join('; '):data.message||'HTTP '+res.status);
       if(ticket!==requestId)return;
+      if(data && data.status!=='OUT_OF_SCOPE' && data.status!=='INSUFFICIENT_EVIDENCE'){
+        recentQuestions=[...recentQuestions.slice(-9),question];
+        recentTurns=[...recentTurns.slice(-9),{role:'user',text:question.slice(0,240)}];
+        if(data.answer && typeof data.answer.summary==='string' && data.answer.summary.trim()){
+          recentTurns=[...recentTurns.slice(-9),{role:'assistant',text:data.answer.summary.trim().slice(0,600)}];
+        }
+      }
       byId('gds-result').hidden=false;
       const statuses={AI_GENERATED:'AI tổng hợp có dẫn nguồn',RETRIEVAL_ONLY:'Chỉ truy xuất, chưa có AI',PROVIDER_UNAVAILABLE:'AI không phản hồi, dùng kết quả tra cứu',INSUFFICIENT_EVIDENCE:'Chưa đủ căn cứ'};
       byId('gds-status').textContent=data.notice||`Truy xuất: ${data.retrieval}. Tìm thấy ${data.evidence?.length||0} nguồn.`;

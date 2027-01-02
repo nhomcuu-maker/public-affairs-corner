@@ -54,6 +54,15 @@ LANGUAGE sql STABLE AS $$
     WHERE ur.user_id = p_user_id AND u.account_status = 'active' AND r.role_code = ANY (p_roles));
 $$;
 
+-- Tai khoan Quan tri chinh: duy nhat duoc tu duyet. Phai khop src/auth/super-admin.ts.
+CREATE OR REPLACE FUNCTION gds_super_admin_email() RETURNS TEXT
+LANGUAGE sql STABLE AS $$ SELECT 'gocdansinh@gmail.com'::TEXT $$;
+CREATE OR REPLACE FUNCTION gds_is_super_admin(p_user_id BIGINT) RETURNS BOOLEAN
+LANGUAGE sql STABLE AS $$
+  SELECT gds_has_role(p_user_id, ARRAY['admin']) AND EXISTS (
+    SELECT 1 FROM app_user u WHERE u.id = p_user_id AND lower(u.email) = gds_super_admin_email());
+$$;
+
 -- Khoa theo muc noi dung (thay cho sp_getapplock 'gocdansinh:item:<id>').
 CREATE OR REPLACE FUNCTION gds_lock(p_resource TEXT) RETURNS VOID
 LANGUAGE sql AS $$ SELECT pg_advisory_xact_lock(hashtextextended(p_resource, 0)); $$;
@@ -77,7 +86,7 @@ BEGIN
   IF v_item_id IS NULL THEN PERFORM gds_throw(52020, 'Version does not exist'); END IF;
   PERFORM gds_lock('gocdansinh:item:' || v_item_id);
   IF v_status <> 'review' THEN PERFORM gds_throw(52022, 'Only submitted version can be approved'); END IF;
-  IF v_created_by = p_reviewer_user_id THEN PERFORM gds_throw(52023, 'Reviewer must differ from author'); END IF;
+  IF v_created_by = p_reviewer_user_id AND NOT gds_is_super_admin(p_reviewer_user_id) THEN PERFORM gds_throw(52023, 'Reviewer must differ from author'); END IF;
   IF coalesce(v_track, 'xac_minh') = 'nhanh' THEN
     -- Buoc 3 -> 4: rui ro thap di thang toi Nguoi phe duyet.
     IF NOT gds_has_role(p_reviewer_user_id, ARRAY['publisher','admin']) THEN
@@ -100,8 +109,7 @@ BEGIN
   END IF;
   IF (v_kind = 'procedure' AND (
         NOT EXISTS (SELECT 1 FROM procedure_detail WHERE version_id = p_version_id) OR
-        NOT EXISTS (SELECT 1 FROM procedure_step WHERE version_id = p_version_id) OR
-        NOT EXISTS (SELECT 1 FROM procedure_office WHERE version_id = p_version_id)))
+        NOT EXISTS (SELECT 1 FROM procedure_step WHERE version_id = p_version_id)))
      OR (v_kind = 'benefit' AND (
         NOT EXISTS (SELECT 1 FROM benefit_detail WHERE version_id = p_version_id) OR
         NOT EXISTS (SELECT 1 FROM benefit_condition WHERE version_id = p_version_id)))
@@ -143,7 +151,8 @@ BEGIN
   END IF;
 
   UPDATE knowledge_version
-     SET editorial_status = 'approved', approved_at = v_now, approved_by = p_reviewer_user_id
+     SET editorial_status = 'approved', approved_at = v_now, approved_by = p_reviewer_user_id,
+         published_at = NULL, withdrawn_at = NULL
    WHERE id = p_version_id AND editorial_status = 'review';
   GET DIAGNOSTICS v_rows = ROW_COUNT;
   IF v_rows <> 1 THEN PERFORM gds_throw(52025, 'Approval state conflict'); END IF;
@@ -180,7 +189,7 @@ BEGIN
     PERFORM gds_throw(52003, 'Version not approved');
   END IF;
   IF v_from IS NULL THEN PERFORM gds_throw(52004, 'Effective-from required'); END IF;
-  IF v_approved_by = v_created_by THEN PERFORM gds_throw(52005, 'Self-approval forbidden'); END IF;
+  IF v_approved_by = v_created_by AND NOT gds_is_super_admin(p_publisher_user_id) THEN PERFORM gds_throw(52005, 'Self-approval forbidden'); END IF;
   IF v_approved_at > v_now THEN PERFORM gds_throw(52006, 'Approval timestamp is in future'); END IF;
   IF NOT gds_has_role(p_publisher_user_id, ARRAY['publisher','admin']) THEN
     PERFORM gds_throw(52007, 'Publisher role missing');
@@ -197,8 +206,7 @@ BEGIN
   END IF;
   IF (v_kind = 'procedure' AND (
         NOT EXISTS (SELECT 1 FROM procedure_detail WHERE version_id = p_version_id) OR
-        NOT EXISTS (SELECT 1 FROM procedure_step WHERE version_id = p_version_id) OR
-        NOT EXISTS (SELECT 1 FROM procedure_office WHERE version_id = p_version_id)))
+        NOT EXISTS (SELECT 1 FROM procedure_step WHERE version_id = p_version_id)))
      OR (v_kind = 'benefit' AND (
         NOT EXISTS (SELECT 1 FROM benefit_detail WHERE version_id = p_version_id) OR
         NOT EXISTS (SELECT 1 FROM benefit_condition WHERE version_id = p_version_id)))
@@ -635,7 +643,8 @@ BEGIN
   IF NOT gds_has_role(p_actor_user_id, ARRAY['reviewer','publisher','admin']) THEN
     PERFORM gds_throw(56135, 'Reviewer or publisher role required');
   END IF;
-  IF p_actor_user_id = v_created_by OR p_actor_user_id = v_checked_by THEN
+  IF (p_actor_user_id = v_created_by OR p_actor_user_id = v_checked_by)
+     AND NOT gds_is_super_admin(p_actor_user_id) THEN
     PERFORM gds_throw(56136, 'Author/content checker cannot classify own content');
   END IF;
   v_track := CASE WHEN p_risk_level = 'thap' THEN 'nhanh' ELSE 'xac_minh' END;

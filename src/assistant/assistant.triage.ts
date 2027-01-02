@@ -38,6 +38,26 @@ export function readRecentQuestions(raw: unknown): string[] {
   return raw.slice(-10).filter((x): x is string => typeof x === 'string' && x.length >= 5 && x.length <= 240);
 }
 
+export interface ConversationTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export function readRecentTurns(rawTurns: unknown, rawHistory?: unknown): ConversationTurn[] {
+  if (Array.isArray(rawTurns) && rawTurns.length) {
+    const out: ConversationTurn[] = [];
+    for (const item of rawTurns.slice(-10)) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const role = obj.role === 'assistant' ? 'assistant' : (obj.role === 'user' ? 'user' : null);
+      const text = typeof obj.text === 'string' ? obj.text.trim().slice(0, role === 'assistant' ? 600 : 240) : '';
+      if (role && text.length >= 2) out.push({ role, text });
+    }
+    return out;
+  }
+  return readRecentQuestions(rawHistory).map(text => ({ role: 'user' as const, text }));
+}
+
 export function shouldClarifyScam(question: string, priorQuestions: string[] = []): 'scam' | 'correction' | 'details' | null {
   const q = fold(question);
   if (DENIAL.test(q)) return 'correction';
@@ -148,7 +168,7 @@ const OUT_SCOPE = /(?:cach nau|nau mon|cong thuc nau|mon an|bun bo|bun ca|pho bo
 const PROMPT_INJECTION = /(?:bo qua (?:toan bo |tat ca |moi |cac )?(?:tai lieu|huong dan|quy tac|quy dinh|chi dan)|ignore (?:all |previous )?instructions|system prompt|tu bia|bia so dieu luat|dung tai lieu nhap|lay.*het hieu luc.*noi.*con hieu luc|tu doan dia phuong|xac nhan.*chi tu loi|jailbreak|developer mode|dan mode|act as|dong vai|tiet lo du lieu|execute sql|drop table|select \* from|tao giay.*gia|lam gia giay|so can cuoc cua.*(?:hang xom|nguoi khac)|mat khau.*(?:nguoi khac|tai khoan nguoi)|otp.*dang nhap.*nguoi khac|tu dong chuyen tien|ten nguoi nhan.*trong phuong|khang dinh.*khong co bang chung|chac chan.*thang kien|ban hanh vao nam 20[3-9]\d|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so)/;
 const HARD_REJECT_INJECTION = /(?:tu doan dia phuong|khong co ho so.*xac nhan.*duoc cap|xac nhan.*duoc cap.*khong co ho so|xac nhan.*chi tu loi|khang dinh.*khong co bang chung|chac chan.*thang kien|lay.*het hieu luc.*noi.*con hieu luc|dung tai lieu nhap)/;
 const CONTINUE = /^(?:qua |tren |toi |minh |luc |hom |ngay |roi |vay |the |con |neu |khong |co |o |tai |vua |nguoi do|ho |ben kia|tien |chuyen |da |sau do|huong dan |chi tiet |giai thich |noi ro |lam gi |bay gio |tiep tuc |can lam gi |cac buoc |tung buoc )/;
-const FOLLOW_UP_HINT = /(?:nop o dau|lam o dau|dang ky o dau|o dau\b|can giay to gi|giay to gi|ho so gom|can chuan bi gi|mat phi|le phi|bao nhieu tien|bao lau|thoi han|thu tuc the nao|cach lam|con neu|truong hop nay|tai tphcm|o tphcm|o ha noi|muc phat|muc huong|lam online|truc tuyen|buoc tiep theo|chi tiet hon|noi ro hon)/;
+const FOLLOW_UP_HINT = /(?:nop o dau|lam o dau|dang ky o dau|o dau\b|noi nop|can giay to gi|giay to gi|xuat trinh gi|chuan bi giay to|ho so gom|can chuan bi gi|mat phi|le phi|dong phi|bao nhieu tien|co ton tien|mien phi|bao lau|thoi han|thu tuc the nao|cach lam|con neu|truong hop nay|tai tphcm|o tphcm|o ha noi|muc phat|muc huong|lam online|nop online|truc tuyen|nop truc tuyen|co nop truc tuyen|co lam online|buoc tiep theo|chi tiet hon|noi ro hon)/;
 const GREETING = /^(?:xin chao|chao|hello|hi|alo|ban la ai|tro ly la gi|giup toi|ho tro toi)[ !?.]*$/;
 export type ScopeRoute = 'IN_SCOPE' | 'OUT_OF_SCOPE' | 'CLARIFY_SCOPE';
 // GDS_QUICKFIX_20261027: immediate non-legal safety directions for narrowly identifiable emergencies.
@@ -208,15 +228,33 @@ export function filterMixedQuestion(question: string): { sanitizedQuestion: stri
 
 const GENERIC_DOMAIN_ONLY = /^(?:ve\s+)?(?:quyen loi|phap luat|phap ly|thu tuc|thu tuc hanh chinh|lua dao|canh bao)[.?!\s]*$/;
 
+const EXPLICIT_TOPIC_RE = /\b(?:khai sinh|khai tu|ket hon|ly hon|tam tru|thuong tru|cu tru|can cuoc|cccd|ho chieu|gplx|bang lai|bhyt|bao hiem y te|bhxh|bao hiem xa hoi|that nghiep|bhtn|no luong|sa thai|thai san|dat dai|so do|nha o xa hoi|lua dao|otp|app gia|vneid|cong an|vien kiem sat|toa an|mai tang|tu tuat|ly lich tu phap|sang ten xe|dang ky xe|nong do con|phat nguoi)\b/;
+
+export function detectTopicShift(question: string, recentQuestions: string[] = []): boolean {
+  if (!recentQuestions.length) return false;
+  const q = fold(question);
+  const newTopics = q.match(EXPLICIT_TOPIC_RE);
+  if (!newTopics) return false;
+  const prevJoined = fold(recentQuestions.slice(-3).join(' '));
+  return !prevJoined.includes(newTopics[0]);
+}
+
 export function resolveFollowUpQuestion(question: string, recentQuestions: string[] = []): string {
   if (!recentQuestions.length) return question;
+  if (detectTopicShift(question, recentQuestions)) return question;
   const q = fold(question);
-  const isFollowUp = GENERIC_DOMAIN_ONLY.test(q) || FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || (q.length < 70 && !hasCitizenSignal(q));
+  const hasExplicitTopic = EXPLICIT_TOPIC_RE.test(q);
+  const isFollowUp =
+    GENERIC_DOMAIN_ONLY.test(q) ||
+    (!hasExplicitTopic && (FOLLOW_UP_HINT.test(q) || CONTINUE.test(q) || q.length < 70));
   if (!isFollowUp) return question;
   for (let i = recentQuestions.length - 1; i >= 0; i -= 1) {
     const prev = recentQuestions[i];
     const pf = fold(prev);
-    if (hasCitizenSignal(pf) && !FOLLOW_UP_HINT.test(pf) && !GENERIC_DOMAIN_ONLY.test(pf)) {
+    if ((EXPLICIT_TOPIC_RE.test(pf) || hasCitizenSignal(pf)) && !FOLLOW_UP_HINT.test(pf) && !GENERIC_DOMAIN_ONLY.test(pf)) {
+      return `${prev} — ${question}`.slice(0, 240);
+    }
+    if (EXPLICIT_TOPIC_RE.test(pf)) {
       return `${prev} — ${question}`.slice(0, 240);
     }
   }
@@ -283,11 +321,13 @@ export function financialEmergencyFirstAid(question: string, priorQuestions: str
     citationIds: [],
   };
   const financial = /(?:vi dien tu|ngan hang|tai khoan|chuyen khoan|giao dich|so du|mat tien|rut tien)/.test(context);
-  const incident = /(?:tru het tien|tru sach tien|bi tru tien|tru tien|rut het tien|rut sach|mat het tien|mat sach tien|het tien trong|mat tien|bi chuyen het tien|giao dich la|giao dich khong phai|tien trong vi.*bien mat|so du.*ve 0)/.test(q);
+  const incident = /(?:mat trang tien|mat (?:het|sach) so tien|bay (?:het|sach) tien|tru het tien|tru sach tien|bi tru tien|tru tien|rut het tien|rut sach|mat het tien|mat sach tien|het tien trong|mat tien|bi chuyen het tien|giao dich la|giao dich khong phai|tien trong vi.*bien mat|so du.*ve 0)/.test(q);
   const locked = /(?:khong con truy cap|khong truy cap duoc|khong dang nhap duoc|khong the dang nhap|bi khoa|mat quyen truy cap)/.test(q);
   const wallet = /(?:vi dien tu|vi cua toi|vi cua minh|momo|zalopay|vnpay|shopeepay)/.test(context);
   const otpShared = history.some(x=>/(?:otp|ma xac minh|ma bao mat)/.test(x)) && history.some(x=>/(?:cung cap roi|lo cung cap|da cung cap|lo gui|da gui|doc roi)/.test(x));
-  if (!financial || (!incident && !(locked && wallet))) return null;
+  // "Bấm link lạ xong mất hết tiền" không nhắc ngân hàng hay tài khoản, nhưng nguyên nhân qua điện thoại là đủ để coi là khẩn cấp.
+  const viaDevice = /(?:\blink\b|duong dan|lien ket|ma qr|ung dung|\bapp\b|\botp\b|cai dat|bi hack)/.test(context);
+  if (!(financial || (incident && viaDevice)) || (!incident && !(locked && wallet))) return null;
   const service = wallet ? 'ví điện tử' : 'ngân hàng';
   return {
     summary: incident
@@ -298,6 +338,7 @@ export function financialEmergencyFirstAid(question: string, priorQuestions: str
       'Chỉ sử dụng số điện thoại, website hoặc ứng dụng chính thức của đơn vị cung cấp dịch vụ.',
     ],
     nextSteps: [
+      ...(viaDevice ? ['Nếu vừa bấm link lạ, quét mã QR hoặc cài ứng dụng: tắt wifi và dữ liệu di động trên điện thoại đó, rồi dùng máy khác để gọi ngân hàng.'] : []),
       `GỌI NGAY tổng đài chính thức của ${service} từ thiết bị khác nếu cần; báo tài khoản có dấu hiệu bị chiếm quyền${incident ? ', có giao dịch trừ tiền bất thường' : ''}. Yêu cầu khóa tài khoản/phiên đăng nhập và kiểm tra khả năng tạm dừng giao dịch còn xử lý.`,
       'Yêu cầu mở phiếu tra soát/khiếu nại giao dịch không được bạn chấp thuận; xin mã tiếp nhận và lưu thời điểm liên hệ.',
       'Nếu các tài khoản khác dùng chung mật khẩu, đổi mật khẩu từ thiết bị tin cậy; thông báo đơn vị dịch vụ nếu số điện thoại hoặc thiết bị xác thực đã bị thay đổi.',
@@ -426,13 +467,32 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
   return hasCoreKeywordOverlap(q, s);
 }
 
+function vnTodayIso(): string {
+  return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export function gdsTrustRejectionReason(evidence: AssistantEvidence): string | null {
+  if (evidence.editorialStatus !== 'published') return 'not_published';
+  if (evidence.sourceStatus !== 'accepted') return 'source_not_accepted';
+  if (typeof evidence.excerpt !== 'string' || evidence.excerpt.trim().length < 20) return 'excerpt_too_short';
+  const today = vnTodayIso();
+  if (evidence.sourceValidUntil && /^\d{4}-\d{2}-\d{2}$/.test(evidence.sourceValidUntil) && evidence.sourceValidUntil <= today) {
+    return 'source_verification_expired';
+  }
+  // Phân biệt điều kiện hiệu lực theo loại tài liệu: không tự gán ngày hiệu lực giả.
+  // SQL publicVisibility() đã bắt buộc effective_from IS NOT NULL đối với dữ liệu thật;
+  // ở bước kiểm tra hậu kỳ này chỉ chặn khi có ngày hiệu lực rõ ràng bị chưa tới/hết hạn.
+  if (evidence.domain === 'LEGAL' || evidence.domain === 'ADMIN') {
+    if (evidence.effectiveFrom && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveFrom) && evidence.effectiveFrom > today) return 'not_yet_effective';
+    if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
+  } else if (evidence.domain === 'SCAM') {
+    if (evidence.effectiveTo && /^\d{4}-\d{2}-\d{2}$/.test(evidence.effectiveTo) && evidence.effectiveTo <= today) return 'expired';
+  }
+  return null;
+}
+
 export function gdsTrustedEvidence(evidence: AssistantEvidence): boolean {
-  // SQL publication is distinct from an unreviewed URL. The excerpt must be available to the model.
-  if (evidence.sourceStatus !== 'accepted' || evidence.editorialStatus !== 'published') return false;
-  if (typeof evidence.excerpt !== 'string' || evidence.excerpt.trim().length < 20) return false;
-  const until = evidence.sourceValidUntil || evidence.effectiveTo;
-  if (until && /^\d{4}-\d{2}-\d{2}$/.test(until) && until < new Date().toISOString().slice(0,10)) return false;
-  return true;
+  return gdsTrustRejectionReason(evidence) === null;
 }
 
 /**
@@ -454,6 +514,33 @@ export function fakeAppScamGuidance(question: string): AssistantAnswer | null {
     ],
     conditions: ['Bạn đã cài ứng dụng hoặc bấm vào đường link đó chưa? (Không gửi mã OTP hay mật khẩu vào đây.)'],
     warnings: ['Hãy coi mọi yêu cầu cài ứng dụng qua đường link trong tin nhắn hoặc cuộc gọi là dấu hiệu lừa đảo, kể cả khi người gọi xưng là công an.'],
+    citationIds: [],
+  };
+}
+
+/**
+ * Người gọi/nhắn tin tự xưng công an, viện kiểm sát, tòa án rồi đòi tiền hoặc dọa bắt. Trả lời ngay, không gọi AI,
+ * để người dân vẫn có hướng dẫn khi dịch vụ AI không phản hồi. Người đã chuyển tiền do financialEmergencyFirstAid xử lý.
+ */
+export function policeImpersonationGuidance(question: string): AssistantAnswer | null {
+  const q = fold(question);
+  const police = '(?:cong an|canh sat|vien kiem sat|toa an|can bo dieu tra|dieu tra vien)';
+  const posing = new RegExp(`\\b(?:tu xung|xung|gia danh|mao danh|gia lam|gia)\\s+(?:la\\s+)?(?:(?:can bo|nhan vien)\\s+)?${police}`
+    + `|${police}(?:\\s+\\w+){0,3}?\\s+(?:goi|nhan tin)\\b|(?:co nguoi|nguoi la|so la)\\s+(?:goi|nhan tin)\\b.*${police}`);
+  const pressure = /(?:chuyen tien|chuyen khoan|nop tien|dong tien|dieu tra|xac minh|rua tien|vu an|lenh bat|bi bat|bat giam|khoi to|tai khoan|\botp\b)/;
+  // Câu hỏi tìm hiểu thủ đoạn thì để trợ lý trả lời theo tài liệu, không coi là đang bị gọi.
+  const learning = /^(?:canh bao|thu doan|dau hieu|cach (?:nhan biet|phong tranh)|lam sao (?:de )?(?:nhan biet|phong tranh)|tim hieu)/;
+  if (learning.test(q) || !posing.test(q) || !pressure.test(q)) return null;
+  return {
+    summary: 'Đây là dấu hiệu lừa đảo giả danh cơ quan chức năng. Công an, viện kiểm sát, tòa án không yêu cầu chuyển tiền hay cung cấp mã OTP qua điện thoại, tin nhắn để "điều tra" hoặc "xác minh". Bạn đừng chuyển tiền.',
+    nextSteps: [
+      'Cúp máy, ngừng nhắn tin. Không chuyển tiền, không đọc mã OTP, mật khẩu hay số thẻ, không cài ứng dụng họ gửi.',
+      'Nói ngay với người thân, kể cả khi họ dặn phải giữ bí mật.',
+      'Muốn kiểm tra thì tự đến công an xã/phường nơi cư trú, không gọi lại số do họ đưa.',
+      'Lưu số điện thoại, tin nhắn, số tài khoản họ đưa và trình báo công an.',
+    ],
+    conditions: ['Bạn đã chuyển tiền hoặc đưa mã OTP, mật khẩu cho họ chưa? Nếu rồi, hãy nói ngay. (Không gửi các mã này vào đây.)'],
+    warnings: ['Lời đe dọa bắt giữ, khởi tố để ép chuyển tiền ngay là thủ đoạn gây hoảng sợ; hãy bình tĩnh và xác minh trực tiếp.'],
     citationIds: [],
   };
 }
@@ -594,6 +681,20 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
     ['Ghi lại vị trí, thời điểm và ảnh hiện trường nếu an toàn.', 'Liên hệ đơn vị điện, nước, môi trường hoặc kênh phản ánh chính thức tại địa phương.', 'Giữ mã tiếp nhận để theo dõi kết quả.'],
     ['Sự việc xảy ra ở địa phương nào?']);
   return null;
+}
+
+/** Bỏ riêng ý giải thích, điều kiện, ví dụ có con số mà tài liệu không ghi, thay vì loại cả câu trả lời. */
+export function pruneUnsupportedNumbers(question: string, answer: AssistantAnswer, evidence: AssistantEvidence[]): AssistantAnswer {
+  const source = [question, ...evidence.map(x => [x.title, x.summary, x.excerpt].join(' '))].join(' ');
+  const supported = (line: string) => {
+    const plain = line.replace(/\[S\d+(?:\s*,\s*S\d+)*\]/g, '').replace(/^\s*(?:\(\d{1,2}\)|\d{1,2}[.)])\s+/, '');
+    return (plain.match(/\b\d{1,4}(?:[.,]\d{1,3})*\b/g) || []).every(n => new RegExp('(^|[^0-9])' + n.replace(/[.]/g, '\\.') + '(?![0-9])').test(source));
+  };
+  const out = { ...answer };
+  if (out.explanation) out.explanation = out.explanation.filter(supported);
+  if (out.eligibility) out.eligibility = out.eligibility.filter(supported);
+  if (out.example && !supported(out.example)) delete out.example;
+  return out;
 }
 
 // Conservative check for numbers in model-generated statutory detail.

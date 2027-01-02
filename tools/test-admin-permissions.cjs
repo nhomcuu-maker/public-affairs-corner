@@ -36,8 +36,9 @@ const { AdminManagementService } = loadTs('src/admin/admin-management.service.ts
     Injectable: () => (x) => x,
     NotFoundException: class extends Error {},
   },
-  '../database/db-types': { BigInt: 'bigint', Date: 'date', NVarChar: () => 'nvarchar', Int: 'int' },
+  '../database/db-types': { BigInt: 'bigint', Date: 'date', NVarChar: () => 'nvarchar', Int: 'int', VarBinary: () => 'varbinary' },
   '../database/database.service': { DatabaseService: class {} },
+  '../auth/auth.service': { hashPassword: async () => ({ salt: Buffer.alloc(32, 1), hash: Buffer.alloc(64, 2) }) },
   '../auth/super-admin': superAdmin,
 });
 
@@ -125,16 +126,52 @@ async function t(name, fn) {
     assert.ok(queries.some((q) => q.includes('INSERT INTO account_admin_log')));
   });
 
-  await t('Admin không nằm trong nhóm nhập, kiểm duyệt, công bố; vẫn được gỡ khẩn cấp', () => {
+  await t('Admin tạo tài khoản mới thành công trong 1 transaction; chặn non-admin, chặn gán admin, chặn email trùng', async () => {
+    const localQueries = [];
+    let existing = false;
+    const reqFactory = () => {
+      const inputs = {};
+      return {
+        input(k, _t, v) { inputs[k] = v; return this; },
+        async query(text) {
+          localQueries.push(text);
+          if (/FROM app_user WHERE LOWER\(email\)/.test(text)) return { recordset: existing ? [{ id: 99 }] : [], rowsAffected: [existing ? 1 : 0] };
+          if (/INSERT INTO app_user/.test(text)) return { recordset: [{ id: 42 }], rowsAffected: [1] };
+          if (/INSERT INTO auth_credential/.test(text)) { assert.equal(inputs.uid, 42); return { recordset: [], rowsAffected: [1] }; }
+          if (/INSERT INTO user_role/.test(text)) return { recordset: [], rowsAffected: [1] };
+          if (/INSERT INTO account_admin_log/.test(text)) return { recordset: [], rowsAffected: [1] };
+          return { recordset: [], rowsAffected: [1] };
+        },
+      };
+    };
+    const createSvc = new AdminManagementService({ ...mockDb, request: reqFactory, transaction: async (fn) => fn(reqFactory) });
+    await assert.rejects(() => createSvc.createUser(reviewer, { displayName: 'NV A', email: 'nva@gocdansinh.local', password: 'secret', roles: ['editor'] }), Forbidden);
+    await assert.rejects(() => createSvc.createUser(otherAdmin, { displayName: 'NV A', email: 'nva@gocdansinh.local', password: 'secret', roles: ['editor'] }), Forbidden);
+    await assert.rejects(() => createSvc.createUser(top, { displayName: 'NV A', email: 'nva@gocdansinh.local', password: 'secret', roles: ['admin'] }), Forbidden);
+    existing = true;
+    await assert.rejects(() => createSvc.createUser(top, { displayName: 'NV A', email: 'nva@gocdansinh.local', password: 'secret', roles: ['editor'] }), /tồn tại/);
+    existing = false;
+    const r = await createSvc.createUser(top, { displayName: 'NV A', email: 'NVA@GocDanSinh.Local', password: 'secret', roles: ['editor'] });
+    assert.equal(r.ok, true);
+    assert.equal(r.id, 42);
+    assert.equal(r.email, 'nva@gocdansinh.local');
+    assert.deepEqual(r.roles, ['editor']);
+    assert.ok(localQueries.some((q) => q.includes('INSERT INTO auth_credential')));
+    assert.ok(localQueries.some((q) => q.includes('INSERT INTO user_role')));
+    assert.ok(localQueries.some((q) => q.includes('INSERT INTO account_admin_log')));
+  });
+
+  await t('Admin có toàn quyền; các vai trò khác vẫn tách quyền nghiêm ngặt', () => {
     const wf = read('src/admin/workflow.service.ts');
-    assert.ok(wf.includes("const WRITERS = new Set(['editor']);"));
-    assert.ok(wf.includes("const REVIEWERS = new Set(['reviewer']);"));
-    assert.ok(wf.includes("const PUBLISHERS = new Set(['publisher']);"));
+    assert.ok(wf.includes("const WRITERS = new Set(['editor', 'admin']);"));
+    assert.ok(wf.includes("const REVIEWERS = new Set(['reviewer', 'admin']);"));
+    assert.ok(wf.includes("const PUBLISHERS = new Set(['publisher', 'admin']);"));
     assert.ok(wf.includes("const EMERGENCY_WITHDRAW = new Set(['publisher', 'admin']);"));
     assert.equal((wf.match(/needRole\(actor, EMERGENCY_WITHDRAW\)/g) || []).length, 2);
     const ev = read('src/admin/evidence-intake.service.ts');
-    assert.ok(!/'admin'/.test(ev), 'evidence-intake không còn cho admin');
-    assert.ok(!/'admin'/.test(read('src/media/media.service.ts')));
+    assert.ok(ev.includes("const WRITERS = new Set(['editor', 'admin']);"));
+    assert.ok(ev.includes("const REVIEWERS = new Set(['reviewer', 'admin']);"));
+    assert.ok(ev.includes("const PUBLISHERS = new Set(['publisher', 'admin']);"));
   });
   await t('API và giao diện nối đúng', () => {
     const ctl = read('src/admin/admin-management.controller.ts');

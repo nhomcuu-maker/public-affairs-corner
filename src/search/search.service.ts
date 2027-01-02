@@ -3,6 +3,8 @@ import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import { publicVisibility } from '../procedures/procedures.queries';
 import { SearchLink, SearchParams, SearchRow, reviewMeta, searchGraph, stripInternalCode } from './search.logic';
+import { assembleContext } from './chunking';
+import { expandQuery, rerank } from './ranking';
 
 // Giống requirementText/feeText trong src/admin/procedure-docs.ts (chép lại để mô-đun tìm kiếm không phụ thuộc mô-đun quản trị).
 function requirementText(r: { documentName: string; conditionNote?: string | null; isRequired?: boolean | number | null }): string {
@@ -14,6 +16,199 @@ function feeText(f: { amount?: number | string | null; pricingRule?: string | nu
   const n = f.amount === null || f.amount === undefined || f.amount === '' ? null : Number(f.amount);
   const money = n === null || Number.isNaN(n) ? '' : `${n.toLocaleString('vi-VN')} ${(!f.currency || f.currency === 'VND') ? 'đồng' : f.currency}`;
   return [rule, money].filter(Boolean).join(': ') || 'Chưa ghi mức thu';
+}
+
+function parseMeta(raw: unknown): Record<string, unknown> {
+  if (!raw) return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
+  if (typeof raw !== 'string') return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v.trim() : (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+}
+
+function excerptBudgetForQuestion(question: string): number {
+  const q = String(question || '').toLowerCase();
+  const limit = Number(process.env.AI_CONTEXT_CHARS_PER_DOC);
+  if (Number.isInteger(limit) && limit >= 800 && limit <= 12000) return limit;
+  if (/(giấy tờ|giay to|hồ sơ|ho so|xuất trình|xuat trinh|bước|buoc|trình tự|trinh tu|quy trình|quy trinh|lệ phí|le phi|phí|phi|trực tuyến|truc tuyen|online|ở đâu|o dau|cơ quan|co quan|nơi nộp|noi nop|căn cứ|can cu|điều kiện|dieu kien|mẫu đơn|mau don)/.test(q)) {
+    return 3000;
+  }
+  return 2200;
+}
+
+/**
+ * Giữ văn bản căn cứ khi có dấu hiệu gắn đúng: bài nhắc số hiệu hoặc tên văn bản, tên bài trùng chủ đề,
+ * hoặc căn cứ được gắn tới tận điều khoản. Dữ liệu mẫu từng gắn chung một văn bản cho nhiều bài.
+ */
+function plausibleBasis(title: string, text: string, lines: string[]): string[] {
+  const norm = (v: string) => v.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+  const haystack = norm(text);
+  const heading = norm(title);
+  const keep = new Set<string>();
+  for (const line of lines) {
+    if (!line.startsWith('[Văn bản căn cứ]')) continue;
+    const [num = '', name = ''] = line.slice('[Văn bản căn cứ]'.length).split('|').map(x => x.trim());
+    const full = norm(name).replace(/\s*\(?\s*số\s+\S*\d.*$/, '').replace(/\s+(năm\s+)?\d{4}\)?$/, '').trim();
+    const topic = full.replace(/^(bộ luật|luật|nghị định|thông tư|nghị quyết|pháp lệnh|quyết định)\s+/, '');
+    const hasProvision = lines.some(l => l.startsWith('[Điều khoản]') && l.endsWith(`của ${num}`));
+    if (hasProvision || haystack.includes(norm(num))
+      || (full !== topic && haystack.includes(full))
+      || (topic.split(' ').length >= 2 && heading.includes(topic))) keep.add(num);
+  }
+  return lines.filter(l => l.startsWith('[Điều khoản]')
+    ? [...keep].some(num => l.endsWith(`của ${num}`))
+    : [...keep].some(num => l.startsWith(`[Văn bản căn cứ] ${num} |`)));
+}
+
+function formatStructuredMeta(meta: Record<string, unknown>, hasDbSteps: boolean, hasDbReqs: boolean, hasDbFees: boolean): string[] {
+  const lines: string[] = [];
+  const procType = str(meta.procedureType);
+  const decisionNo = str(meta.decisionNumber);
+  if (procType) lines.push(`[Loại thủ tục] ${procType}`);
+  if (decisionNo) lines.push(`[Số QĐ công bố] ${decisionNo}`);
+
+  const audiences = Array.isArray(meta.targetAudiences) ? meta.targetAudiences.map(str).filter(Boolean) : [];
+  const otherAud = str(meta.otherTargetAudience);
+  if (otherAud) audiences.push(otherAud);
+  if (audiences.length) lines.push(`[Đối tượng thực hiện] ${audiences.join('; ')}`);
+
+  const levels = Array.isArray(meta.implementationLevels) ? meta.implementationLevels.map(str).filter(Boolean) : [];
+  const otherLvl = str(meta.otherImplementationLevel);
+  if (otherLvl) levels.push(otherLvl);
+  if (levels.length) lines.push(`[Cấp thực hiện] ${levels.join('; ')}`);
+
+  const orgParts: string[] = [];
+  const execOrg = str(meta.executingOrgName);
+  const compOrg = str(meta.competentOrgName);
+  const recvAddr = str(meta.receivingAddress);
+  const delegOrg = str(meta.delegatedOrgName);
+  const coordOrg = str(meta.coordinatingOrgName);
+  if (execOrg) orgParts.push(`Cơ quan thực hiện: ${execOrg}`);
+  if (compOrg) orgParts.push(`Cơ quan có thẩm quyền: ${compOrg}`);
+  if (recvAddr) orgParts.push(`Địa chỉ tiếp nhận: ${recvAddr}`);
+  if (delegOrg) orgParts.push(`Cơ quan được ủy quyền: ${delegOrg}`);
+  if (coordOrg) orgParts.push(`Cơ quan phối hợp: ${coordOrg}`);
+  if (orgParts.length) lines.push(`[Cơ quan] ${orgParts.join(' | ')}`);
+
+  const docsMeta = Array.isArray(meta.documentsMeta) ? meta.documentsMeta : [];
+  if (docsMeta.length && !hasDbReqs) {
+    for (const d of docsMeta.slice(0, 18)) {
+      if (!d || typeof d !== 'object') continue;
+      const obj = d as Record<string, unknown>;
+      const name = str(obj.name);
+      if (!name) continue;
+      const orig = str(obj.originalCount);
+      const copy = str(obj.copyCount);
+      const qty = [orig ? `${orig} bản chính` : '', copy ? `${copy} bản sao` : ''].filter(Boolean).join(', ');
+      const note = str(obj.note || obj.conditionNote);
+      const formName = str(obj.formName || obj.templateName);
+      const formUrl = str(obj.formUrl || obj.templateUrl);
+      const reqFlag = obj.isRequired === false || obj.required === false ? ' [nếu có]' : '';
+      const extra = [qty, note, formName ? `Mẫu đơn: ${formName}` : '', formUrl ? `Tải mẫu: ${formUrl}` : ''].filter(Boolean).join('; ');
+      lines.push(`[Giấy tờ phải nộp] ${name}${extra ? ` (${extra})` : ''}${reqFlag}`);
+    }
+  } else if (meta.noDocumentsRequired === true && !hasDbReqs) {
+    lines.push('[Giấy tờ phải nộp] Không yêu cầu giấy tờ');
+  }
+
+  const group3Notes = str(meta.group3Notes);
+  if (group3Notes) lines.push(`[Lưu ý giấy tờ phải nộp] ${group3Notes}`);
+
+  const presentDocs = Array.isArray(meta.presentDocuments) ? meta.presentDocuments : [];
+  for (const d of presentDocs.slice(0, 12)) {
+    if (!d || typeof d !== 'object') continue;
+    const obj = d as Record<string, unknown>;
+    const name = str(obj.name);
+    if (!name) continue;
+    const orig = str(obj.originalCount);
+    const copy = str(obj.copyCount);
+    const qty = [orig ? `${orig} bản chính` : '', copy ? `${copy} bản sao` : ''].filter(Boolean).join(', ');
+    const note = str(obj.note || obj.conditionNote);
+    const reqFlag = obj.isRequired === false || obj.required === false ? ' [nếu có]' : '';
+    const extra = [qty, note].filter(Boolean).join('; ');
+    lines.push(`[Giấy tờ phải xuất trình] ${name}${extra ? ` (${extra})` : ''}${reqFlag}`);
+  }
+
+  const presentNotes = str(meta.presentNotes);
+  if (presentNotes) lines.push(`[Lưu ý giấy tờ phải xuất trình] ${presentNotes}`);
+
+  const stepsMeta = Array.isArray(meta.stepsMeta) ? meta.stepsMeta : [];
+  if (stepsMeta.length && !hasDbSteps) {
+    stepsMeta.slice(0, 12).forEach((s, idx) => {
+      if (!s || typeof s !== 'object') return;
+      const obj = s as Record<string, unknown>;
+      const title = str(obj.title || obj.stepTitle);
+      const detail = str(obj.instruction || obj.description || obj.detail);
+      if (!title && !detail) return;
+      lines.push(`[Bước ${idx + 1}] ${[title, detail].filter(Boolean).join(': ')}`);
+    });
+  }
+
+  const methods = Array.isArray(meta.submissionMethods) ? meta.submissionMethods : [];
+  if (methods.length) {
+    for (const m of methods.slice(0, 6)) {
+      if (!m || typeof m !== 'object') continue;
+      const obj = m as Record<string, unknown>;
+      const channel = str(obj.method || obj.channel || obj.type);
+      const pTime = str(obj.processingTime);
+      const feeType = str(obj.feeType);
+      const feeAmt = str(obj.feeAmount);
+      const lePhiType = str(obj.lePhiType);
+      const lePhiAmt = str(obj.lePhiAmount);
+      const desc = str(obj.description || obj.instruction || obj.onlineUrl);
+      const feeParts: string[] = [];
+      if (!hasDbFees) {
+        if (feeType === 'free' || feeType === 'mien_phi') feeParts.push('Miễn phí');
+        else if (feeAmt) feeParts.push(`Phí: ${feeAmt}`);
+        if (lePhiType === 'free' || lePhiType === 'mien_phi') feeParts.push('Miễn lệ phí');
+        else if (lePhiAmt) feeParts.push(`Lệ phí: ${lePhiAmt}`);
+      }
+      const chunks = [
+        channel ? `Hình thức: ${channel}` : '',
+        pTime ? `Thời hạn: ${pTime}` : '',
+        feeParts.length ? feeParts.join(', ') : '',
+        desc ? `Hướng dẫn: ${desc}` : '',
+      ].filter(Boolean);
+      if (chunks.length) lines.push(`[Cách thức thực hiện] ${chunks.join(' | ')}`);
+    }
+  }
+
+  const results = Array.isArray(meta.results) ? meta.results : [];
+  if (results.length) {
+    const resNames = results
+      .map(r => (r && typeof r === 'object' ? str((r as Record<string, unknown>).name) : str(r)))
+      .filter(Boolean);
+    if (resNames.length) lines.push(`[Kết quả giải quyết] ${resNames.join('; ')}`);
+  }
+
+  const basisItems = Array.isArray(meta.basisItemsMeta) ? meta.basisItemsMeta : [];
+  for (const b of basisItems.slice(0, 10)) {
+    if (!b || typeof b !== 'object') continue;
+    const obj = b as Record<string, unknown>;
+    const num = str(obj.documentNumber);
+    const title = str(obj.title);
+    const clause = str(obj.clause);
+    const role = obj.basisRole === 'supporting' ? 'tham khảo bổ sung' : 'căn cứ chính';
+    if (!num && !title) continue;
+    lines.push(`[Căn cứ pháp lý - ${role}] ${[num, title, clause ? `(${clause})` : ''].filter(Boolean).join(' ')}`);
+  }
+
+  const related = Array.isArray(meta.relatedProcedures) ? meta.relatedProcedures : [];
+  const relNames = related
+    .map(r => (r && typeof r === 'object' ? str((r as Record<string, unknown>).title || (r as Record<string, unknown>).name) : str(r)))
+    .filter(Boolean)
+    .slice(0, 5);
+  if (relNames.length) lines.push(`[Thủ tục liên quan] ${relNames.join('; ')}`);
+
+  return lines;
 }
 
 const MAX_CANDIDATES = 1500; // bounded MVP scan; replace with indexed retrieval at scale
@@ -55,6 +250,8 @@ export class SearchService {
         SELECT i.id AS "itemId", kv.id AS "versionId", i.business_code AS "businessCode",
                d.code AS domain, kv.title, kv.summary,
                LEFT(kv.body_markdown, 4000) AS sample,
+               pd.procedure_code AS "procedureCode",
+               pd.structured_meta AS "structuredMeta",
                (SELECT ${d.top1Head} c.name FROM ${d.tbl('item_category')} ic
                   JOIN ${d.tbl('category')} c ON c.id=ic.category_id
                   WHERE ic.item_id=i.id ORDER BY ic.is_primary DESC, c.id ${d.limit1Tail}) AS category,
@@ -67,16 +264,24 @@ export class SearchService {
         FROM ${d.tbl('knowledge_item')} i
         JOIN ${d.tbl('domain')} d ON d.id=i.domain_id AND d.is_active=${d.boolTrue}
         JOIN ${d.tbl('knowledge_version')} kv ON kv.item_id=i.id
+        LEFT JOIN ${d.tbl('procedure_detail')} pd ON pd.version_id=kv.id
         LEFT JOIN ${d.tbl('app_user')} ap ON ap.id=kv.approved_by
         WHERE i.deleted_at IS NULL AND d.code IN ('LEGAL','ADMIN','SCAM')
           ${visibility}
       )
       SELECT ${d.topHead(MAX_CANDIDATES)} "itemId","versionId","businessCode",domain,category,title,
-             summary,sample,"editorialStatus","effectiveFrom","effectiveTo","publishedAt","reviewTrack","approvedByEmail"
+             summary,sample,"procedureCode","structuredMeta","editorialStatus","effectiveFrom","effectiveTo","publishedAt","reviewTrack","approvedByEmail"
       FROM eligible WHERE rn=1 ORDER BY "createdAt" DESC,"versionId" DESC
       ${d.limitTail(MAX_CANDIDATES)};
     `);
-    const rowsRaw = candidatesResult.recordset as SearchRow[];
+    const rowsRaw = (candidatesResult.recordset as Array<SearchRow & { procedureCode?: string | null; structuredMeta?: unknown }>).map((r) => {
+      const extraMeta = r.procedureCode ? ` ${r.procedureCode}` : '';
+      const metaObj = parseMeta(r.structuredMeta);
+      const kw = str(metaObj.keywords);
+      const org = [str(metaObj.executingOrgName), str(metaObj.competentOrgName)].filter(Boolean).join(' ');
+      const extra = [extraMeta, kw, org].filter(Boolean).join(' ');
+      return extra ? { ...r, sample: `${String(r.sample ?? '')} ${extra}` } : r;
+    });
     const amendmentsMap = new Map<number, Array<{ documentNumber: string; title: string; relationKind: string; effectiveOn: string }>>();
     let rows = rowsRaw;
     if (!staff) {
@@ -94,6 +299,7 @@ export class SearchService {
       try {
         const valRes = await this.db.request().query(`
           SELECT kbd.knowledge_version_id AS "versionId",
+                 kbd.basis_role AS "basisRole",
                  ld.validity_status AS "validityStatus",
                  fd.document_number AS "newDocNumber",
                  fd.title AS "newTitle",
@@ -108,6 +314,7 @@ export class SearchService {
         const expiredVersions = new Set<number>();
         for (const vr of valRes.recordset as Array<{
           versionId: number;
+          basisRole?: string | null;
           validityStatus?: string;
           newDocNumber?: string;
           newTitle?: string;
@@ -115,8 +322,12 @@ export class SearchService {
           effectiveOn?: string | Date;
         }>) {
           const vid = Number(vr.versionId);
+          const isSupporting = String(vr.basisRole ?? '').toLowerCase() === 'supporting';
           if (['het_hieu_luc', 'ngung_hieu_luc', 'chua_hieu_luc'].includes(String(vr.validityStatus ?? ''))) {
-            expiredVersions.add(vid);
+            // Chỉ loại tài liệu khi văn bản căn cứ chính hết hiệu lực; nguồn tham khảo bổ sung hết hiệu lực chỉ bỏ riêng nguồn đó.
+            if (!isSupporting) {
+              expiredVersions.add(vid);
+            }
           } else if (
             vr.newDocNumber &&
             (vr.validityStatus === 'het_hieu_luc_mot_phan' ||
@@ -190,6 +401,24 @@ try {
 }
 
 const graph = searchGraph(rows, links, params);
+    // Mở rộng câu hỏi bằng từ đồng nghĩa rồi xếp hạng lại (BM25 + độ khớp tên tài liệu).
+    const variants = expandQuery(params.question);
+    const pool = searchGraph(rows, links, { ...params, limit: 20 }).primary;
+    const seenIds = new Set(pool.map(r => Number(r.versionId)));
+    let expandedCount = 0;
+    for (const variant of variants) {
+      for (const item of searchGraph(rows, links, { ...params, question: variant, limit: 20 }).primary) {
+        if (seenIds.has(Number(item.versionId))) continue;
+        seenIds.add(Number(item.versionId));
+        pool.push({ ...item, score: Math.round(item.score * 0.8) });
+        expandedCount++;
+      }
+    }
+    const primary = rerank([params.question, ...variants], pool, rows.map(r => ({ ...r, score: 0 }))).slice(0, params.limit);
+    const primaryIds = new Set(primary.map(r => Number(r.itemId)));
+    graph.primary = primary;
+    graph.related = graph.related.filter(r => !primaryIds.has(Number(r.itemId)));
+    graph.matchedCount += expandedCount;
 const displayed = [...graph.primary, ...graph.related];
 
     const refs = await this.sources(displayed, staff);
@@ -207,6 +436,7 @@ const displayed = [...graph.primary, ...graph.related];
     return {
       mode: staff ? 'STAFF_PREVIEW' : 'PUBLISHED_ONLY',
       retrieval: 'RULE_BASED_LEXICAL',
+      ranking: 'QUERY_EXPANSION_BM25_RERANK',
       intent: graph.analysis.intent,
       missingInformation: graph.analysis.missingInformation,
       urgentSafety: graph.analysis.urgentSafety,
@@ -224,7 +454,7 @@ const displayed = [...graph.primary, ...graph.related];
 
   // Internal evidence excerpts for grounded synthesis. IDs come ONLY from guarded search results.
   // Re-apply the same public visibility predicate (defense in depth).
-  async excerptsForAssistant(items: Array<{versionId:number}>, staff:boolean): Promise<Map<number,string>> {
+  async excerptsForAssistant(items: Array<{versionId:number}>, staff:boolean, question = ''): Promise<Map<number,string>> {
     const result=new Map<number,string>();
     if (!items.length) return result;
     const d = this.db.dialect;
@@ -235,8 +465,12 @@ const displayed = [...graph.primary, ...graph.related];
     });
     const visibility=staff ? "AND kv.editorial_status <> 'archived'" : publicVisibility(d);
     const query=await req.query(`
-      SELECT kv.id AS "versionId", kv.summary, LEFT(kv.body_markdown, 2400) AS excerpt,
+      SELECT kv.id AS "versionId", kv.title AS "title", kv.summary, LEFT(kv.body_markdown, 100000) AS excerpt,
+             kv.effective_from AS "effectiveFrom", kv.effective_to AS "effectiveTo",
+             pd.procedure_code AS "procedureCode",
+             pd.eligibility_note AS "eligibilityNote",
              pd.processing_time_text AS "processingTime", pd.result_description AS "resultDescription",
+             pd.structured_meta AS "structuredMeta",
              bd.entitlement_text AS "entitlementText", bd.claim_guidance AS "claimGuidance",
              sd.warning_signs AS "warningSigns", sd.immediate_actions AS "immediateActions", sd.reporting_guidance AS "reportingGuidance"
       FROM ${d.tbl('knowledge_version')} kv
@@ -314,15 +548,28 @@ const displayed = [...graph.primary, ...graph.related];
         condMap.set(vid, list);
       }
     } catch { /* ignore if table absent in minimal unit tests */ }
+    const basisMap = await this.legalBasis(items);
+    const totalBudget = excerptBudgetForQuestion(question);
     for(const row of query.recordset as Array<Record<string, unknown>>) {
       const vid = Number(row.versionId);
       const parts: string[] = [];
       const steps = stepsMap.get(vid);
-      if (steps?.length) parts.push(...steps);
       const docs = docMap.get(vid);
+      const hasDbSteps = Boolean(steps?.length);
+      const hasDbReqs = Boolean(docs?.some(l => l.startsWith('[Giấy tờ]')));
+      const hasDbFees = Boolean(docs?.some(l => l.startsWith('[Lệ phí]')));
+      const meta = parseMeta(row.structuredMeta);
+      const metaLines = formatStructuredMeta(meta, hasDbSteps, hasDbReqs, hasDbFees);
+
+      if (row.procedureCode) parts.push(`[Mã thủ tục] ${String(row.procedureCode)}`);
+      if (row.eligibilityNote) parts.push(`[Điều kiện thực hiện] ${String(row.eligibilityNote)}`);
+      if (steps?.length) parts.push(...steps);
       if (docs?.length) parts.push(...docs);
+      if (metaLines.length) parts.push(...metaLines);
       if (row.processingTime) parts.push(`[Thời hạn] ${String(row.processingTime)}`);
-      if (row.resultDescription) parts.push(`[Kết quả] ${String(row.resultDescription)}`);
+      if (row.resultDescription && !metaLines.some(l => l.startsWith('[Kết quả giải quyết]'))) {
+        parts.push(`[Kết quả] ${String(row.resultDescription)}`);
+      }
       if (row.entitlementText) parts.push(`[Quyền lợi] ${String(row.entitlementText)}`);
       if (row.claimGuidance) parts.push(`[Hướng dẫn] ${String(row.claimGuidance)}`);
       const conds = condMap.get(vid);
@@ -330,12 +577,62 @@ const displayed = [...graph.primary, ...graph.related];
       if (row.warningSigns) parts.push(`[Dấu hiệu] ${String(row.warningSigns)}`);
       if (row.immediateActions) parts.push(`[Xử lý ngay] ${String(row.immediateActions)}`);
       if (row.reportingGuidance) parts.push(`[Nơi trình báo] ${String(row.reportingGuidance)}`);
-      // Trợ lý cắt mỗi tài liệu còn khoảng 2.200 ký tự: rút ngắn phần nội dung dài để không mất bước, giấy tờ, lệ phí.
+      // Chỉ nêu văn bản căn cứ khi bài có nhắc tới, tránh hiện nhầm căn cứ do dữ liệu gắn sai.
+      const itemText = [row.title, row.summary, row.excerpt, ...parts].join(' ');
+      parts.push(...plausibleBasis(String(row.title ?? ''), itemText, basisMap.get(vid) ?? []));
+      // Ưu tiên thông tin có cấu trúc (giấy tờ, bước, lệ phí, cơ quan, căn cứ) trước khi cắt ngắn body_markdown.
       const structured = parts.filter(Boolean).join('\n');
-      const body = stripInternalCode(row.excerpt).slice(0, Math.max(600, 2100 - structured.length));
-      result.set(vid, [body, structured].filter(Boolean).join('\n'));
+      const bodyBudget = Math.max(450, totalBudget - structured.length);
+      const body = assembleContext(stripInternalCode(row.excerpt), question, bodyBudget);
+      // Dòng "[Nội dung]" đánh dấu hết phần có cấu trúc, bắt đầu phần thân tài liệu.
+      result.set(vid, [structured, structured && body ? '[Nội dung]' : '', body].filter(Boolean).join('\n').slice(0, totalBudget));
     }
     return result;
+  }
+
+  /** Số hiệu, tên, cơ quan ban hành, tình trạng hiệu lực và điều khoản được ghi là căn cứ của tài liệu. */
+  private async legalBasis(items: Array<{versionId:number}>): Promise<Map<number, string[]>> {
+    const map = new Map<number, string[]>();
+    const d = this.db.dialect;
+    const add = (vid: number, line: string) => {
+      const list = map.get(vid) ?? [];
+      if (list.length < 8 && !list.includes(line)) list.push(line);
+      map.set(vid, list);
+    };
+    const clean = (v: unknown) => String(v ?? '').replace(/[|\r\n]+/g, ' ').trim();
+    const inList = (req: ReturnType<DatabaseService['request']>, prefix: string) =>
+      items.slice(0,12).map((item,i)=>{ req.input(prefix+i,sql.BigInt,item.versionId); return '@'+prefix+i; }).join(',');
+    try {
+      const req = this.db.request();
+      const res = await req.query(`
+        SELECT kbd.knowledge_version_id AS "versionId", ld.document_number AS "documentNumber", ld.title AS "documentTitle",
+               o.name AS "issuer", ld.effective_from AS "effectiveFrom", ld.validity_status AS "validityStatus"
+        FROM ${d.tbl('knowledge_basis_document')} kbd
+        JOIN ${d.tbl('legal_document')} ld ON ld.id = kbd.legal_document_id
+        LEFT JOIN ${d.tbl('organization')} o ON o.id = ld.issuing_organization_id
+        WHERE kbd.knowledge_version_id IN (${inList(req, 'bid')})
+        ORDER BY kbd.knowledge_version_id, ld.id;
+      `);
+      for (const r of res.recordset as Array<Record<string, unknown>>) {
+        if (!clean(r.documentNumber)) continue;
+        const from = r.effectiveFrom instanceof Date ? r.effectiveFrom.toISOString().slice(0, 10) : clean(r.effectiveFrom).slice(0, 10);
+        add(Number(r.versionId), `[Văn bản căn cứ] ${[r.documentNumber, r.documentTitle, r.issuer, r.validityStatus, from].map(clean).join(' | ')}`);
+      }
+      const pReq = this.db.request();
+      const pRes = await pReq.query(`
+        SELECT kbp.knowledge_version_id AS "versionId", ld.document_number AS "documentNumber", lp.provision_label AS "label"
+        FROM ${d.tbl('knowledge_basis_provision')} kbp
+        JOIN ${d.tbl('legal_provision_version')} pv ON pv.id = kbp.provision_version_id
+        JOIN ${d.tbl('legal_provision')} lp ON lp.id = pv.provision_id
+        JOIN ${d.tbl('legal_document')} ld ON ld.id = lp.legal_document_id
+        WHERE kbp.knowledge_version_id IN (${inList(pReq, 'pid')})
+        ORDER BY kbp.knowledge_version_id, lp.sequence_no;
+      `);
+      for (const r of pRes.recordset as Array<Record<string, unknown>>) {
+        if (clean(r.label)) add(Number(r.versionId), `[Điều khoản] ${clean(r.label)} của ${clean(r.documentNumber)}`);
+      }
+    } catch { /* lược đồ cũ hoặc kiểm thử giả lập không có bảng căn cứ */ }
+    return map;
   }
 
   private async sources(items: Array<{itemId: number; versionId: number}>, staff: boolean) {

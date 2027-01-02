@@ -1,5 +1,6 @@
 'use strict';
 
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,7 +40,7 @@ const { AssistantService } = loadTsModule('src/assistant/assistant.service.ts', 
   '../search/search.service': { SearchService: class {} },
   './assistant.catalog': { catalogEvidence: () => [] },
   './assistant.logic': assistantLogic,
-  './assistant.triage': triage,
+  './assistant.triage': triage, ...EXTRAS.assistantModules,
   './conversation-store.service': { ConversationStoreService: class {} },
   './intent-classifier': loadTsModule('src/assistant/intent-classifier.ts', { fs, path }),
 });
@@ -125,7 +126,7 @@ async function run() {
                   url: 'https://dichvucong.gov.vn/p/home/dvc-trang-chu.html',
                   status: 'accepted',
                   verifiedAt: '2026-01-01',
-                  validUntil: '2027-01-01',
+                  validUntil: '2099-12-31',
                 },
               ],
             },

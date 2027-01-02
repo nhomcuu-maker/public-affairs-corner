@@ -1,6 +1,7 @@
 'use strict';
 // Legacy model-mode regression only. Public server defaults to grounded-only mode.
 process.env.AI_ALLOW_UNVERIFIED_GENERAL='1';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -25,7 +26,7 @@ const mod=compile('src/assistant/assistant.service.ts',{
  '../search/search.service':{SearchService:class{}},
  './assistant.logic':logic,
  './assistant.catalog':{catalogEvidence:()=>[]},
- './assistant.triage':triage,
+ './assistant.triage':triage, ...EXTRAS.assistantModules,
  './intent-classifier':intentClassifier,
 });
 const doc=(status='published')=>({versionId:1,businessCode:'GDS-MVP-LEGAL',domain:'LEGAL',title:'Quyền lợi BHTN',summary:'Cần kiểm tra quá trình đóng và lý do nghỉ việc',editorialStatus:status,sources:[{title:'Nguồn tham khảo',url:'https://example.org/x',status:status==='published'?'accepted':'pending_review'}]});
@@ -62,6 +63,7 @@ let total=0;async function run(name,cb){await cb();console.log('PASS '+(++total)
    let requests=0;
    global.fetch=async(_url,options)=>{requests++;assert(options.headers.Authorization==='Bearer mock-key');
      const body=JSON.parse(options.body);assert(body.messages[1].content.includes('S1'));
+     assert(body.max_tokens<=900,'Groq miễn phí: 1000 token trả lời mỗi phút, xin quá thì bị từ chối 429');
      return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({summary:'Theo chứng cứ cần đối chiếu điều kiện',citationIds:['S1'],conditions:['Cần biết thời gian đóng']})}}]})};
    };
    const a=await svc.ask({question:'Tôi nghỉ việc có trợ cấp không?'},false);
@@ -211,6 +213,21 @@ let total=0;async function run(name,cb){await cb();console.log('PASS '+(++total)
    const g=triage.gdsSafeGuidance('Thủ tục ly hôn thuận tình như thế nào?');
    assert(g&&/Tòa án/.test(g.summary));
    assert(!g.warnings.some(w=>/không tự khẳng định/.test(w)),'warning contradicts listed steps');
+ });
+ await run('giả danh công an có hướng dẫn soạn sẵn, không cần AI',async()=>{
+   global.fetch=async()=>{throw new Error('must not call AI');};
+   const a=await svc.ask({question:'Có người gọi xưng công an bắt tôi chuyển tiền để điều tra'},false);
+   assert.equal(a.status,'SAFETY_GUIDANCE');assert(/đừng chuyển tiền/i.test(a.answer.summary));
+   for(const q of ['Công an gọi điện nói tôi liên quan vụ án rửa tiền','Số lạ nhắn tin là viện kiểm sát yêu cầu xác minh tài khoản'])
+     assert(triage.policeImpersonationGuidance(q),q);
+   for(const q of ['Công an xã tiếp nhận hồ sơ đăng ký tạm trú ở đâu?','Nộp phạt giao thông chuyển khoản cho công an được không?','Tôi gọi công an phường hỏi thủ tục xác nhận cư trú','Cảnh báo cuộc gọi giả danh công an yêu cầu chuyển tiền'])
+     assert.equal(triage.policeImpersonationGuidance(q),null,q);
+ });
+ await run('ghi chú không nói "chưa xác minh" khi chỉ dùng tài liệu đã công bố',async()=>{
+   lookup={...search,results:[doc('published')]};
+   global.fetch=async()=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({summary:'Cần kiểm tra quá trình đóng [S1].',citationIds:['S1']})}}]})});
+   const a=await svc.ask({question:'Tôi nghỉ việc có trợ cấp không?'},false);
+   assert.equal(a.status,'AI_GENERATED');assert(!/chưa qua quy trình/.test(a.notice),a.notice);
  });
  console.log('STEP 11 PROVIDER MOCK: '+total+'/'+total+' PASS; no external AI costs.');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>{

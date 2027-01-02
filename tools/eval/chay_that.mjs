@@ -37,7 +37,7 @@ const CAU_HINH = sau('--cau-hinh', 'C2,C4,C0,C1').split(',').map(x => x.trim());
 for (const c of CAU_HINH) if (!['C0', 'C1', 'C2', 'C4'].includes(c)) throw new Error('Cấu hình không hợp lệ: ' + c);
 const SO_LUOT = Number(sau('--so-luot', '80'));
 const CACH_NHAU = TU_KIEM ? 0 : Number(sau('--cach-nhau', '35'));
-const THAM_SO = { temperature: 0.1, max_tokens: 1200 };
+const THAM_SO = { temperature: 0.1, max_tokens: 900 };
 const bam = x => crypto.createHash('sha256').update(x).digest('hex');
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 

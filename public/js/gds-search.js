@@ -8,10 +8,24 @@
     scam:'Có người xưng là BHXH gọi yêu cầu tôi chuyển tiền, có phải lừa đảo không?'
   };
   const intentLabels={SAFETY:'Tình huống có dấu hiệu rủi ro: ưu tiên phòng tránh thiệt hại',BENEFIT:'Tìm hiểu quyền lợi: cần kiểm tra điều kiện và dữ kiện còn thiếu',PROCEDURE:'Tìm hiểu thủ tục: ưu tiên hồ sơ và các bước thực hiện',GENERAL:'Tra cứu thông tin tổng quát'};
+  const DOMAIN_LABEL = {
+    LEGAL: 'Pháp luật và quyền lợi',
+    ADMIN: 'Thủ tục hành chính',
+    SCAM: 'Cảnh báo lừa đảo',
+  };
+  const STATUS_LABEL = {
+    published: 'Đã công bố',
+    draft: 'Bản nháp',
+    review: 'Chờ kiểm duyệt',
+    approved: 'Chờ phê duyệt',
+    rejected: 'Cần chỉnh sửa',
+  };
   function show(id,visible) {$(id).hidden=!visible;}
-  function card(root,data) {
+  function card(root,data,isPublic) {
     const node=append(root,'article',undefined,'card');
-    append(node,'span',data.domain+' · '+data.editorialStatus,'tag'+(data.editorialStatus==='draft'?' draft':''));
+    const domainText=DOMAIN_LABEL[data.domain]||data.domain||'';
+    const statusText=STATUS_LABEL[data.editorialStatus]||data.editorialStatus||'';
+    append(node,'span',domainText+' · '+statusText,'tag'+(data.editorialStatus==='draft'?' draft':''));
     append(node,'h3',data.title);
     if(window.GDSMedia){
       const fig=window.GDSMedia.createMediaFigure(window.GDSMedia.resolve(data));
@@ -19,8 +33,12 @@
       node.append(fig);
     }
     append(node,'p',data.summary);
-    append(node,'p','Mã: '+data.businessCode+' · Danh mục: '+(data.category||'Chưa phân loại'),'meta');
-    append(node,'p','Từ khóa trùng: '+(data.matchedTerms?.join(', ')||'Liên kết nội dung'),'meta');
+    if(!isPublic){
+      append(node,'p','Mã: '+data.businessCode+' · Danh mục: '+(data.category||'Chưa phân loại'),'meta');
+      append(node,'p','Từ khóa trùng: '+(data.matchedTerms?.join(', ')||'Liên kết nội dung'),'meta');
+    } else {
+      append(node,'p','Danh mục: '+(data.category||'Chưa phân loại'),'meta');
+    }
     // Tài liệu nạp sẵn mang ngày nạp, không phải ngày hiệu lực của văn bản: không hiện như ngày hiệu lực.
     if(data.seedApproved) append(node,'p','Ngày hiệu lực của văn bản: chưa có người đối chiếu, vui lòng xem tại nguồn','meta');
     else if(data.effectiveFrom) append(node,'p','Hiệu lực ghi nhận: '+new Date(data.effectiveFrom).toLocaleDateString('vi-VN'),'meta');
@@ -33,7 +51,7 @@
       if (typeof s.url==='string' && /^https:\/\//i.test(s.url)) {
         const a=append(row,'a',s.title+' ↗');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';
       } else append(row,'span',s.title);
-      append(row,'span',' · '+(s.status==='accepted'?'Đã chấp nhận':'Chờ kiểm chứng'));
+      append(row,'span',' · '+(s.status==='accepted'?'Đã xác minh':'Chờ xác minh'));
     }
   }
   let active=0;
@@ -66,11 +84,11 @@
           a.href='https://vbpl.vn/';a.target='_blank';a.rel='noopener noreferrer';
         }
       }
-      (data.results||[]).forEach(d=>card($('matches'),d));
+      (data.results||[]).forEach(d=>card($('matches'),d,mode==='public'));
       show('related',Boolean(data.related?.length || data.links?.length));
       $('links').replaceChildren();$('related-items').replaceChildren();
       for(const link of (data.links||[])) {const n=append($('links'),'div',undefined,'edge');append(n,'strong',link.fromCode+' → '+link.toCode);append(n,'p',link.note);}
-      (data.related||[]).forEach(d=>card($('related-items'),d));
+      (data.related||[]).forEach(d=>card($('related-items'),d,mode==='public'));
     } catch(e) { if(current===active){$('status').className='error';$('status').textContent=e.message||String(e);} }
     finally { if(current===active)$('search-btn').disabled=false; }
   }

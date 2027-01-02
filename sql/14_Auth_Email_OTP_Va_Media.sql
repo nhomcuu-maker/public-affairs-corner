@@ -34,6 +34,11 @@ GO
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = N'IX_auth_email_otp_lookup' AND object_id = OBJECT_ID(N'dbo.auth_email_otp')
+)
+BEGIN
+    CREATE INDEX IX_auth_email_otp_lookup
+        ON dbo.auth_email_otp (email, purpose, created_at DESC);
+END
 GO
 
 -- --- 2. Quản lý hình ảnh minh họa (từ 15) ---
@@ -109,6 +114,7 @@ GO
 GO
 
 -- --- 3. Cấu trúc 6 nhóm thủ tục hành chính, danh mục BHXH & cơ quan các cấp (từ 22) ---
+IF COL_LENGTH(N'dbo.procedure_detail', N'structured_meta') IS NULL
 BEGIN
     ALTER TABLE dbo.procedure_detail ADD structured_meta NVARCHAR(MAX) NULL;
 END
@@ -128,21 +134,64 @@ SELECT v.code, v.name, v.org_type
 FROM (VALUES
   (N'GDS_ORG_BHXH_VN',   N'Bảo hiểm xã hội Việt Nam',                       N'government_agency'),
   (N'GDS_ORG_BHXH_TINH', N'Bảo hiểm xã hội tỉnh/thành phố',                 N'government_agency'),
-  (N'GDS_ORG_BHXH_HUYEN',N'Bảo hiểm xã hội cơ sở / cấp huyện',              N'government_agency'),
+  (N'GDS_ORG_BHXH_HUYEN',N'Bảo hiểm xã hội cơ sở',                          N'government_agency'),
   (N'GDS_ORG_UBND_TINH', N'Ủy ban nhân dân cấp tỉnh/thành phố',             N'local_government'),
-  (N'GDS_ORG_UBND_XA',   N'Ủy ban nhân dân cấp xã/phường/thị trấn',         N'local_government'),
+  (N'GDS_ORG_UBND_XA',   N'Ủy ban nhân dân cấp xã (xã, phường, đặc khu)',   N'local_government'),
   (N'GDS_ORG_TTPVHCC',   N'Trung tâm Phục vụ hành chính công cấp tỉnh',     N'local_government'),
-  (N'GDS_ORG_MOT_CUA_XA',N'Bộ phận Một cửa cấp xã/phường/thị trấn',         N'local_government'),
-  (N'GDS_ORG_CA_XA',     N'Công an cấp xã/phường/thị trấn',                 N'government_agency'),
+  (N'GDS_ORG_MOT_CUA_XA',N'Trung tâm Phục vụ hành chính công cấp xã',       N'local_government'),
+  (N'GDS_ORG_CA_XA',     N'Công an cấp xã',                                 N'government_agency'),
   (N'GDS_ORG_VP_DKDD',   N'Văn phòng đăng ký đất đai',                      N'government_agency')
 ) AS v(code, name, org_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code OR o.name = v.name
 );
 GO
+
+-- ===== BẮT ĐẦU: nơi tiếp nhận hồ sơ (29/12/2026), chạy riêng khối này cũng được =====
+-- Đổi tên theo chính quyền hai cấp và thêm nơi nộp còn thiếu. Chạy lại nhiều lần không sinh thêm dữ liệu.
+-- Mã phải khớp danh sách NOI_TIEP_NHAN trong public/js/gds-procedure-editor.js.
+UPDATE dbo.organization SET name = N'Bảo hiểm xã hội cơ sở' WHERE organization_code = N'GDS_ORG_BHXH_HUYEN';
+UPDATE dbo.organization SET name = N'Ủy ban nhân dân cấp xã (xã, phường, đặc khu)' WHERE organization_code = N'GDS_ORG_UBND_XA';
+UPDATE dbo.organization SET name = N'Trung tâm Phục vụ hành chính công cấp xã' WHERE organization_code = N'GDS_ORG_MOT_CUA_XA';
+UPDATE dbo.organization SET name = N'Công an cấp xã' WHERE organization_code = N'GDS_ORG_CA_XA';
+
+INSERT INTO dbo.organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  (N'GDS_ORG_CSGT', N'Phòng Cảnh sát giao thông, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_XNC', N'Phòng Quản lý xuất nhập cảnh, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_QLHC', N'Phòng Cảnh sát quản lý hành chính về trật tự xã hội, Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_DVVL', N'Trung tâm Dịch vụ việc làm', N'government_agency'),
+  (N'GDS_ORG_CONG_CHUNG', N'Tổ chức hành nghề công chứng', N'service_provider'),
+  (N'GDS_ORG_CQ_DAI_DIEN', N'Cơ quan đại diện Việt Nam ở nước ngoài', N'government_agency'),
+  (N'GDS_ORG_SO_GDDT', N'Sở Giáo dục và Đào tạo', N'local_government'),
+  (N'GDS_ORG_CSGD', N'Cơ sở giáo dục đã cấp văn bằng', N'service_provider'),
+  (N'GDS_ORG_SO_NV', N'Sở Nội vụ', N'local_government'),
+  (N'GDS_ORG_SO_TP', N'Sở Tư pháp', N'local_government'),
+  (N'GDS_ORG_SO_TC', N'Sở Tài chính', N'local_government'),
+  (N'GDS_ORG_SO_XD', N'Sở Xây dựng', N'local_government'),
+  (N'GDS_ORG_SO_NNMT', N'Sở Nông nghiệp và Môi trường', N'local_government'),
+  (N'GDS_ORG_SO_CT', N'Sở Công Thương', N'local_government'),
+  (N'GDS_ORG_SO_KHCN', N'Sở Khoa học và Công nghệ', N'local_government'),
+  (N'GDS_ORG_SO_VHTTDL', N'Sở Văn hóa, Thể thao và Du lịch', N'local_government'),
+  (N'GDS_ORG_SO_YT', N'Sở Y tế', N'local_government'),
+  (N'GDS_ORG_THUE_TINH', N'Thuế tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_THUE_CO_SO', N'Thuế cơ sở', N'government_agency'),
+  (N'GDS_ORG_TOA_KV', N'Tòa án nhân dân khu vực', N'government_agency'),
+  (N'GDS_ORG_THADS', N'Cơ quan thi hành án dân sự', N'government_agency'),
+  (N'GDS_ORG_KCB', N'Cơ sở khám bệnh, chữa bệnh', N'service_provider'),
+  (N'GDS_ORG_DANG_KIEM', N'Trung tâm đăng kiểm xe cơ giới', N'service_provider'),
+  (N'GDS_ORG_DIEN_LUC', N'Công ty Điện lực', N'service_provider')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code
+);
+GO
+-- ===== KẾT THÚC: nơi tiếp nhận hồ sơ =====
 GO
 
 -- --- 4. Tệp mẫu đơn, tờ khai đính kèm (từ 23) ---
+IF OBJECT_ID(N'dbo.form_template_file', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.form_template_file (
         id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
@@ -164,6 +213,7 @@ GO
 GO
 
 -- --- 5. Tiến độ kiểm duyệt chi tiết theo từng tiêu chí (từ 24) ---
+IF OBJECT_ID(N'dbo.review_checklist_progress', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.review_checklist_progress (
         id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,

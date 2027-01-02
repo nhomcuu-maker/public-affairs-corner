@@ -17,6 +17,8 @@ const scripts = [
   '04_triggers_constraints_security.sql',
   '05_seed_scam_library.sql',
   '06_seed_legal_and_admin_library.sql',
+  '07_sua_link_can_cuoc.sql',
+  '08_quan_tri_tu_duyet_van_ban.sql',
 ];
 const rerun = [...scripts];
 const testFile = path.join(pgDir, 'tests', 'kiem_thu_quy_trinh_5_buoc.sql');

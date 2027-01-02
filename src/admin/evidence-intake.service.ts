@@ -5,13 +5,14 @@ import { basename, join, resolve, sep } from 'node:path';
 import * as sql from '../database/db-types';
 import { DatabaseService } from '../database/database.service';
 import type { Identity } from '../auth/auth.service';
+import { isSuperAdmin } from '../auth/super-admin';
 
 // Server-side, local-file-only evidence intake. This does NOT verify sources, accept
 // snapshots, approve knowledge or publish. A second human must verify the original.
 // Quản trị không nhập, xác minh nội dung (thiết kế 21/12/2026).
-const WRITERS = new Set(['editor']);
-const REVIEWERS = new Set(['reviewer']);
-const PUBLISHERS = new Set(['publisher']);
+const WRITERS = new Set(['editor', 'admin']);
+const REVIEWERS = new Set(['reviewer', 'admin']);
+const PUBLISHERS = new Set(['publisher', 'admin']);
 const REVIEW_ROOT = resolve(process.cwd(), 'evidence', 'review');
 const MAX_FILE = 25 * 1024 * 1024;
 function versionId(v: string): number {
@@ -104,7 +105,7 @@ export class EvidenceIntakeService {
     const locator=string(body.locator,'Vị trí trích dẫn',4,400);
     const ctx=await this.context(version);
     if (!['draft','rejected'].includes(ctx.status)) throw new ConflictException('Chỉ được liên kết chứng cứ khi nội dung là draft/rejected');
-    if (!actor.roles.some(r=>r==='editor') && actor.id!==ctx.createdBy)
+    if (!actor.roles.some(r=>WRITERS.has(r) ) && actor.id!==ctx.createdBy)
       throw new ForbiddenException('Không có quyền biên tập bài viết này');
     const source=await this.db.request().input('item',sql.BigInt,ctx.itemId).input('source',sql.BigInt,sourceId).query(`
       SELECT ${this.db.dialect.top1Head} src.canonical_url AS url
@@ -213,7 +214,8 @@ export class EvidenceIntakeService {
       throw new ForbiddenException(fast
         ? 'Tài liệu rủi ro thấp: Người phê duyệt đối chiếu nguồn'
         : 'Tài liệu cần xác minh: Kiểm duyệt viên đối chiếu nguồn');
-    if (ctx.createdBy===actor.id || ctx.submittedBy===actor.id || ctx.contentCheckedBy===actor.id)
+    const isAdmin = isSuperAdmin(actor);
+    if (!isAdmin && (ctx.createdBy===actor.id || ctx.submittedBy===actor.id || ctx.contentCheckedBy===actor.id))
       throw new ForbiddenException('Người tạo hoặc gửi duyệt không được tự xác minh nguồn');
     const d=this.db.dialect;
     await this.db.transaction(async (req) => {
@@ -225,7 +227,7 @@ export class EvidenceIntakeService {
         SELECT 1 AS x FROM ${d.tbl('moderation_event')}
         WHERE version_id=@v AND actor_id=@actor AND action IN ('evidence_attach','update_link');
       `);
-      if (attached.recordset.length) throw new ForbiddenException('Người đã gắn nguồn không được tự xác minh nguồn đó');
+      if (!isAdmin && attached.recordset.length) throw new ForbiddenException('Người đã gắn nguồn không được tự xác minh nguồn đó');
       await req()
         .input('s',sql.BigInt,snapshot).input('actor',sql.BigInt,actor.id)
         .input('decision',sql.NVarChar(20),decision).input('note',sql.NVarChar(1000),note)
@@ -255,7 +257,8 @@ export class EvidenceIntakeService {
       throw new BadRequestException('Phải trực tiếp kiểm tra URL chính thức, bản lưu, SHA-256 và tính đầy đủ');
     const ctx=await this.context(version);
     if(ctx.status!=='review') throw new ConflictException('Bài viết phải ở trạng thái review trước khi xác minh');
-    if(ctx.createdBy===actor.id || ctx.submittedBy===actor.id)
+    const isAdmin = isSuperAdmin(actor);
+    if(!isAdmin && (ctx.createdBy===actor.id || ctx.submittedBy===actor.id))
       throw new ForbiddenException('Người biên tập/gửi duyệt không được tự xác minh');
     const result=await this.db.request().input('v',sql.BigInt,version).input('snapshot',sql.BigInt,snapshot).query(`
       SELECT ${this.db.dialect.top1Head} fa.storage_key AS "storageKey", fa.sha256 AS "originalHash", fa.size_bytes AS "sizeBytes",
@@ -294,17 +297,17 @@ export class EvidenceIntakeService {
         SELECT ${d.top1Head} actor_id FROM ${d.tbl('moderation_event')} WHERE version_id=@v AND action='submit' ORDER BY occurred_at DESC, id DESC ${d.limit1Tail};
       `);
       const submitter = subRes.recordset[0]?.actor_id as number | undefined;
-      if (!vRow || vRow.editorial_status !== 'review' || Number(vRow.created_by) === actor.id || Number(submitter) === actor.id) {
+      if (!vRow || vRow.editorial_status !== 'review' || (!isAdmin && (Number(vRow.created_by) === actor.id || Number(submitter) === actor.id))) {
         throw new ForbiddenException('Không đủ điều kiện xác minh độc lập');
       }
       const attRes = await req().input('v', sql.BigInt, version).input('actor', sql.BigInt, actor.id).query(`
         SELECT 1 FROM ${d.tbl('moderation_event')} WHERE version_id=@v AND action='evidence_attach' AND actor_id=@actor;
       `);
-      if (attRes.recordset.length) throw new ForbiddenException('Người đã tiếp nhận chứng cứ không được tự xác minh');
+      if (!isAdmin && attRes.recordset.length) throw new ForbiddenException('Người đã tiếp nhận chứng cứ không được tự xác minh');
 
       const roleRes = await req().input('actor', sql.BigInt, actor.id).query(`
         SELECT 1 FROM ${d.tbl('user_role')} ur JOIN ${d.tbl('role')} r ON r.id=ur.role_id JOIN ${d.tbl('app_user')} u ON u.id=ur.user_id
-        WHERE ur.user_id=@actor AND r.role_code='reviewer' AND u.account_status='active';
+        WHERE ur.user_id=@actor AND r.role_code IN ('reviewer','admin') AND u.account_status='active';
       `);
       if (!roleRes.recordset.length) throw new ForbiddenException('Thiếu quyền kiểm duyệt');
 

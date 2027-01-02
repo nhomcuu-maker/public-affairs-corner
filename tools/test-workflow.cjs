@@ -30,7 +30,7 @@ const stubSql={BigInt:'bigint',Date:'date',NVarChar:()=> 'nvarchar',MAX:999999};
 const moduleObj={exports:{}};
 vm.runInNewContext(compiled.outputText,{
   exports:moduleObj.exports,module:moduleObj,
-  require(name){
+  require(name){if(name==='../auth/super-admin'){const m={exports:{}};const src=ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'..','src/auth/super-admin.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('exports','module','process',src)(m.exports,m,process);return m.exports;}
     if(name==='@nestjs/common')return common;
     if(name==='node:fs'||name==='fs')return fs;
     if(name==='node:path'||name==='path')return path;
@@ -54,6 +54,7 @@ const reviewer={id:2,displayName:'Reviewer Demo',email:'reviewer@example.invalid
 const publisher={id:3,displayName:'Publisher Test',email:'publisher@example.invalid',roles:['publisher']};
 const visitor={id:4,displayName:'Visitor',email:'visitor@example.invalid',roles:[]};
 const admin={id:3,displayName:'Admin',email:'admin@example.invalid',roles:['admin']};
+process.env.SUPER_ADMIN_EMAIL=admin.email;
 const sample={id:17,createdBy:1,submittedBy:1,status:'draft',approvedBy:null,businessCode:'GDS-TEST-ROLLBACK'};
 function fixture(patch={}){
   const log=[];
@@ -108,9 +109,19 @@ async function run(){
   await t('Reviewer role alone cannot submit',async()=>{
     await fails(()=>fixture().service.submit('17',reviewer,{reason:'Synthetic approval request for a test'}),403,'role');
   });
-  await t('Self-review is forbidden, even with admin role',async()=>{
-    await fails(()=>fixture({status:'review',createdBy:3,submittedBy:3}).service.approve('17',admin,
+  await t('Self-review is forbidden for non-admin roles',async()=>{
+    await fails(()=>fixture({status:'review',createdBy:reviewer.id,submittedBy:reviewer.id}).service.approve('17',reviewer,
       {reason:'Synthetic approval reasoning documented here',verifiedLegal:true,verifiedEvidence:true}),403,'self approve');
+  });
+  await t('Admin role without the super admin email cannot self-approve',async()=>{
+    const other={...admin,email:'other-admin@example.invalid'};
+    await fails(()=>fixture({status:'review',createdBy:other.id,submittedBy:other.id}).service.approve('17',other,
+      {reason:'Synthetic approval reasoning documented here',verifiedLegal:true,verifiedEvidence:true}),403,'other admin self approve');
+  });
+  await t('Admin can self-approve content',async()=>{
+    const result=await fixture({status:'review',createdBy:admin.id,submittedBy:admin.id}).service.approve('17',admin,
+      {reason:'Synthetic approval reasoning documented here',verifiedLegal:true,verifiedEvidence:true});
+    assert.equal(result.status,'approved');
   });
   await t('Approval requires evidence/legal confirmations',async()=>{
     await fails(()=>fixture({status:'review'}).service.approve('17',reviewer,

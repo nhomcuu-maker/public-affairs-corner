@@ -1,5 +1,6 @@
 'use strict';
 
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -54,6 +55,7 @@ async function run() {
     '../auth/auth.service': { AuthService: class {} },
     './auto-check.service': { AutoCheckService: class {} },
     './procedure-docs': loadTsModule('src/admin/procedure-docs.ts'),
+    '../auth/super-admin': loadTsModule('src/auth/super-admin.ts'),
   });
 
   const guardNoAuth = new AdminGuard({
@@ -143,13 +145,13 @@ async function run() {
     '../database/db-types': { BigInt: 'bigint' },
     '../database/database.service': { DatabaseService: class {} },
     '../procedures/procedures.queries': queries,
-    './search.logic': searchLogic,
+    './search.logic': searchLogic, ...EXTRAS.searchModules,
   });
   const { AssistantService } = loadTsModule('src/assistant/assistant.service.ts', {
     '../search/search.service': { SearchService: class {} },
     './assistant.catalog': { catalogEvidence: () => [] },
     './assistant.logic': assistantLogic,
-    './assistant.triage': triage,
+    './assistant.triage': triage, ...EXTRAS.assistantModules,
     './conversation-store.service': { ConversationStoreService: class {} },
     './intent-classifier': loadTsModule('src/assistant/intent-classifier.ts', { fs, path }),
   });

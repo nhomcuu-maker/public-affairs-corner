@@ -1,4 +1,5 @@
 'use strict';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -8,7 +9,7 @@ const catalog=load('src/assistant/assistant.catalog.ts');
 const logic=load('src/assistant/assistant.logic.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
 const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':search,'./assistant.catalog':catalog});
 const intentClassifier=load('src/assistant/intent-classifier.ts',{fs,path});
-const service=load('src/assistant/assistant.service.ts',{'@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){}},ServiceUnavailableException:class extends Error{}},'../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage,'./assistant.catalog':catalog,'./intent-classifier':intentClassifier});
+const service=load('src/assistant/assistant.service.ts',{'@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){}},ServiceUnavailableException:class extends Error{}},'../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage, ...EXTRAS.assistantModules,'./assistant.catalog':catalog,'./intent-classifier':intentClassifier});
 let searchCalls=0;const svc=new service.AssistantService({search:async()=>{searchCalls++;throw Error('SQL offline')}});
 (async()=>{
  const h=['nhân viên ngân hàng yêu cầu tôi cung cấp otp','tôi lỡ cung cấp rồi'];
@@ -41,6 +42,13 @@ let searchCalls=0;const svc=new service.AssistantService({search:async()=>{searc
   assert.match(r.answer.nextSteps[1],/biên lai/,q);assert.match(r.answer.nextSteps[2],/công an/i,q);
   assert.match(r.answer.summary,/không chắc/i,q);
  }
+ // Bấm link lạ rồi mất tiền, không nhắc ngân hàng: vẫn phải hướng dẫn ngay, ngắt mạng trước.
+ for(const q of ['tôi nhấp vào link lạ xong mất hết tiền','cài app theo người ta chỉ rồi bay sạch tiền','quét mã qr xong mất trắng tiền']){
+  const r=await svc.ask({question:q},false);
+  assert.equal(r.status,'SAFETY_GUIDANCE',q);assert.match(r.answer.nextSteps[0],/tắt wifi/,q);
+  assert.match(r.answer.nextSteps[1],/^GỌI NGAY tổng đài/,q);
+ }
+ assert.equal(triage.financialEmergencyFirstAid('tôi đánh bạc mất hết tiền'),null);
  // Chưa chuyển tiền: khuyên đừng chuyển và tự gọi xác minh, không nói như đã mất tiền.
  for(const q of ['Có người gọi bảo con tôi cấp cứu cần chuyển tiền gấp','số lạ nhắn tin nói ba tôi bị tai nạn kêu chuyển khoản viện phí','Có người gọi bảo con tôi cấp cứu cần chuyển tiền, tôi chưa chuyển']){
   const r=await svc.ask({question:q},false);

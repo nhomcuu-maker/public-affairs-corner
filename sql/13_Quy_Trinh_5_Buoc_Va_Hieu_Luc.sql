@@ -68,11 +68,13 @@ IF OBJECT_ID(N'dbo.CK_gds_document_kind',N'C') IS NULL
     CHECK (document_kind IN (N'hien_phap',N'bo_luat',N'luat',N'nghi_quyet',N'phap_lenh',N'lenh',
                              N'nghi_dinh',N'quyet_dinh',N'thong_tu',N'thong_tu_lien_tich',N'chi_thi',
                              N'van_ban_hop_nhat',N'cong_van',N'huong_dan',N'khac'));
-IF OBJECT_ID(N'dbo.CK_gds_moderation_action',N'C') IS NULL
-    ALTER TABLE dbo.moderation_event WITH CHECK ADD CONSTRAINT CK_gds_moderation_action
+IF OBJECT_ID(N'dbo.CK_gds_moderation_action',N'C') IS NOT NULL
+    ALTER TABLE dbo.moderation_event DROP CONSTRAINT CK_gds_moderation_action;
+ALTER TABLE dbo.moderation_event WITH CHECK ADD CONSTRAINT CK_gds_moderation_action
     CHECK (action IN (N'create',N'edit',N'revise',N'submit',N'evidence_attach',N'evidence_check',
                       N'content_check',N'auto_check',N'classify',N'approve',N'reject',
-                      N'publish',N'publish_note',N'withdraw',N'post_review',N'archive'));
+                      N'publish',N'publish_note',N'withdraw',N'undo_withdraw',N'post_review',N'archive',
+                      N'update_link',N'dismiss_issue',N'propose_withdraw',N'decline_withdraw'));
 -- Quan he van ban: from = van ban MOI (tac dong), to = van ban CU (bi tac dong).
 IF OBJECT_ID(N'dbo.CK_gds_relation_kind',N'C') IS NULL
     ALTER TABLE dbo.legal_document_relation WITH CHECK ADD CONSTRAINT CK_gds_relation_kind
@@ -136,10 +138,31 @@ IF OBJECT_ID(N'dbo.FK_gds_legal_entered_by',N'F') IS NULL
           (N'draft',N'review',N'rejected',N'approved',N'published',N'archived')),
       CONSTRAINT CK_gds_legal_approved CHECK (editorial_status NOT IN (N'approved',N'published',N'archived')
           OR is_legacy_import=1 OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)),
-      CONSTRAINT CK_gds_legal_published CHECK (editorial_status NOT IN (N'published',N'archived') OR published_at IS NOT NULL),
-      CONSTRAINT CK_gds_legal_no_self_approval CHECK (approved_by IS NULL OR entered_by IS NULL OR approved_by<>entered_by),
-      CONSTRAINT CK_gds_legal_no_self_publish CHECK (published_by IS NULL OR
-          ((entered_by IS NULL OR published_by<>entered_by) AND (approved_by IS NULL OR published_by<>approved_by)));
+      CONSTRAINT CK_gds_legal_published CHECK (editorial_status NOT IN (N'published',N'archived') OR published_at IS NOT NULL);
+GO
+-- Tai khoan Quan tri chinh: duy nhat duoc tu duyet. Phai khop src/auth/super-admin.ts.
+CREATE OR ALTER FUNCTION dbo.fn_gds_is_super_admin(@user_id BIGINT) RETURNS BIT AS
+BEGIN
+    RETURN CASE WHEN EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id JOIN dbo.app_user u ON u.id=ur.user_id
+        WHERE ur.user_id=@user_id AND r.role_code=N'admin' AND u.account_status=N'active' AND LOWER(u.email)=N'gocdansinh@gmail.com') THEN 1 ELSE 0 END;
+END;
+GO
+-- Van ban can cu: nguoi duyet/cong bo phai khac nguoi nhap, TRU Quan tri (02/01/2027).
+IF OBJECT_ID(N'dbo.CK_gds_legal_no_self_approval',N'C') IS NOT NULL
+    ALTER TABLE dbo.legal_document DROP CONSTRAINT CK_gds_legal_no_self_approval;
+IF OBJECT_ID(N'dbo.CK_gds_legal_no_self_publish',N'C') IS NOT NULL
+    ALTER TABLE dbo.legal_document DROP CONSTRAINT CK_gds_legal_no_self_publish;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_gds_legal_no_self ON dbo.legal_document AFTER INSERT, UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT (UPDATE(entered_by) OR UPDATE(approved_by) OR UPDATE(published_by)) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i
+        CROSS APPLY (VALUES (CASE WHEN i.approved_by=i.entered_by THEN i.approved_by END),
+                            (CASE WHEN i.published_by=i.entered_by OR i.published_by=i.approved_by THEN i.published_by END)) x(actor_id)
+        WHERE x.actor_id IS NOT NULL AND dbo.fn_gds_is_super_admin(x.actor_id)=0)
+        THROW 56160,N'Self-approval forbidden for legal document',1;
+END;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'IX_gds_legal_next_check' AND object_id=OBJECT_ID(N'dbo.legal_document'))
     CREATE INDEX IX_gds_legal_next_check ON dbo.legal_document(next_check_at) INCLUDE(validity_status,editorial_status)
@@ -269,11 +292,13 @@ BEGIN
                      WHERE m.version_id=e.version_id AND m.action=N'submit' AND m.id<e.id
                      ORDER BY m.occurred_at DESC, m.id DESC) sub
         WHERE e.action IN (N'approve',N'publish')
-          AND (e.actor_id=v.created_by OR e.actor_id=sub.actor_id OR e.actor_id=v.content_checked_by))
+          AND (e.actor_id=v.created_by OR e.actor_id=sub.actor_id OR e.actor_id=v.content_checked_by)
+          AND dbo.fn_gds_is_super_admin(e.actor_id)=0)
         THROW 56104,N'Self-approval forbidden: reviewer/publisher must differ from author, submitter and content checker',1;
     -- Buoc 3-4: luong xac minh (rui ro cao hoac chua phan loai) can nguoi cong bo KHAC nguoi kiem duyet.
     IF EXISTS (SELECT 1 FROM inserted e JOIN dbo.knowledge_version v ON v.id=e.version_id
-               WHERE e.action=N'publish' AND ISNULL(v.review_track,N'xac_minh')=N'xac_minh' AND e.actor_id=v.approved_by)
+               WHERE e.action=N'publish' AND ISNULL(v.review_track,N'xac_minh')=N'xac_minh' AND e.actor_id=v.approved_by
+               AND dbo.fn_gds_is_super_admin(e.actor_id)=0)
         THROW 56105,N'Verification track requires a publisher different from the reviewer',1;
     -- Buoc 5: dat lich hau kiem mac dinh khi cong bo.
     UPDATE v SET next_review_at=DATEADD(DAY, CASE WHEN i.kind=N'scam' THEN 90 ELSE 180 END, CAST(e.occurred_at AS DATE))
@@ -400,7 +425,9 @@ BEGIN
       IF NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.[role] r ON r.id=ur.role_id JOIN dbo.app_user u ON u.id=ur.user_id
                      WHERE ur.user_id=@actor_user_id AND u.account_status=N'active' AND r.role_code IN (N'reviewer',N'publisher',N'admin'))
           THROW 56135,N'Reviewer or publisher role required',1;
-      IF @actor_user_id=@created_by OR @actor_user_id=@checked_by THROW 56136,N'Author/content checker cannot classify own content',1;
+      IF (@actor_user_id=@created_by OR @actor_user_id=@checked_by)
+         AND dbo.fn_gds_is_super_admin(@actor_user_id)=0
+          THROW 56136,N'Author/content checker cannot classify own content',1;
       SET @track = CASE WHEN @risk_level=N'thap' THEN N'nhanh' ELSE N'xac_minh' END;
       UPDATE dbo.knowledge_version SET risk_level=@risk_level, review_track=@track, classified_by=@actor_user_id, classified_at=@now
       WHERE id=@version_id;
@@ -778,7 +805,9 @@ BEGIN
              @LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=15000;
         IF @lock_result<0 THROW 52021,'Could not acquire item lock',1;
         IF @status<>N'review' THROW 52022,'Only submitted version can be approved',1;
-        IF @created_by=@reviewer_user_id THROW 52023,'Reviewer must differ from author',1;
+        IF @created_by=@reviewer_user_id
+           AND dbo.fn_gds_is_super_admin(@reviewer_user_id)=0
+            THROW 52023,'Reviewer must differ from author',1;
         IF ISNULL(@track,N'xac_minh')=N'nhanh'
         BEGIN
             IF NOT EXISTS (
@@ -808,8 +837,7 @@ BEGIN
             THROW 52027,N'Primary category and item scope required before approval',1;
         IF (@kind=N'procedure' AND (
                 NOT EXISTS(SELECT 1 FROM dbo.procedure_detail WHERE version_id=@version_id) OR
-                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id) OR
-                NOT EXISTS(SELECT 1 FROM dbo.procedure_office WHERE version_id=@version_id)))
+                NOT EXISTS(SELECT 1 FROM dbo.procedure_step WHERE version_id=@version_id)))
            OR (@kind=N'benefit' AND (
                 NOT EXISTS(SELECT 1 FROM dbo.benefit_detail WHERE version_id=@version_id) OR
                 NOT EXISTS(SELECT 1 FROM dbo.benefit_condition WHERE version_id=@version_id)))
@@ -844,7 +872,7 @@ BEGIN
             THROW 52033,N'Unverified snapshot in evidence set',1;
 
         UPDATE dbo.knowledge_version
-          SET editorial_status=N'approved',approved_at=@now,approved_by=@reviewer_user_id
+          SET editorial_status=N'approved',approved_at=@now,approved_by=@reviewer_user_id,published_at=NULL,withdrawn_at=NULL
           WHERE id=@version_id AND editorial_status=N'review';
         IF @@ROWCOUNT<>1 THROW 52025,'Approval state conflict',1;
         INSERT dbo.moderation_event(version_id,actor_id,action,from_status,to_status,reason_note,occurred_at)
@@ -854,6 +882,8 @@ BEGIN
     BEGIN CATCH
         IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
         THROW;
+    END CATCH
+END
 GO
 
 IF OBJECT_ID(N'dbo.withdraw_proposal', N'U') IS NULL
@@ -918,6 +948,10 @@ IF COL_LENGTH('dbo.knowledge_version', 'publisher_approve_note') IS NULL
 
 IF OBJECT_ID('dbo.schema_migration', 'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM dbo.schema_migration WHERE migration_code = 'M27_PUBLISHER_APPROVAL_STEP')
+BEGIN
+  INSERT INTO dbo.schema_migration(migration_code, description)
+  VALUES ('M27_PUBLISHER_APPROVAL_STEP', N'Add publisher_approved_by/at/note columns to separate Cho phe duyet vs Da phe duyet before publishing');
+END;
 GO
 
 IF NOT EXISTS (
@@ -974,7 +1008,7 @@ BEGIN
             OR ISNULL(CONVERT(NVARCHAR(10), i.effective_to, 23), N'') <> ISNULL(CONVERT(NVARCHAR(10), d.effective_to, 23), N'')
             OR (i.editorial_status NOT IN (N'rejected', N'review') AND (ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
                 OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')))
-            OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
+            OR (d.published_at IS NOT NULL AND ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> CONVERT(NVARCHAR(30), d.published_at, 127))
             OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
             OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)
           )
@@ -991,15 +1025,12 @@ BEGIN
             OR i.item_id <> d.item_id OR i.version_no <> d.version_no
             OR ISNULL(i.approved_by, -1) <> ISNULL(d.approved_by, -1)
             OR ISNULL(CONVERT(NVARCHAR(30), i.approved_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.approved_at, 127), N'')
-            OR ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> ISNULL(CONVERT(NVARCHAR(30), d.published_at, 127), N'')
+            OR (d.published_at IS NOT NULL AND ISNULL(CONVERT(NVARCHAR(30), i.published_at, 127), N'') <> CONVERT(NVARCHAR(30), d.published_at, 127))
             OR ISNULL(i.created_by, -1) <> ISNULL(d.created_by, -1)
             OR ISNULL(i.supersedes_version_id, -1) <> ISNULL(d.supersedes_version_id, -1)
           )
     )
         THROW 53005, N'Approved or published knowledge content is immutable', 1;
-END;
-GO
-
 END;
 GO
 

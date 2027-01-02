@@ -91,6 +91,10 @@ export const NORMALIZER_DICT: Record<string, string> = {
   phapluat: 'pháp luật', quyenloi: 'quyền lợi', nopdon: 'nộp đơn',
   caplai: 'cấp lại', doilai: 'đổi lại', xacnhan: 'xác nhận',
   tracuu: 'tra cứu', khieunai: 'khiếu nại', viec: 'việc', lam: 'làm', luong: 'lương',
+  online: 'trực tuyến', internet: 'trực tuyến', web: 'trực tuyến',
+  nopmang: 'nộp trực tuyến', lephi: 'lệ phí', chiphi: 'phí lệ phí',
+  mienphi: 'miễn phí', trongnuoc: 'trong nước', nuocngoai: 'nước ngoài',
+  yeutonuocngoai: 'yếu tố nước ngoài', xuattrinh: 'xuất trình',
 };
 
 const CANONICAL_VOCAB = [
@@ -322,7 +326,7 @@ export function rank(row: SearchRow, terms: string[], intent: Intent): { score: 
 const CORE_COMPOUNDS = [
   'ly hon', 'ket hon', 'tam tru', 'thuong tru', 'ho chieu', 'khai sinh', 'khai tu',
   'can cuoc', 'so do', 'dat dai', 'that nghiep', 'thai san', 'huu tri', 'no luong',
-  'lai xe', 'bang lai', 'tu phap', 'nha o',
+  'lai xe', 'bang lai', 'tu phap', 'nha o', 'nuoc ngoai',
 ];
 
 function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: string[], specificBigrams: string[]): boolean {
@@ -345,6 +349,43 @@ function matchesSpecificTopic(row: SearchRow, hits: string[], specificWords: str
   const matchedSpecific = specificWords.filter(w => hitSet.has(w)).length;
   if (specificWords.length === 1) return matchedSpecific === 1;
   return matchedSpecific >= Math.min(2, specificWords.length);
+}
+
+/** Cắt văn bản thành đoạn theo dòng; dòng quá dài thì cắt theo câu. */
+function splitPassages(text: string, max: number): string[] {
+  return text.split(/\r?\n/).flatMap(line => line.length <= max ? [line]
+    : (line.match(new RegExp(`[^]{1,${max}}(?:[.;]\\s|\\s|$)`, 'g')) ?? [line.slice(0, max)]))
+    .map(x => x.trim()).filter(Boolean);
+}
+
+/**
+ * Trợ lý chỉ gửi được cho AI một phần ngắn của mỗi tài liệu. Tài liệu vừa giới hạn thì giữ nguyên.
+ * Tài liệu dài thì giữ đoạn mở đầu, thêm các đoạn khớp câu hỏi nhất (theo thứ tự gốc) thay vì chỉ lấy phần đầu.
+ */
+export function pickPassages(text: string, question: string, budget: number): string {
+  if (text.length <= budget) return text;
+  const { specificWords, specificBigrams } = analyze(question);
+  const passages = splitPassages(text, Math.floor(budget / 2));
+  const scored = passages.map((p, i) => {
+    const padded = padFolded(fold(p));
+    const score = specificBigrams.filter(t => hasWordOrPhrase(padded, t)).length * 3
+      + specificWords.filter(t => hasWordOrPhrase(padded, t)).length;
+    return { i, score };
+  });
+  if (!scored.some(x => x.score > 0)) return text.slice(0, budget);
+  const chosen = new Set<number>();
+  let used = 0;
+  const take = (i: number) => {
+    if (i < passages.length && !chosen.has(i) && used + passages[i].length + 1 <= budget) {
+      chosen.add(i); used += passages[i].length + 1;
+    }
+  };
+  take(0);
+  // Đoạn khớp nhất trước, kèm đoạn ngay sau nó (tiêu đề "Điều ..." thường đứng riêng một dòng).
+  for (const x of scored.filter(s => s.score > 0).sort((a, b) => b.score - a.score || a.i - b.i)) {
+    take(x.i); take(x.i + 1);
+  }
+  return [...chosen].sort((a, b) => a - b).map(i => passages[i]).join('\n');
 }
 
 export function searchGraph(rows: SearchRow[], links: SearchLink[], params: SearchParams) {

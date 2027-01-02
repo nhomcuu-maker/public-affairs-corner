@@ -1,5 +1,6 @@
 'use strict';
 
+const EXTRAS = require('../lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const { execSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
@@ -91,7 +92,7 @@ const { AssistantService } = loadTs('src/assistant/assistant.service.ts', {
   '../search/search.service': { SearchService: class {} },
   './assistant.catalog': { catalogEvidence: () => [] },
   './assistant.logic': assistantLogic,
-  './assistant.triage': triage,
+  './assistant.triage': triage, ...EXTRAS.assistantModules,
   './conversation-store.service': { ConversationStoreService: class {} },
 });
 
@@ -113,7 +114,7 @@ const DEV_TUNED_PARAMS = {
   rrf_k: 60,
   top_k: 5,
   temperature: 0.1,
-  max_tokens: 1200,
+  max_tokens: 900,
   tuned_on: 'data/eval100/dev_10.csv',
 };
 

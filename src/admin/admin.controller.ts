@@ -91,6 +91,10 @@ export class AdminController {
   duplicatesReport(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.duplicatesReport();
   }
+  @Get('content/data-quality-report')
+  dataQualityReport(@Res({passthrough:true}) res: Response) {
+    noCache(res); return this.admin.dataQualityReport();
+  }
   @Get('content/nav-counts')
   navCounts(@Res({passthrough:true}) res: Response) {
     noCache(res); return this.admin.navCounts();
@@ -140,6 +144,12 @@ export class AdminController {
                       @Req() req:Request, @Res({passthrough:true}) res:Response) {
     checkSameOrigin(req); noCache(res);
     return this.workflow.saveDraft(id,await this.auth.profile(getToken(req)), body ?? {});
+  }
+  @Post('content/:versionId/change-domain')
+  async changeDomain(@Param('versionId') id: string, @Body() body: Record<string,unknown>,
+                     @Req() req:Request, @Res({passthrough:true}) res:Response) {
+    checkSameOrigin(req); noCache(res);
+    return this.workflow.changeDomain(id,await this.auth.profile(getToken(req)), body ?? {});
   }
   @Post('content/:versionId/submit')
   async submit(@Param('versionId') id:string,@Body() body:Record<string,unknown>,

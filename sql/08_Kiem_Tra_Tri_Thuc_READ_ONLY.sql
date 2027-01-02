@@ -30,6 +30,10 @@ LEFT JOIN dbo.source_snapshot ss ON ss.source_id=s.id
 WHERE i.business_code IN (N'GDS-MVP-LEGAL-BHTN',N'GDS-MVP-ADMIN-TCTN',N'GDS-MVP-SCAM-MAODANH-BHXH')
 GROUP BY i.business_code,s.title,s.canonical_url,c.review_status ORDER BY i.business_code;
 
+-- 5 dong kiem tra duoi day chi danh cho CSDL nap bai mau bang sql/07.
+IF NOT EXISTS (SELECT 1 FROM dbo.knowledge_item WHERE business_code LIKE N'GDS-MVP-%')
+ SELECT N'BO QUA - CSDL nay khong co bai mau GDS-MVP (du lieu that chep tu web)' AS KetQua;
+ELSE
 SELECT
  CASE WHEN (SELECT COUNT(*) FROM dbo.knowledge_item WHERE business_code IN
   (N'GDS-MVP-LEGAL-BHTN',N'GDS-MVP-ADMIN-TCTN',N'GDS-MVP-SCAM-MAODANH-BHXH'))=3 THEN N'PASS' ELSE N'FAIL' END AS ThreeMvpRecords,

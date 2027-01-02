@@ -6,22 +6,24 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Hệ thống Quản trị Tri thức | Góc Dân Sinh</title>
-  <link rel="stylesheet" href="./css/gds-admin.css?v=20261224g">
-  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261224g">
-  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261224g">
+    <link rel="icon" type="image/jpeg" href="./assets/logo-fox.jpg">
+    <link rel="apple-touch-icon" href="./assets/logo-fox.jpg">
+  <link rel="stylesheet" href="./css/gds-admin.css?v=20261231a">
+  <link rel="stylesheet" href="./css/gds-procedure-editor.css?v=20261226s">
+  <link rel="stylesheet" href="./css/gds-reviewer-panel.css?v=20261226s">
   <link rel="stylesheet" href="./css/gds-media.css">
   <script src="./js/gds-media.js"></script>
-  <script defer src="./js/gds-procedure-editor.js?v=20261224g"></script>
-  <script defer src="./js/gds-reviewer-panel.js?v=20261224g"></script>
-  <script defer src="./js/gds-publisher-panel.js?v=20261224g"></script>
-  <script defer src="./js/gds-admin.js?v=20261224g"></script>
+  <script defer src="./js/gds-procedure-editor.js?v=20270102c"></script>
+  <script defer src="./js/gds-reviewer-panel.js?v=20261226s"></script>
+  <script defer src="./js/gds-publisher-panel.js?v=20261226s"></script>
+  <script defer src="./js/gds-admin.js?v=20270102c"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
   <div class="admin-app">
     <aside id="sidebar" class="sidebar" aria-label="Điều hướng quản trị">
       <div class="sidebar-brand">
-        <span class="brand-mark">GDS</span>
+        <span class="brand-mark"><img class="gds-fox-logo" src="./assets/logo-fox.jpg" alt="Logo Góc Dân Sinh"></span>
         <div class="brand-text">
           Góc Dân Sinh
           <span class="brand-sub">Quản trị Tri thức &amp; RAG</span>
@@ -118,13 +120,16 @@
               <label>Sắp xếp<select name="sort"><option value="">Mới tạo nhất</option><option value="edited_desc">Chỉnh sửa mới nhất</option><option value="edited_asc">Chỉnh sửa cũ nhất</option></select></label>
               <label>Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
               <button type="submit" class="primary">Tìm kiếm</button>
+              <button type="button" id="btnSelectAllDrafts" class="btn-compact">Chọn tất cả bản nháp</button>
             </form>
             <div id="total" class="notice" hidden></div>
             <div id="kmBatchBar" class="batch-bar" hidden>
               <span id="kmBatchCount">Đã chọn 0 mục</span>
+              <button id="kmBatchSubmitDrafts" type="button" class="btn-submit-review">Gửi kiểm duyệt hàng loạt</button>
               <button id="kmBatchCheck" type="button">Kiểm tra lại hàng loạt</button>
               <button id="kmBatchClear" type="button">Bỏ chọn</button>
             </div>
+            <div id="kmBatchResults" class="panel" hidden style="margin-bottom:10px"></div>
             <div class="tablewrap">
               <table>
                 <thead><tr><th><input type="checkbox" id="kmSelectAll" aria-label="Chọn tất cả"></th><th>Phiên bản</th><th>Lĩnh vực</th><th>Mã nghiệp vụ / Tiêu đề</th><th>Trạng thái &amp; Hiệu lực</th><th>Luồng / Rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Thao tác</th></tr></thead>
@@ -164,7 +169,7 @@
                   <select name="documentKind"><option value="luat">Luật</option><option value="nghi_dinh">Nghị định</option><option value="thong_tu">Thông tư</option><option value="quyet_dinh">Quyết định</option><option value="nghi_quyet">Nghị quyết</option><option value="cong_van">Công văn</option><option value="khac">Khác</option></select>
                 </label>
                 <label data-for="LEGAL ADMIN">Ngày ban hành *<input type="date" name="issuedOn"></label>
-                <label>Ngày hiệu lực / cập nhật *<input type="date" name="effectiveFrom" required></label>
+                <label data-for="LEGAL ADMIN">Ngày hiệu lực *<input type="date" name="effectiveFrom"></label>
                 <label data-for="LEGAL ADMIN">Ngày hết hiệu lực<input type="date" name="effectiveTo"></label>
 
                 <!-- Chuyên biệt LEGAL -->
@@ -183,7 +188,6 @@
                   <select name="severity"><option value="high">Cao (High)</option><option value="critical">Rất nghiêm trọng (Critical)</option><option value="medium">Trung bình (Medium)</option><option value="low">Thấp (Low)</option></select>
                 </label>
                 <label data-for="SCAM" class="span-full">Thủ đoạn lừa đảo<textarea name="mechanism" rows="2" maxlength="2000"></textarea></label>
-                <label data-for="SCAM" class="span-full">Dấu hiệu nhận biết<textarea name="warningSigns" rows="2" maxlength="2000"></textarea></label>
                 <label data-for="SCAM" class="span-full">Hướng dẫn xử lý ngay<textarea name="immediateActions" rows="2" maxlength="2000"></textarea></label>
                 <label data-for="SCAM" class="span-full">Hướng dẫn phòng tránh &amp; báo cáo<textarea name="reportingGuidance" rows="2" maxlength="2000"></textarea></label>
 
@@ -276,6 +280,13 @@
               <label>Đến ngày<input type="date" name="to"></label>
               <button type="submit" class="primary">Lọc</button>
             </form>
+            <div id="wfBatchBar" class="batch-bar" hidden>
+              <span id="wfBatchCount">Đã chọn 0 tài liệu</span>
+              <button id="wfBatchPublishSelected" type="button" class="primary">Công bố đã chọn</button>
+              <button id="wfBatchPublishAll" type="button" class="btn-compact">Công bố tất cả</button>
+              <button id="wfBatchClear" type="button" class="btn-compact">Bỏ chọn</button>
+            </div>
+            <div id="wfBatchResults" class="panel" hidden style="margin-bottom:10px"></div>
             <div class="tablewrap">
               <table><thead><tr><th>Phiên bản</th><th>Loại tài liệu</th><th>Mã / Tên tài liệu</th><th class="col-track">Luồng &amp; Mức độ rủi ro</th><th>Chỉnh sửa lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="wfBody"></tbody></table>
             </div>
@@ -392,7 +403,13 @@
 
           <!-- 8. TÀI KHOẢN & PHÂN QUYỀN -->
           <section id="sec-users" class="admin-sec" hidden>
-            <div class="section-head"><h2>Tài khoản &amp; phân quyền</h2><button id="refreshUsers" type="button">Tải lại danh sách</button></div>
+            <div class="section-head">
+              <h2>Tài khoản &amp; phân quyền</h2>
+              <div class="inline-actions">
+                <button id="btnOpenCreateUser" type="button" class="primary">+ Thêm tài khoản mới</button>
+                <button id="refreshUsers" type="button">Tải lại danh sách</button>
+              </div>
+            </div>
             <div class="notice">Chỉ Admin được cấp/thu hồi vai trò, khóa/mở khóa hoặc thu hồi phiên đăng nhập. Hệ thống tự chặn thao tác tự hạ quyền hoặc khóa Admin cuối cùng.</div>
             <form id="userFilters" class="filters">
               <label>Tìm email / họ tên<input name="q" maxlength="100" placeholder="VD: gocdansinh@gmail.com"></label>
@@ -443,6 +460,7 @@
                 <div id="detailMetaBadges" class="inline-badges"></div>
               </div>
               <div class="inline-actions">
+                <button type="button" id="btnDetailSubmitReview" class="btn-submit-review" hidden>Gửi kiểm duyệt</button>
                 <button type="button" id="btnStartEdit" class="primary">Chỉnh sửa tài liệu</button>
                 <button type="button" id="closeDetail">Đóng chi tiết</button>
               </div>
@@ -489,6 +507,47 @@
         <button type="button" class="tab-btn" data-mp-filter="SCAM">Cảnh báo lừa đảo</button>
       </div>
       <div id="mediaPickerGrid" class="gds-media-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI TẠO TÀI KHOẢN MỚI -->
+  <div id="createUserModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="createUserTitle">
+    <div class="modal-card">
+      <div class="section-head">
+        <h3 id="createUserTitle">Thêm tài khoản mới</h3>
+        <button type="button" id="createUserClose">Đóng ✕</button>
+      </div>
+      <p class="muted">Tạo đồng bộ tài khoản, mật khẩu (băm scrypt) và phân quyền trong một giao dịch. Tài khoản có thể đăng nhập ngay mà không cần xác minh OTP.</p>
+      <form id="createUserForm" class="cu-form">
+        <div class="cu-grid">
+          <label>Họ và tên *<input id="cuName" name="displayName" required minlength="2" maxlength="180" placeholder="VD: Nguyễn Văn A"></label>
+          <label>Email đăng nhập *<input id="cuEmail" name="email" type="email" required maxlength="254" placeholder="VD: nhanvien@gocdansinh.vn"></label>
+          <label>Mật khẩu ban đầu * (từ 6 ký tự)
+            <div class="cu-pw-row">
+              <input id="cuPassword" name="password" type="password" required minlength="6" maxlength="128" placeholder="Nhập mật khẩu hoặc bấm nút điền nhanh" autocomplete="new-password">
+              <button id="cuPwToggle" type="button" class="btn-compact">Hiện</button>
+              <button id="cuPwDefault" type="button" class="btn-compact">123456</button>
+            </div>
+          </label>
+          <label>Trạng thái ban đầu
+            <select id="cuStatus" name="accountStatus">
+              <option value="active">Đang hoạt động (đăng nhập ngay)</option>
+              <option value="locked">Khóa tạm thời</option>
+            </select>
+          </label>
+        </div>
+        <div class="cu-roles-label">Vai trò phân công *</div>
+        <div id="cuRoleCheckboxes" class="role-checklist"></div>
+        <div id="cuConflictBox" class="alert alert-warn" hidden style="margin-top:8px"></div>
+        <label class="role-reason" style="margin-top:10px">Ghi chú / Lý do tạo (không bắt buộc)
+          <textarea id="cuReason" name="reason" rows="2" maxlength="500" placeholder="VD: Tạo tài khoản cho nhân sự nhập liệu / kiểm duyệt"></textarea>
+        </label>
+        <div id="cuErrorBox" class="notice error" hidden style="margin-top:10px"></div>
+        <div class="modal-actions">
+          <button id="createUserCancel" type="button">Hủy</button>
+          <button id="createUserSubmit" type="submit" class="primary">Tạo tài khoản</button>
+        </div>
+      </form>
     </div>
   </div>
 

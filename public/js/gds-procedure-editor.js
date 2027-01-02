@@ -9,13 +9,45 @@
 
   const AUDIENCES = [
     'Công dân Việt Nam',
+    'Người Việt Nam định cư ở nước ngoài',
     'Người nước ngoài',
     'Doanh nghiệp',
     'Tổ chức (không bao gồm doanh nghiệp, HTX)',
     'Hợp tác xã',
     'Hộ gia đình / Hộ kinh doanh',
     'Cán bộ, công chức, viên chức',
+    'Khác',
   ];
+
+  // Nơi người dân nộp hồ sơ, xếp theo cấp. Mã khớp db/postgres/02 và sql/14.
+  // Ghi theo loại cơ quan, không ghi từng đơn vị. Quốc hội, Chính phủ, bộ không nằm trong danh sách này.
+  const NOI_TIEP_NHAN = [
+    ['Cấp xã', 'UBND_XA MOT_CUA_XA CA_XA'],
+    ['Cấp tỉnh', 'UBND_TINH TTPVHCC SO_NV SO_TP SO_TC SO_XD SO_NNMT SO_CT SO_KHCN SO_VHTTDL SO_GDDT SO_YT CSGT XNC QLHC BHXH_TINH THUE_TINH'],
+    ['Cơ sở, khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV THADS VP_DKDD'],
+    ['Đơn vị dịch vụ', 'DVVL CONG_CHUNG KCB DANG_KIEM DIEN_LUC CSGD'],
+    ['Ở nước ngoài', 'CQ_DAI_DIEN'],
+  ].flatMap(([group, codes]) => codes.split(' ').map((m) => ({ group, code: 'GDS_ORG_' + m })));
+
+  // Giữ lại cơ quan bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
+  window.gdsReceivingOrgs = (list, selectedId) => {
+    const known = NOI_TIEP_NHAN.flatMap(({ group, code }) => list.filter((o) => o.code === code).map((o) => ({ ...o, group })));
+    if (!known.length) return list;
+    const old = list.find((o) => String(o.id) === String(selectedId) && !known.some((k) => k.id === o.id));
+    return old ? [...known, { ...old, group: 'Đang chọn' }] : known;
+  };
+
+  // Thêm một lựa chọn vào <select>, gom theo cấp nếu có.
+  window.gdsAppendOption = (sel, opt, group) => {
+    if (!group) { sel.append(opt); return; }
+    let box = sel.lastElementChild;
+    if (!box || box.tagName !== 'OPTGROUP' || box.label !== group) {
+      box = document.createElement('optgroup');
+      box.label = group;
+      sel.append(box);
+    }
+    box.append(opt);
+  };
 
   const LEVELS = [
     'Trung ương / Bộ, ngành',
@@ -23,6 +55,7 @@
     'Cấp huyện / quận / thị xã',
     'Cấp xã / phường / thị trấn',
     'Cơ quan Bảo hiểm xã hội',
+    'Khác',
   ];
 
   const CHANNELS = [
@@ -83,7 +116,7 @@
       opt.value = String(o.value);
       opt.textContent = o.label;
       if (String(o.value) === String(selectedValue)) opt.selected = true;
-      sel.append(opt);
+      window.gdsAppendOption(sel, opt, o.group);
     }
     return sel;
   }
@@ -164,10 +197,8 @@
     const mUrl = mkInput('url', '', 'https://congbao.chinhphu.vn/...', 1000);
     manualBox.append(
       makeField(el, 'Số hiệu văn bản', mNum, false),
-      makeField(el, 'Phân loại căn cứ', roleSel, false),
       makeField(el, 'Tên văn bản', mTitle, false, true),
-      makeField(el, 'Điều, khoản, điểm liên quan', clauseInp, false),
-      makeField(el, 'Đường dẫn nguồn chính thức', mUrl, false),
+      makeField(el, 'Đường dẫn nguồn chính thức', mUrl, false, true),
     );
 
     const actions = el('div', undefined, 'modal-actions');
@@ -200,7 +231,7 @@
     searchInp.focus();
   }
 
-  function build({ d, opts, el, fmtVnDateTime, docStatusLabel, onDirty }) {
+  function build({ d, opts, el, fmtVnDateTime, docStatusLabel, onDirty, onChangeDomain }) {
     const meta = parseMeta(d.procedure?.structuredMeta);
     const markDirty = () => { if (typeof onDirty === 'function') onDirty(); };
     const root = el('div', undefined, 'proc-editor-root');
@@ -255,13 +286,24 @@
       [{ value: '', label: '-- Chọn danh mục chủ đề --' }, ...cats.map((c) => ({ value: c.id, label: c.name }))],
       d.categoryId || '',
     );
-    const fDomain = mkInput('text', 'Thủ tục hành chính (ADMIN)');
-    fDomain.readOnly = true;
+    const fDomain = mkSelect([
+      { value: 'ADMIN', label: 'Thủ tục hành chính (ADMIN)' },
+      { value: 'LEGAL', label: 'Pháp luật & Quyền lợi (LEGAL)' },
+      { value: 'SCAM', label: 'Cảnh báo lừa đảo (SCAM)' },
+    ], 'ADMIN');
+    fDomain.disabled = !onChangeDomain;
+    fDomain.onchange = (e) => {
+      e.stopPropagation();
+      const next = fDomain.value;
+      fDomain.value = 'ADMIN';
+      void onChangeDomain(next);
+    };
     const fProcType = mkSelect([
       { value: '', label: '-- Chọn loại thủ tục --' },
       { value: 'lien_thong', label: 'Thủ tục liên thông' },
       { value: 'noi_bo', label: 'Thủ tục hành chính nội bộ' },
       { value: 'dich_vu_cong', label: 'Dịch vụ công trực tuyến' },
+      { value: 'bao_hiem_xa_hoi', label: 'Bảo hiểm xã hội' },
       { value: 'khac', label: 'Khác' },
     ], meta.procedureType || '');
     const fSummary = mkArea(d.summary || '', 3, 'Tóm tắt ngắn gọn mục đích, kết quả thủ tục', 1600);
@@ -294,27 +336,47 @@
 
     const selectedAudiences = new Set(Array.isArray(meta.targetAudiences) ? meta.targetAudiences : []);
     const audBox = el('div', undefined, 'proc-chips');
+    const fOtherAudience = mkInput('text', meta.otherTargetAudience || '', 'Nhập đối tượng thực hiện khác...', 500);
+    fOtherAudience.style.marginTop = '8px';
+    fOtherAudience.style.width = '100%';
+    const syncOtherAudience = () => { fOtherAudience.hidden = !selectedAudiences.has('Khác'); };
     for (const a of AUDIENCES) {
       const lb = el('label', undefined, 'proc-chip');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = selectedAudiences.has(a);
-      cb.onchange = () => { if (cb.checked) selectedAudiences.add(a); else selectedAudiences.delete(a); markDirty(); };
+      cb.onchange = () => {
+        if (cb.checked) selectedAudiences.add(a); else selectedAudiences.delete(a);
+        if (a === 'Khác') syncOtherAudience();
+        markDirty();
+      };
       lb.append(cb, document.createTextNode(a));
       audBox.append(lb);
     }
+    syncOtherAudience();
+    audBox.append(fOtherAudience);
 
     const selectedLevels = new Set(Array.isArray(meta.implementationLevels) ? meta.implementationLevels : []);
     const lvlBox = el('div', undefined, 'proc-chips');
+    const fOtherLevel = mkInput('text', meta.otherImplementationLevel || '', 'Nhập cấp thực hiện khác...', 500);
+    fOtherLevel.style.marginTop = '8px';
+    fOtherLevel.style.width = '100%';
+    const syncOtherLevel = () => { fOtherLevel.hidden = !selectedLevels.has('Khác'); };
     for (const lv of LEVELS) {
       const lb = el('label', undefined, 'proc-chip');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = selectedLevels.has(lv);
-      cb.onchange = () => { if (cb.checked) selectedLevels.add(lv); else selectedLevels.delete(lv); markDirty(); };
+      cb.onchange = () => {
+        if (cb.checked) selectedLevels.add(lv); else selectedLevels.delete(lv);
+        if (lv === 'Khác') syncOtherLevel();
+        markDirty();
+      };
       lb.append(cb, document.createTextNode(lv));
       lvlBox.append(lb);
     }
+    syncOtherLevel();
+    lvlBox.append(fOtherLevel);
 
     const fScope = mkSelect([
       { value: 'nationwide', label: 'Toàn quốc' },
@@ -327,8 +389,8 @@
     fScope.onchange = () => { syncUnitVis(); markDirty(); };
     syncUnitVis();
 
-    const orgList = opts?.organizations || [];
-    const orgOpts = [{ value: '', label: '-- Chọn cơ quan --' }, ...orgList.map((o) => ({ value: o.id, label: o.name }))];
+    const orgList = window.gdsReceivingOrgs(opts?.organizations || [], d.offices?.[0]?.organizationId);
+    const orgOpts = [{ value: '', label: '-- Chọn cơ quan --' }, ...orgList.map((o) => ({ value: o.id, label: o.name, group: o.group }))];
     const fReceivingOrg = mkSelect(orgOpts, d.offices?.[0]?.organizationId || '');
     const fExecutingOrg = mkInput('text', meta.executingOrgName || '', 'VD: Cơ quan BHXH nơi đang chi trả', 300);
     const fCompetentOrg = mkInput('text', meta.competentOrgName || '', 'VD: Bảo hiểm xã hội Việt Nam / UBND cấp xã', 300);
@@ -336,12 +398,24 @@
     const fDelegatedOrg = mkInput('text', meta.delegatedOrgName || '', 'Cơ quan được ủy quyền (nếu có)', 300);
     const fCoordinatingOrg = mkInput('text', meta.coordinatingOrgName || '', 'Cơ quan phối hợp (nếu có)', 300);
 
+    // 4 ô cơ quan: chọn từ gợi ý hoặc gõ tên khác.
+    const orgSuggest = el('datalist');
+    orgSuggest.id = 'gdsOrgSuggest';
+    for (const o of orgList) {
+      const opt = document.createElement('option');
+      opt.value = o.name;
+      if (o.group) opt.label = o.group;
+      orgSuggest.append(opt);
+    }
+    for (const inp of [fExecutingOrg, fCompetentOrg, fDelegatedOrg, fCoordinatingOrg]) inp.setAttribute('list', orgSuggest.id);
+    g2Grid.append(orgSuggest);
+
     g2Grid.append(
       makeField(el, 'Đối tượng thực hiện (chọn nhiều)', audBox, true, true),
       makeField(el, 'Cấp thực hiện (chọn nhiều)', lvlBox, false, true),
       makeField(el, 'Phạm vi áp dụng', fScope, true),
       unitField,
-      makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, true),
+      makeField(el, 'Cơ quan tiếp nhận hồ sơ', fReceivingOrg, false),
       makeField(el, 'Cơ quan thực hiện', fExecutingOrg, false),
       makeField(el, 'Cơ quan có thẩm quyền', fCompetentOrg, false),
       makeField(el, 'Địa chỉ tiếp nhận hồ sơ', fReceivingAddr, false),
@@ -360,7 +434,10 @@
       { value: 'none', label: 'Không có yêu cầu, điều kiện' },
       { value: 'unknown', label: 'Chưa có thông tin' },
     ], meta.eligibilityStatus || (d.procedure?.eligibilityNote ? 'has_requirements' : 'unknown'));
-    const fEligNote = mkArea(d.procedure?.eligibilityNote || '', 3, 'Nhập chi tiết yêu cầu, điều kiện thực hiện thủ tục...', 2000);
+    const fEligNote = mkArea(d.procedure?.eligibilityNote || '', 4, 'Nhập chi tiết yêu cầu, điều kiện thực hiện thủ tục (không giới hạn độ dài)...', 0);
+    const fGroup3Notes = mkArea(meta.group3Notes || '', 4, 'Nhập những điều cần lưu ý cho người dân khi chuẩn bị hồ sơ, đáp ứng điều kiện...', 0);
+    const group3NotesField = makeField(el, 'Lưu ý cho người dân', fGroup3Notes, false, true);
+    group3NotesField.style.marginTop = '12px';
     const syncEligVis = () => { fEligNote.hidden = fEligStatus.value !== 'has_requirements'; };
     fEligStatus.onchange = () => { syncEligVis(); markDirty(); };
     syncEligVis();
@@ -438,172 +515,253 @@
         }));
 
     const docTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
-    const docTable = el('table', undefined, 'proc-dyn-table');
-    const docHead = el('thead');
-    const dhRow = el('tr');
-    for (const h of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Trường hợp áp dụng', 'Mẫu đơn, tờ khai (Tải tệp / URL)', 'Thao tác']) {
-      dhRow.append(el('th', h));
-    }
-    docHead.append(dhRow);
-    const docBody = el('tbody');
-    docTable.append(docHead, docBody);
+    const docTable = el('div', undefined, 'proc-doc-groups');
+    const docBody = docTable;
     docTableWrap.append(docTable);
 
+    // Nhóm các giấy tờ theo cùng "Trường hợp áp dụng" (giữ nguyên mảng phẳng docsState nên tương thích 100% backend & AI).
     const renderDocRows = () => {
       docBody.replaceChildren();
       if (!docsState.length) {
-        const tr = el('tr');
-        const td = el('td', 'Chưa có giấy tờ nào. Nhấn "+ Thêm giấy tờ" để bổ sung.', 'muted');
-        td.colSpan = 6;
-        tr.append(td);
-        docBody.append(tr);
+        const empty = el('div', 'Chưa có giấy tờ nào. Nhấn "+ Thêm trường hợp áp dụng" hoặc "+ Thêm giấy tờ" để bổ sung.', 'muted');
+        empty.style.cssText = 'padding:12px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc;';
+        docBody.append(empty);
         return;
       }
+
+      // Xây dựng các nhóm theo thứ tự xuất hiện đầu tiên trong docsState.
+      const groups = [];
+      const groupMap = new Map();
       docsState.forEach((doc, idx) => {
-        const tr = el('tr');
-        const iName = mkInput('text', doc.name || '', 'Tên giấy tờ / tờ khai');
-        iName.oninput = () => { doc.name = iName.value; markDirty(); };
-        const iOrig = mkInput('number', doc.originals ?? 1);
-        iOrig.min = '0'; iOrig.style.width = '64px';
-        iOrig.oninput = () => { doc.originals = Number(iOrig.value || 0); markDirty(); };
-        const iCopy = mkInput('number', doc.copies ?? 0);
-        iCopy.min = '0'; iCopy.style.width = '64px';
-        iCopy.oninput = () => { doc.copies = Number(iCopy.value || 0); markDirty(); };
-        const iCond = mkInput('text', doc.conditionNote || '', 'Bắt buộc hoặc ghi trường hợp áp dụng');
-        iCond.oninput = () => { doc.conditionNote = iCond.value; markDirty(); };
-        const cbReq = document.createElement('input');
-        cbReq.type = 'checkbox';
-        cbReq.checked = doc.isRequired !== false;
-        cbReq.title = 'Giấy tờ bắt buộc';
-        cbReq.onchange = () => { doc.isRequired = cbReq.checked; markDirty(); };
-        const condCell = el('td');
-        const reqLb = el('label');
-        reqLb.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:11.5px;margin-top:3px;';
-        reqLb.append(cbReq, document.createTextNode('Bắt buộc'));
-        condCell.append(iCond, reqLb);
+        const key = String(doc.conditionNote || '').trim();
+        let grp = groupMap.get(key);
+        if (!grp) {
+          grp = { key, label: String(doc.conditionNote || ''), indices: [] };
+          groupMap.set(key, grp);
+          groups.push(grp);
+        }
+        grp.indices.push(idx);
+      });
 
-        const tplTd = el('td');
-        tplTd.style.minWidth = '230px';
-        if (!Array.isArray(doc.files)) doc.files = [];
+      groups.forEach((grp, gIdx) => {
+        const card = el('div', undefined, 'proc-doc-group');
+        card.style.cssText = 'border:1px solid #cbd5e1;border-radius:10px;background:#ffffff;margin-bottom:12px;overflow:hidden;';
 
-        const statusLine = el('div', '', 'proc-tpl-status');
-        statusLine.hidden = true;
-        const progWrap = el('div', undefined, 'proc-tpl-progress');
-        progWrap.hidden = true;
-        const progBar = el('div');
-        progWrap.append(progBar);
-
-        const doUploadFiles = async (fileList, replaceIdx = -1) => {
-          const arr = Array.from(fileList || []);
-          if (!arr.length) return;
-          for (const file of arr) {
-            statusLine.hidden = false;
-            statusLine.className = 'proc-tpl-status';
-            statusLine.textContent = `Đang tải lên: ${file.name}...`;
-            progWrap.hidden = false;
-            progBar.style.width = '10%';
-            try {
-              const uploaded = await uploadSingleTemplate(file, d.versionId, (pct) => {
-                progBar.style.width = `${pct}%`;
-              });
-              if (replaceIdx >= 0 && replaceIdx < doc.files.length) {
-                doc.files[replaceIdx] = uploaded;
-              } else {
-                doc.files.push(uploaded);
-              }
-              markDirty();
-              statusLine.className = 'proc-tpl-status ok';
-              statusLine.textContent = `Đã tải lên "${uploaded.name}" thành công.`;
-              renderDocRows();
-            } catch (err) {
-              statusLine.className = 'proc-tpl-status err';
-              statusLine.textContent = err.message || 'Tải tệp thất bại.';
-              progWrap.hidden = true;
-            }
+        // Header của từng Trường hợp áp dụng
+        const head = el('div', undefined, 'proc-doc-group-head');
+        head.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;';
+        const badge = el('span', `Trường hợp ${gIdx + 1}`, 'badge');
+        badge.style.cssText = 'background:#dbeafe;color:#1e40af;font-weight:600;white-space:nowrap;';
+        const iGroupCond = mkInput('text', grp.label, 'Nhập trường hợp áp dụng chung (để trống nếu áp dụng cho mọi trường hợp)...');
+        iGroupCond.style.cssText = 'flex:1;min-width:240px;background:#fff;';
+        iGroupCond.oninput = () => {
+          const val = iGroupCond.value;
+          for (const docIdx of grp.indices) {
+            if (docsState[docIdx]) docsState[docIdx].conditionNote = val;
           }
+          grp.label = val;
+          markDirty();
         };
-
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.multiple = true;
-        fileInput.accept = '.pdf,.doc,.docx,.xls,.xlsx';
-        fileInput.hidden = true;
-        fileInput.onchange = () => {
-          void doUploadFiles(fileInput.files);
-          fileInput.value = '';
+        const btnAddInGroup = el('button', '+ Thêm hồ sơ', 'btn-compact');
+        btnAddInGroup.type = 'button';
+        btnAddInGroup.style.whiteSpace = 'nowrap';
+        btnAddInGroup.onclick = () => {
+          const insertAt = grp.indices[grp.indices.length - 1] + 1;
+          docsState.splice(insertAt, 0, {
+            name: '',
+            originals: 1,
+            copies: 0,
+            isRequired: true,
+            conditionNote: grp.label || '',
+            templateUrl: '',
+            files: [],
+          });
+          renderDocRows();
+          markDirty();
         };
-
-        const dropzone = el('div', 'Tải tệp lên hoặc kéo thả (PDF/DOC/DOCX/XLS/XLSX ≤ 10MB)', 'proc-tpl-dropzone');
-        dropzone.onclick = () => fileInput.click();
-        dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
-        dropzone.ondragleave = () => dropzone.classList.remove('dragover');
-        dropzone.ondrop = (e) => {
-          e.preventDefault();
-          dropzone.classList.remove('dragover');
-          if (e.dataTransfer?.files?.length) void doUploadFiles(e.dataTransfer.files);
+        const btnDelGroup = el('button', 'Xóa nhóm', 'btn-compact danger');
+        btnDelGroup.type = 'button';
+        btnDelGroup.style.whiteSpace = 'nowrap';
+        btnDelGroup.title = 'Xóa toàn bộ giấy tờ thuộc trường hợp áp dụng này';
+        btnDelGroup.onclick = () => {
+          const toRemove = new Set(grp.indices);
+          docsState = docsState.filter((_, i) => !toRemove.has(i));
+          renderDocRows();
+          markDirty();
         };
+        head.append(badge, iGroupCond, btnAddInGroup);
+        if (groups.length > 1) head.append(btnDelGroup);
 
-        const filesListEl = el('div', undefined, 'proc-tpl-list');
-        doc.files.forEach((f, fIdx) => {
-          const item = el('div', undefined, 'proc-tpl-item');
-          const fMeta = el('div', undefined, 'proc-tpl-meta');
-          fMeta.append(
-            el('span', f.name || 'tep-mau-don', 'proc-tpl-name'),
-            el('span', `${String(f.ext || '').toUpperCase()} · ${formatBytes(f.sizeBytes)}`, 'proc-tpl-size'),
+        const tbl = el('table', undefined, 'proc-dyn-table');
+        tbl.style.margin = '0';
+        const thead = el('thead');
+        const hRow = el('tr');
+        for (const h of ['Tên giấy tờ', 'Bản chính', 'Bản sao', 'Bắt buộc', 'Mẫu đơn, tờ khai (Tải tệp / URL)', 'Thao tác']) {
+          hRow.append(el('th', h));
+        }
+        thead.append(hRow);
+        const tb = el('tbody');
+        tbl.append(thead, tb);
+
+        for (const idx of grp.indices) {
+          const doc = docsState[idx];
+          const tr = el('tr');
+          const iName = mkInput('text', doc.name || '', 'Tên giấy tờ / tờ khai');
+          iName.style.minWidth = '180px';
+          iName.oninput = () => { doc.name = iName.value; markDirty(); };
+          const iOrig = mkInput('number', doc.originals ?? 1);
+          iOrig.min = '0'; iOrig.style.width = '64px';
+          iOrig.oninput = () => { doc.originals = Number(iOrig.value || 0); markDirty(); };
+          const iCopy = mkInput('number', doc.copies ?? 0);
+          iCopy.min = '0'; iCopy.style.width = '64px';
+          iCopy.oninput = () => { doc.copies = Number(iCopy.value || 0); markDirty(); };
+          const cbReq = document.createElement('input');
+          cbReq.type = 'checkbox';
+          cbReq.checked = doc.isRequired !== false;
+          cbReq.title = 'Giấy tờ bắt buộc';
+          cbReq.onchange = () => { doc.isRequired = cbReq.checked; markDirty(); };
+          const reqTd = el('td');
+          reqTd.style.whiteSpace = 'nowrap';
+          const reqLb = el('label');
+          reqLb.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;';
+          reqLb.append(cbReq, document.createTextNode('Bắt buộc'));
+          reqTd.append(reqLb);
+
+          const tplTd = el('td');
+          tplTd.style.minWidth = '230px';
+          if (!Array.isArray(doc.files)) doc.files = [];
+
+          const statusLine = el('div', '', 'proc-tpl-status');
+          statusLine.hidden = true;
+          const progWrap = el('div', undefined, 'proc-tpl-progress');
+          progWrap.hidden = true;
+          const progBar = el('div');
+          progWrap.append(progBar);
+
+          const doUploadFiles = async (fileList, replaceIdx = -1) => {
+            const arr = Array.from(fileList || []);
+            if (!arr.length) return;
+            for (const file of arr) {
+              statusLine.hidden = false;
+              statusLine.className = 'proc-tpl-status';
+              statusLine.textContent = `Đang tải lên: ${file.name}...`;
+              progWrap.hidden = false;
+              progBar.style.width = '10%';
+              try {
+                const uploaded = await uploadSingleTemplate(file, d.versionId, (pct) => {
+                  progBar.style.width = `${pct}%`;
+                });
+                if (replaceIdx >= 0 && replaceIdx < doc.files.length) {
+                  doc.files[replaceIdx] = uploaded;
+                } else {
+                  doc.files.push(uploaded);
+                }
+                markDirty();
+                statusLine.className = 'proc-tpl-status ok';
+                statusLine.textContent = `Đã tải lên "${uploaded.name}" thành công.`;
+                renderDocRows();
+              } catch (err) {
+                statusLine.className = 'proc-tpl-status err';
+                statusLine.textContent = err.message || 'Tải tệp thất bại.';
+                progWrap.hidden = true;
+              }
+            }
+          };
+
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.multiple = true;
+          fileInput.accept = '.pdf,.doc,.docx,.xls,.xlsx';
+          fileInput.hidden = true;
+          fileInput.onchange = () => {
+            void doUploadFiles(fileInput.files);
+            fileInput.value = '';
+          };
+
+          const dropzone = el('div', 'Tải tệp lên hoặc kéo thả (PDF/DOC/DOCX/XLS/XLSX ≤ 10MB)', 'proc-tpl-dropzone');
+          dropzone.onclick = () => fileInput.click();
+          dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
+          dropzone.ondragleave = () => dropzone.classList.remove('dragover');
+          dropzone.ondrop = (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            if (e.dataTransfer?.files?.length) void doUploadFiles(e.dataTransfer.files);
+          };
+
+          const filesListEl = el('div', undefined, 'proc-tpl-list');
+          doc.files.forEach((f, fIdx) => {
+            const item = el('div', undefined, 'proc-tpl-item');
+            const fMeta = el('div', undefined, 'proc-tpl-meta');
+            fMeta.append(
+              el('span', f.name || 'tep-mau-don', 'proc-tpl-name'),
+              el('span', `${String(f.ext || '').toUpperCase()} · ${formatBytes(f.sizeBytes)}`, 'proc-tpl-size'),
+            );
+            const fActs = el('div', undefined, 'proc-tpl-actions');
+            const aView = document.createElement('a');
+            aView.href = f.url || `/api/form-templates/${f.id}`;
+            aView.target = '_blank';
+            aView.rel = 'noopener noreferrer';
+            aView.textContent = 'Xem / Tải xuống';
+            aView.className = 'btn-compact';
+            const bRep = el('button', 'Thay thế', 'btn-compact');
+            bRep.type = 'button';
+            bRep.onclick = () => {
+              const repInp = document.createElement('input');
+              repInp.type = 'file';
+              repInp.accept = '.pdf,.doc,.docx,.xls,.xlsx';
+              repInp.onchange = () => { if (repInp.files?.length) void doUploadFiles(repInp.files, fIdx); };
+              repInp.click();
+            };
+            const bRm = el('button', 'Xóa tệp', 'btn-compact danger');
+            bRm.type = 'button';
+            bRm.onclick = () => {
+              doc.files.splice(fIdx, 1);
+              markDirty();
+              renderDocRows();
+            };
+            fActs.append(aView, bRep, bRm);
+            item.append(fMeta, fActs);
+            filesListEl.append(item);
+          });
+
+          const iTpl = mkInput('url', doc.templateUrl || '', 'Hoặc dán URL mẫu đơn bên ngoài (https://...)');
+          iTpl.style.marginTop = '4px';
+          iTpl.oninput = () => { doc.templateUrl = iTpl.value; markDirty(); };
+          tplTd.append(fileInput, dropzone, progWrap, statusLine, filesListEl, iTpl);
+
+          const bDel = el('button', '✕', 'btn-compact danger');
+          bDel.type = 'button';
+          bDel.title = 'Xóa giấy tờ này';
+          bDel.onclick = () => { docsState.splice(idx, 1); renderDocRows(); markDirty(); };
+          tr.append(
+            (() => { const td = el('td'); td.append(iName); return td; })(),
+            (() => { const td = el('td'); td.append(iOrig); return td; })(),
+            (() => { const td = el('td'); td.append(iCopy); return td; })(),
+            reqTd,
+            tplTd,
+            (() => { const td = el('td'); td.append(bDel); return td; })(),
           );
-          const fActs = el('div', undefined, 'proc-tpl-actions');
-          const aView = document.createElement('a');
-          aView.href = f.url || `/api/form-templates/${f.id}`;
-          aView.target = '_blank';
-          aView.rel = 'noopener noreferrer';
-          aView.textContent = 'Xem / Tải xuống';
-          aView.className = 'btn-compact';
-          const bRep = el('button', 'Thay thế', 'btn-compact');
-          bRep.type = 'button';
-          bRep.onclick = () => {
-            const repInp = document.createElement('input');
-            repInp.type = 'file';
-            repInp.accept = '.pdf,.doc,.docx,.xls,.xlsx';
-            repInp.onchange = () => { if (repInp.files?.length) void doUploadFiles(repInp.files, fIdx); };
-            repInp.click();
-          };
-          const bRm = el('button', 'Xóa tệp', 'btn-compact danger');
-          bRm.type = 'button';
-          bRm.onclick = () => {
-            doc.files.splice(fIdx, 1);
-            markDirty();
-            renderDocRows();
-          };
-          fActs.append(aView, bRep, bRm);
-          item.append(fMeta, fActs);
-          filesListEl.append(item);
-        });
+          tb.append(tr);
+        }
 
-        const iTpl = mkInput('url', doc.templateUrl || '', 'Hoặc dán URL mẫu đơn bên ngoài (https://...)');
-        iTpl.style.marginTop = '4px';
-        iTpl.oninput = () => { doc.templateUrl = iTpl.value; markDirty(); };
-        tplTd.append(fileInput, dropzone, progWrap, statusLine, filesListEl, iTpl);
-
-        const bDel = el('button', '✕', 'btn-compact danger');
-        bDel.type = 'button';
-        bDel.title = 'Xóa giấy tờ này';
-        bDel.onclick = () => { docsState.splice(idx, 1); renderDocRows(); markDirty(); };
-        tr.append(
-          (() => { const td = el('td'); td.append(iName); return td; })(),
-          (() => { const td = el('td'); td.append(iOrig); return td; })(),
-          (() => { const td = el('td'); td.append(iCopy); return td; })(),
-          condCell,
-          tplTd,
-          (() => { const td = el('td'); td.append(bDel); return td; })(),
-        );
-        docBody.append(tr);
+        card.append(head, tbl);
+        docBody.append(card);
       });
     };
-    const btnAddDoc = el('button', '+ Thêm giấy tờ', 'btn-compact');
+    const btnAddDoc = el('button', '+ Thêm trường hợp áp dụng', 'btn-compact');
     btnAddDoc.type = 'button';
     btnAddDoc.style.marginTop = '8px';
     btnAddDoc.onclick = () => {
-      docsState.push({ name: '', originals: 1, copies: 0, isRequired: true, conditionNote: '', templateUrl: '', files: [] });
+      const nextNo = new Set(docsState.map((x) => String(x.conditionNote || '').trim())).size + 1;
+      docsState.push({
+        name: '',
+        originals: 1,
+        copies: 0,
+        isRequired: true,
+        conditionNote: `Trường hợp ${nextNo}: `,
+        templateUrl: '',
+        files: [],
+      });
       renderDocRows();
       markDirty();
     };
@@ -615,7 +773,93 @@
     renderDocRows();
     syncNoDocs();
 
-    g3.body.append(g3Top, el('div', 'Thành phần hồ sơ *', 'proc-section-subtitle'), noDocsWrap, docTableWrap, btnAddDoc);
+    // Giấy tờ phải xuất trình (lưu trong structuredMeta.presentDocuments, không thay đổi schema DB)
+    const presentDocsState = Array.isArray(meta.presentDocuments)
+      ? meta.presentDocuments.map((x) => ({
+          name: x.name || '',
+          originals: x.originals !== undefined && x.originals !== null ? Number(x.originals) : 1,
+          copies: x.copies !== undefined && x.copies !== null ? Number(x.copies) : 0,
+          isRequired: x.isRequired !== false,
+          note: x.note || '',
+        }))
+      : [];
+    const presentTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
+    const presentTable = el('table', undefined, 'proc-dyn-table');
+    const presentHead = el('thead');
+    const phtr = el('tr');
+    phtr.append(el('th', 'Tên giấy tờ phải xuất trình'), el('th', 'Bản chính'), el('th', 'Bản sao'), el('th', 'Bắt buộc'), el('th', 'Trường hợp áp dụng / Ghi chú'), el('th', 'Thao tác'));
+    presentHead.append(phtr);
+    const presentBody = el('tbody');
+    presentTable.append(presentHead, presentBody);
+    presentTableWrap.append(presentTable);
+
+    const renderPresentDocs = () => {
+      presentBody.replaceChildren();
+      if (!presentDocsState.length) {
+        const tr = el('tr');
+        const td = el('td', 'Chưa có giấy tờ phải xuất trình (nếu có, bấm "+ Thêm giấy tờ phải xuất trình").', 'sub');
+        td.colSpan = 6;
+        tr.append(td);
+        presentBody.append(tr);
+        return;
+      }
+      presentDocsState.forEach((doc, idx) => {
+        const tr = el('tr');
+        const inpName = mkInput('text', doc.name, 'VD: Thẻ CCCD/CMND bản gốc để đối chiếu', 500);
+        inpName.oninput = () => { doc.name = inpName.value; markDirty(); };
+        const inpOrig = mkInput('number', doc.originals ?? 1, '0');
+        inpOrig.min = '0'; inpOrig.style.width = '68px';
+        inpOrig.oninput = () => { doc.originals = Math.max(0, Number(inpOrig.value || 0)); markDirty(); };
+        const inpCopy = mkInput('number', doc.copies ?? 0, '0');
+        inpCopy.min = '0'; inpCopy.style.width = '68px';
+        inpCopy.oninput = () => { doc.copies = Math.max(0, Number(inpCopy.value || 0)); markDirty(); };
+        const selReq = mkSelect([
+          { value: '1', label: 'Bắt buộc' },
+          { value: '0', label: 'Có điều kiện' },
+        ], doc.isRequired === false ? '0' : '1');
+        selReq.onchange = () => { doc.isRequired = selReq.value === '1'; markDirty(); };
+        const inpNote = mkInput('text', doc.note, 'VD: Xuất trình khi nộp trực tiếp', 500);
+        inpNote.oninput = () => { doc.note = inpNote.value; markDirty(); };
+        const btnDel = el('button', 'Xóa', 'btn-compact danger');
+        btnDel.type = 'button';
+        btnDel.onclick = () => { presentDocsState.splice(idx, 1); renderPresentDocs(); markDirty(); };
+        const tdN = el('td'); tdN.append(inpName);
+        const tdO = el('td'); tdO.append(inpOrig);
+        const tdC = el('td'); tdC.append(inpCopy);
+        const tdR = el('td'); tdR.append(selReq);
+        const tdG = el('td'); tdG.append(inpNote);
+        const tdA = el('td'); tdA.append(btnDel);
+        tr.append(tdN, tdO, tdC, tdR, tdG, tdA);
+        presentBody.append(tr);
+      });
+    };
+    renderPresentDocs();
+
+    const btnAddPresentDoc = el('button', '+ Thêm giấy tờ phải xuất trình', 'btn-compact');
+    btnAddPresentDoc.type = 'button';
+    btnAddPresentDoc.style.marginTop = '8px';
+    btnAddPresentDoc.onclick = () => {
+      presentDocsState.push({ name: '', originals: 1, copies: 0, isRequired: true, note: '' });
+      renderPresentDocs();
+      markDirty();
+    };
+
+    const fPresentNotes = mkArea(meta.presentNotes || '', 4, 'Nhập những điều cần lưu ý khi xuất trình giấy tờ...', 0);
+    const presentNotesField = makeField(el, 'Lưu ý về giấy tờ phải xuất trình', fPresentNotes, false, true);
+    presentNotesField.style.marginTop = '12px';
+
+    g3.body.append(
+      g3Top,
+      el('div', 'Thành phần hồ sơ — Giấy tờ phải nộp *', 'proc-section-subtitle'),
+      noDocsWrap,
+      docTableWrap,
+      btnAddDoc,
+      group3NotesField,
+      el('div', 'Giấy tờ phải xuất trình (nếu có)', 'proc-section-subtitle'),
+      presentTableWrap,
+      btnAddPresentDoc,
+      presentNotesField,
+    );
     root.append(g3.grp);
 
     // =========================================================================
@@ -623,10 +867,17 @@
     // =========================================================================
     const g4 = makeGroup(4, 'Trình tự và cách thức thực hiện', true);
 
-    let stepsState = (d.steps || []).map((s) => ({
-      title: s.title || '',
-      instruction: s.instruction || '',
-    }));
+    let stepsState = Array.isArray(meta.stepsMeta) && meta.stepsMeta.length
+      ? meta.stepsMeta.map((s) => ({
+          content: typeof s.content === 'string'
+            ? s.content
+            : (s.title && s.instruction && s.title !== s.instruction ? `${s.title}\n${s.instruction}` : (s.instruction || s.title || '')),
+        }))
+      : (d.steps || []).map((s) => ({
+          content: s.title && s.instruction && s.title !== s.instruction
+            ? `${s.title}\n${s.instruction}`
+            : (s.instruction || s.title || ''),
+        }));
     const stepsWrap = el('div');
     const renderSteps = () => {
       stepsWrap.replaceChildren();
@@ -649,18 +900,15 @@
         bDel.onclick = () => { stepsState.splice(idx, 1); renderSteps(); markDirty(); };
         acts.append(bUp, bDn, bDel);
         head.append(el('span', `Bước ${idx + 1}`, 'proc-step-num'), acts);
-        const iTitle = mkInput('text', st.title || '', 'Tên bước thực hiện');
-        iTitle.style.marginBottom = '6px';
-        iTitle.oninput = () => { st.title = iTitle.value; markDirty(); };
-        const iInst = mkArea(st.instruction || '', 2, 'Nội dung hướng dẫn thực hiện...');
-        iInst.oninput = () => { st.instruction = iInst.value; markDirty(); };
-        card.append(head, iTitle, iInst);
+        const iContent = mkArea(st.content || '', 3, 'Nhập toàn bộ nội dung của bước này (giữ nguyên khi xuống dòng)...', 0);
+        iContent.oninput = () => { st.content = iContent.value; markDirty(); };
+        card.append(head, iContent);
         stepsWrap.append(card);
       });
     };
     const btnAddStep = el('button', '+ Thêm bước thực hiện', 'btn-compact');
     btnAddStep.type = 'button';
-    btnAddStep.onclick = () => { stepsState.push({ title: '', instruction: '' }); renderSteps(); markDirty(); };
+    btnAddStep.onclick = () => { stepsState.push({ content: '' }); renderSteps(); markDirty(); };
     renderSteps();
 
     // Cách thức thực hiện (chọn nhiều: Trực tiếp / Trực tuyến / Bưu chính — KHÔNG có "Nhiều cách")
@@ -681,7 +929,7 @@
     const methodTableWrap = el('div', undefined, 'proc-dyn-table-wrap');
     const methodTable = el('table', undefined, 'proc-dyn-table');
     const mhRow = el('tr');
-    for (const h of ['Hình thức nộp', 'Thời hạn giải quyết', 'Phí', 'Lệ phí', 'Hướng dẫn / Đường dẫn trực tuyến', 'Thao tác']) {
+    for (const h of ['Hình thức nộp', 'Thời hạn giải quyết', 'Phí, lệ phí', 'Hướng dẫn / Đường dẫn trực tuyến', 'Thao tác']) {
       mhRow.append(el('th', h));
     }
     const mh = el('thead'); mh.append(mhRow);
@@ -697,17 +945,14 @@
         const iTime = mkInput('text', m.processingTime || '', 'VD: 07 ngày làm việc');
         iTime.oninput = () => { m.processingTime = iTime.value; markDirty(); };
 
-        const feeSel = mkSelect(FEE_STATES, m.feeStatus || 'unknown');
-        const feeAmt = mkInput('text', m.feeAmount || '', 'Số tiền / ghi chú');
-        feeSel.onchange = () => { m.feeStatus = feeSel.value; markDirty(); };
-        feeAmt.oninput = () => { m.feeAmount = feeAmt.value; markDirty(); };
-        const feeTd = el('td'); feeTd.append(feeSel, feeAmt);
+        const feeSel = mkSelect(FEE_STATES, m.feeStatus && m.feeStatus !== 'unknown' ? m.feeStatus : (m.levyStatus || 'unknown'));
+        const feeAmt = mkInput('text', m.feeAmount || m.levyAmount || '', 'Số tiền / ghi chú');
+        feeSel.onchange = () => { m.feeStatus = feeSel.value; m.levyStatus = feeSel.value; markDirty(); };
+        feeAmt.oninput = () => { m.feeAmount = feeAmt.value; m.levyAmount = feeAmt.value; markDirty(); };
 
-        const levySel = mkSelect(FEE_STATES, m.levyStatus || 'unknown');
-        const levyAmt = mkInput('text', m.levyAmount || '', 'Số tiền / ghi chú');
-        levySel.onchange = () => { m.levyStatus = levySel.value; markDirty(); };
-        levyAmt.oninput = () => { m.levyAmount = levyAmt.value; markDirty(); };
-        const levyTd = el('td'); levyTd.append(levySel, levyAmt);
+        const feeLevyTd = el('td');
+        feeLevyTd.style.minWidth = '190px';
+        feeLevyTd.append(feeSel, feeAmt);
 
         const instTd = el('td');
         const iInst = mkArea(m.instructions || '', 2, 'Hướng dẫn nộp và nhận kết quả...');
@@ -728,7 +973,7 @@
         tr.append(
           (() => { const td = el('td'); td.append(selCh); return td; })(),
           (() => { const td = el('td'); td.append(iTime); return td; })(),
-          feeTd, levyTd, instTd,
+          feeLevyTd, instTd,
           (() => { const td = el('td'); td.append(bDel); return td; })(),
         );
         methodBody.append(tr);
@@ -747,7 +992,7 @@
     g4.body.append(
       el('div', 'Trình tự thực hiện *', 'proc-section-subtitle'),
       stepsWrap, btnAddStep,
-      el('div', 'Cách thức thực hiện * (tách riêng Phí và Lệ phí; để trống không tự hiểu là miễn phí)', 'proc-section-subtitle'),
+      el('div', 'Cách thức thực hiện *', 'proc-section-subtitle'),
       methodTableWrap, btnAddMethod,
     );
     root.append(g4.grp);
@@ -789,57 +1034,160 @@
     btnAddResult.onclick = () => { resultsState.push({ name: '', code: '', templateUrl: '' }); renderResults(); markDirty(); };
     renderResults();
 
-    // Bảng Văn bản pháp lý làm căn cứ
+    const sortBasisByNumber = (arr) => {
+      arr.sort((a, b) => {
+        const na = String(a.documentNumber || '').trim();
+        const nb = String(b.documentNumber || '').trim();
+        if (!na && !nb) return 0;
+        if (!na) return 1;
+        if (!nb) return -1;
+        return na.localeCompare(nb, 'vi', { numeric: true, sensitivity: 'base' });
+      });
+      return arr;
+    };
+
+    // Bảng Văn bản pháp lý làm căn cứ — ưu tiên khôi phục nguyên văn từ basisItemsMeta và sắp xếp A→Z theo số hiệu
     const basisArticles = (meta.basisArticles && typeof meta.basisArticles === 'object') ? { ...meta.basisArticles } : {};
-    let basisState = (d.legalBases || []).map((b) => ({
-      legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
-      documentNumber: b.documentNumber || '',
-      title: b.title || '',
-      basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
-      clause: basisArticles[String(b.legalDocumentId)] || '',
-      sourceUrl: '',
-      isManual: false,
-    }));
+    let basisState = Array.isArray(meta.basisItemsMeta) && meta.basisItemsMeta.length
+      ? sortBasisByNumber(meta.basisItemsMeta.map((b) => ({
+          legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
+          documentNumber: String(b.documentNumber || ''),
+          title: String(b.title || ''),
+          basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
+          clause: String(b.clause || ''),
+          sourceUrl: String(b.sourceUrl || ''),
+          isManual: Boolean(b.isManual),
+        })))
+      : sortBasisByNumber((d.legalBases || []).map((b) => ({
+          legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
+          documentNumber: b.documentNumber || '',
+          title: b.title || '',
+          basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
+          clause: basisArticles[String(b.legalDocumentId)] || '',
+          sourceUrl: '',
+          isManual: false,
+        })));
     const basisWrap = el('div', undefined, 'proc-dyn-table-wrap');
     const basisTbl = el('table', undefined, 'proc-dyn-table');
     const bhRow = el('tr');
-    for (const h of ['Số hiệu văn bản', 'Tên văn bản', 'Phân loại căn cứ', 'Điều khoản liên quan', 'Thao tác']) bhRow.append(el('th', h));
+    for (const h of ['Số hiệu văn bản', 'Tên văn bản', 'Thao tác']) bhRow.append(el('th', h));
     const bh = el('thead'); bh.append(bhRow);
     const basisBody = el('tbody');
     basisTbl.append(bh, basisBody);
     basisWrap.append(basisTbl);
 
+    const catalogDocs = Array.isArray(opts?.documents) ? opts.documents : [];
+    const numListId = `gdsBasisNums_${d.versionId || 'new'}`;
+    const titleListId = `gdsBasisTitles_${d.versionId || 'new'}`;
+    const dlNums = document.createElement('datalist');
+    dlNums.id = numListId;
+    const dlTitles = document.createElement('datalist');
+    dlTitles.id = titleListId;
+    for (const cd of catalogDocs) {
+      if (cd.documentNumber) {
+        const o1 = document.createElement('option');
+        o1.value = cd.documentNumber;
+        if (cd.title) o1.label = cd.title;
+        dlNums.append(o1);
+      }
+      if (cd.title) {
+        const o2 = document.createElement('option');
+        o2.value = cd.title;
+        if (cd.documentNumber) o2.label = cd.documentNumber;
+        dlTitles.append(o2);
+      }
+    }
+    const normKey = (s) => String(s || '').trim().toLowerCase();
+
     const renderBases = () => {
       basisBody.replaceChildren();
       if (!basisState.length) {
         const tr = el('tr');
-        const td = el('td', 'Chưa liên kết văn bản pháp lý làm căn cứ.', 'muted');
-        td.colSpan = 5;
+        const td = el('td', 'Chưa liên kết văn bản pháp lý làm căn cứ. Bấm "+ Thêm văn bản căn cứ" để thêm dòng.', 'muted');
+        td.colSpan = 3;
         tr.append(td);
         basisBody.append(tr);
         return;
       }
       basisState.forEach((b, idx) => {
         const tr = el('tr');
-        const nameDiv = el('div', b.title || '', 'proc-clamp-cell');
-        if (b.title) nameDiv.setAttribute('title', b.title);
-        const roleSel = mkSelect([
-          { value: 'primary', label: 'Căn cứ chính' },
-          { value: 'supporting', label: 'Căn cứ liên quan' },
-        ], b.basisRole || 'primary');
-        roleSel.onchange = () => { b.basisRole = roleSel.value; markDirty(); };
-        const iClause = mkInput('text', b.clause || '', 'Điều, khoản, điểm...');
-        iClause.oninput = () => { b.clause = iClause.value; markDirty(); };
+
+        const iNum = mkInput('text', b.documentNumber || '', 'Tìm/nhập số hiệu...');
+        iNum.setAttribute('list', numListId);
+        iNum.setAttribute('autocomplete', 'off');
+        if (b.documentNumber) iNum.title = b.documentNumber;
+
+        const iTitle = mkInput('text', b.title || '', 'Tìm/nhập tên văn bản...');
+        iTitle.setAttribute('list', titleListId);
+        iTitle.setAttribute('autocomplete', 'off');
+        if (b.title) iTitle.title = b.title;
+
+        const matchByNumber = (val) => {
+          const k = normKey(val);
+          if (!k) return null;
+          return catalogDocs.find((cd) => normKey(cd.documentNumber) === k) || null;
+        };
+        const matchByTitle = (val) => {
+          const k = normKey(val);
+          if (!k) return null;
+          return catalogDocs.find((cd) => normKey(cd.title) === k) || null;
+        };
+
+        const applyMatchedDoc = (matched) => {
+          const dup = basisState.some((other, j) => j !== idx && other.legalDocumentId && String(other.legalDocumentId) === String(matched.id));
+          if (dup) {
+            iNum.setCustomValidity('Văn bản căn cứ này đã được thêm.');
+            iNum.reportValidity();
+            return;
+          }
+          iNum.setCustomValidity('');
+          b.legalDocumentId = String(matched.id);
+          b.documentNumber = matched.documentNumber || b.documentNumber;
+          b.title = matched.title || b.title;
+          b.sourceUrl = matched.sourceUrl || '';
+          b.isManual = false;
+          iNum.value = b.documentNumber;
+          iNum.title = b.documentNumber;
+          iTitle.value = b.title;
+          iTitle.title = b.title;
+        };
+
+        iNum.oninput = () => {
+          iNum.setCustomValidity('');
+          b.documentNumber = iNum.value;
+          iNum.title = iNum.value;
+          const matched = matchByNumber(iNum.value);
+          if (matched) {
+            applyMatchedDoc(matched);
+          } else {
+            b.legalDocumentId = '';
+            b.isManual = true;
+          }
+          markDirty();
+        };
+
+        iTitle.oninput = () => {
+          iTitle.setCustomValidity('');
+          b.title = iTitle.value;
+          iTitle.title = iTitle.value;
+          const matched = matchByTitle(iTitle.value);
+          if (matched) {
+            applyMatchedDoc(matched);
+          } else {
+            b.legalDocumentId = '';
+            b.isManual = true;
+          }
+          markDirty();
+        };
+
         const bDel = el('button', 'Xóa', 'btn-compact danger');
         bDel.type = 'button';
         bDel.onclick = () => { basisState.splice(idx, 1); renderBases(); markDirty(); };
-        tr.append(
-          el('td', b.documentNumber || '—'),
-          (() => { const td = el('td'); td.append(nameDiv); return td; })(),
-          (() => { const td = el('td'); td.append(roleSel); return td; })(),
-          (() => { const td = el('td'); td.append(iClause); return td; })(),
-          (() => { const td = el('td'); td.append(bDel); return td; })(),
-        );
+
+        const tdNum = el('td'); tdNum.append(iNum);
+        const tdTitle = el('td'); tdTitle.append(iTitle);
+        const tdDel = el('td'); tdDel.append(bDel);
+        tr.append(tdNum, tdTitle, tdDel);
         basisBody.append(tr);
       });
     };
@@ -847,19 +1195,22 @@
     btnAddBasis.type = 'button';
     btnAddBasis.style.marginTop = '8px';
     btnAddBasis.onclick = () => {
-      const existingIds = new Set(basisState.map((x) => x.legalDocumentId).filter(Boolean));
-      openLegalBasisPickerModal({
-        el,
-        docs: opts?.documents || [],
-        existingIds,
-        onSelect: (item) => {
-          if (item.legalDocumentId && existingIds.has(item.legalDocumentId)) return;
-          basisState.push(item);
-          renderBases();
-          markDirty();
-        },
+      basisState.push({
+        legalDocumentId: '',
+        documentNumber: '',
+        title: '',
+        basisRole: basisState.length === 0 ? 'primary' : 'supporting',
+        clause: '',
+        sourceUrl: '',
+        isManual: true,
       });
+      renderBases();
+      markDirty();
+      const rows = basisBody.querySelectorAll('tr');
+      const lastInput = rows[rows.length - 1]?.querySelector('input');
+      if (lastInput) lastInput.focus();
     };
+    basisWrap.append(dlNums, dlTitles);
     renderBases();
 
     // Thủ tục hành chính liên quan
@@ -962,10 +1313,12 @@
           return `${nm} | ${Number(x.originals || 0)} | ${Number(x.copies || 0)}${x.conditionNote ? ' | ' + x.conditionNote.trim() : ''}`;
         }).join('\n');
 
-      const stepsText = stepsState
-        .filter((s) => (s.title || '').trim() || (s.instruction || '').trim())
-        .map((s) => (s.title && s.instruction && s.title !== s.instruction ? `${s.title.trim()}: ${s.instruction.trim()}` : (s.instruction || s.title).trim()))
-        .join('\n');
+    const cleanStepsMeta = stepsState
+      .map((s) => ({ content: String(s.content || '').trim() }))
+      .filter((s) => s.content);
+    const stepsText = cleanStepsMeta
+      .map((s) => s.content.replace(/\s*\r?\n\s*/g, ' ; ').slice(0, 990))
+      .join('\n');
 
       const feesLines = [];
       for (const m of methodsState) {
@@ -982,18 +1335,37 @@
         procedureType: fProcType.value,
         keywords: fKeywords.value.trim(),
         targetAudiences: Array.from(selectedAudiences),
+        otherTargetAudience: selectedAudiences.has('Khác') ? fOtherAudience.value.trim() : '',
         implementationLevels: Array.from(selectedLevels),
+        otherImplementationLevel: selectedLevels.has('Khác') ? fOtherLevel.value.trim() : '',
         executingOrgName: fExecutingOrg.value.trim(),
         competentOrgName: fCompetentOrg.value.trim(),
         receivingAddress: fReceivingAddr.value.trim(),
         delegatedOrgName: fDelegatedOrg.value.trim(),
         coordinatingOrgName: fCoordinatingOrg.value.trim(),
         eligibilityStatus: fEligStatus.value,
+        group3Notes: fGroup3Notes.value.trim(),
+        presentNotes: fPresentNotes.value.trim(),
         noDocumentsRequired: cbNoDocs.checked,
         documentsMeta: docsState.filter((x) => (x.name || '').trim()),
+        presentDocuments: presentDocsState.filter((x) => (x.name || '').trim()),
+        stepsMeta: cleanStepsMeta,
         submissionMethods: methodsState,
         results: resultsState.filter((x) => (x.name || '').trim()),
         basisArticles: nextBasisArticles,
+        basisItemsMeta: sortBasisByNumber(
+          basisState
+            .filter((b) => String(b.documentNumber || '').trim() || String(b.title || '').trim())
+            .map((b) => ({
+              legalDocumentId: b.legalDocumentId ? String(b.legalDocumentId) : '',
+              documentNumber: String(b.documentNumber || '').trim(),
+              title: String(b.title || '').trim(),
+              basisRole: b.basisRole === 'supporting' ? 'supporting' : 'primary',
+              clause: String(b.clause || '').trim(),
+              sourceUrl: String(b.sourceUrl || '').trim(),
+              isManual: Boolean(b.isManual),
+            })),
+        ),
         relatedProcedures: relatedState,
         sourceTitle: fSrcTitle.value.trim(),
         sourceUrl: fSrcUrl.value.trim(),

@@ -33,7 +33,7 @@ function taoTroLy() {
   const { AssistantService } = load('src/assistant/assistant.service.ts', {
     '@nestjs/common': { Injectable: () => (x) => x, Logger: class { warn() {} log() {} debug() {} }, ServiceUnavailableException: class extends Error {} },
     '../search/search.service': { SearchService: class {} },
-    './assistant.logic': logic, './assistant.triage': triage,
+    './assistant.logic': logic, './assistant.triage': triage, ...require('../lib/assistant-extras.cjs').assistantModules,
     './assistant.catalog': { catalogEvidence: () => [] },
     './conversation-store.service': {}, './intent-classifier': classifier,
   });

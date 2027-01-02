@@ -27,7 +27,7 @@ test('Redaction strips long numeric secrets',()=>assert(!logic.redactSecrets('12
 test('No public evidence from draft candidate',()=>assert.equal(logic.evidenceFromSearch({results:[doc],related:[]},new Map(),false).length,0));
 test('Staff can inspect pending evidence',()=>assert.equal(logic.evidenceFromSearch({results:[doc],related:[]},new Map(),true).length,1));
 test('Public accepts verified evidence',()=>assert.equal(logic.evidenceFromSearch({results:[accepted],related:[]},new Map(),false).length,1));
-test('Source excerpt bounded',()=>assert(logic.evidenceFromSearch({results:[accepted],related:[]},new Map([[1,'x'.repeat(5000)]]),false)[0].excerpt.length<=2200));
+test('Source excerpt bounded',()=>assert(logic.evidenceFromSearch({results:[accepted],related:[]},new Map([[1,'x'.repeat(5000)]]),false)[0].excerpt.length<=logic.MAX_EXCERPT_CHARS&&logic.MAX_EXCERPT_CHARS===3000));
 test('Insufficient evidence does not invent benefits',()=>assert(/Chưa tìm thấy căn cứ/.test(logic.retrievalFallback('Tôi có hưởng trợ cấp không?',[],false).summary)));
 test('Scam intent yields immediate precaution',()=>assert(logic.retrievalFallback('BHXH đòi chuyển tiền và OTP',[],false).warnings.some(s=>s.includes('OTP'))));
 test('Draft fallback prominently disclaims',()=>assert(logic.retrievalFallback('Câu hỏi trợ cấp thất nghiệp',[logic.evidenceFromSearch({results:[doc]},new Map(),true)[0]],true).warnings.some(s=>s.includes('NỘI BỘ'))));

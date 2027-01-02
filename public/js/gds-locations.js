@@ -154,9 +154,37 @@
         create('p', 'Chưa có thông tin');
       }
 
+      if (meta.group3Notes && String(meta.group3Notes).trim()) {
+        create('h4', 'Lưu ý');
+        const np = create('p', String(meta.group3Notes).trim());
+        np.style.whiteSpace = 'pre-wrap';
+      }
+
+      if (Array.isArray(meta.presentDocuments) && meta.presentDocuments.length) {
+        create('h4', 'Giấy tờ phải xuất trình');
+        for (const pd of meta.presentDocuments) {
+          const reqLabel = pd.isRequired === false ? ' (Có điều kiện)' : ' (Bắt buộc)';
+          const qtyLabel = (pd.originals !== undefined || pd.copies !== undefined)
+            ? ' (Bản chính: ' + (pd.originals ?? 0) + ', bản sao: ' + (pd.copies ?? 0) + ')'
+            : '';
+          create('p', '• ' + pd.name + qtyLabel + reqLabel + (pd.note ? ' — ' + pd.note : ''));
+        }
+      }
+
+      if (meta.presentNotes && String(meta.presentNotes).trim()) {
+        create('h4', 'Lưu ý về giấy tờ phải xuất trình');
+        const pnp = create('p', String(meta.presentNotes).trim());
+        pnp.style.whiteSpace = 'pre-wrap';
+      }
+
       // 7. Trình tự thực hiện theo từng bước
       create('h4', 'Trình tự thực hiện');
-      if (Array.isArray(item.steps) && item.steps.length) {
+      if (Array.isArray(meta.stepsMeta) && meta.stepsMeta.length) {
+        meta.stepsMeta.forEach((step, idx) => {
+          const p = create('p', 'Bước ' + String(idx + 1) + ': ' + String(step.content || step.instruction || step.title || ''));
+          p.style.whiteSpace = 'pre-wrap';
+        });
+      } else if (Array.isArray(item.steps) && item.steps.length) {
         for (const step of item.steps) create('p', String(step.stepNo) + '. ' + step.title + (step.instruction && step.instruction !== step.title ? ': ' + step.instruction : ''));
       } else {
         create('p', 'Chưa có thông tin');
@@ -188,9 +216,20 @@
       }
 
       // 10. Căn cứ pháp lý
-      if (Array.isArray(item.legalBases) && item.legalBases.length) {
+      const basisDisplayList = (Array.isArray(meta.basisItemsMeta) && meta.basisItemsMeta.length
+        ? meta.basisItemsMeta.slice()
+        : (Array.isArray(item.legalBases) ? item.legalBases.slice() : [])
+      ).sort((a, b) => {
+        const na = String(a.documentNumber || '').trim();
+        const nb = String(b.documentNumber || '').trim();
+        if (!na && !nb) return 0;
+        if (!na) return 1;
+        if (!nb) return -1;
+        return na.localeCompare(nb, 'vi', { numeric: true, sensitivity: 'base' });
+      });
+      if (basisDisplayList.length) {
         create('h4', 'Căn cứ pháp lý');
-        for (const b of item.legalBases) create('p', '• ' + (b.documentNumber ? b.documentNumber + ' — ' : '') + (b.title || ''));
+        for (const b of basisDisplayList) create('p', '• ' + (b.documentNumber ? b.documentNumber + ' — ' : '') + (b.title || ''));
       }
 
       // 11. Thủ tục hành chính liên quan

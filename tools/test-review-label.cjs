@@ -1,4 +1,5 @@
 'use strict';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +28,7 @@ const { AssistantService } = load('src/assistant/assistant.service.ts', {
   '@nestjs/common': { Injectable: () => (x) => x, Logger: class { warn() {} log() {} debug() {} }, ServiceUnavailableException: class extends Error {} },
   '../search/search.service': { SearchService: class {} },
   './assistant.logic': logic,
-  './assistant.triage': triage,
+  './assistant.triage': triage, ...EXTRAS.assistantModules,
   './assistant.catalog': { catalogEvidence: () => [] },
   './conversation-store.service': { ConversationStoreService: class {} },
   './intent-classifier': intentClassifier,
