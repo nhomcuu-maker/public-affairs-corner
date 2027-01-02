@@ -221,7 +221,8 @@
 
   function hasAnyRole(...roles) {
     const userRoles = state.user?.roles || [];
-    return roles.some((r) => userRoles.includes(r));
+    // Quản trị có toàn quyền nội dung (PO chốt 02/01/2027).
+    return userRoles.includes('admin') || roles.some((r) => userRoles.includes(r));
   }
 
   // Quản trị viên cao nhất (máy chủ quyết định qua /api/auth/me, cờ canManageUsers).
@@ -3485,7 +3486,7 @@
       const issData = state.detailIssues;
       if (hasAnyRole('reviewer') && d.editorialStatus === 'review' && d.reviewTrack !== 'nhanh' && window.GdsReviewerPanel) {
         const uidNow = Number(state.user?.id || 0);
-        const selfBlocked = uidNow === Number(d.createdBy) || uidNow === Number(d.submittedBy) || uidNow === Number(d.contentCheckedBy);
+        const selfBlocked = !hasAnyRole('admin') && (uidNow === Number(d.createdBy) || uidNow === Number(d.submittedBy) || uidNow === Number(d.contentCheckedBy));
         const slot = el('div');
         body.prepend(slot);
         void window.GdsReviewerPanel.renderChecklistPanel({
@@ -3968,7 +3969,6 @@
     box.replaceChildren();
     const uid = Number(state.user?.id || 0);
     const st = d.editorialStatus;
-    // Quản trị không nhập, kiểm duyệt, công bố (thiết kế 21/12/2026); muốn làm phải được cấp vai trò.
     const isWriter = hasAnyRole('editor');
     const isReviewer = hasAnyRole('reviewer');
     const isPublisher = hasAnyRole('publisher');
@@ -4007,7 +4007,7 @@
     }
 
     const fastTrack = d.reviewTrack === 'nhanh';
-    const notIndependent = uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy);
+    const notIndependent = !hasAnyRole('admin') && (uid === Number(d.createdBy) || uid === Number(d.submittedBy) || uid === Number(d.contentCheckedBy));
 
     // Đối chiếu từng nguồn với bản gốc: Kiểm duyệt viên (rủi ro cao) hoặc Người phê duyệt (rủi ro thấp).
     // Chưa đối chiếu hết thì CSDL không cho phê duyệt. Trả về số nguồn chưa đối chiếu.
@@ -4245,7 +4245,7 @@
     }
 
     if (st === 'approved' && isPublisher) {
-      const pubBlocked = notIndependent || uid === Number(d.approvedBy);
+      const pubBlocked = notIndependent || (!hasAnyRole('admin') && uid === Number(d.approvedBy));
       const hasPubApproved = Boolean(d.publisherApprovedAt);
       if (window.GdsPublisherPanel) {
         box.append(window.GdsPublisherPanel.renderPublisherActionBar({

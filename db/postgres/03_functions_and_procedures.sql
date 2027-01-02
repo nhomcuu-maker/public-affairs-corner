@@ -143,7 +143,8 @@ BEGIN
   END IF;
 
   UPDATE knowledge_version
-     SET editorial_status = 'approved', approved_at = v_now, approved_by = p_reviewer_user_id
+     SET editorial_status = 'approved', approved_at = v_now, approved_by = p_reviewer_user_id,
+         published_at = NULL, withdrawn_at = NULL
    WHERE id = p_version_id AND editorial_status = 'review';
   GET DIAGNOSTICS v_rows = ROW_COUNT;
   IF v_rows <> 1 THEN PERFORM gds_throw(52025, 'Approval state conflict'); END IF;
