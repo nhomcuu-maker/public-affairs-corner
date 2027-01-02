@@ -37,7 +37,7 @@ export class AssistantService {
     const startedAt = Date.now();
     const { response, trace } = await this.askCore(body, staff);
     let savedConversationId: number | null = null;
-    let finalResult = response;
+    let finalResult: Record<string, unknown> = response;
     if (body.saveConversation === true && body.consentGiven === true && this.conversationStore) {
       try {
         const answerSummary =
