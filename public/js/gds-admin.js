@@ -3642,13 +3642,33 @@
             linkLocalMsg.hidden = false;
           };
 
+          const btnCheckAll = el('button', 'Kiểm tra tất cả link', 'primary');
+          btnCheckAll.type = 'button';
+          btnCheckAll.onclick = async () => {
+            btnCheckAll.disabled = true;
+            btnCheckAll.textContent = 'Đang kiểm tra HTTP...';
+            linkLocalMsg.hidden = true;
+            try {
+              const r = await api(`/api/admin/content/${d.versionId}/links/check`, { method: 'POST', body: '{}' });
+              renderDetailTab('links');
+              showViewportToast(`Đã kiểm tra ${r.checkedCount} đường dẫn.`, '', 4000);
+            } catch (err) {
+              btnCheckAll.disabled = false;
+              btnCheckAll.textContent = 'Kiểm tra tất cả link';
+              showLinkMsg(err.message || 'Không thể kiểm tra đường dẫn (kiểm tra quyền của tài khoản).', 'err');
+            }
+          };
+          topBar.append(btnCheckAll);
           body.append(topBar, linkLocalMsg);
+          const checkNote = el('p', 'Lưu ý: "Kiểm tra HTTP" thử HEAD rồi tự chuyển sang GET (chờ tối đa 10s). Một số trang .gov.vn chặn IP máy chủ hoặc thiếu chuỗi SSL trung gian nên vẫn mở bình thường trên trình duyệt — hãy bấm mở link để đối chiếu nội dung.', 'sub');
+          checkNote.style.margin = '0 0 10px';
+          body.append(checkNote);
 
           const wrap = el('div', undefined, 'tablewrap');
           const tbl = el('table');
           const thead = el('thead');
           const htr = el('tr');
-          for (const h of ['Nguồn & Vai trò', 'URL hiện tại', 'Xác minh', 'Thao tác']) {
+          for (const h of ['Nguồn & Vai trò', 'URL hiện tại', 'Kiểm tra HTTP', 'Xác minh', 'Thao tác']) {
             htr.append(el('th', h));
           }
           thead.append(htr);
@@ -3664,9 +3684,37 @@
             a.rel = 'noopener noreferrer';
             a.textContent = l.url;
             tdUrl.append(a);
+            const lc = l.lastCheck;
+            const tdChk = el('td', lc ? `${lc.status}: ${lc.message}` : 'Chưa kiểm tra');
+            tdChk.style.maxWidth = '320px';
+            tdChk.style.whiteSpace = 'normal';
             const tdVer = el('td', l.verificationDecision || 'needs_review', 'cell-nowrap');
             const tdAct = el('td', undefined, 'cell-nowrap');
             const acts = el('div', undefined, 'inline-actions');
+            const rowErr = el('div', '', 'sub');
+            rowErr.style.color = '#dc2626';
+            rowErr.style.marginTop = '4px';
+            rowErr.style.whiteSpace = 'normal';
+            rowErr.style.maxWidth = '240px';
+            rowErr.hidden = true;
+            const btnChk = el('button', 'Kiểm tra HTTP', 'btn-compact');
+            btnChk.type = 'button';
+            btnChk.onclick = async () => {
+              btnChk.disabled = true;
+              rowErr.hidden = true;
+              try {
+                await api(`/api/admin/content/${d.versionId}/links/check`, {
+                  method: 'POST',
+                  body: JSON.stringify({ url: l.url }),
+                });
+                renderDetailTab('links');
+              } catch (err) {
+                btnChk.disabled = false;
+                rowErr.textContent = err.message || 'Tài khoản không có quyền kiểm tra HTTP.';
+                rowErr.hidden = false;
+                showLinkMsg(err.message || 'Tài khoản không có quyền kiểm tra HTTP.', 'err');
+              }
+            };
             const btnRep = el('button', 'Thay thế URL', 'btn-compact primary');
             btnRep.type = 'button';
             btnRep.onclick = async () => {
@@ -3695,15 +3743,16 @@
                 showAlert(err.message, 'error');
               }
             };
+            acts.append(btnChk);
             if (hasAnyRole('editor', 'admin')) acts.append(btnRep);
-            tdAct.append(acts);
-            tr.append(tdSrc, tdUrl, tdVer, tdAct);
+            tdAct.append(acts, rowErr);
+            tr.append(tdSrc, tdUrl, tdChk, tdVer, tdAct);
             tb.append(tr);
           }
           if (!(linkData.links || []).length) {
             const tr = el('tr');
             const td = el('td', 'Chưa có đường dẫn nguồn nào.');
-            td.colSpan = 4;
+            td.colSpan = 5;
             tr.append(td);
             tb.append(tr);
           }

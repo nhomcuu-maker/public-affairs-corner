@@ -235,6 +235,7 @@ SELECT d.id, v.code, v.name, TRUE
 FROM (VALUES
   ('DAT_DAI_NHA_O', 'Đất đai, nhà ở và xây dựng'),
   ('GIAO_THONG', 'Giao thông và phương tiện'),
+  ('SAT_HACH_GPLX', 'Sát hạch, cấp giấy phép lái xe'),
   ('Y_TE', 'Y tế và bảo hiểm y tế'),
   ('GIAO_DUC', 'Giáo dục và đào tạo'),
   ('LAO_DONG_VIEC_LAM', 'Lao động và việc làm'),

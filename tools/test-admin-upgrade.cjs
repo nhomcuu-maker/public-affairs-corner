@@ -332,7 +332,7 @@ async function run() {
     for (const cls of ['.undo-banner', '.editor-split', '.sticky-action-bar', '.issue-card', '.role-checklist']) {
       assert.ok(css.includes(cls), `Missing ${cls} in gds-admin.css`);
     }
-    for (const fn of ['startUndoCountdown', 'undo-withdraw', 'renderDetailTab', 'links/update', 'issues/apply', 'rag/resync', 'openUserRoleModal']) {
+    for (const fn of ['startUndoCountdown', 'undo-withdraw', 'renderDetailTab', 'links/check', 'links/update', 'issues/apply', 'rag/resync', 'openUserRoleModal']) {
       assert.ok(js.includes(fn), `Missing ${fn} in gds-admin.js`);
     }
     assert.doesNotMatch(js, /innerHTML|localStorage|sessionStorage/);

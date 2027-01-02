@@ -182,24 +182,49 @@ export class AdminDiagnosticsService {
     }
 
     const isHttps = parsed.protocol === 'https:';
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      let res = await fetch(parsed.toString(), {
-        method: 'HEAD',
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: { 'User-Agent': 'GocDanSinh-LinkChecker/1.0' },
-      });
-      if (res.status === 405 || res.status === 501) {
-        res = await fetch(parsed.toString(), {
-          method: 'GET',
+    const requestHeaders = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 GocDanSinh-LinkChecker/1.0',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
+    };
+    const fetchWithTimeout = async (method: 'HEAD' | 'GET') => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        return await fetch(parsed.toString(), {
+          method,
           redirect: 'manual',
           signal: controller.signal,
-          headers: { 'User-Agent': 'GocDanSinh-LinkChecker/1.0' },
+          headers: requestHeaders,
         });
+      } finally {
+        clearTimeout(timer);
       }
-      clearTimeout(timer);
+    };
+    const retryGetStatuses = new Set([400, 403, 405, 406, 501]);
+
+    try {
+      let res: Response;
+      try {
+        res = await fetchWithTimeout('HEAD');
+      } catch (headErr) {
+        const isHeadTimeout = headErr instanceof Error && headErr.name === 'AbortError';
+        if (isHeadTimeout) throw headErr;
+        res = await fetchWithTimeout('GET');
+      }
+      if (retryGetStatuses.has(res.status)) {
+        try {
+          await res.body?.cancel();
+        } catch {
+          // Bỏ qua lỗi đóng stream cũ trước khi thử lại bằng GET.
+        }
+        res = await fetchWithTimeout('GET');
+      }
+      try {
+        await res.body?.cancel();
+      } catch {
+        // Không cần đọc toàn bộ nội dung HTML khi chỉ kiểm tra mã HTTP.
+      }
 
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get('location') ?? '';
@@ -267,8 +292,23 @@ export class AdminDiagnosticsService {
         checkedAt,
       };
     } catch (err) {
-      clearTimeout(timer);
       const isTimeout = err instanceof Error && err.name === 'AbortError';
+      const cause = err && typeof err === 'object' && 'cause' in err ? (err as { cause?: unknown }).cause : null;
+      const causeCode = cause && typeof cause === 'object' && 'code' in cause ? String((cause as { code?: unknown }).code || '') : '';
+      const causeMsg = cause && typeof cause === 'object' && 'message' in cause ? String((cause as { message?: unknown }).message || '') : '';
+      const detail = causeCode || causeMsg || (err instanceof Error ? err.message : 'Không xác định');
+
+      let networkMessage = `Lỗi kết nối mạng (${detail})`;
+      if (/UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|CERT_|ERR_TLS_/i.test(detail)) {
+        networkMessage = `Chứng chỉ SSL chưa đầy đủ (${causeCode || 'TLS'}) — trình duyệt thường vẫn mở được bình thường, hãy bấm mở link để kiểm tra thủ công`;
+      } else if (/ECONNRESET|ECONNREFUSED|UND_ERR_SOCKET/i.test(detail)) {
+        networkMessage = `Máy chủ nguồn từ chối hoặc ngắt kết nối tự động (${causeCode || 'RESET'}) — thường gặp ở trang .gov.vn khi kiểm tra từ máy chủ nước ngoài, hãy bấm mở link để kiểm tra thủ công`;
+      } else if (/ENOTFOUND|EAI_AGAIN/i.test(detail)) {
+        networkMessage = `Không phân giải được tên miền (${causeCode || 'DNS'}) — kiểm tra lại địa chỉ URL`;
+      } else if (/ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT/i.test(detail)) {
+        networkMessage = `Hết thời gian kết nối tới máy chủ nguồn (${causeCode || 'TIMEOUT'}) — có thể do chặn IP hoặc mạng chậm`;
+      }
+
       return {
         url,
         status: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
@@ -276,8 +316,8 @@ export class AdminDiagnosticsService {
         finalUrl: null,
         isHttps,
         message: isTimeout
-          ? 'Hết thời gian chờ kết nối (5s) — có thể do lỗi mạng tạm thời'
-          : `Lỗi kết nối mạng: ${err instanceof Error ? err.message : 'Không xác định'}`,
+          ? 'Hết thời gian chờ kết nối (10s) — có thể do lỗi mạng tạm thời hoặc chặn IP máy chủ'
+          : networkMessage,
         checkedAt,
       };
     }

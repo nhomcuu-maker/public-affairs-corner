@@ -292,6 +292,7 @@ SELECT d.id, v.code, v.name, 1
 FROM (VALUES
   (N'DAT_DAI_NHA_O', N'Đất đai, nhà ở và xây dựng'),
   (N'GIAO_THONG', N'Giao thông và phương tiện'),
+  (N'SAT_HACH_GPLX', N'Sát hạch, cấp giấy phép lái xe'),
   (N'Y_TE', N'Y tế và bảo hiểm y tế'),
   (N'GIAO_DUC', N'Giáo dục và đào tạo'),
   (N'LAO_DONG_VIEC_LAM', N'Lao động và việc làm'),
