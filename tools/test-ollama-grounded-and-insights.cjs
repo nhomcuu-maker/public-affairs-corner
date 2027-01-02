@@ -125,7 +125,7 @@ async function run() {
                   url: 'https://dichvucong.gov.vn/p/home/dvc-trang-chu.html',
                   status: 'accepted',
                   verifiedAt: '2026-01-01',
-                  validUntil: '2027-01-01',
+                  validUntil: '2099-12-31',
                 },
               ],
             },

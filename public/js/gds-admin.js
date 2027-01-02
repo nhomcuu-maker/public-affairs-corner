@@ -659,11 +659,80 @@
   // 2. KHO TRI THỨC
   const selectedKmIds = new Set();
 
+  function canQuickSubmitVersion(v) {
+    return Boolean(v && hasAnyRole('editor', 'admin') && (v.editorialStatus === 'draft' || v.editorialStatus === 'rejected' || v.editorialStatus === 'withdrawn'));
+  }
+
+  function findDraftVersionForRow(r) {
+    if (!r) return null;
+    if (canQuickSubmitVersion(r.workingVersion)) return r.workingVersion;
+    const versions = Array.isArray(r.versions) ? r.versions : [];
+    const found = versions.find((v) => canQuickSubmitVersion(v));
+    if (found) return found;
+    return canQuickSubmitVersion(r) ? r : null;
+  }
+
+  function syncDetailHeaderSubmitBtn(d) {
+    const btn = byId('btnDetailSubmitReview');
+    if (!btn) return;
+    btn.hidden = !canQuickSubmitVersion(d);
+    btn.disabled = false;
+  }
+
+  async function handleQuickSubmitReview(versionObj, triggerBtn) {
+    if (!versionObj || !versionObj.versionId || !canQuickSubmitVersion(versionObj)) return;
+    const ok = await askConfirm({
+      title: 'Xác nhận gửi kiểm duyệt',
+      message: 'Bạn có chắc chắn muốn gửi tài liệu này để kiểm duyệt không?',
+    });
+    if (!ok) return;
+    if (triggerBtn) triggerBtn.disabled = true;
+    const wasRejected = versionObj.editorialStatus === 'rejected';
+    try {
+      const res = await api(`/api/admin/content/${versionObj.versionId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reason: 'Gửi kiểm duyệt từ giao diện quản lý tài liệu',
+          skipAutoCheck: true,
+        }),
+      });
+      if (state.detailData && String(state.detailData.versionId) === String(versionObj.versionId)) {
+        if (wasRejected) {
+          clearAndCloseDetailPanel();
+        } else {
+          state.detailData.editorialStatus = 'review';
+          const metaBadges = byId('detailMetaBadges');
+          if (metaBadges) {
+            metaBadges.replaceChildren(
+              el('span', state.detailData.domainCode, 'badge ' + state.detailData.domainCode),
+              el('span', docStatusLabel('review', state.detailData.withdrawnAt), 'badge ' + docStatusClass('review', state.detailData.withdrawnAt)),
+              el('span', `v${state.detailData.versionNo}`, 'badge badge-info'),
+            );
+          }
+          renderWorkflow(state.detailData);
+          syncDetailHeaderSubmitBtn(state.detailData);
+        }
+      }
+      if (state.section === 'knowledge') await loadKnowledge();
+      else if (state.section === 'workflow') await loadWorkflowQueue();
+      void refreshNavCounts();
+      if (res?.undoToken) showSubmitUndoViewportToast(versionObj.versionId, res);
+      else showViewportToast('Đã gửi kiểm duyệt thành công.', '', 5000);
+    } catch (err) {
+      if (triggerBtn) triggerBtn.disabled = false;
+      showViewportToast('Không thể gửi kiểm duyệt.', err.message || String(err), 7000);
+    }
+  }
+
   function refreshBatchBar() {
     const bar = byId('kmBatchBar');
     if (!bar) return;
     bar.hidden = selectedKmIds.size === 0;
     byId('kmBatchCount').textContent = `Đã chọn ${selectedKmIds.size} mục`;
+    const btnSubmitBatch = byId('kmBatchSubmitDrafts');
+    if (btnSubmitBatch) {
+      btnSubmitBatch.hidden = !hasAnyRole('editor', 'admin');
+    }
   }
 
   async function loadKnowledge() {
@@ -691,6 +760,7 @@
     try {
       const data = await api('/api/admin/content?' + qs.toString());
       const rows = data.items || [];
+      state.kmCurrentRows = rows;
       totalBox.hidden = false;
       totalBox.textContent = `Tìm thấy ${data.total ?? rows.length} tài liệu gốc (Trang ${state.kmPage}).`;
       byId('pageInfo').textContent = `Trang ${state.kmPage}`;
@@ -711,6 +781,9 @@
         const tdCb = el('td');
         const cb = el('input');
         cb.type = 'checkbox';
+        cb.dataset.vid = String(r.versionId);
+        const rowDraftVer = findDraftVersionForRow(r);
+        if (rowDraftVer) cb.dataset.draftVid = String(rowDraftVer.versionId);
         cb.setAttribute('aria-label', `Chọn tài liệu ${r.businessCode}`);
         cb.onchange = () => {
           if (cb.checked) selectedKmIds.add(r.versionId);
@@ -797,13 +870,20 @@
             const bView = el('button', 'Xem', 'btn-compact');
             bView.type = 'button';
             bView.onclick = () => void openDetail(v.versionId, 'overview');
-            const bEdit = el('button', 'Chỉnh sửa', 'btn-compact');
-            bEdit.type = 'button';
-            bEdit.onclick = async () => {
-              await openDetail(v.versionId, 'overview');
-              void handleStartEdit(state.detailData);
-            };
-            right.append(bView, bEdit);
+            if (canQuickSubmitVersion(v)) {
+              const bSubmit = el('button', 'Gửi kiểm duyệt', 'btn-compact btn-submit-review');
+              bSubmit.type = 'button';
+              bSubmit.onclick = () => void handleQuickSubmitReview(v, bSubmit);
+              right.append(bView, bSubmit);
+            } else {
+              const bEdit = el('button', 'Chỉnh sửa', 'btn-compact');
+              bEdit.type = 'button';
+              bEdit.onclick = async () => {
+                await openDetail(v.versionId, 'overview');
+                void handleStartEdit(state.detailData);
+              };
+              right.append(bView, bEdit);
+            }
             if ((v.editorialStatus === 'draft' || v.editorialStatus === 'rejected') && !v.publishedAt) {
               const bDel = el('button', '🗑 Xóa bản nháp', 'btn-compact btn-delete-draft');
               bDel.type = 'button';
@@ -2904,6 +2984,7 @@
             const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
+      syncDetailHeaderSubmitBtn(d);
       const metaBadges = byId('detailMetaBadges');
             if (metaBadges) {
               metaBadges.replaceChildren(
@@ -3146,6 +3227,7 @@
           const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
+      syncDetailHeaderSubmitBtn(d);
       const metaBadges = byId('detailMetaBadges');
           if (metaBadges) {
             metaBadges.replaceChildren(
@@ -3854,6 +3936,7 @@
       const isReadOnlyForEditBtn = !hasAnyRole('editor', 'admin');
       const btnStartEditHeader = byId('btnStartEdit');
       if (btnStartEditHeader) btnStartEditHeader.hidden = isReadOnlyForEditBtn;
+      syncDetailHeaderSubmitBtn(d);
       const metaBadges = byId('detailMetaBadges');
       if (metaBadges) {
         metaBadges.replaceChildren(
@@ -5092,6 +5175,8 @@
     };
     const btnStartEdit = byId('btnStartEdit');
     if (btnStartEdit) btnStartEdit.onclick = () => void handleStartEdit(state.detailData);
+    const btnDetailSubmitReview = byId('btnDetailSubmitReview');
+    if (btnDetailSubmitReview) btnDetailSubmitReview.onclick = () => void handleQuickSubmitReview(state.detailData, btnDetailSubmitReview);
     for (const btn of document.querySelectorAll('#detailTabs .tab-btn')) {
       btn.onclick = () => {
         const nextTab = btn.dataset.dtab || 'overview';
@@ -5116,6 +5201,107 @@
         for (const cb of document.querySelectorAll('#items input[type="checkbox"]')) {
           cb.checked = kmSelAll.checked;
           cb.dispatchEvent(new Event('change'));
+        }
+      };
+    }
+    const btnSelectAllDrafts = byId('btnSelectAllDrafts');
+    if (btnSelectAllDrafts) {
+      btnSelectAllDrafts.onclick = () => {
+        selectedKmIds.clear();
+        let count = 0;
+        for (const cb of document.querySelectorAll('#items input[type="checkbox"]')) {
+          const isDraftRow = Boolean(cb.dataset.draftVid);
+          cb.checked = isDraftRow;
+          if (isDraftRow) {
+            selectedKmIds.add(Number(cb.dataset.vid));
+            count += 1;
+          }
+        }
+        if (kmSelAll) kmSelAll.checked = false;
+        refreshBatchBar();
+        if (!count) {
+          showViewportToast('Trang hiện tại không có bản nháp nào đủ điều kiện gửi kiểm duyệt.', '', 4000);
+        }
+      };
+    }
+    const kmBatchSubmitDrafts = byId('kmBatchSubmitDrafts');
+    if (kmBatchSubmitDrafts) {
+      kmBatchSubmitDrafts.onclick = async () => {
+        const rows = Array.isArray(state.kmCurrentRows) ? state.kmCurrentRows : [];
+        const draftTargets = [];
+        for (const id of selectedKmIds) {
+          const row = rows.find((r) => String(r.versionId) === String(id));
+          const targetVer = findDraftVersionForRow(row);
+          if (targetVer) {
+            draftTargets.push({
+              versionId: targetVer.versionId,
+              businessCode: row?.businessCode || `#${targetVer.versionId}`,
+              title: targetVer.title || row?.title || '',
+            });
+          }
+        }
+        if (!draftTargets.length) {
+          showViewportToast('Không có bản nháp hợp lệ nào trong các mục đã chọn.', '', 4000);
+          return;
+        }
+        const ok = await askConfirm({
+          title: 'Xác nhận gửi kiểm duyệt hàng loạt',
+          message: `Bạn có chắc chắn muốn gửi ${draftTargets.length} bản nháp đã chọn để kiểm duyệt không?`,
+        });
+        if (!ok) return;
+        kmBatchSubmitDrafts.disabled = true;
+        const resBox = byId('kmBatchResults');
+        if (resBox) {
+          resBox.hidden = false;
+          resBox.replaceChildren(el('p', `Đang gửi kiểm duyệt ${draftTargets.length} bản nháp...`));
+        }
+        let okCount = 0;
+        const failures = [];
+        try {
+          for (const t of draftTargets) {
+            try {
+              await api(`/api/admin/content/${t.versionId}/submit`, {
+                method: 'POST',
+                body: JSON.stringify({
+                  reason: 'Gửi kiểm duyệt hàng loạt từ Quản lý kho tri thức',
+                  skipAutoCheck: true,
+                }),
+              });
+              okCount += 1;
+            } catch (err) {
+              failures.push({ ...t, error: err?.message || String(err) });
+            }
+          }
+          if (state.detailData && draftTargets.some((t) => String(t.versionId) === String(state.detailData.versionId))) {
+            clearAndCloseDetailPanel();
+          }
+          await loadKnowledge();
+          void refreshNavCounts();
+          if (resBox) {
+            resBox.replaceChildren();
+            const head = el('div', undefined, 'section-head');
+            head.style.marginBottom = '8px';
+            head.append(el('strong', `Kết quả gửi kiểm duyệt hàng loạt: ${okCount}/${draftTargets.length} thành công`));
+            const btnClose = el('button', 'Đóng', 'btn-compact');
+            btnClose.type = 'button';
+            btnClose.onclick = () => { resBox.hidden = true; resBox.replaceChildren(); };
+            head.append(btnClose);
+            resBox.append(head);
+            if (!failures.length) {
+              resBox.append(el('div', `Đã gửi kiểm duyệt thành công ${okCount} bản nháp.`, 'notice ok'));
+            } else {
+              resBox.append(el('div', `Thành công: ${okCount}. Bị chặn/lỗi: ${failures.length}.`, 'notice warn'));
+              const ul = el('ul');
+              for (const f of failures) {
+                ul.append(el('li', `${f.businessCode} (#${f.versionId}): ${f.error}`));
+              }
+              resBox.append(ul);
+            }
+            resBox.hidden = false;
+          }
+          showViewportToast(`Đã gửi kiểm duyệt ${okCount}/${draftTargets.length} bản nháp.`, failures.length ? `${failures.length} mục bị chặn.` : '', 6000);
+        } finally {
+          kmBatchSubmitDrafts.disabled = false;
         }
       };
     }

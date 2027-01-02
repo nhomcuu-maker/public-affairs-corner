@@ -16,7 +16,7 @@
   <script defer src="./js/gds-procedure-editor.js?v=20261229b"></script>
   <script defer src="./js/gds-reviewer-panel.js?v=20261226s"></script>
   <script defer src="./js/gds-publisher-panel.js?v=20261226s"></script>
-  <script defer src="./js/gds-admin.js?v=20261231a"></script>
+  <script defer src="./js/gds-admin.js?v=20270102a"></script>
     <link rel="stylesheet" href="./css/gds-fonts.css">
 </head>
 <body>
@@ -120,10 +120,12 @@
               <label>Sắp xếp<select name="sort"><option value="">Mới tạo nhất</option><option value="edited_desc">Chỉnh sửa mới nhất</option><option value="edited_asc">Chỉnh sửa cũ nhất</option></select></label>
               <label>Từ khóa<input name="q" maxlength="100" placeholder="Mã nghiệp vụ hoặc tiêu đề"></label>
               <button type="submit" class="primary">Tìm kiếm</button>
+              <button type="button" id="btnSelectAllDrafts" class="btn-compact">Chọn tất cả bản nháp</button>
             </form>
             <div id="total" class="notice" hidden></div>
             <div id="kmBatchBar" class="batch-bar" hidden>
               <span id="kmBatchCount">Đã chọn 0 mục</span>
+              <button id="kmBatchSubmitDrafts" type="button" class="btn-submit-review">Gửi kiểm duyệt hàng loạt</button>
               <button id="kmBatchCheck" type="button">Kiểm tra lại hàng loạt</button>
               <button id="kmBatchClear" type="button">Bỏ chọn</button>
             </div>
@@ -451,6 +453,7 @@
                 <div id="detailMetaBadges" class="inline-badges"></div>
               </div>
               <div class="inline-actions">
+                <button type="button" id="btnDetailSubmitReview" class="btn-submit-review" hidden>Gửi kiểm duyệt</button>
                 <button type="button" id="btnStartEdit" class="primary">Chỉnh sửa tài liệu</button>
                 <button type="button" id="closeDetail">Đóng chi tiết</button>
               </div>
