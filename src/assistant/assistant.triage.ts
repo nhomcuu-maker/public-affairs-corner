@@ -31,6 +31,10 @@ const SUBJECTS: Array<{query: RegExp, evidence: RegExp}> = [
   {query: /(?:facebook|zalo|tiktok|telegram|mang xa hoi)/, evidence: /(?:facebook|zalo|tiktok|telegram|mang xa hoi)/},
   {query: /(?:mua hang|ban hang|dat hang|shipper|giao hang)/, evidence: /(?:mua hang|ban hang|dat hang|shipper|giao hang)/},
   {query: /(?:phishing|website gia|web gia|duong link la|link la)/, evidence: /(?:phishing|website gia|web gia|duong link la|link la)/},
+  {query: /(?:trung thuong|qua tang|nhan thuong|tri an khach hang)/, evidence: /(?:trung thuong|qua tang)/},
+  {query: /(?:tinh cam|nguoi yeu qua mang|quen qua mang|ket ban)/, evidence: /(?:tinh cam|ket ban)/},
+  {query: /(?:ngan hang|\botp\b|so the|the tin dung)/, evidence: /(?:ngan hang|\botp\b|the tin dung)/},
+  {query: /(?:\bapk\b|ung dung|\bapp\b|phan mem)/, evidence: /(?:\bapk\b|ung dung)/},
 ];
 
 export function readRecentQuestions(raw: unknown): string[] {
@@ -442,6 +446,7 @@ export function gdsEvidenceFits(question: string, evidence: AssistantEvidence): 
     [/(?:bang lai|giay phep lai xe|gplx)/, /(?:giay phep lai xe|gplx|lai xe)/],
     [/(?:dang ky xe|bien so xe)/, /(?:dang ky xe|phuong tien|bien so)/],
     [/(?:ly lich tu phap)/, /(?:ly lich tu phap)/],
+    [/(?:van bang|bang tot nghiep)/, /(?:van bang|bang tot nghiep)/],
     [/(?:khai sinh|giay khai sinh|dang ky khai sinh)/, /(?:khai sinh|ho tich)/],
     [/(?:ket hon|dang ky ket hon)/, /(?:ket hon|ho tich)/],
     [/(?:can cuoc|cccd|giay to tuy than)/, /(?:can cuoc|cccd|giay to tuy than|luat can cuoc)/],

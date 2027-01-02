@@ -220,17 +220,20 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   const askSteps = /(?:quy trinh|cac buoc|lam sao|the nao|cach lam|huong dan)/.test(q);
   const askFee = /\b(?:le phi|phi|bao nhieu tien|mat tien|ton tien)\b/.test(q);
 
-  const focusedLead = askDuration && timeInfo
-    ? `${timeInfo}.`
-    : askFee && feeInfo.length
-      ? `Lệ phí: ${feeInfo.join('; ')}.`
+  // Câu hỏi cả thời hạn lẫn lệ phí thì trả lời cả hai.
+  const asked = [
+    askDuration && timeInfo ? `${timeInfo.replace(/\.+$/, '')}.` : '',
+    askFee && feeInfo.length ? `Lệ phí: ${feeInfo.join('; ').replace(/\.+$/, '')}.` : '',
+  ].filter(Boolean).join(' ');
+  const focusedLead = asked
+    ? asked
     : askDocs && extractedConds.length
       ? `Điều kiện / yêu cầu chính: ${extractedConds[0]}`
       : '';
 
   const detailSummary = [
     focusedLead,
-    first?.summary ? String(first.summary).trim() : '',
+    first?.summary && fold(String(first.summary)) !== fold(String(title)) ? String(first.summary).trim() : '',
     !askDuration && timeInfo ? timeInfo : '',
     !askDocs && entitlementInfo ? entitlementInfo : '',
   ].filter(Boolean).join(' ');

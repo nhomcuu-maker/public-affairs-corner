@@ -299,13 +299,17 @@ export class AssistantService {
     // Official-site links are supplementary references only when SQL has no verified match, never overriding SQL publications.
     const referenceEvidence = (staff || sqlEvidence.length > 0) ? [] : catalogEvidence(contextualQuestion, String(domain), 0)
       .filter(e => evidenceMatchesQuestion(contextualQuestion, e));
-    const evidence = [...sqlEvidence, ...referenceEvidence].filter(e => {
+    const fitting = [...sqlEvidence, ...referenceEvidence].filter(e => {
       if (!gdsEvidenceFits(contextualQuestion, e)) {
         rejectedCandidates.push({ businessCode: e.businessCode, domain: e.domain, reason: 'gdsEvidenceFits_mismatch' });
         return false;
       }
       return true;
     });
+    // Câu hỏi an toàn đã có cảnh báo đúng chủ đề thì không kèm thủ tục, văn bản chỉ trùng vài chữ (ví dụ "đóng phí").
+    const evidence = result.intent === 'SAFETY' && fitting.some(e => e.domain === 'SCAM')
+      ? fitting.filter(e => e.domain === 'SCAM')
+      : fitting;
     const fallback = retrievalFallback(contextualQuestion, evidence, staff);
     const guideFor = (items: AssistantEvidence[], citedIds: string[] = []) => {
       const main = items.find(e => citedIds.includes(e.id)) ?? items[0];
