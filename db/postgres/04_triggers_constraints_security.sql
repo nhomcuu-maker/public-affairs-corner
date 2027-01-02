@@ -50,10 +50,25 @@ SELECT gds_add_constraint('legal_document', 'CK_gds_legal_approved',
   $c$CHECK (editorial_status NOT IN ('approved','published','archived') OR is_legacy_import OR (approved_by IS NOT NULL AND approved_at IS NOT NULL))$c$);
 SELECT gds_add_constraint('legal_document', 'CK_gds_legal_published',
   $c$CHECK (editorial_status NOT IN ('published','archived') OR published_at IS NOT NULL)$c$);
-SELECT gds_add_constraint('legal_document', 'CK_gds_legal_no_self_approval',
-  $c$CHECK (approved_by IS NULL OR entered_by IS NULL OR approved_by <> entered_by)$c$);
-SELECT gds_add_constraint('legal_document', 'CK_gds_legal_no_self_publish',
-  $c$CHECK (published_by IS NULL OR ((entered_by IS NULL OR published_by <> entered_by) AND (approved_by IS NULL OR published_by <> approved_by)))$c$);
+-- Văn bản căn cứ: người duyệt/công bố phải khác người nhập, TRỪ Quản trị (PO chốt 02/01/2027).
+ALTER TABLE legal_document DROP CONSTRAINT IF EXISTS CK_gds_legal_no_self_approval;
+ALTER TABLE legal_document DROP CONSTRAINT IF EXISTS CK_gds_legal_no_self_publish;
+CREATE OR REPLACE FUNCTION gds_trg_legal_no_self() RETURNS TRIGGER
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.approved_by = NEW.entered_by AND NOT gds_has_role(NEW.approved_by, ARRAY['admin']) THEN
+    PERFORM gds_throw(56160, 'Self-approval forbidden for legal document');
+  END IF;
+  IF (NEW.published_by = NEW.entered_by OR NEW.published_by = NEW.approved_by)
+     AND NOT gds_has_role(NEW.published_by, ARRAY['admin']) THEN
+    PERFORM gds_throw(56161, 'Self-publish forbidden for legal document');
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_gds_legal_no_self ON legal_document;
+CREATE TRIGGER trg_gds_legal_no_self BEFORE INSERT OR UPDATE OF entered_by, approved_by, published_by ON legal_document
+  FOR EACH ROW EXECUTE FUNCTION gds_trg_legal_no_self();
 
 SELECT gds_add_constraint('knowledge_version', 'FK_gds_version_checked_by', 'FOREIGN KEY (content_checked_by) REFERENCES app_user(id)');
 SELECT gds_add_constraint('knowledge_version', 'FK_gds_version_classified_by', 'FOREIGN KEY (classified_by) REFERENCES app_user(id)');

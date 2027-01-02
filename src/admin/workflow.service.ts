@@ -1857,7 +1857,7 @@ export class WorkflowService implements OnModuleInit {
     if (!tokenEntry || tokenEntry.versionId !== id) {
       throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
     }
-    if (!sameId(actor.id, tokenEntry.actorId)) {
+    if (!actor.roles.includes('admin') && !sameId(actor.id, tokenEntry.actorId)) {
       throw new ForbiddenException('Chỉ Người kiểm duyệt vừa thông qua tài liệu này mới có thể hoàn tác.');
     }
     if (Date.now() > tokenEntry.expiresAtMs) {
@@ -2186,7 +2186,7 @@ export class WorkflowService implements OnModuleInit {
     }
     if (tokenEntry.role === 'reviewer') needRole(actor, REVIEWERS);
     else needRole(actor, PUBLISHERS);
-    if (!sameId(actor.id, tokenEntry.actorId)) {
+    if (!actor.roles.includes('admin') && !sameId(actor.id, tokenEntry.actorId)) {
       throw new ForbiddenException('Chỉ người vừa thực hiện thao tác trả lại chỉnh sửa mới có thể hoàn tác.');
     }
     if (Date.now() > tokenEntry.expiresAtMs) {
@@ -2409,7 +2409,7 @@ export class WorkflowService implements OnModuleInit {
     if (!tokenEntry || tokenEntry.versionId !== id) {
       throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
     }
-    if (!sameId(actor.id, tokenEntry.actorId)) {
+    if (!actor.roles.includes('admin') && !sameId(actor.id, tokenEntry.actorId)) {
       throw new ForbiddenException('Chỉ Người phê duyệt vừa chuyển luồng mới có thể hoàn tác.');
     }
     if (Date.now() > tokenEntry.expiresAtMs) {
@@ -2603,7 +2603,7 @@ export class WorkflowService implements OnModuleInit {
     if (!tokenEntry || tokenEntry.versionId !== id) {
       throw new ConflictException('Mã hoàn tác không hợp lệ hoặc đã được sử dụng.');
     }
-    if (!sameId(actor.id, tokenEntry.actorId)) {
+    if (!actor.roles.includes('admin') && !sameId(actor.id, tokenEntry.actorId)) {
       throw new ForbiddenException('Chỉ Người phê duyệt vừa phê duyệt tài liệu mới có thể hoàn tác.');
     }
     if (Date.now() > tokenEntry.expiresAtMs) {
@@ -2659,9 +2659,17 @@ export class WorkflowService implements OnModuleInit {
       FROM ${d.tbl('knowledge_basis_document')} kb JOIN ${d.tbl('legal_document')} ld ON ld.id=kb.legal_document_id
       WHERE kb.knowledge_version_id=@id AND ld.editorial_status IN ('draft','review','approved');
     `);
+    // Quản trị được tự duyệt. CSDL cũ còn ràng buộc chặn thì bỏ qua như trước, để việc công bố không bị lỗi.
+    let adminSelf = false;
+    if (actor.roles.includes('admin')) {
+      const old = await req().query(d.isPg
+        ? `SELECT count(*)::int AS n FROM pg_constraint WHERE lower(conname) LIKE 'ck_gds_legal_no_self%';`
+        : `SELECT COUNT(*) AS n FROM sys.check_constraints WHERE name LIKE N'CK_gds_legal_no_self%';`);
+      adminSelf = Number(old.recordset[0]?.n) === 0;
+    }
     for (const doc of docs.recordset as Array<{ id: number; status: string; enteredBy: number | null }>) {
       const entered = doc.enteredBy ?? v.createdBy;
-      if (Number(entered) === Number(v.approvedBy) || Number(entered) === actor.id || Number(v.approvedBy) === actor.id) continue;
+      if (!adminSelf && (Number(entered) === Number(v.approvedBy) || Number(entered) === actor.id || Number(v.approvedBy) === actor.id)) continue;
       await req()
         .input('doc', sql.BigInt, doc.id).input('entered', sql.BigInt, entered)
         .input('approver', sql.BigInt, v.approvedBy).input('actor', sql.BigInt, actor.id)
@@ -2865,7 +2873,7 @@ export class WorkflowService implements OnModuleInit {
       const row = cur.recordset[0] as { versionId?: number; proposedBy?: number; status?: string } | undefined;
       if (!row) throw new NotFoundException('Không tìm thấy đề xuất');
       if (row.status !== 'pending') throw new ConflictException('Đề xuất này đã được xử lý');
-      if (Number(row.proposedBy) === actor.id) throw new ForbiddenException('Không tự quyết định đề xuất của chính mình');
+      if (!actor.roles.includes('admin') && Number(row.proposedBy) === actor.id) throw new ForbiddenException('Không tự quyết định đề xuất của chính mình');
       const upd = await req().input('pid', sql.BigInt, proposalId).input('actor', sql.BigInt, actor.id)
         .input('note', sql.NVarChar(1000), reason).query(`
           UPDATE ${d.tbl('withdraw_proposal')}

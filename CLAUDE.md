@@ -1,7 +1,7 @@
 # Góc Dân Sinh: bối cảnh và tiến độ cho Claude
 
 > Claude Code tự đọc tệp này khi mở dự án. Trả lời người dùng bằng **tiếng Việt**, dùng từ dễ hiểu.
-> **Cập nhật lần cuối: 02/01/2027 (ngoại lệ quy tắc tự duyệt của Quản trị, mục 6); trước đó: 31/12/2026 (đánh giá trợ lý trên web thật, mục 5); trước đó: 29/12/2026 (trợ lý: che thông tin, khuôn JSON, chọn đoạn liên quan, mục 5; danh sách cơ quan tiếp nhận hồ sơ, mục 5); trước đó: 26/12/2026 (đồng bộ web → SQL Server, sửa tệp SQL, mục 5); trước đó: 22/12/2026 khuya (quét lại lần nữa, thêm Q15–Q18 ở mục 5; sửa các lỗi tìm thấy khi quét, chưa commit; viết lại báo cáo theo quy cách Khoa và xuất Word; sửa công cụ chấm; trước đó: quét toàn dự án, thêm danh sách phát hiện mới ở mục 5; chiều: trang kiểm tra 200 câu dễ dùng hơn, sẵn sàng phát cho nhóm; bỏ Phiếu 1, sửa Chương 1 báo cáo; Phiếu 2 đổi thành phiếu tự điền; sao lưu CSDL web thật xong; tệp SQL 17, 18, 19 đã chạy từ 21/12; mã đến commit `91ed49b` đã lên web thật; sửa nhãn "chưa có người đối chiếu"; công cụ đo Context Recall; trước đó 22/12 sáng: ô nhập giấy tờ, lệ phí cho thủ tục; trước đó 21/12: luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút, bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
+> **Cập nhật lần cuối: 02/01/2027 (PO chốt Quản trị toàn quyền, được tự duyệt; mục 4, 6); trước đó: 31/12/2026 (đánh giá trợ lý trên web thật, mục 5); trước đó: 29/12/2026 (trợ lý: che thông tin, khuôn JSON, chọn đoạn liên quan, mục 5; danh sách cơ quan tiếp nhận hồ sơ, mục 5); trước đó: 26/12/2026 (đồng bộ web → SQL Server, sửa tệp SQL, mục 5); trước đó: 22/12/2026 khuya (quét lại lần nữa, thêm Q15–Q18 ở mục 5; sửa các lỗi tìm thấy khi quét, chưa commit; viết lại báo cáo theo quy cách Khoa và xuất Word; sửa công cụ chấm; trước đó: quét toàn dự án, thêm danh sách phát hiện mới ở mục 5; chiều: trang kiểm tra 200 câu dễ dùng hơn, sẵn sàng phát cho nhóm; bỏ Phiếu 1, sửa Chương 1 báo cáo; Phiếu 2 đổi thành phiếu tự điền; sao lưu CSDL web thật xong; tệp SQL 17, 18, 19 đã chạy từ 21/12; mã đến commit `91ed49b` đã lên web thật; sửa nhãn "chưa có người đối chiếu"; công cụ đo Context Recall; trước đó 22/12 sáng: ô nhập giấy tờ, lệ phí cho thủ tục; trước đó 21/12: luồng duyệt nhanh, đề xuất gỡ công bố, khôi phục trong 1 phút, bộ 200 câu đánh giá, trang kiểm tra tài liệu).** Đầu mỗi phiên, hệ thống tự liệt kê các commit mà tệp này chưa ghi. Khi hai bên khác nhau, tin mã nguồn và sửa lại tệp này.
 
 **Mục lục:** [1. Đồ án](#1-đồ-án) · [2. Mốc thời gian](#2-mốc-thời-gian) · [3. Kiến trúc](#3-kiến-trúc) · [4. Quy trình 5 bước](#4-quy-trình-5-bước-và-vai-trò) · [5. Tiến độ](#5-tiến-độ) · [6. Trang quản trị](#6-trang-quản-trị-việc-đang-bàn) · [7. Quy tắc](#7-quy-tắc-làm-việc) · [8. Tài liệu](#8-đọc-thêm-ở-đâu)
 
@@ -47,7 +47,7 @@ Web đang chạy: https://goc-dan-sinh.onrender.com (kiểm tra nhanh: `/api/hea
 1. **Tiếp nhận, đối chiếu** với bản gốc, một người làm cả hai: Biên tập viên.
 2. **Kiểm tra tự động**: URL, SHA-256, trùng lặp, trường bắt buộc, ngày tháng.
 3. **Phân loại rủi ro**: rủi ro thấp duyệt nhanh, đi thẳng bước 4; rủi ro cao do Kiểm duyệt viên xác minh.
-4. **Phê duyệt, công bố**: Người phê duyệt. Không ai được duyệt bài mình nhập hoặc gửi. Văn bản cũ chỉ đổi trạng thái từ bước này.
+4. **Phê duyệt, công bố**: Người phê duyệt. Không ai được duyệt bài mình nhập hoặc gửi, **trừ Quản trị** (PO chốt 02/01/2027). Văn bản cũ chỉ đổi trạng thái từ bước này.
 5. **Quản lý hiệu lực và hậu kiểm**: Kiểm duyệt viên rà soát, Người phê duyệt gỡ công bố. Văn bản hết hiệu lực bị loại khỏi câu trả lời của AI; giữ mọi phiên bản cũ.
 
 | Vai trò | Mã trong hệ thống | Người |
@@ -203,7 +203,7 @@ Không tự điền số liệu khảo sát, điểm chấm hay kết quả th�
 
 ## 6. Trang quản trị: việc đang bàn
 
-**Chờ PO quyết định (02/01/2027):** vai trò Quản trị đang được miễn quy tắc "người duyệt phải khác người nhập" (có từ commit `dec3bca`, 26/12), khác quy trình đã chốt ở mục 4 và báo cáo. Đã thử trên PostgreSQL tạm (PGlite, mã trong thư mục làm việc lúc đó): Quản trị tự công bố được bài mình nhập; người không phải Quản trị giữ đủ 3 vai thì bị chặn. Chưa thử trên SQL Server và web thật.
+**PO chốt 02/01/2027: Quản trị có toàn quyền nội dung**, tự nhập, đối chiếu, duyệt, công bố được bài của mình (thay dòng "Admin duyệt, công bố: phải được cấp thêm vai trò" ở bảng dưới). Người không phải Quản trị vẫn bị tách quyền. Đã có mã và kiểm thử trên PostgreSQL tạm, **chưa commit, chưa lên web thật**; SQL Server chưa thử. PO còn phải chạy `db/postgres/08_quan_tri_tu_duyet_van_ban.sql` trên Supabase (sau khi sao lưu); chưa chạy thì Quản trị tự công bố vẫn được nhưng văn bản căn cứ còn ở dạng nháp. Báo cáo đồ án còn ghi theo quy tắc cũ, cần sửa.
 
 PO đã gửi bản mô tả 4 nhóm, 9 mục và ma trận phân quyền. Kết luận ngày 19/12: **cấu trúc menu hợp lý, giữ nguyên**. **Ngày 21/12 PO cho phép sửa mã.** Phân quyền (mục 8 dưới đây và bảng đề xuất) và lỗi 1–7 **đã có mã và kiểm thử 21/12, mã đã lên web thật 22/12, chưa bấm thử bằng trình duyệt**.
 

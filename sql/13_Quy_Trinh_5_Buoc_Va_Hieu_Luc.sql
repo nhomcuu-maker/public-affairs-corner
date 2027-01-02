@@ -138,10 +138,25 @@ IF OBJECT_ID(N'dbo.FK_gds_legal_entered_by',N'F') IS NULL
           (N'draft',N'review',N'rejected',N'approved',N'published',N'archived')),
       CONSTRAINT CK_gds_legal_approved CHECK (editorial_status NOT IN (N'approved',N'published',N'archived')
           OR is_legacy_import=1 OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)),
-      CONSTRAINT CK_gds_legal_published CHECK (editorial_status NOT IN (N'published',N'archived') OR published_at IS NOT NULL),
-      CONSTRAINT CK_gds_legal_no_self_approval CHECK (approved_by IS NULL OR entered_by IS NULL OR approved_by<>entered_by),
-      CONSTRAINT CK_gds_legal_no_self_publish CHECK (published_by IS NULL OR
-          ((entered_by IS NULL OR published_by<>entered_by) AND (approved_by IS NULL OR published_by<>approved_by)));
+      CONSTRAINT CK_gds_legal_published CHECK (editorial_status NOT IN (N'published',N'archived') OR published_at IS NOT NULL);
+GO
+-- Van ban can cu: nguoi duyet/cong bo phai khac nguoi nhap, TRU Quan tri (02/01/2027).
+IF OBJECT_ID(N'dbo.CK_gds_legal_no_self_approval',N'C') IS NOT NULL
+    ALTER TABLE dbo.legal_document DROP CONSTRAINT CK_gds_legal_no_self_approval;
+IF OBJECT_ID(N'dbo.CK_gds_legal_no_self_publish',N'C') IS NOT NULL
+    ALTER TABLE dbo.legal_document DROP CONSTRAINT CK_gds_legal_no_self_publish;
+GO
+CREATE OR ALTER TRIGGER dbo.trg_gds_legal_no_self ON dbo.legal_document AFTER INSERT, UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT (UPDATE(entered_by) OR UPDATE(approved_by) OR UPDATE(published_by)) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i
+        CROSS APPLY (VALUES (CASE WHEN i.approved_by=i.entered_by THEN i.approved_by END),
+                            (CASE WHEN i.published_by=i.entered_by OR i.published_by=i.approved_by THEN i.published_by END)) x(actor_id)
+        WHERE x.actor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.user_role ur JOIN dbo.role r ON r.id=ur.role_id
+              WHERE ur.user_id=x.actor_id AND r.role_code=N'admin'))
+        THROW 56160,N'Self-approval forbidden for legal document',1;
+END;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'IX_gds_legal_next_check' AND object_id=OBJECT_ID(N'dbo.legal_document'))
     CREATE INDEX IX_gds_legal_next_check ON dbo.legal_document(next_check_at) INCLUDE(validity_status,editorial_status)
