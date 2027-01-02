@@ -111,7 +111,9 @@ export function shapeLookup(answer: AssistantAnswer, focus: Set<Focus>, excerpt:
     const spec = MISSING[f];
     if (!spec || spec[1].test(excerpt)) continue;
     const found = lines.filter(line => spec[2].test(line)).slice(0, 2)
-      .map(line => line.replace(/^\[(Bước \d+)\]\s*/, '$1: ').replace(/^\[[^\]]+\]\s*/, ''));
+      .map(line => line.replace(/^\[(Bước \d+)\]\s*/, '$1: ').replace(/^\[[^\]]+\]\s*/, '')
+      // Dữ liệu có bước ghi tên trùng nội dung ("X: X"): chỉ giữ một lần.
+      .replace(/^(Bước \d+: )?(.{15,}?)\.?: \2$/, '$1$2'));
     if (found.length) mentioned.push(...found); else missing.push(spec[0]);
   }
   // Không có mục riêng nhưng các bước có nhắc thì đưa đúng những dòng đó.

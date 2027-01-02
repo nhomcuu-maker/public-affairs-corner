@@ -641,7 +641,11 @@ this.logger.log('AI_FORMAT_DIAGNOSTIC ' + JSON.stringify(diagnostic));
           response = await call();
         }
       }
-      if (!response.ok) throw new Error('AI provider HTTP error');
+      if (!response.ok) {
+        // Ghi mã lỗi (429 hết hạn mức, 413 câu gửi quá dài...) để đọc được trong nhật ký; không ghi nội dung.
+        this.logger.warn('AI provider HTTP ' + response.status);
+        throw new Error('AI provider HTTP error');
+      }
       const json: unknown = await response.json();
       const content = (json as { choices?: Array<{ message?: { content?: unknown } }> })?.choices?.[0]?.message?.content;
       if (typeof content !== 'string' || content.length > 14000) throw new Error('Malformed provider response');

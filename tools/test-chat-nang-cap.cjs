@@ -85,4 +85,13 @@ test('câu trả lời bỏ phần không hỏi, giữ cảnh báo', () => {
   assert.deepEqual([t.nextSteps, t.documents, t.explanation, t.warnings], [[], undefined, undefined, ['w']]);
   assert.ok(/chưa ghi lệ phí/.test(focus.shapeLookup(a, focus.detectFocus('Lệ phí bao nhiêu?'), '[Bước 1] Nộp.', 'Thủ tục X').summary));
 });
+test('"Điều kiện thực hiện" vẫn vào mục điều kiện; bước ghi trùng chỉ hiện một lần', () => {
+  const ra = logic.retrievalFallback('Điều kiện hưởng trợ cấp là gì?', [{ id: 'S1', domain: 'ADMIN', title: 'Trợ cấp', summary: '',
+    excerpt: '[Điều kiện thực hiện] Đóng đủ 12 tháng.' }], false);
+  assert.deepEqual(ra.eligibility, ['Đóng đủ 12 tháng.']);
+  assert.deepEqual(ra.conditions, []);
+  const t = focus.shapeLookup({ summary: '', conditions: [], nextSteps: [], warnings: [], citationIds: [] }, focus.detectFocus('Bao lâu thì xong?'),
+    '[Bước 3] Nhận kết quả trong 07 ngày làm việc.: Nhận kết quả trong 07 ngày làm việc.', 'X');
+  assert.deepEqual(t.nextSteps, ['Bước 3: Nhận kết quả trong 07 ngày làm việc.']);
+});
 console.log('CHAT NANG CAP: ' + n + '/' + n + ' PASS');

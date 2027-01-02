@@ -212,8 +212,8 @@ export function retrievalFallback(question: string, items: AssistantEvidence[], 
   const timeInfo = lines.find(l => /^\[Thời hạn\]/i.test(l))?.replace(/^\[Thời hạn\]\s*/i, 'Thời hạn giải quyết: ');
   const entitlementInfo = lines.find(l => /^\[Quyền lợi\]/i.test(l))?.replace(/^\[Quyền lợi\]\s*/i, '');
   const extractedConds = lines
-    .filter(l => /^\[Điều kiện\]/i.test(l) || /^\[Dấu hiệu\]/i.test(l))
-    .map(l => l.replace(/^\[(Điều kiện|Dấu hiệu)\]\s*/i, ''));
+    .filter(l => /^\[(?:Điều kiện|Điều kiện thực hiện|Dấu hiệu)\]/i.test(l))
+    .map(l => l.replace(/^\[(?:Điều kiện thực hiện|Điều kiện|Dấu hiệu)\]\s*/i, ''));
 
   const q = fold(question);
   const askDuration = /(?:bao lau|thoi han|may ngay|khi nao xong)/.test(q);
