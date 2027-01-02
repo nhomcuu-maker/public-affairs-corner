@@ -200,13 +200,16 @@
       const firstMethod = methods[0] || null;
       const formatMethodFee = (m) => {
         if (!m) return 'Chưa có thông tin';
-        const parts = [];
         const fTxt = feeText(m.feeStatus, m.feeAmount);
         const lTxt = feeText(m.levyStatus, m.levyAmount);
+        const fKnown = fTxt !== 'Chưa có thông tin';
+        const lKnown = lTxt !== 'Chưa có thông tin';
+        if (!fKnown && !lKnown) return 'Chưa có thông tin';
         if (m.feeStatus === 'free' && m.levyStatus === 'free') return 'Miễn phí / Miễn lệ phí';
-        if (fTxt !== 'Chưa có thông tin') parts.push('Phí: ' + fTxt);
-        if (lTxt !== 'Chưa có thông tin') parts.push('Lệ phí: ' + lTxt);
-        return parts.length ? parts.join(' · ') : 'Chưa có thông tin';
+        if (fKnown && !lKnown) return fTxt;
+        if (!fKnown && lKnown) return lTxt;
+        if (sameText(fTxt, lTxt)) return fTxt;
+        return 'Phí: ' + fTxt + ' · Lệ phí: ' + lTxt;
       };
 
       const root = element('article', 'gds-pd');
