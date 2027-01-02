@@ -61,10 +61,10 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
-**02/01/2027, nút "Xóa bài", Thùng rác, tự xóa vĩnh viễn sau 7 ngày (PO yêu cầu; đã có mã và kiểm thử, **phần 7 ngày chưa commit, chưa lên web thật**; chưa bấm thử bằng trình duyệt):**
-- Nút "🗑 Xóa bài" ở mỗi dòng và trong khung chi tiết; "🗑 Thùng rác" để khôi phục. **Chỉ Quản trị chính.** Bản đầu (nút ở dòng, Thùng rác) đã lên web 02/01.
+**02/01/2027, nút "Xóa bài", Thùng rác, tự xóa vĩnh viễn sau 7 ngày (PO yêu cầu; đã có mã và kiểm thử, phần 7 ngày đã commit, push và lên web thật 02/01; bản sửa nút bị khuất **chưa commit**):**
+- Nút "🗑 Xóa bài" ở mỗi dòng và trong khung chi tiết; "🗑 Thùng rác" để khôi phục. **Chỉ Quản trị chính.** Đã thử trên máy bằng máy chủ giả: nút hiện với Quản trị chính; nút ở dòng danh sách bị khuất trên màn hình hẹp nên đã xếp dưới nút "Xem". Chưa bấm xóa thử trên web thật.
 - Xóa = đánh dấu `knowledge_item.deleted_at`. Quá 7 ngày, máy chủ (khi khởi động và mỗi 6 giờ) xóa hẳn bài, mọi phiên bản và lịch sử duyệt; nguồn và văn bản pháp luật dùng chung được giữ; `audit_log` ghi một dòng. Đây là ngoại lệ của quy tắc "giữ mọi phiên bản cũ".
-- **PO phải chạy `db/postgres/09_xoa_vinh_vien.sql` trên Supabase** sau khi sao lưu. Chưa chạy thì bài chỉ nằm trong Thùng rác, không bị xóa hẳn.
+- **PO phải chạy `db/postgres/09_xoa_vinh_vien.sql` trên Supabase** sau khi sao lưu. Chưa rõ đã chạy hay chưa; chưa chạy thì bài chỉ nằm trong Thùng rác, không bị xóa hẳn.
 - e2e 30/30; SQL Server (`sql/17`) thử trên CSDL tạm với 1 thủ tục đạt.
 
 **02/01/2027, bổ sung danh mục cơ quan (đã có mã và kiểm thử, đã commit và push lên `main`, Render tự triển khai; chưa kiểm tra trên web thật; không đổi cấu trúc CSDL):**

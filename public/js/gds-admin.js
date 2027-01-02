@@ -1024,6 +1024,8 @@
           const btnTrash = el('button', '🗑 Xóa bài', 'danger btn-compact');
           btnTrash.type = 'button';
           btnTrash.onclick = () => void handleTrashItem(r);
+          // Xếp dưới nút Xem: đặt cạnh nhau thì bị đẩy khỏi mép bảng trên màn hình hẹp.
+          btnTrash.style.cssText = 'display:block;margin-top:6px';
           tdAct.append(btnTrash);
         }
 
