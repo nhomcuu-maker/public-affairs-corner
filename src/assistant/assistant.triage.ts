@@ -683,6 +683,20 @@ export function gdsSafeGuidance(question: string): AssistantAnswer | null {
   return null;
 }
 
+/** Bỏ riêng ý giải thích, điều kiện, ví dụ có con số mà tài liệu không ghi, thay vì loại cả câu trả lời. */
+export function pruneUnsupportedNumbers(question: string, answer: AssistantAnswer, evidence: AssistantEvidence[]): AssistantAnswer {
+  const source = [question, ...evidence.map(x => [x.title, x.summary, x.excerpt].join(' '))].join(' ');
+  const supported = (line: string) => {
+    const plain = line.replace(/\[S\d+(?:\s*,\s*S\d+)*\]/g, '').replace(/^\s*(?:\(\d{1,2}\)|\d{1,2}[.)])\s+/, '');
+    return (plain.match(/\b\d{1,4}(?:[.,]\d{1,3})*\b/g) || []).every(n => new RegExp('(^|[^0-9])' + n.replace(/[.]/g, '\\.') + '(?![0-9])').test(source));
+  };
+  const out = { ...answer };
+  if (out.explanation) out.explanation = out.explanation.filter(supported);
+  if (out.eligibility) out.eligibility = out.eligibility.filter(supported);
+  if (out.example && !supported(out.example)) delete out.example;
+  return out;
+}
+
 // Conservative check for numbers in model-generated statutory detail.
 // Not a full entailment check: a number present in a source can still be used incorrectly.
 export function gdsUnsupportedClaim(question: string, answer: AssistantAnswer, evidence: AssistantEvidence[]): boolean {

@@ -1,5 +1,6 @@
 'use strict';
 
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,7 +40,7 @@ const { AssistantService } = loadTsModule('src/assistant/assistant.service.ts', 
   '../search/search.service': { SearchService: class {} },
   './assistant.catalog': { catalogEvidence: () => [] },
   './assistant.logic': assistantLogic,
-  './assistant.triage': triage,
+  './assistant.triage': triage, ...EXTRAS.assistantModules,
   './conversation-store.service': { ConversationStoreService: class {} },
   './intent-classifier': loadTsModule('src/assistant/intent-classifier.ts', { fs, path }),
 });

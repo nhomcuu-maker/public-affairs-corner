@@ -1,5 +1,6 @@
 'use strict';
 
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -43,7 +44,7 @@ const { SearchService } = loadTsModule('src/search/search.service.ts', {
   '../database/db-types': { BigInt: 'bigint' },
   '../database/database.service': { DatabaseService: class {} },
   '../procedures/procedures.queries': queries,
-  './search.logic': searchLogic,
+  './search.logic': searchLogic, ...EXTRAS.searchModules,
 });
 
 async function runNodeTests() {

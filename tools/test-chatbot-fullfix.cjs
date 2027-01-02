@@ -1,5 +1,6 @@
 'use strict';
 // New strict safety regression: no real SQL queries, internet calls or Ollama needed.
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
 function load(rel,deps={}){
@@ -17,7 +18,7 @@ const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':
 const intentClassifier=load('src/assistant/intent-classifier.ts',{fs,path});
 const svc=load('src/assistant/assistant.service.ts',{
  '@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){ }log(){ }},ServiceUnavailableException:class extends Error{}},
- '../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage,
+ '../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage, ...EXTRAS.assistantModules,
  './assistant.catalog':{catalogEvidence:()=>[]},
  './intent-classifier':intentClassifier
 });

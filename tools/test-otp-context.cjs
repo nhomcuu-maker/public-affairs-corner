@@ -1,4 +1,5 @@
 'use strict';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -14,7 +15,7 @@ const triage=load('src/assistant/assistant.triage.ts',{'../search/search.logic':
 const intentClassifier=load('src/assistant/intent-classifier.ts',{fs,path});
 const svcModule=load('src/assistant/assistant.service.ts',{
  '@nestjs/common':{Injectable:()=>x=>x,Logger:class{warn(){}},ServiceUnavailableException:class extends Error{}},
- '../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage,'./assistant.catalog':catalog,'./intent-classifier':intentClassifier,
+ '../search/search.service':{},'./assistant.logic':logic,'./assistant.triage':triage, ...EXTRAS.assistantModules,'./assistant.catalog':catalog,'./intent-classifier':intentClassifier,
 });
 let searches=0;
 const svc=new svcModule.AssistantService({search:async()=>{searches++;throw Error('SQL intentionally offline')},excerptsForAssistant:async()=>new Map()});

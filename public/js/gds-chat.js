@@ -316,6 +316,53 @@
     const list = uniqueStrings(values, limit); if (!list.length) return;
     const section = el('section', 'gds-chat-section', undefined, target); el('strong', '', name, section); const ul = el(ordered ? 'ol' : 'ul', '', undefined, section); for (const s of list) citedText(ul, 'li', '', s);
   }
+  // Hướng dẫn có cấu trúc do máy chủ dựng từ tài liệu đã duyệt (hoặc phân hệ lừa đảo), không phải do AI viết.
+  function guideSection(parent, section) {
+    const items = uniqueStrings(section.items, 20); if (!items.length) return;
+    const box = el('section', 'gds-chat-section' + (section.tone === 'warning' ? ' gds-chat-alert' : ''), undefined, parent);
+    el('strong', '', section.title, box);
+    const list = el(section.ordered ? 'ol' : 'ul', '', undefined, box);
+    // Số "Bước n" đã có trong chữ thì không đánh số hai lần.
+    if (section.ordered && /^Bước \d+/i.test(items[0])) list.style.listStyle = 'none';
+    for (const item of items) el('li', '', item, list);
+  }
+  function legalBasisBox(parent, basis) {
+    if (!Array.isArray(basis) || !basis.length) return;
+    const box = el('section', 'gds-chat-section gds-chat-basis', undefined, parent); el('strong', '', 'Căn cứ pháp lý', box);
+    const ul = el('ul', '', undefined, box);
+    for (const b of basis.slice(0, 8)) {
+      const li = el('li', '', undefined, ul);
+      el('span', 'gds-chat-basis-name', [b.documentNumber, b.title].filter(Boolean).join(' – '), li);
+      const meta = [b.issuer, b.status, b.effectiveFrom ? 'hiệu lực từ ' + b.effectiveFrom.split('-').reverse().join('/') : ''].filter(Boolean).join(' · ');
+      if (meta) el('span', 'gds-chat-basis-meta', meta, li);
+      if (Array.isArray(b.provisions) && b.provisions.length) el('span', 'gds-chat-basis-meta', 'Điều khoản: ' + b.provisions.join('; '), li);
+    }
+  }
+  function plainTextOf(target) {
+    const closed = [...target.querySelectorAll('details:not([open])')]; closed.forEach(x => { x.open = true; });
+    const skip = [...target.querySelectorAll('.gds-chat-tools,.gds-chat-followups')]; skip.forEach(x => { x.style.display = 'none'; });
+    let text = target.innerText;
+    closed.forEach(x => { x.open = false; }); skip.forEach(x => { x.style.display = ''; });
+    const links = [...target.querySelectorAll('.gds-chat-sources a')].map(a => a.textContent.replace(' ↗', '') + ': ' + a.href);
+    if (links.length) text += '\n\nĐường dẫn nguồn:\n' + links.join('\n');
+    return text.replace(/\n{3,}/g, '\n\n').trim() + '\n\n(Góc Dân Sinh – thông tin tham khảo, cần đối chiếu cơ quan có thẩm quyền.)';
+  }
+  function answerTools(target) {
+    const bar = el('div', 'gds-chat-tools', undefined, target);
+    const copy = el('button', '', 'Sao chép', bar); copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(plainTextOf(target)); copy.textContent = 'Đã sao chép'; }
+      catch { copy.textContent = 'Không sao chép được'; }
+      setTimeout(() => { copy.textContent = 'Sao chép'; }, 2000);
+    });
+    const save = el('button', '', 'Lưu hướng dẫn', bar); save.type = 'button';
+    save.addEventListener('click', () => {
+      // Tệp tạo ngay trên máy người dùng, không gửi đi đâu.
+      const url = URL.createObjectURL(new Blob(['\ufeff' + plainTextOf(target)], { type: 'text/plain;charset=utf-8' }));
+      const a = el('a', '', '', document.body); a.href = url; a.download = 'huong-dan-goc-dan-sinh.txt'; a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
   function renderAnswer(target, d) {
     target.replaceChildren(); target.classList.remove('gds-chat-pending');
     const answer = d && typeof d.answer === 'object' ? d.answer : {};
@@ -336,22 +383,50 @@
     }
     const conclusionWrap = el('div', 'gds-chat-section', undefined, target);
     const isNonAnswer = d.status === 'OUT_OF_SCOPE' || d.status === 'NEEDS_CLARIFICATION';
+    const guide = d.guide && Array.isArray(d.guide.sections) ? d.guide : null;
+    const isScam = guide?.type === 'SCAM';
+    if (guide?.urgency) el('span', 'gds-chat-urgency' + (guide.urgency === 'KHẨN CẤP' ? ' is-urgent' : ''), 'Mức độ: ' + guide.urgency, conclusionWrap);
     if (!isNonAnswer) {
-      el('strong', '', 'Kết luận', conclusionWrap);
+      el('strong', '', isScam || d.urgentSafety ? 'Đánh giá tình huống' : 'Kết luận', conclusionWrap);
     }
     citedText(conclusionWrap, 'p', 'gds-chat-summary', summary);
     if (d.status === 'INSUFFICIENT_EVIDENCE') el('p', 'gds-chat-subtle', 'Thiếu căn cứ: chưa tìm thấy tài liệu đủ điều kiện để kết luận.', target);
-    listSection(target, 'Giấy tờ cần chuẩn bị', answer.documents, 10);
+    const count = key => guide ? uniqueStrings(guide.sections.find(x => x.key === key)?.items, 20).length : 0;
+    // Danh sách chép từ tài liệu đầy đủ hơn câu trả lời thì dùng danh sách đó, tránh hiện hai lần.
+    const ownDocs = uniqueStrings(answer.documents, 10).length, ownSteps = uniqueStrings(answer.nextSteps, 8).length;
+    const useGuideDocs = !isScam && count('documents') > ownDocs;
+    const useGuideSteps = !isScam && count('steps') > ownSteps;
+    listSection(target, 'Giải thích', answer.explanation, 6);
+    if (!count('audience') && !count('conditions')) listSection(target, 'Đối tượng và điều kiện', answer.eligibility, 8);
+    if (!useGuideDocs) listSection(target, 'Giấy tờ cần chuẩn bị', answer.documents, 10);
     if (domain === 'SCAM' || d.urgentSafety) {
-      listSection(target, 'Lưu ý quan trọng', answer.warnings, 3);
-      listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
+      listSection(target, 'Lưu ý quan trọng', answer.warnings, 5);
+      listSection(target, isScam ? 'Việc cần làm ngay' : 'Các bước thực hiện', answer.nextSteps, 8, true);
     } else {
-      listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
-      listSection(target, 'Lưu ý quan trọng', answer.warnings, 3);
+      if (!useGuideSteps) listSection(target, 'Các bước thực hiện', answer.nextSteps, 8, true);
+      listSection(target, 'Lưu ý quan trọng', answer.warnings, 5);
     }
+    if (typeof answer.example === 'string' && answer.example.trim()) citedText(target, 'p', 'gds-chat-example', answer.example);
     listSection(target, d.status === 'NEEDS_CLARIFICATION' ? 'Mình cần hỏi thêm' : 'Thông tin cần làm rõ', answer.conditions, 3);
+    if (guide) {
+      const holder = isScam ? el('div', 'gds-chat-guide', undefined, target) : el('details', 'gds-chat-guide', undefined, target);
+      if (!isScam) { holder.open = true; el('summary', '', 'Chi tiết theo tài liệu: ' + String(guide.title || '').slice(0, 150), holder); }
+      const said = new Set(uniqueStrings(answer.nextSteps, 20));
+      for (const section of guide.sections) {
+        if (!section || (section.key === 'documents' && !isScam && !useGuideDocs) || (section.key === 'steps' && !isScam && !useGuideSteps)) continue;
+        if (isScam && section.key === 'assessment') continue;
+        // Bước của phân hệ lừa đảo trùng với câu trả lời thì bỏ; khác thì cho mở xem thêm mục đích từng bước.
+        if (isScam && section.key === 'steps') {
+          if (uniqueStrings(section.items, 20).every(x => said.has(x))) continue;
+          const more = el('details', 'gds-chat-more', undefined, holder); el('summary', '', 'Xem từng bước và mục đích của mỗi bước', more);
+          guideSection(more, section); continue;
+        }
+        guideSection(holder, section);
+      }
+      legalBasisBox(target, guide.legalBasis);
+    }
     if (sources.length) {
-      const box = el('div', 'gds-chat-sources', undefined, target); el('strong', '', 'Căn cứ', box);
+      const box = el('div', 'gds-chat-sources', undefined, target); el('strong', '', 'Nguồn văn bản gốc', box);
       for (const s of sources) {
         const label = '[' + s.n + '] ' + s.title + (s.sourceTitle && s.sourceTitle !== s.title ? ' (' + s.sourceTitle + ')' : '') + ' ↗';
         const a = el('a', '', label, box); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer';
@@ -374,10 +449,16 @@
         a.href = './tim-kiem-tri-thuc.html?q=' + encodeURIComponent(label);
       }
     }
+    if (!isNonAnswer) answerTools(target);
+    const followUps = uniqueStrings(guide?.followUps, 3);
+    if (followUps.length) {
+      const box = el('div', 'gds-chat-followups', undefined, target); el('strong', '', 'Bạn có thể hỏi tiếp', box);
+      for (const q of followUps) { const chip = el('button', '', q, box); chip.type = 'button'; chip.addEventListener('click', () => { void ask(q); }); }
+    }
     if (staff) el('p', 'gds-chat-draft', 'ĐANG XEM BẢN NHÁP NỘI BỘ – nội dung chưa xác minh, không dùng làm hướng dẫn chính thức.', target);
     else if (d.status === 'PROVIDER_UNAVAILABLE' || d.status === 'RETRIEVAL_ONLY') el('p', 'gds-chat-subtle', 'Đây là kết quả tra cứu từ dữ liệu hiện có; AI chưa tạo được câu trả lời đầy đủ.', target);
     else if (d.status === 'AI_GENERATED' && !sources.length) el('p', 'gds-chat-subtle', 'Thiếu căn cứ: chưa có nguồn đã kiểm chứng cho câu hỏi này; cần đối chiếu cơ quan có thẩm quyền.', target);
-    scroll();
+    feed.scrollTop += target.getBoundingClientRect().top - feed.getBoundingClientRect().top - 8;
   }
   function fail(target, message, question) {
     target.replaceChildren(); target.classList.remove('gds-chat-pending');

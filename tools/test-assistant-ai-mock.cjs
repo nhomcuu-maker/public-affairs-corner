@@ -1,6 +1,7 @@
 'use strict';
 // Legacy model-mode regression only. Public server defaults to grounded-only mode.
 process.env.AI_ALLOW_UNVERIFIED_GENERAL='1';
+const EXTRAS = require('./lib/assistant-extras.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -25,7 +26,7 @@ const mod=compile('src/assistant/assistant.service.ts',{
  '../search/search.service':{SearchService:class{}},
  './assistant.logic':logic,
  './assistant.catalog':{catalogEvidence:()=>[]},
- './assistant.triage':triage,
+ './assistant.triage':triage, ...EXTRAS.assistantModules,
  './intent-classifier':intentClassifier,
 });
 const doc=(status='published')=>({versionId:1,businessCode:'GDS-MVP-LEGAL',domain:'LEGAL',title:'Quyền lợi BHTN',summary:'Cần kiểm tra quá trình đóng và lý do nghỉ việc',editorialStatus:status,sources:[{title:'Nguồn tham khảo',url:'https://example.org/x',status:status==='published'?'accepted':'pending_review'}]});
