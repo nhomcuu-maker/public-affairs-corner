@@ -19,19 +19,43 @@
     'Khác',
   ];
 
-  // Nơi người dân nộp hồ sơ, xếp theo cấp. Mã khớp db/postgres/02 và sql/14.
-  // Ghi theo loại cơ quan, không ghi từng đơn vị. Quốc hội, Chính phủ, bộ không nằm trong danh sách này.
-  const NOI_TIEP_NHAN = [
+  // Danh mục cơ quan theo cấp. Mã khớp db/postgres/02 và sql/14; tên lấy từ CSDL, không viết ở đây.
+  // Mã không có tiền tố GDS_ORG_ là các dòng nạp từ đầu dự án.
+  const orgCodes = (codes) => codes.split(' ').map((c) => (/^(BCA|BTC|BHXH|CHINH_PHU)$/.test(c) ? c : 'GDS_ORG_' + c));
+  const byLevel = (rows) => rows.flatMap(([group, codes]) => orgCodes(codes).map((code) => ({ group, code })));
+  const SO = 'SO_NV SO_TP SO_TC SO_XD SO_NNMT SO_CT SO_KHCN SO_VHTTDL SO_GDDT SO_YT SO_DTTG SO_NGOAI_VU SO_DU_LICH SO_QHKT';
+
+  // Nơi người dân nộp hồ sơ. Ghi theo loại cơ quan; Quốc hội, Chính phủ, bộ không nằm trong danh sách này.
+  const NOI_TIEP_NHAN = byLevel([
     ['Cấp xã', 'UBND_XA MOT_CUA_XA CA_XA'],
-    ['Cấp tỉnh', 'UBND_TINH TTPVHCC SO_NV SO_TP SO_TC SO_XD SO_NNMT SO_CT SO_KHCN SO_VHTTDL SO_GDDT SO_YT CSGT XNC QLHC BHXH_TINH THUE_TINH'],
+    ['Cấp tỉnh', `UBND_TINH TTPVHCC CA_TINH ${SO} CSGT XNC QLHC BHXH_TINH THUE_TINH`],
     ['Cơ sở, khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV THADS VP_DKDD'],
     ['Đơn vị dịch vụ', 'DVVL CONG_CHUNG KCB DANG_KIEM DIEN_LUC CSGD'],
+    ['Trung ương (cục tiếp nhận trực tiếp)', 'CUC_XNC CUC_LANH_SU'],
     ['Ở nước ngoài', 'CQ_DAI_DIEN'],
-  ].flatMap(([group, codes]) => codes.split(' ').map((m) => ({ group, code: 'GDS_ORG_' + m })));
+  ]);
+
+  // Cơ quan có thẩm quyền: cơ quan nhà nước được quyết định, không gồm nơi chỉ tiếp nhận hay đơn vị dịch vụ.
+  const THAM_QUYEN = byLevel([
+    ['Trung ương', 'CHINH_PHU BQP BCA BNG BNV BTP BTC BCT BNNMT BXD BVHTTDL BKHCN BGDDT BYT BDTTG NHNN TTCP VPCP BHXH BHXH_VN'],
+    ['Cục thuộc bộ', 'CUC_XNC CUC_QLHC CUC_CSGT CUC_LANH_SU CUC_HCTP CUC_THUE CUC_VIEC_LAM'],
+    ['Cấp tỉnh', `UBND_TINH VP_UBND_TINH CA_TINH THANH_TRA_TINH ${SO} CSGT XNC QLHC BHXH_TINH THUE_TINH`],
+    ['Cấp xã', 'UBND_XA CA_XA'],
+    ['Khu vực', 'BHXH_HUYEN THUE_CO_SO TOA_KV THADS'],
+    ['Ở nước ngoài', 'CQ_DAI_DIEN'],
+  ]);
+
+  // Thực hiện, được ủy quyền, phối hợp: thêm phòng chuyên môn cấp xã và đơn vị phục vụ, dịch vụ.
+  const THUC_HIEN = THAM_QUYEN.concat(byLevel([
+    ['Phòng chuyên môn cấp xã', 'VP_HDND_UBND_XA PHONG_KINH_TE PHONG_KTHTDT PHONG_VHXH'],
+    ['Đơn vị phục vụ, dịch vụ', 'TTPVHCC MOT_CUA_XA VP_DKDD DVVL CONG_CHUNG KCB DANG_KIEM DIEN_LUC CSGD'],
+  ]));
+
+  const pickOrgs = (list, entries) => entries.flatMap(({ group, code }) => list.filter((o) => o.code === code).map((o) => ({ ...o, group })));
 
   // Giữ lại cơ quan bài đang chọn dù ngoài danh sách, để lưu lại không làm mất dữ liệu.
   window.gdsReceivingOrgs = (list, selectedId) => {
-    const known = NOI_TIEP_NHAN.flatMap(({ group, code }) => list.filter((o) => o.code === code).map((o) => ({ ...o, group })));
+    const known = pickOrgs(list, NOI_TIEP_NHAN);
     if (!known.length) return list;
     const old = list.find((o) => String(o.id) === String(selectedId) && !known.some((k) => k.id === o.id));
     return old ? [...known, { ...old, group: 'Đang chọn' }] : known;
@@ -398,17 +422,24 @@
     const fDelegatedOrg = mkInput('text', meta.delegatedOrgName || '', 'Cơ quan được ủy quyền (nếu có)', 300);
     const fCoordinatingOrg = mkInput('text', meta.coordinatingOrgName || '', 'Cơ quan phối hợp (nếu có)', 300);
 
-    // 4 ô cơ quan: chọn từ gợi ý hoặc gõ tên khác.
-    const orgSuggest = el('datalist');
-    orgSuggest.id = 'gdsOrgSuggest';
-    for (const o of orgList) {
-      const opt = document.createElement('option');
-      opt.value = o.name;
-      if (o.group) opt.label = o.group;
-      orgSuggest.append(opt);
+    // 4 ô cơ quan: mỗi ô có danh sách gợi ý riêng lấy từ CSDL, vẫn gõ được tên khác.
+    for (const [inp, id, entries] of [
+      [fCompetentOrg, 'gdsOrgThamQuyen', THAM_QUYEN],
+      [fExecutingOrg, 'gdsOrgThucHien', THUC_HIEN],
+      [fDelegatedOrg, 'gdsOrgUyQuyen', THUC_HIEN],
+      [fCoordinatingOrg, 'gdsOrgPhoiHop', THUC_HIEN],
+    ]) {
+      const suggest = el('datalist');
+      suggest.id = id;
+      for (const o of pickOrgs(opts?.organizations || [], entries)) {
+        const opt = document.createElement('option');
+        opt.value = o.name;
+        opt.label = o.group;
+        suggest.append(opt);
+      }
+      inp.setAttribute('list', id);
+      g2Grid.append(suggest);
     }
-    for (const inp of [fExecutingOrg, fCompetentOrg, fDelegatedOrg, fCoordinatingOrg]) inp.setAttribute('list', orgSuggest.id);
-    g2Grid.append(orgSuggest);
 
     g2Grid.append(
       makeField(el, 'Đối tượng thực hiện (chọn nhiều)', audBox, true, true),

@@ -61,6 +61,13 @@ Mã chính: `src/admin/workflow.service.ts`, `src/admin/auto-check.service.ts`, 
 
 ## 5. Tiến độ
 
+**02/01/2027, bổ sung danh mục cơ quan (đã có mã và kiểm thử, đã commit và push lên `main`, Render tự triển khai; chưa kiểm tra trên web thật; không đổi cấu trúc CSDL):**
+- Thêm 33 cơ quan vào `db/postgres/02` và `sql/14` (khối "cơ quan trung ương, cấp tỉnh, cấp xã"): 15 bộ, cơ quan ngang bộ còn thiếu; 7 cục; 7 cơ quan cấp tỉnh (có Công an tỉnh); 4 phòng cấp xã. Danh mục trên PostgreSQL tạm có 70 cơ quan, không trùng tên.
+- 5 ô cơ quan của thủ tục có danh sách riêng lấy từ CSDL (`public/js/gds-procedure-editor.js`); 4 ô chữ vẫn gõ được tên khác. Nơi tiếp nhận thêm Công an tỉnh, 4 sở đặc thù, Cục Quản lý xuất nhập cảnh, Cục Lãnh sự.
+- Kiểm thử mới `tools/test-organization-catalog.cjs`; `tsc`, offline 63/63, PostgreSQL 32 đạt. SQL Server chưa chạy thử.
+- **PO cần chạy khối mới trên Supabase** sau khi sao lưu (mã T02-1 trong tệp duyệt). Chưa chạy thì ô chọn chỉ hiện cơ quan đã có.
+- Căn cứ: NĐ 150/2025 (sở, phòng cấp xã) và cơ cấu 14 bộ, 3 cơ quan ngang bộ, tra qua tìm kiếm web, chưa đọc toàn văn. Tên 5 cục (Cảnh sát QLHC, CSGT, Thuế, Việc làm, Lãnh sự) nhóm nên đối chiếu lại.
+
 **02/01/2027, nâng cấp chatbot theo yêu cầu mới (đã có mã và kiểm thử, đã gộp vào `main` và push, Render tự triển khai; không đổi CSDL):**
 - Nguyên nhân trả lời ngắn: giới hạn 900 token của Groq, giới hạn độ dài từng mục, lời nhắc bảo AI viết gọn, và lớn nhất là kho mỏng (mã không khắc phục được).
 - Truy xuất: mở rộng câu hỏi, xếp hạng lại bằng BM25 (`src/search/ranking.ts`), cắt đoạn theo Chương/Điều (`chunking.ts`), chuẩn hóa chữ lúc đọc (`text-normalize.ts`). Vẫn là tìm theo từ khóa, **chưa có tìm theo ngữ nghĩa (embedding)**.

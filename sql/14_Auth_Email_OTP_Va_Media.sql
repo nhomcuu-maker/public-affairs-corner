@@ -190,6 +190,56 @@ GO
 -- ===== KẾT THÚC: nơi tiếp nhận hồ sơ =====
 GO
 
+-- ===== BẮT ĐẦU: cơ quan trung ương, cấp tỉnh, cấp xã (02/01/2027), chạy riêng khối này cũng được =====
+-- Chỉ thêm dòng còn thiếu (trùng mã hoặc trùng tên thì bỏ qua). Mã khớp public/js/gds-procedure-editor.js.
+INSERT INTO dbo.organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  -- Bộ và cơ quan ngang bộ (14 bộ, 3 cơ quan ngang bộ; BCA, BTC đã có)
+  (N'GDS_ORG_BQP', N'Bộ Quốc phòng', N'ministry'),
+  (N'GDS_ORG_BNG', N'Bộ Ngoại giao', N'ministry'),
+  (N'GDS_ORG_BNV', N'Bộ Nội vụ', N'ministry'),
+  (N'GDS_ORG_BTP', N'Bộ Tư pháp', N'ministry'),
+  (N'GDS_ORG_BCT', N'Bộ Công Thương', N'ministry'),
+  (N'GDS_ORG_BNNMT', N'Bộ Nông nghiệp và Môi trường', N'ministry'),
+  (N'GDS_ORG_BXD', N'Bộ Xây dựng', N'ministry'),
+  (N'GDS_ORG_BVHTTDL', N'Bộ Văn hóa, Thể thao và Du lịch', N'ministry'),
+  (N'GDS_ORG_BKHCN', N'Bộ Khoa học và Công nghệ', N'ministry'),
+  (N'GDS_ORG_BGDDT', N'Bộ Giáo dục và Đào tạo', N'ministry'),
+  (N'GDS_ORG_BYT', N'Bộ Y tế', N'ministry'),
+  (N'GDS_ORG_BDTTG', N'Bộ Dân tộc và Tôn giáo', N'ministry'),
+  (N'GDS_ORG_NHNN', N'Ngân hàng Nhà nước Việt Nam', N'ministry'),
+  (N'GDS_ORG_TTCP', N'Thanh tra Chính phủ', N'ministry'),
+  (N'GDS_ORG_VPCP', N'Văn phòng Chính phủ', N'ministry'),
+  -- Cục thuộc bộ
+  (N'GDS_ORG_CUC_XNC', N'Cục Quản lý xuất nhập cảnh, Bộ Công an', N'government_agency'),
+  (N'GDS_ORG_CUC_QLHC', N'Cục Cảnh sát quản lý hành chính về trật tự xã hội, Bộ Công an', N'government_agency'),
+  (N'GDS_ORG_CUC_CSGT', N'Cục Cảnh sát giao thông, Bộ Công an', N'government_agency'),
+  (N'GDS_ORG_CUC_LANH_SU', N'Cục Lãnh sự, Bộ Ngoại giao', N'government_agency'),
+  (N'GDS_ORG_CUC_HCTP', N'Cục Hành chính tư pháp, Bộ Tư pháp', N'government_agency'),
+  (N'GDS_ORG_CUC_THUE', N'Cục Thuế, Bộ Tài chính', N'government_agency'),
+  (N'GDS_ORG_CUC_VIEC_LAM', N'Cục Việc làm, Bộ Nội vụ', N'government_agency'),
+  -- Cấp tỉnh (NĐ 150/2025/NĐ-CP)
+  (N'GDS_ORG_CA_TINH', N'Công an tỉnh/thành phố', N'government_agency'),
+  (N'GDS_ORG_VP_UBND_TINH', N'Văn phòng Ủy ban nhân dân cấp tỉnh', N'local_government'),
+  (N'GDS_ORG_THANH_TRA_TINH', N'Thanh tra tỉnh/thành phố', N'local_government'),
+  (N'GDS_ORG_SO_DTTG', N'Sở Dân tộc và Tôn giáo', N'local_government'),
+  (N'GDS_ORG_SO_NGOAI_VU', N'Sở Ngoại vụ', N'local_government'),
+  (N'GDS_ORG_SO_DU_LICH', N'Sở Du lịch', N'local_government'),
+  (N'GDS_ORG_SO_QHKT', N'Sở Quy hoạch - Kiến trúc', N'local_government'),
+  -- Phòng chuyên môn cấp xã (NĐ 150/2025/NĐ-CP)
+  (N'GDS_ORG_VP_HDND_UBND_XA', N'Văn phòng Hội đồng nhân dân và Ủy ban nhân dân cấp xã', N'local_government'),
+  (N'GDS_ORG_PHONG_KINH_TE', N'Phòng Kinh tế cấp xã', N'local_government'),
+  (N'GDS_ORG_PHONG_KTHTDT', N'Phòng Kinh tế, Hạ tầng và Đô thị cấp xã', N'local_government'),
+  (N'GDS_ORG_PHONG_VHXH', N'Phòng Văn hóa - Xã hội cấp xã', N'local_government')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM dbo.organization o WHERE o.organization_code = v.code OR o.name = v.name
+);
+GO
+-- ===== KẾT THÚC: cơ quan trung ương, cấp tỉnh, cấp xã =====
+GO
+
 -- --- 4. Tệp mẫu đơn, tờ khai đính kèm (từ 23) ---
 IF OBJECT_ID(N'dbo.form_template_file', N'U') IS NULL
 BEGIN

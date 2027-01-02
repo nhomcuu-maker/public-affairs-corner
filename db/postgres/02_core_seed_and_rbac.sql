@@ -134,6 +134,54 @@ WHERE NOT EXISTS (
 );
 -- ===== KẾT THÚC: nơi tiếp nhận hồ sơ =====
 
+-- ===== BẮT ĐẦU: cơ quan trung ương, cấp tỉnh, cấp xã (02/01/2027), chạy riêng khối này cũng được =====
+-- Chỉ thêm dòng còn thiếu (trùng mã hoặc trùng tên thì bỏ qua). Mã khớp public/js/gds-procedure-editor.js.
+INSERT INTO organization (organization_code, name, organization_type)
+SELECT v.code, v.name, v.org_type
+FROM (VALUES
+  -- Bộ và cơ quan ngang bộ (14 bộ, 3 cơ quan ngang bộ; BCA, BTC đã có)
+  ('GDS_ORG_BQP', 'Bộ Quốc phòng', 'ministry'),
+  ('GDS_ORG_BNG', 'Bộ Ngoại giao', 'ministry'),
+  ('GDS_ORG_BNV', 'Bộ Nội vụ', 'ministry'),
+  ('GDS_ORG_BTP', 'Bộ Tư pháp', 'ministry'),
+  ('GDS_ORG_BCT', 'Bộ Công Thương', 'ministry'),
+  ('GDS_ORG_BNNMT', 'Bộ Nông nghiệp và Môi trường', 'ministry'),
+  ('GDS_ORG_BXD', 'Bộ Xây dựng', 'ministry'),
+  ('GDS_ORG_BVHTTDL', 'Bộ Văn hóa, Thể thao và Du lịch', 'ministry'),
+  ('GDS_ORG_BKHCN', 'Bộ Khoa học và Công nghệ', 'ministry'),
+  ('GDS_ORG_BGDDT', 'Bộ Giáo dục và Đào tạo', 'ministry'),
+  ('GDS_ORG_BYT', 'Bộ Y tế', 'ministry'),
+  ('GDS_ORG_BDTTG', 'Bộ Dân tộc và Tôn giáo', 'ministry'),
+  ('GDS_ORG_NHNN', 'Ngân hàng Nhà nước Việt Nam', 'ministry'),
+  ('GDS_ORG_TTCP', 'Thanh tra Chính phủ', 'ministry'),
+  ('GDS_ORG_VPCP', 'Văn phòng Chính phủ', 'ministry'),
+  -- Cục thuộc bộ
+  ('GDS_ORG_CUC_XNC', 'Cục Quản lý xuất nhập cảnh, Bộ Công an', 'government_agency'),
+  ('GDS_ORG_CUC_QLHC', 'Cục Cảnh sát quản lý hành chính về trật tự xã hội, Bộ Công an', 'government_agency'),
+  ('GDS_ORG_CUC_CSGT', 'Cục Cảnh sát giao thông, Bộ Công an', 'government_agency'),
+  ('GDS_ORG_CUC_LANH_SU', 'Cục Lãnh sự, Bộ Ngoại giao', 'government_agency'),
+  ('GDS_ORG_CUC_HCTP', 'Cục Hành chính tư pháp, Bộ Tư pháp', 'government_agency'),
+  ('GDS_ORG_CUC_THUE', 'Cục Thuế, Bộ Tài chính', 'government_agency'),
+  ('GDS_ORG_CUC_VIEC_LAM', 'Cục Việc làm, Bộ Nội vụ', 'government_agency'),
+  -- Cấp tỉnh (NĐ 150/2025/NĐ-CP)
+  ('GDS_ORG_CA_TINH', 'Công an tỉnh/thành phố', 'government_agency'),
+  ('GDS_ORG_VP_UBND_TINH', 'Văn phòng Ủy ban nhân dân cấp tỉnh', 'local_government'),
+  ('GDS_ORG_THANH_TRA_TINH', 'Thanh tra tỉnh/thành phố', 'local_government'),
+  ('GDS_ORG_SO_DTTG', 'Sở Dân tộc và Tôn giáo', 'local_government'),
+  ('GDS_ORG_SO_NGOAI_VU', 'Sở Ngoại vụ', 'local_government'),
+  ('GDS_ORG_SO_DU_LICH', 'Sở Du lịch', 'local_government'),
+  ('GDS_ORG_SO_QHKT', 'Sở Quy hoạch - Kiến trúc', 'local_government'),
+  -- Phòng chuyên môn cấp xã (NĐ 150/2025/NĐ-CP)
+  ('GDS_ORG_VP_HDND_UBND_XA', 'Văn phòng Hội đồng nhân dân và Ủy ban nhân dân cấp xã', 'local_government'),
+  ('GDS_ORG_PHONG_KINH_TE', 'Phòng Kinh tế cấp xã', 'local_government'),
+  ('GDS_ORG_PHONG_KTHTDT', 'Phòng Kinh tế, Hạ tầng và Đô thị cấp xã', 'local_government'),
+  ('GDS_ORG_PHONG_VHXH', 'Phòng Văn hóa - Xã hội cấp xã', 'local_government')
+) AS v(code, name, org_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization o WHERE o.organization_code = v.code OR o.name = v.name
+);
+-- ===== KẾT THÚC: cơ quan trung ương, cấp tỉnh, cấp xã =====
+
 -- --- Danh mục 34 tỉnh/thành phố theo QĐ 19/2025/QĐ-TTg (từ 20) ---
 -- [LẦN CHỈNH SỬA 2 - 2026-12-23] Nạp danh mục 34 tỉnh/thành phố (Quyết định 19/2025/QĐ-TTg) vào admin_unit
 -- An toàn chạy lại nhiều lần trên Supabase SQL Editor (ON CONFLICT DO NOTHING)
